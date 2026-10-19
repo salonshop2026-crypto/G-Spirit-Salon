@@ -140,14 +140,14 @@ export function ProductsPage() {
     (brand !== "All" ? 1 : 0);
 
   return (
-    <main className="container-x py-4 sm:py-6 pb-28 sm:pb-16 text-stone-900 font-sans">
+    <main className="container-x py-3 sm:py-5 pb-28 sm:pb-16 text-stone-900 font-sans">
       {/* 1. Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EAE4D9]/70">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-[#EAE4D9]/70">
         <div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
+          <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
             Beauty products
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 font-medium mt-0.5">
+          <p className="text-[11px] sm:text-xs text-stone-500 font-medium mt-0.5">
             {products.length} products · {brandList.length - 1} brands
           </p>
         </div>
@@ -244,11 +244,11 @@ export function ProductsPage() {
       )}
 
       {/* 3. Product Count and Delivery Information (Immediately above grid) */}
-      <div className="mt-4 mb-3 flex items-center justify-between gap-2 text-xs sm:text-sm">
+      <div className="mt-2.5 mb-2 flex items-center justify-between gap-2 text-xs sm:text-sm">
         <span className="font-semibold text-stone-800">
           <b>{list.length}</b> product{list.length === 1 ? "" : "s"}
         </span>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-1 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-bold text-emerald-800 border border-emerald-200 shadow-2xs">
+        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-bold text-emerald-800 border border-emerald-200 shadow-2xs">
           Free same-day delivery
         </span>
       </div>
@@ -269,7 +269,7 @@ export function ProductsPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 items-stretch">
           {list.map((p) => (
             <ProductCard key={p.id} p={p} />
           ))}
