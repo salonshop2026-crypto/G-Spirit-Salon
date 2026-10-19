@@ -11,7 +11,7 @@ create table if not exists public.shops (
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   user_name text unique not null, full_name text, email text not null,
-  role text not null check (role in ('SUPER_ADMIN','ADMIN','STAFF','CUSTOMER')),
+  role text not null check (role in ('SUPER_ADMIN','ADMIN','MANAGER','STAFF','CUSTOMER')),
   shop_id bigint references public.shops(id) on delete set null,
   phone_number text, date_of_birth date, photo_url text,
   specialties text[] not null default '{}', rating numeric(3,2) not null default 0,
@@ -39,8 +39,14 @@ create table if not exists public.staff_members (
   available boolean not null default true,
   specialties text[] not null default '{}', rating numeric(3,2) not null default 0,
   next_available timestamptz, working_start time default '09:00', working_end time default '18:00',
+  credits numeric(12,2) not null default 0 check (credits >= 0),
+  credit_history jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+
+alter table public.staff_members
+  add column if not exists credits numeric(12,2) not null default 0 check (credits >= 0),
+  add column if not exists credit_history jsonb not null default '[]'::jsonb;
 
 create table if not exists public.customers (
   id uuid primary key default uuid_generate_v4(),
@@ -136,9 +142,31 @@ create table if not exists public.expenses (
   expense_date date not null default current_date, notes text, created_at timestamptz not null default now()
 );
 
+create table if not exists public.purchases (
+  id uuid primary key default uuid_generate_v4(),
+  shop_id bigint not null references public.shops(id) on delete cascade,
+  invoice_number text not null,
+  supplier_name text not null,
+  supplier_phone text,
+  supplier_email text,
+  supplier_address text,
+  purchase_date date not null default current_date,
+  items jsonb not null default '[]'::jsonb,
+  total_amount numeric(12,2) not null default 0 check (total_amount >= 0),
+  paid_amount numeric(12,2) not null default 0 check (paid_amount >= 0),
+  balance_amount numeric(12,2) not null default 0 check (balance_amount >= 0),
+  payment_status text not null default 'Pending' check (payment_status in ('Paid', 'Partially Paid', 'Pending')),
+  payment_mode text default 'Cash',
+  payment_history jsonb not null default '[]'::jsonb,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists appointments_shop_date_idx on public.appointments(shop_id, appointment_date);
 create index if not exists customers_shop_phone_idx on public.customers(shop_id, phone);
 create index if not exists orders_shop_created_idx on public.store_orders(shop_id, created_at desc);
+create index if not exists purchases_shop_date_idx on public.purchases(shop_id, purchase_date);
 
 alter table public.shops enable row level security;
 alter table public.profiles enable row level security;
@@ -153,13 +181,54 @@ alter table public.store_orders enable row level security;
 alter table public.store_order_items enable row level security;
 alter table public.tally_items enable row level security;
 alter table public.expenses enable row level security;
+alter table public.purchases enable row level security;
 
+-- Security helper functions for Row Level Security
+create or replace function public.get_auth_user_role()
+returns text language sql stable security definer as $$
+  select role from public.profiles where id = auth.uid() limit 1;
+$$;
+
+create or replace function public.get_auth_user_shop_id()
+returns bigint language sql stable security definer as $$
+  select shop_id from public.profiles where id = auth.uid() limit 1;
+$$;
+
+-- Global management for SUPER_ADMIN and ADMIN; Strict shop isolation for MANAGER
 do $$ declare t text; begin
-  foreach t in array array['shops','profiles','services','staff_members','customers','appointments','inventory_items','inventory_in_use','store_products','store_orders','store_order_items','tally_items','expenses'] loop
-    if not exists (select 1 from pg_policies where schemaname='public' and tablename=t and policyname='authenticated_manage') then
-      execute format('create policy authenticated_manage on public.%I for all to authenticated using (true) with check (true)', t);
+  -- 1. Profiles: authenticated can manage own profile; admins can manage all
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='profiles' and policyname='authenticated_manage_profiles') then
+    create policy authenticated_manage_profiles on public.profiles for all to authenticated
+      using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN') or id = auth.uid())
+      with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN') or id = auth.uid());
+  end if;
+
+  -- 2. Shops: Admins can manage all; Managers can read their assigned shop
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='shops' and policyname='authenticated_manage_shops') then
+    create policy authenticated_manage_shops on public.shops for all to authenticated
+      using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN') or id = public.get_auth_user_shop_id())
+      with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+  end if;
+
+  -- 3. Operational tables with shop_id: Admins manage all; Managers restricted to assigned shop_id
+  foreach t in array array['services','staff_members','customers','appointments','inventory_items','store_products','store_orders','tally_items','expenses','purchases'] loop
+    if not exists (select 1 from pg_policies where schemaname='public' and tablename=t and policyname='shop_isolated_authenticated_manage') then
+      execute format(
+        'create policy shop_isolated_authenticated_manage on public.%I for all to authenticated
+         using (public.get_auth_user_role() in (''SUPER_ADMIN'', ''ADMIN'') or (public.get_auth_user_role() = ''MANAGER'' and shop_id = public.get_auth_user_shop_id()))
+         with check (public.get_auth_user_role() in (''SUPER_ADMIN'', ''ADMIN'') or (public.get_auth_user_role() = ''MANAGER'' and shop_id = public.get_auth_user_shop_id()))',
+        t
+      );
     end if;
   end loop;
+
+  -- 4. Dependent child tables (inventory_in_use, store_order_items)
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='inventory_in_use' and policyname='authenticated_inventory_in_use') then
+    create policy authenticated_inventory_in_use on public.inventory_in_use for all to authenticated using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='store_order_items' and policyname='authenticated_store_order_items') then
+    create policy authenticated_store_order_items on public.store_order_items for all to authenticated using (true) with check (true);
+  end if;
 end $$;
 
 do $$ begin
@@ -177,13 +246,144 @@ insert into public.shops (id, shop_name, address, phone_number, email, owner_nam
 values (1,'SALONIQ','Koregaon Park, Pune','+91 98765 43210','hello@saloniq.demo','Demo Owner',true)
 on conflict (id) do nothing;
 
-insert into public.services (id, shop_id, service_name, category, description, total_price, duration_minutes, gender_applicable)
+insert into public.services (id, shop_id, service_name, category, description, total_price, duration_minutes, gender_applicable, is_active)
 values
-  (1,1,'Haircut & Style','Hair','Professional haircut and styling with blow dry',500,60,'UNISEX'),
-  (2,1,'Hair Color','Hair','Full hair coloring with premium products',3500,120,'UNISEX'),
-  (3,1,'Facial Treatment','Skin Care','Deep cleansing facial with mask and massage',2500,90,'UNISEX'),
-  (4,1,'Manicure','Nails','Classic manicure with nail shaping and polish',800,45,'UNISEX')
-on conflict (id) do nothing;
+  -- A. Hair Services
+  (1, 1, 'Basic Haircut', 'Hair Services', 'Standard haircut and shape-up', 200, 30, 'UNISEX', true),
+  (2, 1, 'Premium Haircut', 'Hair Services', 'Precision haircut, hair wash, and blow dry styling', 350, 45, 'UNISEX', true),
+  (3, 1, 'Hair Wash', 'Hair Services', 'Refreshing hair cleanse with premium shampoo and conditioner', 100, 15, 'UNISEX', true),
+  (4, 1, 'Hair Styling', 'Hair Services', 'Custom blow dry and heat styling for occasions', 300, 30, 'UNISEX', true),
+  (5, 1, 'Blow Dry', 'Hair Services', 'Classic blow dry for bounce, volume, and smoothness', 250, 30, 'UNISEX', true),
+  (6, 1, 'Hair Spa', 'Hair Services', 'Deep conditioning therapy, steam, and relaxing scalp massage', 700, 60, 'UNISEX', true),
+  (7, 1, 'Hair Coloring', 'Hair Services', 'Root touch-up or global coloring with rich shades', 1200, 90, 'UNISEX', true),
+  (8, 1, 'Hair Smoothening', 'Hair Services', 'Keratin-infused smoothening for frizz-free silky hair', 2500, 120, 'UNISEX', true),
+  (9, 1, 'Hair Straightening', 'Hair Services', 'Thermal or chemical permanent straightening treatment', 2000, 120, 'UNISEX', true),
+  (10, 1, 'Beard Trim', 'Hair Services', 'Quick beard shape-up and line trimming', 100, 15, 'UNISEX', true),
+  (11, 1, 'Beard Styling', 'Hair Services', 'Detailed beard grooming with hot towel and beard oil', 200, 20, 'UNISEX', true),
+
+  -- B. Skin and Facial Services
+  (12, 1, 'Cleanup', 'Skin and Facial Services', 'Basic skin pore cleansing, exfoliation, and blackhead removal', 400, 30, 'UNISEX', true),
+  (13, 1, 'Basic Facial', 'Skin and Facial Services', 'Gentle hydrating facial for everyday glow and refreshment', 600, 45, 'UNISEX', true),
+  (14, 1, 'Premium Facial', 'Skin and Facial Services', 'Luxury anti-aging and brightening facial with collagen mask', 1200, 60, 'UNISEX', true),
+  (15, 1, 'De-Tan Treatment', 'Skin and Facial Services', 'Instant sun damage removal and skin tone evening pack', 500, 30, 'UNISEX', true),
+  (16, 1, 'Face Bleach', 'Skin and Facial Services', 'Gentle herbal face bleaching for instant brightness', 250, 20, 'UNISEX', true),
+  (17, 1, 'Anti-Acne Facial', 'Skin and Facial Services', 'Targeted tea-tree therapy for clear, blemish-free skin', 900, 60, 'UNISEX', true),
+
+  -- C. Grooming Services
+  (18, 1, 'Eyebrow Threading', 'Grooming Services', 'Precision eyebrow shaping using organic thread', 50, 10, 'UNISEX', true),
+  (19, 1, 'Upper Lip Threading', 'Grooming Services', 'Quick and hygienic hair removal from the upper lip', 30, 10, 'UNISEX', true),
+  (20, 1, 'Full Face Threading', 'Grooming Services', 'Complete facial hair removal including brows and upper lip', 150, 20, 'UNISEX', true),
+  (21, 1, 'Waxing', 'Grooming Services', 'Gentle strip waxing with soothing post-wax gel', 300, 30, 'UNISEX', true),
+  (22, 1, 'Full Arms Waxing', 'Grooming Services', 'Smooth arm hair removal with skin-calming aloe vera', 250, 30, 'UNISEX', true),
+  (23, 1, 'Full Legs Waxing', 'Grooming Services', 'Thorough legs waxing followed by moisturizing lotion', 400, 45, 'UNISEX', true),
+  (24, 1, 'Underarms Waxing', 'Grooming Services', 'Hygienic and gentle underarms waxing', 100, 15, 'UNISEX', true),
+
+  -- D. Manicure and Pedicure
+  (25, 1, 'Manicure', 'Manicure and Pedicure', 'Classic hand care, cuticle treatment, scrub, and polish', 350, 30, 'UNISEX', true),
+  (26, 1, 'Pedicure', 'Manicure and Pedicure', 'Relaxing foot soak, dead skin exfoliation, and massage', 450, 45, 'UNISEX', true),
+  (27, 1, 'Nail Art', 'Manicure and Pedicure', 'Creative nail designs, French tips, and gel accents', 300, 30, 'UNISEX', true),
+
+  -- E. Bridal and Makeup Services
+  (28, 1, 'Party Makeup', 'Bridal and Makeup Services', 'Glamorous event makeover with HD foundation and eye makeup', 1500, 60, 'UNISEX', true),
+  (29, 1, 'Engagement Makeup', 'Bridal and Makeup Services', 'Special celebration makeover with hairstyling and dupatta drape', 3500, 90, 'UNISEX', true),
+  (30, 1, 'Bridal Makeup', 'Bridal and Makeup Services', 'Luxury full bridal makeover with premium HD cosmetics', 8000, 180, 'UNISEX', true),
+  (31, 1, 'Saree Draping', 'Bridal and Makeup Services', 'Professional traditional or contemporary saree pleating', 500, 30, 'UNISEX', true)
+on conflict (id) do update set
+  service_name = excluded.service_name,
+  category = excluded.category,
+  description = excluded.description,
+  total_price = excluded.total_price,
+  duration_minutes = excluded.duration_minutes,
+  is_active = excluded.is_active;
 
 select setval(pg_get_serial_sequence('public.shops','id'), greatest((select coalesce(max(id),1) from public.shops),1));
 select setval(pg_get_serial_sequence('public.services','id'), greatest((select coalesce(max(id),1) from public.services),1));
+
+-- ==========================================
+-- SHOPS MANAGEMENT MODULE EXTENSIONS
+-- ==========================================
+
+-- 1. Extend shops with manager and contact info
+alter table public.shops
+  add column if not exists manager_id uuid references public.profiles(id) on delete set null,
+  add column if not exists manager_name text,
+  add column if not exists manager_phone text,
+  add column if not exists manager_email text,
+  add column if not exists opening_hours text default '09:00 AM - 09:00 PM';
+
+-- 2. Extend profiles with identity document fields
+alter table public.profiles
+  add column if not exists aadhaar_doc_url text,
+  add column if not exists aadhaar_number text,
+  add column if not exists pan_doc_url text,
+  add column if not exists pan_number text;
+
+-- 3. Extend staff_members with identity document and user link fields
+alter table public.staff_members
+  add column if not exists email text,
+  add column if not exists phone_number text,
+  add column if not exists aadhaar_doc_url text,
+  add column if not exists aadhaar_number text,
+  add column if not exists pan_doc_url text,
+  add column if not exists pan_number text,
+  add column if not exists user_name text,
+  add column if not exists profile_user_id uuid references public.profiles(id) on delete set null,
+  add column if not exists staff_type text not null default 'REGULAR_STAFF' check (staff_type in ('ADMIN_STAFF', 'MANAGER_STAFF', 'REGULAR_STAFF'));
+
+-- 4. Seed exactly 7 predefined shops idempotently (preserving existing Shop 1)
+insert into public.shops (id, shop_name, address, phone_number, email, owner_name, is_available)
+values
+  (1, 'Shop 1 - Glow & Style Salon', 'Koregaon Park, Pune', '+91 98765 43210', 'shop1@saloniq.demo', 'Owner', true),
+  (2, 'Shop 2', 'Bandra West, Mumbai', '+91 98765 43211', 'shop2@saloniq.demo', 'Owner', true),
+  (3, 'Shop 3', 'Indiranagar, Bengaluru', '+91 98765 43212', 'shop3@saloniq.demo', 'Owner', true),
+  (4, 'Shop 4', 'Jubilee Hills, Hyderabad', '+91 98765 43213', 'shop4@saloniq.demo', 'Owner', true),
+  (5, 'Shop 5', 'Connaught Place, New Delhi', '+91 98765 43214', 'shop5@saloniq.demo', 'Owner', true),
+  (6, 'Shop 6', 'Salt Lake, Kolkata', '+91 98765 43215', 'shop6@saloniq.demo', 'Owner', true),
+  (7, 'Shop 7', 'Anna Nagar, Chennai', '+91 98765 43216', 'shop7@saloniq.demo', 'Owner', true)
+on conflict (id) do nothing;
+
+-- Update sequence so future inserts start beyond 7
+select setval(pg_get_serial_sequence('public.shops','id'), greatest((select coalesce(max(id),7) from public.shops),7));
+
+-- 5. Private Storage Bucket for Sensitive Documents (Aadhaar & PAN)
+-- Ensure the documents bucket is private (not public) so short-lived signed URLs are required
+do $$ begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('private_documents', 'private_documents', false, 5242880, array['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+    on conflict (id) do update set public = false;
+  end if;
+end $$;
+
+-- 6. Operational staff_expenses table for Payments Tally module
+create table if not exists public.staff_expenses (
+  id uuid primary key default gen_random_uuid(),
+  shop_id bigint references public.shops(id) on delete cascade,
+  staff_id text not null,
+  staff_name text,
+  expense_date date not null,
+  amount numeric(12,2) not null check (amount > 0),
+  category text not null default 'General',
+  note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_staff_expenses_lookup 
+  on public.staff_expenses(shop_id, staff_id, expense_date);
+
+alter table public.staff_expenses enable row level security;
+
+do $$ begin
+  drop policy if exists staff_expenses_admin_access on public.staff_expenses;
+  create policy staff_expenses_admin_access on public.staff_expenses
+    for all to authenticated
+    using (
+      public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN')
+      or (public.get_auth_user_role() = 'MANAGER' and (shop_id is null or shop_id = public.get_auth_user_shop_id()))
+    )
+    with check (
+      public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN')
+      or (public.get_auth_user_role() = 'MANAGER' and (shop_id is null or shop_id = public.get_auth_user_shop_id()))
+    );
+end $$;

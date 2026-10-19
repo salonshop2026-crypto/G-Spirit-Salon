@@ -1,17 +1,36 @@
 {
   "id": "/saloniq-admin-pwa",
-  "name": "SALONIQ Salon Admin",
-  "short_name": "SALONIQ Admin",
-  "description": "Manage salon appointments, customers, staff, inventory and sales.",
-  "start_url": "/index?source=pwa",
-  "scope": "/",
+  "name": "Salon Admin",
+  "short_name": "Admin",
+  "description": "Manage salon appointments, customers, staff, inventory and multi-shop operations.",
+  "start_url": "/admin",
+  "scope": "/admin",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
-  "background_color": "#111827",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "background_color": "#071827",
   "theme_color": "#071827",
   "orientation": "any",
   "icons": [
-    { "src": "/pwa-admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/pwa-admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/pwa-admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

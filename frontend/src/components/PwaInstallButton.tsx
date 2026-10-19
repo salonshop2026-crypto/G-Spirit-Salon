@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
-import type { PwaAppKind } from '@/lib/pwa';
+import { getPwaAppKind, type PwaAppKind } from '@/lib/pwa';
+import { useLocation } from 'react-router-dom';
 
 interface PwaInstallButtonProps {
   compact?: boolean;
@@ -11,19 +12,55 @@ interface PwaInstallButtonProps {
   kind?: PwaAppKind;
 }
 
-export function PwaInstallButton({ compact = false, className, kind = 'admin' }: PwaInstallButtonProps) {
-  const { install, installed } = usePwaInstall(kind);
+export function PwaInstallButton({ compact = false, className, kind }: PwaInstallButtonProps) {
+  let locationPath = '';
+  try {
+    const loc = useLocation();
+    locationPath = loc.pathname;
+  } catch {
+    locationPath = typeof window !== 'undefined' ? window.location.pathname : '';
+  }
+
+  const resolvedKind = kind || getPwaAppKind(locationPath);
+  const { install, installed, isIos } = usePwaInstall(resolvedKind);
+
+  const appNames: Record<string, string> = {
+    customer: 'Salon Customer',
+    public: 'Salon Customer',
+    admin: 'Salon Admin',
+    manager: 'Salon Manager',
+    staff: 'Salon Staff',
+  };
+
+  const appName = appNames[resolvedKind] || 'SALONIQ';
 
   const handleInstall = async () => {
+    if (installed) {
+      toast.success(`${appName} is already installed on this device.`);
+      return;
+    }
+
     const result = await install();
 
-    if (result === 'accepted') toast.success(`${kind === 'public' ? 'SALONIQ Salon' : 'SALONIQ Admin'} is being installed.`);
-    if (result === 'dismissed') toast.info('App installation was cancelled.');
-    if (result === 'ios') {
-      toast.info('In Safari, tap Share and choose “Add to Home Screen”.', { duration: 6000 });
-    }
-    if (result === 'unavailable') {
-      toast.info('Open this page in Chrome or Edge, then try Install App again.', { duration: 5000 });
+    if (result === 'accepted') {
+      toast.success(`${appName} is being installed.`);
+    } else if (result === 'dismissed') {
+      toast.info('App installation was cancelled.');
+    } else if (result === 'ios' || isIos) {
+      toast.info('In Safari, tap Share (square with arrow) and choose "Add to Home Screen".', { duration: 6000 });
+    } else if (result === 'unavailable') {
+      const isDesktop = typeof navigator !== 'undefined' && /windows|macintosh|linux/i.test(navigator.userAgent);
+      if (isDesktop) {
+        toast.info(
+          `To install ${appName}: Click the install icon (⊕) in the browser address bar, or menu (⋮) → "Save and share" → "Install page as app...".`,
+          { duration: 7000 }
+        );
+      } else {
+        toast.info(
+          `To install ${appName}: Open browser menu (⋮) and tap "Install app" or "Add to Home screen".`,
+          { duration: 6000 }
+        );
+      }
     }
   };
 
@@ -32,7 +69,7 @@ export function PwaInstallButton({ compact = false, className, kind = 'admin' }:
       type="button"
       onClick={handleInstall}
       disabled={installed}
-      aria-label={installed ? 'SALONIQ app is installed' : 'Install SALONIQ app'}
+      aria-label={installed ? `${appName} is installed` : `Install ${appName} app`}
       className={cn(
         'font-bold transition-colors focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2',
         compact
@@ -41,8 +78,8 @@ export function PwaInstallButton({ compact = false, className, kind = 'admin' }:
         className
       )}
     >
-      {installed ? <CheckCircle2 className="mr-2 h-4 w-4" /> : <Download className="mr-2 h-4 w-4" />}
-      {installed ? 'App Installed' : kind === 'public' ? 'Install Salon App' : 'Install Admin App'}
+      {installed ? <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> : <Download className="mr-2 h-4 w-4" />}
+      {installed ? 'App Installed' : `Install ${appName}`}
     </Button>
   );
 }

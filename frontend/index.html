@@ -9,25 +9,58 @@
     
     <!-- PWA identity is selected before React starts so the browser sees the
          correct installable app on the first pass. -->
-    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-admin-192.png" />
-    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-admin-180.png" />
-    <meta id="app-theme-color" name="theme-color" content="#071827" />
+    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-customer-192.png" />
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-customer-180.png" />
+    <link id="app-manifest" rel="manifest" href="/manifest-customer.webmanifest" />
+    <meta id="app-theme-color" name="theme-color" content="#0f172a" />
     <script>
-      const isCustomerApp =
-        location.pathname === '/public' ||
-        location.pathname.startsWith('/public/') ||
-        location.pathname === '/shop' ||
-        location.pathname.startsWith('/shop/');
-      const pwaKind = isCustomerApp ? 'public' : 'admin';
-      const manifest = document.createElement('link');
-      manifest.id = 'app-manifest';
-      manifest.rel = 'manifest';
-      manifest.href = isCustomerApp ? '/manifest-public.webmanifest' : '/manifest-admin.webmanifest';
-      document.head.appendChild(manifest);
-      document.documentElement.dataset.pwaKind = pwaKind;
+      (function() {
+        // Capture deferred install prompt at earliest lifecycle
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.__saloniq_deferred_prompt = e;
+          window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready'));
+        });
 
-      document.getElementById('app-favicon').href = `/pwa-${pwaKind}-192.png`;
-      document.getElementById('apple-touch-icon').href = `/pwa-${pwaKind}-180.png`;
+        const p = location.pathname;
+        let pwaKind = 'customer';
+        let themeColor = '#0f172a';
+
+        if (p === '/manager' || p.startsWith('/manager/')) {
+          pwaKind = 'manager';
+          themeColor = '#1e1b4b';
+        } else if (p === '/staff' || p.startsWith('/staff/') || p === '/staff-dashboard' || p.startsWith('/staff-dashboard/')) {
+          pwaKind = 'staff';
+          themeColor = '#064e3b';
+        } else if (
+          p === '/admin' || p.startsWith('/admin/') ||
+          p === '/login' || p === '/forgot-password' || p === '/change-password' ||
+          p === '/index' || p.startsWith('/index/') ||
+          p === '/booking' || p === '/inventory' || p === '/purchases' || p === '/store' ||
+          p === '/customers' || p === '/shops' || p.startsWith('/shops/') ||
+          p === '/schedule' || p === '/tally' || p === '/payments-tally' || p.startsWith('/payments-tally/') || p === '/reports' || p === '/expenses' ||
+          p === '/plans' || p === '/settings' || p === '/styles' || p === '/profile'
+        ) {
+          pwaKind = 'admin';
+          themeColor = '#071827';
+        } else {
+          pwaKind = 'customer';
+          themeColor = '#0f172a';
+        }
+
+        const manifest = document.getElementById('app-manifest');
+        if (manifest) {
+          manifest.href = '/manifest-' + pwaKind + '.webmanifest';
+        }
+
+        document.documentElement.dataset.pwaKind = pwaKind;
+        const favicon = document.getElementById('app-favicon');
+        if (favicon) favicon.href = '/pwa-' + pwaKind + '-192.png';
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = '/pwa-' + pwaKind + '-180.png';
+        const themeMeta = document.getElementById('app-theme-color');
+        if (themeMeta) themeMeta.content = themeColor;
+      })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

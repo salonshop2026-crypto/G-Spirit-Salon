@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,8 @@ import { Star, Clock } from "lucide-react";
 import { format } from 'date-fns';
 import { useAppointments } from "@/contexts/AppointmentsContext";
 import { useStaff } from "@/contexts/StaffContext";
+import { useAuth } from "@/contexts/AuthContext-Loginpage";
+import { isStaffSlotBooked } from "@/utils/staffAvailability";
 
 const timeSlots = [
   { display: "9-10 AM", start: "9:00 AM" },
@@ -28,6 +30,7 @@ const timeSlots = [
 interface StaffAndTimeSelectorProps {
   selectedEmployee: string | null;
   selectedTime: string | null;
+  selectedDate?: Date;
   onEmployeeSelect: (employeeId: string) => void;
   onTimeSelect: (time: string) => void;
   onBack: () => void;
@@ -37,6 +40,7 @@ interface StaffAndTimeSelectorProps {
 export function StaffAndTimeSelector({
   selectedEmployee,
   selectedTime,
+  selectedDate,
   onEmployeeSelect,
   onTimeSelect,
   onBack,
@@ -44,36 +48,36 @@ export function StaffAndTimeSelector({
 }: StaffAndTimeSelectorProps) {
   const { appointments } = useAppointments();
   const { employees } = useStaff();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+  const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
+
   const [selectedStaff, setSelectedStaff] = useState<string | null>(selectedEmployee);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(selectedTime);
   
-  // Filter to only show available staff
-  const availableStaff = employees.filter(emp => emp.available);
-
-  // Format time to match the format used in the timeSlots
-  const formatTime = (time: string) => {
-    if (time.includes('AM') || time.includes('PM')) {
-      return time; // Already in 12-hour format
+  // Filter to only show available staff. If user is STAFF, restrict exclusively to their own profile
+  const availableStaff = employees.filter(emp => {
+    if (!emp.available) return false;
+    if (isStaff && currentStaffId) {
+      return String(emp.id) === String(currentStaffId);
     }
-    // Convert 24-hour format to 12-hour format
-    const [hours, minutes] = time.split(':').map(Number);
-    const period = hours >= 12 ? 'PM' : 'AM';
-    const displayHours = hours % 12 || 12;
-    return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
-  };
+    return true;
+  });
 
-  // Check if a time slot is booked
+  // Ensure staff member's own staffId is automatically selected
+  useEffect(() => {
+    if (isStaff && currentStaffId) {
+      if (selectedStaff !== currentStaffId) {
+        setSelectedStaff(currentStaffId);
+        onEmployeeSelect(currentStaffId);
+      }
+    }
+  }, [isStaff, currentStaffId]);
+
+  // Check if a time slot is booked for selectedDate using unified availability engine
   const isSlotBooked = (employeeId: string, timeSlot: string) => {
-    return appointments.some(apt => {
-      const aptTime = formatTime(apt.time);
-      return (
-        apt.employeeId === employeeId && 
-        aptTime === timeSlot &&
-        apt.status !== 'cancelled' &&
-        // Only consider appointments for today
-        apt.date === format(new Date(), 'yyyy-MM-dd')
-      );
-    });
+    const targetDate = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd');
+    return isStaffSlotBooked(appointments, employeeId, targetDate, timeSlot);
   };
 
   const handleStaffSelect = (employeeId: string) => {

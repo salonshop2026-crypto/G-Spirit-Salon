@@ -26,14 +26,17 @@ import {
   Sparkles,
   Crown,
   Package,
+  ShoppingBag,
   Megaphone,
   BarChart3,
   Settings,
   CreditCard,
   UserCheck,
+  Building2,
   Pencil,
   Calculator,
-  Palette
+  Palette,
+  Coins
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
@@ -54,62 +57,105 @@ import { useSalonLogo } from "@/hooks/useSalonLogo";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { supabase } from '@/lib/supabase';
+import { getActiveShopIdSync, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
 
-const navigation = [
+interface NavItemDef {
+  name: string;
+  href: string;
+  managerHref?: string;
+  icon: any;
+  adminOnly?: boolean;
+}
+
+const allNavigation: NavItemDef[] = [
   {
     name: "Dashboard",
-    href: "/index",
+    href: "/admin",
+    managerHref: "/manager",
     icon: LayoutDashboard,
   },
   {
     name: "Appointments",
     href: "/booking",
+    managerHref: "/manager/booking",
     icon: Calendar,
+  },
+  {
+    name: "Add Expenses",
+    href: "/staff/expenses",
+    icon: Receipt,
   },
   {
     name: "Customers",
     href: "/customers",
+    managerHref: "/manager/customers",
     icon: Users,
+  },
+  {
+    name: "Shops",
+    href: "/shops",
+    icon: Building2,
+    adminOnly: true,
   },
   {
     name: "Billing & POS",
     href: "/tally",
+    managerHref: "/manager/tally",
     icon: Receipt,
+  },
+  {
+    name: "Payments Tally",
+    href: "/payments-tally",
+    managerHref: "/manager/payments-tally",
+    icon: Coins,
   },
   {
     name: "Inventory",
     href: "/inventory",
+    managerHref: "/manager/inventory",
     icon: Package,
+  },
+  {
+    name: "Purchase",
+    href: "/purchases",
+    icon: ShoppingBag,
+    adminOnly: true,
   },
   {
     name: "Reports",
     href: "/reports",
+    managerHref: "/manager/reports",
     icon: BarChart3,
   },
   {
     name: "Expenses",
     href: "/expenses",
+    managerHref: "/manager/expenses",
     icon: Calculator,
   },
   {
     name: "Staff",
     href: "/schedule",
+    managerHref: "/manager/schedule",
     icon: UserCheck,
   },
   {
     name: "Store",
     href: "/store",
     icon: Store,
+    adminOnly: true,
   },
   {
     name: "Styles Showcase",
-    href: "/styles",
+    href: "/admin/styles",
     icon: Sparkles,
+    adminOnly: true,
   },
   {
     name: "Settings",
     href: "/settings",
     icon: Settings,
+    adminOnly: true,
   },
 ];
 
@@ -139,6 +185,8 @@ export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
+  const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
+  const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
   const { currentPlan, daysLeft } = usePlans();
   const [mounted, setMounted] = useState(false);
@@ -154,20 +202,39 @@ export default function Layout({ children }: LayoutProps) {
 
   useEffect(() => {
     void supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id').then(({ data, error }) => {
-      if (error) {
-        console.error('[Supabase:layout.shops]', error);
-        return;
+      let availableBranches = (data || []).map((shop: any) => ({ id: Number(shop.id), name: shop.shop_name }));
+      if (availableBranches.length === 0) {
+        availableBranches = [
+          { id: 1, name: 'Glow & Style Salon' },
+          { id: 2, name: 'Bandra West Branch' },
+          { id: 3, name: 'Andheri East Branch' }
+        ];
       }
-      const availableBranches = (data || []).map((shop: any) => ({ id: Number(shop.id), name: shop.shop_name }));
       setBranches(availableBranches);
-      if (availableBranches[0]) setSelectedBranch(availableBranches[0].name);
+      const activeId = getActiveShopIdSync();
+      const current = availableBranches.find(b => b.id === activeId);
+      if (current) setSelectedBranch(current.name);
+      else if (availableBranches[0]) setSelectedBranch(availableBranches[0].name);
     });
   }, []);
+
+  useEffect(() => {
+    return subscribeToActiveShop((newShopId) => {
+      const match = branches.find(b => b.id === newShopId);
+      if (match) setSelectedBranch(match.name);
+    });
+  }, [branches]);
 
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/login');
+      if (isStaff) {
+        navigate('/staff');
+      } else if (isManager) {
+        navigate('/manager');
+      } else {
+        navigate('/admin');
+      }
     } catch (error) {
       console.error('Logout failed:', error);
     }
@@ -206,7 +273,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -249,12 +316,12 @@ export default function Layout({ children }: LayoutProps) {
                   tabIndex={-1}
                   aria-hidden="true"
                 />
-                <div className={cn("min-w-0 cursor-pointer", isCollapsed && "lg:hidden")} onClick={() => navigate('/index')}>
+                <div className={cn("min-w-0 cursor-pointer", isCollapsed && "lg:hidden")} onClick={() => navigate(isStaff ? '/staff' : isManager ? '/manager' : '/admin')}>
                   <h2 className="text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent">
                     SALONIQ
                   </h2>
                   <p className="text-[9px] uppercase tracking-widest text-amber-400/70 font-semibold">
-                    Manage • Grow • Succeed
+                    {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage • Grow • Succeed'}
                   </p>
                 </div>
               </div>
@@ -270,14 +337,50 @@ export default function Layout({ children }: LayoutProps) {
 
             {/* Navigation Links */}
             <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-180px)] scrollbar-thin scrollbar-thumb-gray-800">
-              {navigation.map((item) => {
-                const isActive = location.pathname === item.href || (item.href === '/index' && location.pathname === '/');
+              {(isStaff 
+                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses') 
+                : isManager 
+                  ? allNavigation.filter(item => !item.adminOnly && item.name !== 'Add Expenses') 
+                  : allNavigation.filter(item => item.name !== 'Add Expenses')
+              ).map((item) => {
+                const itemHref = isStaff && item.name === 'Appointments'
+                  ? '/staff'
+                  : isStaff && item.name === 'Add Expenses'
+                    ? '/staff/expenses'
+                    : isManager && item.managerHref 
+                      ? item.managerHref 
+                      : item.href;
+                const isActive = location.pathname === itemHref ||
+                  (itemHref !== '/admin' && itemHref !== '/manager' && itemHref !== '/staff' && location.pathname.startsWith(itemHref + '/')) ||
+                  (itemHref === '/admin' && (location.pathname === '/admin' || location.pathname === '/index')) ||
+                  (itemHref === '/manager' && location.pathname === '/manager') ||
+                  (isStaff && (
+                    (item.name === 'Appointments' && (
+                      (location.pathname === '/staff' && !location.search.includes('tab=expenses')) || 
+                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses') || 
+                      location.pathname === '/booking'
+                    )) ||
+                    (item.name === 'Add Expenses' && (
+                      location.pathname === '/staff/expenses' ||
+                      (location.pathname === '/staff' && location.search.includes('tab=expenses'))
+                    ))
+                  )) ||
+                  (isManager && (
+                    (item.name === 'Appointments' && (location.pathname === '/manager/booking' || location.pathname === '/booking')) ||
+                    (item.name === 'Customers' && (location.pathname === '/manager/customers' || location.pathname === '/customers')) ||
+                    (item.name === 'Billing & POS' && (location.pathname === '/manager/tally' || location.pathname === '/tally')) ||
+                    (item.name === 'Payments Tally' && (location.pathname === '/manager/payments-tally' || location.pathname === '/payments-tally')) ||
+                    (item.name === 'Inventory' && (location.pathname === '/manager/inventory' || location.pathname === '/inventory')) ||
+                    (item.name === 'Reports' && (location.pathname === '/manager/reports' || location.pathname === '/reports')) ||
+                    (item.name === 'Expenses' && (location.pathname === '/manager/expenses' || location.pathname === '/expenses')) ||
+                    (item.name === 'Staff' && (location.pathname === '/manager/schedule' || location.pathname === '/schedule'))
+                  ));
                 const Icon = item.icon;
                 return (
                   <NavLink
                     key={item.name}
-                    to={item.href}
-                    end={item.href === '/index'}
+                    to={itemHref}
+                    end={itemHref === '/admin' || itemHref === '/manager' || itemHref === '/staff'}
                     title={item.name}
                     className={cn(
                       "flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group cursor-pointer",
@@ -321,7 +424,7 @@ export default function Layout({ children }: LayoutProps) {
 
           {/* Footer - Plan & Subscription Badge */}
           <div className="p-3 border-t border-gray-800/80 bg-gray-950/60">
-            <PwaInstallButton compact className={cn("mb-2.5", isCollapsed && "lg:hidden")} />
+            <PwaInstallButton kind={isStaff ? 'staff' : isManager ? 'manager' : 'admin'} compact className={cn("mb-2.5", isCollapsed && "lg:hidden")} />
             <button
               type="button"
               onClick={() => navigate('/plans')}
@@ -368,29 +471,50 @@ export default function Layout({ children }: LayoutProps) {
                 <Menu className="h-5 w-5" />
               </Button>
 
-              {/* Outlet Dropdown */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5 text-xs font-semibold h-9 shrink-0">
-                    <MapPin className="h-3.5 w-3.5 text-amber-500" />
-                    <span className="truncate max-w-[140px]">{selectedBranch}</span>
-                    <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
-                  <DropdownMenuLabel className="text-xs">Select Salon Branch</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {branches.map(branch => (
-                    <DropdownMenuItem
-                      key={branch.id}
-                      onClick={() => setSelectedBranch(branch.name)}
-                      className="text-xs cursor-pointer"
-                    >
-                      {branch.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* Outlet Dropdown or Manager/Staff Assigned Shop Badge */}
+              {isStaff ? (
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold h-9 shrink-0">
+                  <MapPin className="h-3.5 w-3.5 text-amber-500" />
+                  <span className="truncate max-w-[170px]">
+                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned Branch</span>
+                </div>
+              ) : isManager ? (
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold h-9 shrink-0">
+                  <MapPin className="h-3.5 w-3.5 text-amber-500" />
+                  <span className="truncate max-w-[170px]">
+                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
+                  </span>
+                  <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Branch</span>
+                </div>
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5 text-xs font-semibold h-9 shrink-0">
+                      <MapPin className="h-3.5 w-3.5 text-amber-500" />
+                      <span className="truncate max-w-[140px]">{selectedBranch}</span>
+                      <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56">
+                    <DropdownMenuLabel className="text-xs">Select Salon Branch</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {branches.map(branch => (
+                      <DropdownMenuItem
+                        key={branch.id}
+                        onClick={() => {
+                          setSelectedBranch(branch.name);
+                          setActiveShopId(branch.id);
+                        }}
+                        className="text-xs cursor-pointer"
+                      >
+                        {branch.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
 
               {/* Global Search Bar */}
               <div className="relative flex-1 max-w-md hidden md:block">
@@ -439,20 +563,20 @@ export default function Layout({ children }: LayoutProps) {
                     <Button variant="ghost" className="relative h-9 flex items-center gap-2 px-2 rounded-full hover:bg-muted">
                       <Avatar className="h-7 w-7 bg-amber-500 text-slate-950 font-bold">
                         <AvatarFallback className="bg-amber-500 text-slate-950 font-bold text-xs">
-                          {user.userName ? user.userName.charAt(0).toUpperCase() : 'S'}
+                          {(user.staffName || user.userName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="hidden sm:flex flex-col text-left">
-                        <span className="text-xs font-bold leading-none">{user.userName || 'Salon Owner'}</span>
-                        <span className="text-[10px] text-muted-foreground">Owner</span>
+                        <span className="text-xs font-bold leading-none">{user.staffName || user.userName || (isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner')}</span>
+                        <span className="text-[10px] text-muted-foreground">{isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Owner'}</span>
                       </div>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">
-                        <p className="text-xs font-bold">{user.userName}</p>
-                        <p className="text-[10px] text-muted-foreground">Salon Owner</p>
+                        <p className="text-xs font-bold">{user.staffName || user.userName}</p>
+                        <p className="text-[10px] text-muted-foreground">{isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner'}</p>
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />

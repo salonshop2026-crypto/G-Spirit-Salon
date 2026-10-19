@@ -54,12 +54,16 @@ const LoginPage = () => {
         } else {
           // Route based on user role
           if (response.data.role === 'ADMIN') {
-            navigate('/index');
+            navigate('/admin');
+          } else if (response.data.role === 'MANAGER') {
+            navigate('/manager');
           } else if (response.data.role === 'STAFF') {
-            navigate('/staff-dashboard');
+            navigate('/staff');
+          } else if (response.data.role === 'SUPER_ADMIN') {
+            navigate('/admin/dashboard');
           } else {
             // Fallback for any other roles
-            navigate('/index');
+            navigate('/admin');
           }
         }
       } else {

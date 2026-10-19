@@ -1,20 +1,26 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { mockProducts } from '@/data/mockData';
-import { supabase } from '@/lib/supabase';
-import { createId, getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { createId, getActiveShopId, getActiveShopIdSync, subscribeToActiveShop, isUuid, reportPersistenceError } from '@/services/salonDataService';
+import { AppointmentMaterialUsage } from '@/contexts/AppointmentsContext';
 
 export interface InventoryItem {
   id: string;
   name: string;
   category: string;
   brand: string;
+  sku?: string;
+  unit?: string;          // ml, g, pcs, bottle, tube, kit, etc.
   stock: number;          // Unopened / Available stock
   inUseStock: number;     // Currently opened & in-use at workstation
   minThreshold: number;   // Low stock threshold limit
-  price: number;          // Unit price / cost
+  price: number;          // Unit selling price / MRP
+  cost?: number;          // Unit purchase cost
+  sellingPrice?: number;
   image: string;          // Image URL or Base64 data URL
   description?: string;
+  supplier?: string;
   lastUpdated?: string;
+  shopId?: string;
 }
 
 export interface InUseRecord {
@@ -28,31 +34,62 @@ export interface InUseRecord {
   notes?: string;
 }
 
+export interface StockMovement {
+  id: string;
+  materialId: string;
+  materialName: string;
+  appointmentId?: string;
+  type: 'appointment_usage' | 'usage_reversal' | 'purchase' | 'manual_adjustment';
+  quantity: number; // positive = added/restored, negative = consumed
+  unit: string;
+  previousStock: number;
+  newStock: number;
+  recordedBy?: string;
+  notes?: string;
+  timestamp: string;
+}
+
 interface InventoryContextType {
   items: InventoryItem[];
   inUseRecords: InUseRecord[];
-  addItem: (item: Omit<InventoryItem, 'id' | 'inUseStock' | 'lastUpdated'>) => void;
+  stockMovements: StockMovement[];
+  addItem: (item: Omit<InventoryItem, 'id' | 'inUseStock' | 'lastUpdated'>) => InventoryItem;
   updateItem: (id: string, updates: Partial<InventoryItem>) => void;
   deleteItem: (id: string) => void;
   moveToInUse: (itemId: string, qty: number, station?: string, notes?: string) => void;
   returnToStock: (recordId: string, qtyToReturn?: number) => void;
   markFinishedInUse: (recordId: string) => void;
+  recordAppointmentMaterialUsage: (
+    appointmentId: string,
+    selectedMaterials: Array<{ materialId: string; quantity: number }>,
+    previousUsage?: AppointmentMaterialUsage[],
+    recordedBy?: string
+  ) => { success: boolean; materialsUsed: AppointmentMaterialUsage[]; error?: string };
+  reverseAppointmentMaterialUsage: (
+    appointmentId: string,
+    materialsToReverse: AppointmentMaterialUsage[],
+    recordedBy?: string
+  ) => { success: boolean };
 }
 
 const InventoryContext = createContext<InventoryContextType | undefined>(undefined);
 
-const initialInventoryData: InventoryItem[] = [
+export const initialInventoryData: InventoryItem[] = [
   {
     id: '1',
     name: 'Professional Shampoo',
     category: 'Hair Care',
     brand: 'SalonPro',
-    stock: 25,
-    inUseStock: 3,
-    minThreshold: 5,
+    sku: 'SKU-SHP-1000',
+    unit: 'ml',
+    stock: 1000,
+    inUseStock: 100,
+    minThreshold: 200,
     price: 450,
+    cost: 0.45,
     image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
-    description: 'Sulfate-free professional shampoo for all hair types',
+    description: 'Sulfate-free professional cleansing shampoo for all hair types',
+    supplier: 'SalonPro Supplies',
     lastUpdated: new Date().toISOString().split('T')[0]
   },
   {
@@ -60,65 +97,190 @@ const initialInventoryData: InventoryItem[] = [
     name: 'Hydrating Hair Mask',
     category: 'Hair Care',
     brand: 'SalonPro',
-    stock: 18,
-    inUseStock: 2,
-    minThreshold: 5,
+    sku: 'SKU-MSK-500',
+    unit: 'g',
+    stock: 500,
+    inUseStock: 50,
+    minThreshold: 100,
     price: 650,
+    cost: 1.30,
     image: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
-    description: 'Deep conditioning mask for dry and damaged hair',
+    description: 'Deep conditioning keratin mask for dry and damaged hair',
+    supplier: 'SalonPro Supplies',
     lastUpdated: new Date().toISOString().split('T')[0]
   },
   {
     id: '3',
-    name: 'Anti-Aging Serum',
+    name: 'Anti-Aging Facial Serum',
     category: 'Skin Care',
     brand: 'BeautyLux',
-    stock: 12,
-    inUseStock: 1,
-    minThreshold: 4,
+    sku: 'SKU-SRM-100',
+    unit: 'ml',
+    stock: 100,
+    inUseStock: 10,
+    minThreshold: 20,
     price: 1250,
+    cost: 12.50,
     image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300&h=300&fit=crop',
-    description: 'Premium anti-aging serum with vitamin C and retinol',
+    description: 'Premium anti-aging serum with vitamin C, hyaluronic acid and retinol',
+    supplier: 'BeautyLux Direct',
     lastUpdated: new Date().toISOString().split('T')[0]
   },
   {
     id: '4',
-    name: 'Nail Polish Set',
+    name: 'Nail Polish Set (Premium Gloss)',
     category: 'Nails',
     brand: 'ColorPop',
+    sku: 'SKU-POL-005',
+    unit: 'pcs',
     stock: 30,
     inUseStock: 4,
     minThreshold: 8,
     price: 350,
+    cost: 35.00,
     image: 'https://images.unsplash.com/photo-1586706040906-c5250b9241e3?w=300&h=300&fit=crop',
-    description: 'Set of 5 trending nail polish colors',
+    description: 'Set of high-gloss salon nail lacquer shades',
+    supplier: 'ColorPop Cosmetics',
     lastUpdated: new Date().toISOString().split('T')[0]
   },
   {
     id: '5',
-    name: 'Organic Facial Cleanser',
+    name: 'Organic Gentle Facial Cleanser',
     category: 'Skin Care',
     brand: 'GlowNat',
-    stock: 3,
-    inUseStock: 1,
-    minThreshold: 5,
+    sku: 'SKU-CLN-250',
+    unit: 'ml',
+    stock: 250,
+    inUseStock: 25,
+    minThreshold: 50,
     price: 890,
+    cost: 3.56,
     image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=300&h=300&fit=crop',
     description: 'Gentle organic face wash suitable for sensitive skin',
+    supplier: 'GlowNat Organics',
     lastUpdated: new Date().toISOString().split('T')[0]
   },
   {
     id: '6',
-    name: 'Argan Hair Oil',
+    name: 'Moroccan Argan Hair Oil',
     category: 'Hair Care',
     brand: 'MorocCare',
-    stock: 4,
-    inUseStock: 2,
-    minThreshold: 6,
+    sku: 'SKU-OIL-200',
+    unit: 'ml',
+    stock: 200,
+    inUseStock: 20,
+    minThreshold: 40,
     price: 950,
+    cost: 4.75,
     image: 'https://images.unsplash.com/photo-1608248597261-833258657640?w=300&h=300&fit=crop',
-    description: 'Pure argan oil serum for frizz control and shine',
+    description: 'Pure cold-pressed argan oil serum for frizz control and radiant shine',
+    supplier: 'MorocCare Distributors',
     lastUpdated: new Date().toISOString().split('T')[0]
+  },
+  {
+    id: '7',
+    name: 'Inoa Ammonia-Free Hair Color',
+    category: 'Color & Chemical',
+    brand: "L'Oréal",
+    sku: 'SKU-CLR-060',
+    unit: 'g',
+    stock: 400,
+    inUseStock: 60,
+    minThreshold: 80,
+    price: 550,
+    cost: 2.75,
+    image: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=300&h=300&fit=crop',
+    description: 'Permanent ammonia-free salon hair color cream',
+    supplier: "L'Oréal Professional",
+    lastUpdated: new Date().toISOString().split('T')[0]
+  },
+  {
+    id: '8',
+    name: 'Hair Developer 20 Vol (6%)',
+    category: 'Color & Chemical',
+    brand: "L'Oréal",
+    sku: 'SKU-DEV-1000',
+    unit: 'ml',
+    stock: 1000,
+    inUseStock: 120,
+    minThreshold: 200,
+    price: 300,
+    cost: 0.30,
+    image: 'https://images.unsplash.com/photo-1560750588-73207b1ef5b8?w=300&h=300&fit=crop',
+    description: 'Cream developer for lift and color deposit',
+    supplier: "L'Oréal Professional",
+    lastUpdated: new Date().toISOString().split('T')[0]
+  },
+  {
+    id: '9',
+    name: 'Bleach Powder Pro Blond',
+    category: 'Color & Chemical',
+    brand: 'Schwarzkopf',
+    sku: 'SKU-BLC-500',
+    unit: 'g',
+    stock: 500,
+    inUseStock: 50,
+    minThreshold: 100,
+    price: 750,
+    cost: 1.50,
+    image: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=300&h=300&fit=crop',
+    description: 'High performance dust-free salon lightening powder',
+    supplier: 'Schwarzkopf Pro',
+    lastUpdated: new Date().toISOString().split('T')[0]
+  },
+  {
+    id: '10',
+    name: 'Disposable Towels & Capes (Kit)',
+    category: 'Consumables & Tools',
+    brand: 'SalonEssentials',
+    sku: 'SKU-DSP-100',
+    unit: 'pcs',
+    stock: 100,
+    inUseStock: 10,
+    minThreshold: 20,
+    price: 25,
+    cost: 12.00,
+    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&h=300&fit=crop',
+    description: 'Hygienic single-use salon cape and absorbent towel combo',
+    supplier: 'Elite Disposables',
+    lastUpdated: new Date().toISOString().split('T')[0],
+    shopId: '1'
+  },
+  {
+    id: 'shop2-inv-1',
+    name: 'Bandra Organic Argan Oil',
+    category: 'Hair Care',
+    brand: 'MoroccanPure',
+    sku: 'SKU-ARG-200',
+    unit: 'ml',
+    stock: 250,
+    inUseStock: 25,
+    minThreshold: 50,
+    price: 1200,
+    cost: 450,
+    image: 'https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?w=300&h=300&fit=crop',
+    description: '100% pure organic argan oil for deep nourishment',
+    supplier: 'Bandra Salon Wholesale',
+    lastUpdated: new Date().toISOString().split('T')[0],
+    shopId: '2'
+  },
+  {
+    id: 'shop2-inv-2',
+    name: 'Herbal Scalp Treatment',
+    category: 'Hair Care',
+    brand: 'VedaCare',
+    sku: 'SKU-VED-500',
+    unit: 'ml',
+    stock: 400,
+    inUseStock: 40,
+    minThreshold: 80,
+    price: 850,
+    cost: 320,
+    image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=300&h=300&fit=crop',
+    description: 'Ayurvedic herbal treatment for scalp revitalisation',
+    supplier: 'AyurCosmetics Mumbai',
+    lastUpdated: new Date().toISOString().split('T')[0],
+    shopId: '2'
   }
 ];
 
@@ -128,7 +290,7 @@ const initialInUseRecordsData: InUseRecord[] = [
     itemId: '1',
     itemName: 'Professional Shampoo',
     itemImage: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
-    quantity: 3,
+    quantity: 100,
     assignedStation: 'Wash Station 1 & 2',
     openedDate: new Date().toISOString().split('T')[0],
     notes: 'In active use by hair stylists'
@@ -138,7 +300,7 @@ const initialInUseRecordsData: InUseRecord[] = [
     itemId: '2',
     itemName: 'Hydrating Hair Mask',
     itemImage: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
-    quantity: 2,
+    quantity: 50,
     assignedStation: 'Spa Section',
     openedDate: new Date().toISOString().split('T')[0],
     notes: 'Opened for deep hair treatment appointments'
@@ -146,11 +308,60 @@ const initialInUseRecordsData: InUseRecord[] = [
 ];
 
 export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [inUseRecords, setInUseRecords] = useState<InUseRecord[]>([]);
+  const [activeShopId, setActiveShopId] = useState<number>(() => getActiveShopIdSync());
 
   useEffect(() => {
+    return subscribeToActiveShop((nextShopId) => {
+      setActiveShopId(nextShopId);
+    });
+  }, []);
+
+  const [items, setItems] = useState<InventoryItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('saloniq_inventory_items');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse saloniq_inventory_items', e);
+    }
+    return initialInventoryData;
+  });
+
+  const [inUseRecords, setInUseRecords] = useState<InUseRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('saloniq_inventory_in_use');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse saloniq_inventory_in_use', e);
+    }
+    return initialInUseRecordsData;
+  });
+
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>(() => {
+    try {
+      const saved = localStorage.getItem('saloniq_stock_movements');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse saloniq_stock_movements', e);
+    }
+    return [];
+  });
+
+  // Sync with Supabase on mount if configured and online
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
     let active = true;
+
     void (async () => {
       try {
         const shopId = await getActiveShopId();
@@ -158,135 +369,244 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
           supabase.from('inventory_items').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
           supabase.from('inventory_in_use').select('*, inventory_items!inner(name, image, shop_id)').eq('inventory_items.shop_id', shopId).order('created_at', { ascending: false }),
         ]);
+
         if (itemError) throw itemError;
         if (usageError) throw usageError;
         if (!active) return;
-        setItems((itemRows || []).map((row: any) => ({
-          id: row.id, name: row.name, category: row.category || '', brand: row.brand || '', stock: row.stock || 0,
-          inUseStock: row.in_use_stock || 0, minThreshold: row.min_threshold || 0, price: Number(row.price || 0),
-          image: row.image || '', description: row.description || '', lastUpdated: row.updated_at?.split('T')[0],
-        })));
-        setInUseRecords((usageRows || []).map((row: any) => ({
-          id: row.id, itemId: row.item_id, itemName: row.inventory_items?.name || '', itemImage: row.inventory_items?.image || '',
-          quantity: row.quantity, assignedStation: row.assigned_station || '', openedDate: row.opened_date, notes: row.notes || '',
-        })));
+
+        if (itemRows && itemRows.length > 0) {
+          const fetchedItems: InventoryItem[] = itemRows.map((row: any) => ({
+            id: row.id,
+            name: row.name,
+            category: row.category || 'Hair Care',
+            brand: row.brand || '',
+            sku: row.sku || `SKU-${row.id.slice(0, 6)}`,
+            unit: row.unit || 'ml',
+            stock: Number(row.stock || 0),
+            inUseStock: Number(row.in_use_stock || 0),
+            minThreshold: Number(row.min_threshold || 0),
+            price: Number(row.price || 0),
+            cost: Number(row.cost || row.price || 0),
+            image: row.image || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+            description: row.description || '',
+            supplier: row.supplier || '',
+            lastUpdated: row.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+            shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
+          }));
+          setItems(fetchedItems);
+          localStorage.setItem('saloniq_inventory_items', JSON.stringify(fetchedItems));
+        }
+
+        if (usageRows && usageRows.length > 0) {
+          const fetchedUsage: InUseRecord[] = usageRows.map((row: any) => ({
+            id: row.id,
+            itemId: row.item_id,
+            itemName: row.inventory_items?.name || '',
+            itemImage: row.inventory_items?.image || '',
+            quantity: Number(row.quantity || 0),
+            assignedStation: row.assigned_station || '',
+            openedDate: row.opened_date || new Date().toISOString().split('T')[0],
+            notes: row.notes || '',
+          }));
+          setInUseRecords(fetchedUsage);
+          localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(fetchedUsage));
+        }
       } catch (error) {
         reportPersistenceError('inventory.load', error);
-        if (active) { setItems([]); setInUseRecords([]); }
       }
     })();
-    return () => { active = false; };
-  }, []);
 
-  const addItem = (newItem: Omit<InventoryItem, 'id' | 'inUseStock' | 'lastUpdated'>) => {
+    return () => { active = false; };
+  }, [activeShopId]);
+
+  // Add new item to Inventory
+  const addItem = (newItem: Omit<InventoryItem, 'id' | 'inUseStock' | 'lastUpdated'>): InventoryItem => {
     const createdItem: InventoryItem = {
       ...newItem,
       id: createId(),
+      shopId: String(activeShopId),
+      sku: newItem.sku?.trim() || `SKU-${Date.now().toString().slice(-6)}`,
+      unit: newItem.unit || 'ml',
+      cost: newItem.cost !== undefined ? Number(newItem.cost) : Number(newItem.price || 0),
       inUseStock: 0,
       lastUpdated: new Date().toISOString().split('T')[0]
     };
-    setItems(prev => [createdItem, ...prev]);
-    void (async () => {
-      try {
-        const shopId = await getActiveShopId();
-        const { error } = await supabase.from('inventory_items').insert({
-          id: createdItem.id, shop_id: shopId, name: createdItem.name, category: createdItem.category,
-          brand: createdItem.brand, stock: createdItem.stock, in_use_stock: 0, min_threshold: createdItem.minThreshold,
-          price: createdItem.price, image: createdItem.image, description: createdItem.description || null,
-        });
-        if (error) throw error;
-      } catch (error) {
-        reportPersistenceError('inventory.add', error);
-        setItems(prev => prev.filter(item => item.id !== createdItem.id));
-      }
-    })();
-  };
 
-  const updateItem = (id: string, updates: Partial<InventoryItem>) => {
-    setItems(prev => prev.map(item => item.id === id ? { ...item, ...updates, lastUpdated: new Date().toISOString().split('T')[0] } : item));
-    // Also sync image & name updates to in-use records if name or image changed
-    if (updates.name || updates.image) {
-      setInUseRecords(prev => prev.map(rec => rec.itemId === id ? {
-        ...rec,
-        itemName: updates.name || rec.itemName,
-        itemImage: updates.image || rec.itemImage
-      } : rec));
+    setItems(prev => {
+      const updated = [createdItem, ...prev];
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (createdItem.stock > 0) {
+      const movement: StockMovement = {
+        id: `sm-${Date.now()}-${createdItem.id}`,
+        materialId: createdItem.id,
+        materialName: createdItem.name,
+        type: 'purchase',
+        quantity: createdItem.stock,
+        unit: createdItem.unit || 'ml',
+        previousStock: 0,
+        newStock: createdItem.stock,
+        recordedBy: 'Admin',
+        notes: `Opening stock recorded (${createdItem.stock} ${createdItem.unit || 'ml'})`,
+        timestamp: new Date().toISOString()
+      };
+      setStockMovements(prev => {
+        const updated = [movement, ...prev];
+        localStorage.setItem('saloniq_stock_movements', JSON.stringify(updated));
+        return updated;
+      });
     }
-    const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    const fields: Array<[keyof InventoryItem, string]> = [
-      ['name', 'name'], ['category', 'category'], ['brand', 'brand'], ['stock', 'stock'], ['inUseStock', 'in_use_stock'],
-      ['minThreshold', 'min_threshold'], ['price', 'price'], ['image', 'image'], ['description', 'description'],
-    ];
-    fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
-    void supabase.from('inventory_items').update(payload).eq('id', id).then(({ error }) => {
-      if (error) reportPersistenceError('inventory.update', error);
-    });
+
+    if (isSupabaseConfigured && supabase) {
+      void (async () => {
+        try {
+          const shopId = await getActiveShopId();
+          await supabase.from('inventory_items').insert({
+            id: createdItem.id,
+            shop_id: shopId,
+            name: createdItem.name,
+            category: createdItem.category,
+            brand: createdItem.brand,
+            sku: createdItem.sku,
+            unit: createdItem.unit,
+            stock: createdItem.stock,
+            in_use_stock: 0,
+            min_threshold: createdItem.minThreshold,
+            price: createdItem.price,
+            cost: createdItem.cost,
+            image: createdItem.image,
+            description: createdItem.description || null,
+          });
+        } catch (error) {
+          reportPersistenceError('inventory.add', error);
+        }
+      })();
+    }
+
+    return createdItem;
   };
 
+  // Update item
+  const updateItem = (id: string, updates: Partial<InventoryItem>) => {
+    setItems(prev => {
+      const updated = prev.map(item => item.id === id ? { ...item, ...updates, lastUpdated: new Date().toISOString().split('T')[0] } : item);
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (updates.name || updates.image) {
+      setInUseRecords(prev => {
+        const updated = prev.map(rec => rec.itemId === id ? {
+          ...rec,
+          itemName: updates.name || rec.itemName,
+          itemImage: updates.image || rec.itemImage
+        } : rec);
+        localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(updated));
+        return updated;
+      });
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      const fields: Array<[keyof InventoryItem, string]> = [
+        ['name', 'name'], ['category', 'category'], ['brand', 'brand'], ['stock', 'stock'], ['inUseStock', 'in_use_stock'],
+        ['minThreshold', 'min_threshold'], ['price', 'price'], ['cost', 'cost'], ['image', 'image'], ['description', 'description'],
+      ];
+      fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
+      void supabase.from('inventory_items').update(payload).eq('id', id).then(({ error }) => {
+        if (error) reportPersistenceError('inventory.update', error);
+      });
+    }
+  };
+
+  // Delete item
   const deleteItem = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
-    setInUseRecords(prev => prev.filter(rec => rec.itemId !== id));
-    void supabase.from('inventory_items').delete().eq('id', id).then(({ error }) => {
-      if (error) reportPersistenceError('inventory.delete', error);
+    setItems(prev => {
+      const updated = prev.filter(item => item.id !== id);
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
     });
+    setInUseRecords(prev => {
+      const updated = prev.filter(rec => rec.itemId !== id);
+      localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('inventory_items').delete().eq('id', id).then(({ error }) => {
+        if (error) reportPersistenceError('inventory.delete', error);
+      });
+    }
   };
 
-  // Move product quantity to "In Used" section (automatically updates available stock)
+  // Move product quantity to "In Use" section
   const moveToInUse = (itemId: string, qty: number, station?: string, notes?: string) => {
     const targetItem = items.find(i => i.id === itemId);
     if (!targetItem || qty <= 0) return;
 
     const actualQty = Math.min(qty, targetItem.stock);
 
-    // 1. Automatically update stock quantity in main inventory
-    setItems(prev => prev.map(item => {
-      if (item.id === itemId) {
-        return {
-          ...item,
-          stock: Math.max(0, item.stock - actualQty),
-          inUseStock: item.inUseStock + actualQty,
-          lastUpdated: new Date().toISOString().split('T')[0]
-        };
-      }
-      return item;
-    }));
+    setItems(prev => {
+      const updated = prev.map(item => {
+        if (item.id === itemId) {
+          return {
+            ...item,
+            stock: Math.max(0, item.stock - actualQty),
+            inUseStock: item.inUseStock + actualQty,
+            lastUpdated: new Date().toISOString().split('T')[0]
+          };
+        }
+        return item;
+      });
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
+    });
 
-    // 2. Add or merge into In-Use Records
     const stationName = station || 'General Station';
     const existingRec = inUseRecords.find(r => r.itemId === itemId && r.assignedStation === stationName);
     let recordToPersist: InUseRecord;
+
     setInUseRecords(prev => {
+      let updated: InUseRecord[];
       if (existingRec) {
         recordToPersist = { ...existingRec, quantity: existingRec.quantity + actualQty, notes: notes || existingRec.notes };
-        return prev.map(r => r.id === existingRec.id ? recordToPersist : r);
+        updated = prev.map(r => r.id === existingRec.id ? recordToPersist : r);
+      } else {
+        const newRecord: InUseRecord = {
+          id: createId(),
+          itemId,
+          itemName: targetItem.name,
+          itemImage: targetItem.image,
+          quantity: actualQty,
+          assignedStation: stationName,
+          openedDate: new Date().toISOString().split('T')[0],
+          notes: notes || 'Opened for salon workstation use'
+        };
+        recordToPersist = newRecord;
+        updated = [newRecord, ...prev];
       }
-      const newRecord: InUseRecord = {
-        id: createId(),
-        itemId,
-        itemName: targetItem.name,
-        itemImage: targetItem.image,
-        quantity: actualQty,
-        assignedStation: stationName,
-        openedDate: new Date().toISOString().split('T')[0],
-        notes: notes || 'Opened for salon workstation use'
-      };
-      recordToPersist = newRecord;
-      return [newRecord, ...prev];
+      localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(updated));
+      return updated;
     });
-    void (async () => {
-      const itemUpdate = supabase.from('inventory_items').update({
-        stock: Math.max(0, targetItem.stock - actualQty), in_use_stock: targetItem.inUseStock + actualQty, updated_at: new Date().toISOString(),
-      }).eq('id', itemId);
-      const usageUpdate = existingRec
-        ? supabase.from('inventory_in_use').update({ quantity: existingRec.quantity + actualQty, notes: notes || existingRec.notes || null }).eq('id', existingRec.id)
-        : supabase.from('inventory_in_use').insert({
-            id: recordToPersist!.id, item_id: itemId, quantity: actualQty, assigned_station: stationName,
-            opened_date: recordToPersist!.openedDate, notes: recordToPersist!.notes || null,
-          });
-      const [itemResult, usageResult] = await Promise.all([itemUpdate, usageUpdate]);
-      if (itemResult.error) reportPersistenceError('inventory.move.item', itemResult.error);
-      if (usageResult.error) reportPersistenceError('inventory.move.record', usageResult.error);
-    })();
+
+    if (isSupabaseConfigured && supabase) {
+      void (async () => {
+        const itemUpdate = supabase.from('inventory_items').update({
+          stock: Math.max(0, targetItem.stock - actualQty), in_use_stock: targetItem.inUseStock + actualQty, updated_at: new Date().toISOString(),
+        }).eq('id', itemId);
+        const usageUpdate = existingRec
+          ? supabase.from('inventory_in_use').update({ quantity: existingRec.quantity + actualQty, notes: notes || existingRec.notes || null }).eq('id', existingRec.id)
+          : supabase.from('inventory_in_use').insert({
+              id: recordToPersist!.id, item_id: itemId, quantity: actualQty, assigned_station: stationName,
+              opened_date: recordToPersist!.openedDate, notes: recordToPersist!.notes || null,
+            });
+        const [itemResult, usageResult] = await Promise.all([itemUpdate, usageUpdate]);
+        if (itemResult.error) reportPersistenceError('inventory.move.item', itemResult.error);
+        if (usageResult.error) reportPersistenceError('inventory.move.record', usageResult.error);
+      })();
+    }
   };
 
   // Return unused product back to main stock
@@ -296,35 +616,42 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     const qty = qtyToReturn && qtyToReturn > 0 ? Math.min(qtyToReturn, record.quantity) : record.quantity;
 
-    // Increment main stock and decrease in-use stock
-    setItems(prev => prev.map(item => {
-      if (item.id === record.itemId) {
-        return {
-          ...item,
-          stock: item.stock + qty,
-          inUseStock: Math.max(0, item.inUseStock - qty),
-          lastUpdated: new Date().toISOString().split('T')[0]
-        };
-      }
-      return item;
-    }));
+    setItems(prev => {
+      const updated = prev.map(item => {
+        if (item.id === record.itemId) {
+          return {
+            ...item,
+            stock: item.stock + qty,
+            inUseStock: Math.max(0, item.inUseStock - qty),
+            lastUpdated: new Date().toISOString().split('T')[0]
+          };
+        }
+        return item;
+      });
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
+    });
 
-    // Update or remove in-use record
-    if (qty >= record.quantity) {
-      setInUseRecords(prev => prev.filter(r => r.id !== recordId));
-    } else {
-      setInUseRecords(prev => prev.map(r => r.id === recordId ? { ...r, quantity: r.quantity - qty } : r));
+    setInUseRecords(prev => {
+      const updated = qty >= record.quantity
+        ? prev.filter(r => r.id !== recordId)
+        : prev.map(r => r.id === recordId ? { ...r, quantity: r.quantity - qty } : r);
+      localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase) {
+      const item = items.find(entry => entry.id === record.itemId);
+      if (item) {
+        void supabase.from('inventory_items').update({
+          stock: item.stock + qty, in_use_stock: Math.max(0, item.inUseStock - qty), updated_at: new Date().toISOString(),
+        }).eq('id', item.id).then(({ error }) => { if (error) reportPersistenceError('inventory.return.item', error); });
+      }
+      const usageRequest = qty >= record.quantity
+        ? supabase.from('inventory_in_use').delete().eq('id', recordId)
+        : supabase.from('inventory_in_use').update({ quantity: record.quantity - qty }).eq('id', recordId);
+      void usageRequest.then(({ error }) => { if (error) reportPersistenceError('inventory.return.record', error); });
     }
-    const item = items.find(entry => entry.id === record.itemId);
-    if (item) {
-      void supabase.from('inventory_items').update({
-        stock: item.stock + qty, in_use_stock: Math.max(0, item.inUseStock - qty), updated_at: new Date().toISOString(),
-      }).eq('id', item.id).then(({ error }) => { if (error) reportPersistenceError('inventory.return.item', error); });
-    }
-    const usageRequest = qty >= record.quantity
-      ? supabase.from('inventory_in_use').delete().eq('id', recordId)
-      : supabase.from('inventory_in_use').update({ quantity: record.quantity - qty }).eq('id', recordId);
-    void usageRequest.then(({ error }) => { if (error) reportPersistenceError('inventory.return.record', error); });
   };
 
   // Mark in-use item as completely consumed / empty
@@ -332,41 +659,265 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     const record = inUseRecords.find(r => r.id === recordId);
     if (!record) return;
 
-    // Decrease inUseStock on the item, stock remains unchanged as it was already deducted when opened
-    setItems(prev => prev.map(item => {
-      if (item.id === record.itemId) {
+    setItems(prev => {
+      const updated = prev.map(item => {
+        if (item.id === record.itemId) {
+          return {
+            ...item,
+            inUseStock: Math.max(0, item.inUseStock - record.quantity),
+            lastUpdated: new Date().toISOString().split('T')[0]
+          };
+        }
+        return item;
+      });
+      localStorage.setItem('saloniq_inventory_items', JSON.stringify(updated));
+      return updated;
+    });
+
+    setInUseRecords(prev => {
+      const updated = prev.filter(r => r.id !== recordId);
+      localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase) {
+      const item = items.find(entry => entry.id === record.itemId);
+      if (item) {
+        void supabase.from('inventory_items').update({
+          in_use_stock: Math.max(0, item.inUseStock - record.quantity), updated_at: new Date().toISOString(),
+        }).eq('id', item.id).then(({ error }) => { if (error) reportPersistenceError('inventory.finish.item', error); });
+      }
+      void supabase.from('inventory_in_use').delete().eq('id', recordId).then(({ error }) => {
+        if (error) reportPersistenceError('inventory.finish.record', error);
+      });
+    }
+  };
+
+  // Record appointment material usage and deduct stock atomically
+  const recordAppointmentMaterialUsage = (
+    appointmentId: string,
+    selectedMaterials: Array<{ materialId: string; quantity: number }>,
+    previousUsage: AppointmentMaterialUsage[] = [],
+    recordedBy: string = 'Staff'
+  ): { success: boolean; materialsUsed: AppointmentMaterialUsage[]; error?: string } => {
+    // 1. Validate all requested materials and check stock sufficiency
+    for (const selection of selectedMaterials) {
+      if (selection.quantity <= 0 || isNaN(selection.quantity)) {
         return {
-          ...item,
-          inUseStock: Math.max(0, item.inUseStock - record.quantity),
-          lastUpdated: new Date().toISOString().split('T')[0]
+          success: false,
+          materialsUsed: [],
+          error: 'Please enter a valid positive quantity for all selected materials.'
         };
       }
-      return item;
-    }));
+      const item = items.find(i => i.id === selection.materialId);
+      if (!item) {
+        return {
+          success: false,
+          materialsUsed: [],
+          error: `Material with ID ${selection.materialId} not found in inventory.`
+        };
+      }
 
-    setInUseRecords(prev => prev.filter(r => r.id !== recordId));
-    const item = items.find(entry => entry.id === record.itemId);
-    if (item) {
-      void supabase.from('inventory_items').update({
-        in_use_stock: Math.max(0, item.inUseStock - record.quantity), updated_at: new Date().toISOString(),
-      }).eq('id', item.id).then(({ error }) => { if (error) reportPersistenceError('inventory.finish.item', error); });
+      const prev = previousUsage.find(p => p.materialId === selection.materialId);
+      const prevQty = prev ? prev.quantity : 0;
+      const delta = selection.quantity - prevQty;
+
+      if (delta > 0 && delta > item.stock) {
+        return {
+          success: false,
+          materialsUsed: [],
+          error: `Insufficient stock for "${item.name}". Available stock: ${item.stock} ${item.unit || 'units'}, but an additional ${delta} ${item.unit || 'units'} is required.`
+        };
+      }
     }
-    void supabase.from('inventory_in_use').delete().eq('id', recordId).then(({ error }) => {
-      if (error) reportPersistenceError('inventory.finish.record', error);
+
+    // 2. Perform atomic stock deductions / adjustments
+    const movementsToAdd: StockMovement[] = [];
+    const timestamp = new Date().toISOString();
+
+    const updatedItems = items.map(item => {
+      const selection = selectedMaterials.find(m => m.materialId === item.id);
+      const prev = previousUsage.find(p => p.materialId === item.id);
+      const prevQty = prev ? prev.quantity : 0;
+      const newQty = selection ? selection.quantity : 0;
+      const delta = newQty - prevQty;
+
+      if (delta === 0) return item;
+
+      const previousStock = item.stock;
+      const newStock = Math.max(0, item.stock - delta);
+
+      movementsToAdd.push({
+        id: `sm-${Date.now()}-${item.id}`,
+        materialId: item.id,
+        materialName: item.name,
+        appointmentId,
+        type: delta > 0 ? 'appointment_usage' : 'usage_reversal',
+        quantity: -delta,
+        unit: item.unit || 'ml',
+        previousStock,
+        newStock,
+        recordedBy,
+        notes: delta > 0
+          ? `Consumed in appointment #${appointmentId} (${newQty} ${item.unit || 'ml'})`
+          : `Usage reduced/removed in appointment #${appointmentId} (restored ${Math.abs(delta)} ${item.unit || 'ml'})`,
+        timestamp
+      });
+
+      return {
+        ...item,
+        stock: newStock,
+        lastUpdated: timestamp.split('T')[0]
+      };
     });
+
+    // Handle any items completely removed from previous usage
+    for (const prevItem of previousUsage) {
+      if (!selectedMaterials.some(m => m.materialId === prevItem.materialId)) {
+        const item = updatedItems.find(i => i.id === prevItem.materialId);
+        if (item) {
+          const previousStock = item.stock;
+          item.stock = item.stock + prevItem.quantity;
+          movementsToAdd.push({
+            id: `sm-${Date.now()}-${item.id}-rev`,
+            materialId: item.id,
+            materialName: item.name,
+            appointmentId,
+            type: 'usage_reversal',
+            quantity: prevItem.quantity,
+            unit: item.unit || prevItem.unit,
+            previousStock,
+            newStock: item.stock,
+            recordedBy,
+            notes: `Material removed from appointment #${appointmentId} (restored ${prevItem.quantity} ${prevItem.unit})`,
+            timestamp
+          });
+        }
+      }
+    }
+
+    // 3. Construct updated AppointmentMaterialUsage array
+    const resultList: AppointmentMaterialUsage[] = selectedMaterials.map(selection => {
+      const item = updatedItems.find(i => i.id === selection.materialId)!;
+      const existing = previousUsage.find(p => p.materialId === selection.materialId);
+      const unitCost = item.cost !== undefined ? item.cost : Number(item.price || 0);
+      const totalCost = Number((selection.quantity * unitCost).toFixed(2));
+
+      return {
+        id: existing?.id || `amu-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        appointmentId,
+        materialId: item.id,
+        materialName: item.name,
+        category: item.category,
+        sku: item.sku || '',
+        quantity: selection.quantity,
+        unit: item.unit || 'ml',
+        unitCost,
+        totalCost,
+        recordedBy,
+        recordedAt: existing?.recordedAt || timestamp,
+        updatedAt: timestamp
+      };
+    });
+
+    // 4. Commit to state and localStorage
+    setItems(updatedItems);
+    localStorage.setItem('saloniq_inventory_items', JSON.stringify(updatedItems));
+
+    if (movementsToAdd.length > 0) {
+      setStockMovements(prev => {
+        const updated = [...movementsToAdd, ...prev];
+        localStorage.setItem('saloniq_stock_movements', JSON.stringify(updated));
+        return updated;
+      });
+    }
+
+    // 5. Background sync
+    void (async () => {
+      try {
+        if (isSupabaseConfigured && supabase) {
+          for (const item of updatedItems) {
+            await supabase.from('inventory_items').update({ stock: item.stock, updated_at: timestamp }).eq('id', item.id);
+          }
+        }
+      } catch (err) {
+        console.warn('Async sync of inventory item stock:', err);
+      }
+    })();
+
+    return { success: true, materialsUsed: resultList };
   };
+
+  // Reverse material usage when cleared
+  const reverseAppointmentMaterialUsage = (
+    appointmentId: string,
+    materialsToReverse: AppointmentMaterialUsage[],
+    recordedBy: string = 'Staff'
+  ): { success: boolean } => {
+    if (!materialsToReverse || materialsToReverse.length === 0) return { success: true };
+
+    const timestamp = new Date().toISOString();
+    const movementsToAdd: StockMovement[] = [];
+
+    const updatedItems = items.map(item => {
+      const usage = materialsToReverse.find(u => u.materialId === item.id);
+      if (!usage) return item;
+
+      const previousStock = item.stock;
+      const newStock = item.stock + usage.quantity;
+
+      movementsToAdd.push({
+        id: `sm-${Date.now()}-${item.id}-clear`,
+        materialId: item.id,
+        materialName: item.name,
+        appointmentId,
+        type: 'usage_reversal',
+        quantity: usage.quantity,
+        unit: item.unit || usage.unit,
+        previousStock,
+        newStock,
+        recordedBy,
+        notes: `Cleared all materials for appointment #${appointmentId} (restored ${usage.quantity} ${usage.unit})`,
+        timestamp
+      });
+
+      return {
+        ...item,
+        stock: newStock,
+        lastUpdated: timestamp.split('T')[0]
+      };
+    });
+
+    setItems(updatedItems);
+    localStorage.setItem('saloniq_inventory_items', JSON.stringify(updatedItems));
+
+    if (movementsToAdd.length > 0) {
+      setStockMovements(prev => {
+        const updated = [...movementsToAdd, ...prev];
+        localStorage.setItem('saloniq_stock_movements', JSON.stringify(updated));
+        return updated;
+      });
+    }
+
+    return { success: true };
+  };
+
+  const filteredItems = items.filter(item => Number((item as any).shopId || 1) === activeShopId);
 
   return (
     <InventoryContext.Provider 
       value={{
-        items,
+        items: filteredItems,
         inUseRecords,
+        stockMovements,
         addItem,
         updateItem,
         deleteItem,
         moveToInUse,
         returnToStock,
-        markFinishedInUse
+        markFinishedInUse,
+        recordAppointmentMaterialUsage,
+        reverseAppointmentMaterialUsage
       }}
     >
       {children}

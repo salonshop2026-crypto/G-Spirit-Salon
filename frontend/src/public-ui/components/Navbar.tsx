@@ -1,0 +1,342 @@
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { 
+  Menu, 
+  X, 
+  Bell, 
+  Calendar, 
+  ShoppingBag, 
+  Sparkles, 
+  CheckCircle2, 
+  Percent, 
+  Gift, 
+  Scissors,
+  Home,
+  MapPin,
+  Crown,
+  User
+} from "lucide-react";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+
+const links = [
+  { to: "/services", label: "Services" },
+  { to: "/products", label: "Products" },
+  { to: "/stores", label: "Salons" },
+  { to: "/membership", label: "Membership" },
+] as const;
+
+export function Navbar() {
+  const [open, setOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-[#EAE4D9] bg-[#FAF8F5]/95 backdrop-blur-md">
+        <div className="container-x flex h-[68px] items-center justify-between gap-2 px-2 sm:px-4">
+          {/* Top Left: Squircle Sidebar Menu Button */}
+          <div className="flex items-center shrink-0">
+            <button
+              aria-label="Toggle Sidebar Menu"
+              onClick={() => setOpen(true)}
+              className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+            >
+              <Menu className="h-5 w-5 text-stone-900" />
+            </button>
+          </div>
+
+          {/* Center: Branding (G-SPIRIT SALON with Circular Emblem) */}
+          <div className="flex-1 text-center min-w-0 px-2 flex justify-center">
+            <Link to="/" className="inline-flex items-center justify-center gap-2.5 group">
+              {/* Luxury Gold Emblem with Stylized G & Crown */}
+              <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
+                <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
+                  <span className="font-serif font-black text-stone-950 text-xl sm:text-2xl tracking-tighter leading-none -mt-0.5">
+                    G
+                  </span>
+                  <Crown className="h-2.5 w-2.5 text-stone-900 absolute top-1 right-2 fill-stone-900" />
+                </div>
+              </div>
+
+              {/* Serif Brand Typography */}
+              <div className="flex flex-col text-left">
+                <span className="font-cinzel text-lg sm:text-xl font-bold tracking-widest text-stone-900 leading-none group-hover:text-[#B38328] transition-colors">
+                  G-SPIRIT
+                </span>
+                <span className="text-[9px] sm:text-[10px] tracking-[0.38em] font-medium text-stone-500 uppercase leading-tight mt-0.5">
+                  SALON
+                </span>
+              </div>
+            </Link>
+          </div>
+
+          {/* Top Right: Squircle Notification Bell with Coral/Pink Dot */}
+          <div className="flex items-center justify-end shrink-0">
+            <button
+              onClick={() => setNotificationsOpen(true)}
+              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+              title="Notifications & Offers"
+              aria-label="Notifications & Offers"
+            >
+              <Bell className="h-5 w-5 text-stone-900" />
+              <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-[#FF3B69] ring-2 ring-white" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Notifications Dialog */}
+      <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+        <DialogContent className="max-w-md rounded-2xl bg-card border-border">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+              <Bell className="h-5 w-5 text-amber-500" /> Notifications & Offers
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Latest exclusive updates from G-Spirit Salon
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 mt-3">
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 flex gap-3 items-start">
+              <Percent className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-foreground">Flat 30% Off on Hair Rituals</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Book any Kérastase or Balayage treatment this week and get instant discount.
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-brand/20 bg-brand/5 p-3 flex gap-3 items-start">
+              <Gift className="h-5 w-5 text-brand shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-foreground">100% Product Cashback Active</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Purchase any haircare product and get equivalent cashback on your salon services.
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-muted/40 p-3 flex gap-3 items-start">
+              <Scissors className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-foreground">Complimentary Hair Consultation</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Walk in at Vikhroli or Bandra branch for a personalized master stylist assessment.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              setNotificationsOpen(false);
+              navigate("/services");
+            }}
+            className="w-full mt-3 py-2.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors"
+          >
+            Explore Services
+          </button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sidebar Slide-over Drawer with >90% Blur & Bold Black Text - Opens from LEFT */}
+      {open && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-2xl animate-in fade-in duration-200"
+          onClick={() => setOpen(false)}
+        >
+          <aside
+            className="mr-auto flex h-full w-80 max-w-[85vw] flex-col gap-2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-3xl p-5 shadow-2xl border-r border-zinc-200 dark:border-zinc-800 animate-in slide-in-from-left duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 grid place-items-center text-slate-950 font-black text-sm shadow-xs">
+                  G
+                </div>
+                <div>
+                  <span className="font-extrabold text-2xl tracking-tight text-black dark:text-white">G-spirit</span>
+                  <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 -mt-1 tracking-wider uppercase">Luxury Salons</div>
+                </div>
+              </div>
+              <button
+                aria-label="Close"
+                onClick={() => setOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-black dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Scrollable menu options */}
+            <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+              <NavLink
+                to="/"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <Home className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>Home</span>
+              </NavLink>
+
+              <NavLink
+                to="/services"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <Scissors className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>Services</span>
+              </NavLink>
+
+              <NavLink
+                to="/products"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <ShoppingBag className="h-4.5 w-4.5 text-brand shrink-0" />
+                <span>Products & Retail</span>
+              </NavLink>
+
+              <NavLink
+                to="/stores"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <MapPin className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>Salons & Stores</span>
+              </NavLink>
+
+              <NavLink
+                to="/membership"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <Crown className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>VIP Membership</span>
+              </NavLink>
+
+              <NavLink
+                to="/styles"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <Sparkles className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>Styles Lookbook</span>
+              </NavLink>
+
+              {/* Dedicated Customer Section: My Appointments & My Orders */}
+              <div className="pt-3 pb-1 border-t border-zinc-200 dark:border-zinc-800 mt-2">
+                <div className="px-4 text-[10px] font-extrabold tracking-wider uppercase text-zinc-500 dark:text-zinc-400">
+                  Customer Hub
+                </div>
+              </div>
+
+              <NavLink
+                to="/account?tab=appointments"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive && (location.search.includes("appointments") || location.search.includes("bookings"))
+                      ? "text-black dark:text-white font-extrabold bg-amber-500/15 border border-amber-500/30 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <div className="flex items-center gap-3">
+                  <Calendar className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>My Appointments</span>
+                </div>
+                <span className="text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
+                  Bookings
+                </span>
+              </NavLink>
+
+              <NavLink
+                to="/account?tab=orders"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive && location.search.includes("orders")
+                      ? "text-black dark:text-white font-extrabold bg-amber-500/15 border border-amber-500/30 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <div className="flex items-center gap-3">
+                  <ShoppingBag className="h-4.5 w-4.5 text-brand shrink-0" />
+                  <span>My Orders</span>
+                </div>
+                <span className="text-[10px] bg-brand/15 text-brand px-2 py-0.5 rounded-full font-bold">
+                  Orders
+                </span>
+              </NavLink>
+
+              <NavLink
+                to="/account"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive && !location.search.includes("tab=")
+                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <User className="h-4.5 w-4.5 text-slate-700 dark:text-slate-300 shrink-0" />
+                <span>My Profile & Wallet</span>
+              </NavLink>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="mt-auto border-t border-zinc-200 dark:border-zinc-800 pt-3 space-y-2">
+              <PwaInstallButton kind="customer" className="w-full justify-center rounded-full text-xs font-bold" />
+              <div className="text-center text-[11px] font-bold text-black/70 dark:text-white/70">
+                G-Spirit Care · +91 1800 266 5300
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

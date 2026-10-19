@@ -193,7 +193,7 @@ export const NotificationPopover: React.FC = () => {
           <button 
             onClick={() => {
               setIsOpen(false);
-              navigate('/index');
+              navigate('/admin');
             }}
             className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center justify-center gap-1 w-full cursor-pointer"
           >

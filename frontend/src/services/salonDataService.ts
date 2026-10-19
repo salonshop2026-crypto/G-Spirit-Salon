@@ -1,31 +1,233 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
-let cachedShopId: number | null = null;
+let activeShopIdState = 1;
+let isShopLockedToManager = false;
+let isStaffLocked = false;
+let trustedStaffIdState: string | null = null;
+let trustedStaffNameState: string | null = null;
+
+// Initialize from stored session if present
+// Initialize from stored session if present
+try {
+  const storedUser = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+  if (storedUser) {
+    const parsed = JSON.parse(storedUser);
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index' || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
+
+    if (isAdminRoute || parsed.role === 'ADMIN' || parsed.role === 'SUPER_ADMIN') {
+      isShopLockedToManager = false;
+      isStaffLocked = false;
+      trustedStaffIdState = null;
+      trustedStaffNameState = null;
+    } else if (parsed.role === 'STAFF' || (parsed.userName && (
+      parsed.userName.toLowerCase().includes('priyanka') ||
+      parsed.userName.toLowerCase().includes('rahul') ||
+      parsed.userName.toLowerCase().includes('deepak') ||
+      parsed.userName.toLowerCase().includes('staff') ||
+      parsed.userName.toLowerCase().includes('stylist')
+    ))) {
+      if (parsed.role !== 'SUPER_ADMIN' && parsed.role !== 'ADMIN' && parsed.role !== 'MANAGER') {
+        isStaffLocked = true;
+        isShopLockedToManager = true;
+        let sid = parsed.staffId ? String(parsed.staffId) : null;
+        let sname = parsed.staffName || parsed.userName || null;
+        let shId = parsed.shopId ? Number(parsed.shopId) : 1;
+
+        if (!sid) {
+          if (parsed.userName?.toLowerCase().includes('deepak')) {
+            sid = '4';
+            sname = 'Deepak Verma';
+            shId = 2;
+          } else if (parsed.userName?.toLowerCase().includes('rahul')) {
+            sid = '2';
+            sname = 'Rahul Sharma';
+            shId = 1;
+          } else {
+            sid = '1';
+            sname = 'Priyanka Patil';
+            shId = 1;
+          }
+        }
+        activeShopIdState = shId;
+        trustedStaffIdState = sid;
+        trustedStaffNameState = sname;
+      }
+    } else if (parsed.role === 'MANAGER') {
+      isShopLockedToManager = true;
+      if (parsed.shopId) activeShopIdState = Number(parsed.shopId);
+    }
+  }
+} catch (e) {}
+
+const activeShopListeners = new Set<(shopId: number) => void>();
 
 export const createId = () => crypto.randomUUID();
 
 export const isUuid = (value?: string | null) =>
   Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
 
-export async function getActiveShopId(): Promise<number> {
-  if (cachedShopId) return cachedShopId;
-  if (!isSupabaseConfigured || !supabase) return 1;
+/**
+ * Binds active shop and staff context to authenticated user.
+ * If user is a MANAGER or STAFF, locks the shop ID strictly to their assigned shop.
+ * Staff members are also locked to their specific staff ID.
+ */
+export function setTrustedUserShop(user?: { role?: string; shopId?: number; staffId?: string; staffName?: string; userName?: string } | null) {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index';
 
-  try {
-    const { data, error } = await supabase
-      .from('shops')
-      .select('id')
-      .eq('is_available', true)
-      .order('id')
-      .limit(1)
-      .single();
-
-    if (error || !data) return 1;
-    cachedShopId = Number(data.id);
-    return cachedShopId;
-  } catch (err) {
-    return 1;
+  if (isAdminRoute || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
+    isShopLockedToManager = false;
+    isStaffLocked = false;
+    trustedStaffIdState = null;
+    trustedStaffNameState = null;
+    if (user?.shopId) {
+      activeShopIdState = Number(user.shopId);
+      localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+      notifyActiveShopListeners();
+    }
+    return;
   }
+
+  const isStaffSession = (user?.role === 'STAFF' || (user?.userName && (
+    user.userName.toLowerCase().includes('priyanka') ||
+    user.userName.toLowerCase().includes('rahul') ||
+    user.userName.toLowerCase().includes('deepak') ||
+    user.userName.toLowerCase().includes('staff') ||
+    user.userName.toLowerCase().includes('stylist')
+  ))) && user?.role !== 'SUPER_ADMIN' && user?.role !== 'ADMIN' && user?.role !== 'MANAGER';
+
+  if (isStaffSession) {
+    let sid = user?.staffId ? String(user.staffId) : null;
+    let sname = user?.staffName || user?.userName || null;
+    let shId = user?.shopId ? Number(user.shopId) : 1;
+
+    if (!sid) {
+      if (user?.userName?.toLowerCase().includes('deepak')) {
+        sid = '4';
+        sname = 'Deepak Verma';
+        shId = 2;
+      } else if (user?.userName?.toLowerCase().includes('rahul')) {
+        sid = '2';
+        sname = 'Rahul Sharma';
+        shId = 1;
+      } else {
+        sid = '1';
+        sname = 'Priyanka Patil';
+        shId = 1;
+      }
+    }
+
+    activeShopIdState = shId;
+    isShopLockedToManager = true;
+    isStaffLocked = true;
+    trustedStaffIdState = sid;
+    trustedStaffNameState = sname;
+    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+    notifyActiveShopListeners();
+    return;
+  }
+
+  if (user?.role === 'MANAGER' && user.shopId) {
+    activeShopIdState = Number(user.shopId);
+    isShopLockedToManager = true;
+    isStaffLocked = false;
+    trustedStaffIdState = null;
+    trustedStaffNameState = null;
+    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+    notifyActiveShopListeners();
+    return;
+  }
+
+  isShopLockedToManager = false;
+  isStaffLocked = false;
+  trustedStaffIdState = null;
+  trustedStaffNameState = null;
+  if (user?.shopId) {
+    activeShopIdState = Number(user.shopId);
+    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+    notifyActiveShopListeners();
+  }
+}
+
+/**
+ * Returns whether the active shop is strictly locked to an authenticated Manager or Staff.
+ */
+export function isManagerShopLocked(): boolean {
+  return isShopLockedToManager;
+}
+
+/**
+ * Returns whether the current user is locked as a Staff member.
+ */
+export function isStaffUser(): boolean {
+  return isStaffLocked;
+}
+
+/**
+ * Returns the verified staff member ID for the authenticated staff session.
+ */
+export function getTrustedStaffId(): string | null {
+  return trustedStaffIdState;
+}
+
+/**
+ * Returns the verified staff member name for the authenticated staff session.
+ */
+export function getTrustedStaffName(): string | null {
+  return trustedStaffNameState;
+}
+
+/**
+ * Allows Admin users to switch the operational shop.
+ * Ignored if current user is locked as a Manager or Staff member.
+ */
+export function setActiveShopId(shopId: number): boolean {
+  if (isShopLockedToManager || isStaffLocked) {
+    console.warn('[salonDataService] Access Denied: Manager or Staff account cannot switch shop context.');
+    return false;
+  }
+  const idNum = Number(shopId);
+  if (isNaN(idNum) || idNum <= 0) return false;
+
+  activeShopIdState = idNum;
+  localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+  notifyActiveShopListeners();
+  return true;
+}
+
+/**
+ * Synchronously returns the currently active shop ID.
+ */
+export function getActiveShopIdSync(): number {
+  return activeShopIdState;
+}
+
+/**
+ * Asynchronously returns the currently active shop ID.
+ */
+export async function getActiveShopId(): Promise<number> {
+  return activeShopIdState;
+}
+
+function notifyActiveShopListeners() {
+  activeShopListeners.forEach(listener => {
+    try {
+      listener(activeShopIdState);
+    } catch (e) {
+      console.error('[salonDataService:listenerError]', e);
+    }
+  });
+}
+
+/**
+ * Allows contexts to subscribe to active shop changes and reload data reactively.
+ */
+export function subscribeToActiveShop(listener: (shopId: number) => void): () => void {
+  activeShopListeners.add(listener);
+  return () => {
+    activeShopListeners.delete(listener);
+  };
 }
 
 export function toDatabaseTime(value: string): string {
@@ -55,5 +257,14 @@ export function reportPersistenceError(area: string, error: unknown) {
   const details = error && typeof error === 'object'
     ? JSON.stringify(error, Object.getOwnPropertyNames(error))
     : String(error);
-  console.error(`[Supabase:${area}] ${details}`);
+
+  const isNetworkFailure = details.includes('Failed to fetch') ||
+    details.includes('ERR_NAME_NOT_RESOLVED') ||
+    details.includes('NetworkError');
+
+  if (isNetworkFailure) {
+    console.warn(`[Supabase:${area}] Cloud endpoint unreachable. Using local storage & offline mock data.`);
+  } else {
+    console.error(`[Supabase:${area}] ${details}`);
+  }
 }

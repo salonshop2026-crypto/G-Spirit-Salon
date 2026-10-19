@@ -7,8 +7,18 @@ import { Customer } from '@/contexts/CustomersContext';
 import { useTally } from '@/contexts/TallyContext';
 import { useAppointments } from '@/contexts/AppointmentsContext';
 import { TallyItem } from '@/data/mockData';
-import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText } from 'lucide-react';
+import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText, Store } from 'lucide-react';
 import { toast } from 'sonner';
+
+const DEFAULT_SHOPS: Record<string, string> = {
+  '1': 'Shop 1 - Glow & Style Salon (Pune)',
+  '2': 'Shop 2 - Bandra West (Mumbai)',
+  '3': 'Shop 3 - Indiranagar (Bengaluru)',
+  '4': 'Shop 4 - Jubilee Hills (Hyderabad)',
+  '5': 'Shop 5 - Connaught Place (New Delhi)',
+  '6': 'Shop 6 - Salt Lake (Kolkata)',
+  '7': 'Shop 7 - Anna Nagar (Chennai)',
+};
 
 interface CustomerProfileModalProps {
   customer: Customer | null;
@@ -90,9 +100,13 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
               )}
             </div>
             <div>
-              <DialogTitle className="text-xl font-bold flex items-center gap-2">
+              <DialogTitle className="text-xl font-bold flex items-center flex-wrap gap-2">
                 <span>{customer.name}</span>
                 <Badge className="bg-amber-600 text-white text-[10px]">Customer</Badge>
+                <Badge variant="outline" className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 px-1.5 py-0 flex items-center">
+                  <Store className="h-2.5 w-2.5 mr-1" />
+                  {DEFAULT_SHOPS[String(customer.shopId || '1')] || `Shop ${customer.shopId}`}
+                </Badge>
               </DialogTitle>
               <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
                 <span className="flex items-center gap-1">

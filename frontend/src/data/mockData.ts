@@ -568,86 +568,46 @@ export const mockEmployees: Employee[] = [
 
 // Mock services
 export const mockServices: Service[] = [
-  {
-    id: '1',
-    name: 'Haircut & Style',
-    duration: 60,
-    price: 500,
-    category: 'Hair',
-    description: 'Professional haircut and styling with blow dry'
-  },
-  {
-    id: '2',
-    name: 'Hair Color',
-    duration: 120,
-    price: 3500,
-    category: 'Hair',
-    description: 'Full hair coloring with premium products'
-  },
-  {
-    id: '3',
-    name: 'Facial Treatment',
-    duration: 90,
-    price: 2500,
-    category: 'Skin Care',
-    description: 'Deep cleansing facial with mask and massage'
-  },
-  {
-    id: '4',
-    name: 'Manicure',
-    duration: 45,
-    price: 800,
-    category: 'Nails',
-    description: 'Classic manicure with nail shaping and polish'
-  },
-  {
-    id: '5',
-    name: 'Pedicure',
-    duration: 60,
-    price: 1000,
-    category: 'Nails',
-    description: 'Relaxing pedicure with foot soak and massage'
-  },
-  {
-    id: '6',
-    name: 'Beard Trim',
-    duration: 30,
-    price: 300,
-    category: 'Grooming',
-    description: 'Precision beard trim and shaping'
-  },
-  {
-    id: '7',
-    name: 'Hair Spa',
-    duration: 90,
-    price: 2000,
-    category: 'Hair',
-    description: 'Deep conditioning hair spa treatment'
-  },
-  {
-    id: '8',
-    name: 'Waxing',
-    duration: 30,
-    price: 600,
-    category: 'Skin Care',
-    description: 'Professional waxing service'
-  },
-  {
-    id: '9',
-    name: 'Eyebrow Threading',
-    duration: 15,
-    price: 200,
-    category: 'Grooming',
-    description: 'Precise eyebrow shaping with threading'
-  },
-  {
-    id: '10',
-    name: 'Makeup Application',
-    duration: 60,
-    price: 3500,
-    category: 'Makeup',
-    description: 'Professional makeup application for any occasion'
-  }
+  // A. Hair Services
+  { id: '1', name: 'Basic Haircut', duration: 30, price: 200, category: 'Hair Services', description: 'Standard haircut and shape-up' },
+  { id: '2', name: 'Premium Haircut', duration: 45, price: 350, category: 'Hair Services', description: 'Precision haircut, hair wash, and blow dry styling' },
+  { id: '3', name: 'Hair Wash', duration: 15, price: 100, category: 'Hair Services', description: 'Refreshing hair cleanse with premium shampoo and conditioner' },
+  { id: '4', name: 'Hair Styling', duration: 30, price: 300, category: 'Hair Services', description: 'Custom blow dry and heat styling for occasions' },
+  { id: '5', name: 'Blow Dry', duration: 30, price: 250, category: 'Hair Services', description: 'Classic blow dry for bounce, volume, and smoothness' },
+  { id: '6', name: 'Hair Spa', duration: 60, price: 700, category: 'Hair Services', description: 'Deep conditioning therapy, steam, and relaxing scalp massage' },
+  { id: '7', name: 'Hair Coloring', duration: 90, price: 1200, category: 'Hair Services', description: 'Root touch-up or global coloring with rich shades' },
+  { id: '8', name: 'Hair Smoothening', duration: 120, price: 2500, category: 'Hair Services', description: 'Keratin-infused smoothening for frizz-free silky hair' },
+  { id: '9', name: 'Hair Straightening', duration: 120, price: 2000, category: 'Hair Services', description: 'Thermal or chemical permanent straightening treatment' },
+  { id: '10', name: 'Beard Trim', duration: 15, price: 100, category: 'Hair Services', description: 'Quick beard shape-up and line trimming' },
+  { id: '11', name: 'Beard Styling', duration: 20, price: 200, category: 'Hair Services', description: 'Detailed beard grooming with hot towel and beard oil' },
+
+  // B. Skin and Facial Services
+  { id: '12', name: 'Cleanup', duration: 30, price: 400, category: 'Skin and Facial Services', description: 'Basic skin pore cleansing, exfoliation, and blackhead removal' },
+  { id: '13', name: 'Basic Facial', duration: 45, price: 600, category: 'Skin and Facial Services', description: 'Gentle hydrating facial for everyday glow and refreshment' },
+  { id: '14', name: 'Premium Facial', duration: 60, price: 1200, category: 'Skin and Facial Services', description: 'Luxury anti-aging and brightening facial with collagen mask' },
+  { id: '15', name: 'De-Tan Treatment', duration: 30, price: 500, category: 'Skin and Facial Services', description: 'Instant sun damage removal and skin tone evening pack' },
+  { id: '16', name: 'Face Bleach', duration: 20, price: 250, category: 'Skin and Facial Services', description: 'Gentle herbal face bleaching for instant brightness' },
+  { id: '17', name: 'Anti-Acne Facial', duration: 60, price: 900, category: 'Skin and Facial Services', description: 'Targeted tea-tree therapy for clear, blemish-free skin' },
+
+  // C. Grooming Services
+  { id: '18', name: 'Eyebrow Threading', duration: 10, price: 50, category: 'Grooming Services', description: 'Precision eyebrow shaping using organic thread' },
+  { id: '19', name: 'Upper Lip Threading', duration: 10, price: 30, category: 'Grooming Services', description: 'Quick and hygienic hair removal from the upper lip' },
+  { id: '20', name: 'Full Face Threading', duration: 20, price: 150, category: 'Grooming Services', description: 'Complete facial hair removal including brows and upper lip' },
+  { id: '21', name: 'Waxing', duration: 30, price: 300, category: 'Grooming Services', description: 'Gentle strip waxing with soothing post-wax gel' },
+  { id: '22', name: 'Full Arms Waxing', duration: 30, price: 250, category: 'Grooming Services', description: 'Smooth arm hair removal with skin-calming aloe vera' },
+  { id: '23', name: 'Full Legs Waxing', duration: 45, price: 400, category: 'Grooming Services', description: 'Thorough legs waxing followed by moisturizing lotion' },
+  { id: '24', name: 'Underarms Waxing', duration: 15, price: 100, category: 'Grooming Services', description: 'Hygienic and gentle underarms waxing' },
+
+  // D. Manicure and Pedicure
+  { id: '25', name: 'Manicure', duration: 30, price: 350, category: 'Manicure and Pedicure', description: 'Classic hand care, cuticle treatment, scrub, and polish' },
+  { id: '26', name: 'Pedicure', duration: 45, price: 450, category: 'Manicure and Pedicure', description: 'Relaxing foot soak, dead skin exfoliation, and massage' },
+  { id: '27', name: 'Nail Art', duration: 30, price: 300, category: 'Manicure and Pedicure', description: 'Creative nail designs, French tips, and gel accents' },
+
+  // E. Bridal and Makeup Services
+  { id: '28', name: 'Party Makeup', duration: 60, price: 1500, category: 'Bridal and Makeup Services', description: 'Glamorous event makeover with HD foundation and eye makeup' },
+  { id: '29', name: 'Engagement Makeup', duration: 90, price: 3500, category: 'Bridal and Makeup Services', description: 'Special celebration makeover with hairstyling and dupatta drape' },
+  { id: '30', name: 'Bridal Makeup', duration: 180, price: 8000, category: 'Bridal and Makeup Services', description: 'Luxury full bridal makeover with premium HD cosmetics' },
+  { id: '31', name: 'Saree Draping', duration: 30, price: 500, category: 'Bridal and Makeup Services', description: 'Professional traditional or contemporary saree pleating' },
 ];
 
 // Mock products

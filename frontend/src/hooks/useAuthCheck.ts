@@ -21,7 +21,7 @@ export const useAuthCheck = (redirectTo: string = '/login', requireAuth: boolean
       }
 
       if (!requireAuth && isAuthenticated) {
-        navigate('/index', { replace: true });
+        navigate('/admin', { replace: true });
         return;
       }
 
@@ -63,7 +63,7 @@ export const withoutAuth = <P extends object>(
   WrappedComponent: React.ComponentType<P>,
   options: { redirectTo?: string } = {}
 ): React.FC<P> => {
-  const { redirectTo = '/index' } = options;
+  const { redirectTo = '/admin' } = options;
   
   return function WithoutAuthWrapper(props: P) {
     const { isAuthenticated, isLoading } = useAuth();

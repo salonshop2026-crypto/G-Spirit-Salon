@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
+import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 
 export interface Customer {
   id: string;
@@ -16,11 +16,12 @@ export interface Customer {
   notes?: string;
   photo: string;
   createdAt?: string;
+  shopId?: string;
 }
 
 interface CustomersContextType {
   customers: Customer[];
-  addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number }) => Customer;
+  addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => Customer;
   updateCustomer: (id: string, updates: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
   addPendingAmount: (idOrPhone: string, amount: number) => void;
@@ -30,8 +31,7 @@ const CustomersContext = createContext<CustomersContextType | undefined>(undefin
 
 export function CustomersProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>(() => {
-    const saved = localStorage.getItem('saloniq_customers');
-    return saved ? JSON.parse(saved) : [
+    const defaultCustomers: Customer[] = [
       {
         id: 'cust-demo-1',
         name: 'Ananya Gupta',
@@ -43,19 +43,141 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         pendingAmount: 0,
         lastVisit: new Date().toISOString(),
         preferredServices: ['Haircut & Style', 'Facial Glow'],
-        notes: 'VIP Client',
-        photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+        notes: 'VIP Client - Shop 1',
+        photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+        shopId: '1'
+      },
+      {
+        id: 'cust-demo-2',
+        name: 'Vikram Malhotra',
+        phone: '+91 98765 43299',
+        email: 'vikram.m@gmail.com',
+        gender: 'male',
+        visitCount: 2,
+        totalSpent: 1200,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Premium Haircut', 'Beard Trim'],
+        notes: 'Bandra West Regular Client - Shop 2',
+        photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop',
+        shopId: '2'
+      },
+      {
+        id: 'cust-demo-3',
+        name: 'Rohan Mehra',
+        phone: '+91 98765 43233',
+        email: 'rohan.mehra@gmail.com',
+        gender: 'male',
+        visitCount: 4,
+        totalSpent: 2400,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Haircut', 'Hair Spa'],
+        notes: 'Indiranagar Regular Client - Shop 3',
+        photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop',
+        shopId: '3'
+      },
+      {
+        id: 'cust-demo-4',
+        name: 'Sneha Reddy',
+        phone: '+91 98765 43244',
+        email: 'sneha.reddy@gmail.com',
+        gender: 'female',
+        visitCount: 5,
+        totalSpent: 3800,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Bridal Makeup', 'Manicure'],
+        notes: 'Jubilee Hills VIP Client - Shop 4',
+        photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop',
+        shopId: '4'
+      },
+      {
+        id: 'cust-demo-5',
+        name: 'Priya Sharma',
+        phone: '+91 98765 43255',
+        email: 'priya.sharma@gmail.com',
+        gender: 'female',
+        visitCount: 3,
+        totalSpent: 1950,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Basic Facial', 'Waxing'],
+        notes: 'Connaught Place Regular Client - Shop 5',
+        photo: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop',
+        shopId: '5'
+      },
+      {
+        id: 'cust-demo-6',
+        name: 'Amitav Banerjee',
+        phone: '+91 98765 43266',
+        email: 'amitav.b@gmail.com',
+        gender: 'male',
+        visitCount: 2,
+        totalSpent: 1100,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Beard Styling', 'Haircut'],
+        notes: 'Salt Lake Regular Client - Shop 6',
+        photo: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop',
+        shopId: '6'
+      },
+      {
+        id: 'cust-demo-7',
+        name: 'Meera Sundaram',
+        phone: '+91 98765 43277',
+        email: 'meera.s@gmail.com',
+        gender: 'female',
+        visitCount: 6,
+        totalSpent: 4500,
+        pendingAmount: 0,
+        lastVisit: new Date().toISOString(),
+        preferredServices: ['Saree Draping', 'Bridal Makeup', 'Pedicure'],
+        notes: 'Anna Nagar VIP Client - Shop 7',
+        photo: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop',
+        shopId: '7'
       }
     ];
+
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('saloniq_customers') : null;
+    if (!saved) return defaultCustomers;
+    try {
+      const parsed = JSON.parse(saved);
+      const list = parsed.map((c: Customer) => ({
+        ...c,
+        shopId: c.shopId || '1'
+      }));
+      // Auto-heal missing shops 1..7 so demo data covers all 7 shops
+      for (const def of defaultCustomers) {
+        if (!list.some((c: Customer) => String(c.shopId) === String(def.shopId))) {
+          list.push(def);
+        }
+      }
+      return list;
+    } catch {
+      return defaultCustomers;
+    }
   });
+  const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
+
+  useEffect(() => {
+    return subscribeToActiveShop((newId) => {
+      setActiveShopIdState(newId);
+    });
+  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
     const loadCustomers = async () => {
       try {
-        const shopId = await getActiveShopId();
-        const { data, error } = await supabase.from('customers').select('*').eq('shop_id', shopId).order('created_at', { ascending: false });
+        const isLocked = isManagerShopLocked();
+        // If locked (Manager or Staff), query only that shop; if Admin/unlocked, query across all shops!
+        let query = supabase.from('customers').select('*');
+        if (isLocked) {
+          query = query.eq('shop_id', activeShopId);
+        }
+        const { data, error } = await query.order('created_at', { ascending: false });
         if (error) throw error;
         if (!active) return;
         const fetched = (data || []).map((row: any) => ({
@@ -63,6 +185,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           visitCount: row.visit_count || 0, totalSpent: Number(row.total_spent || 0), pendingAmount: Number(row.pending_amount || 0),
           lastVisit: row.last_visit || row.created_at, preferredServices: row.preferred_services || [], notes: row.notes || '', photo: row.photo || '',
           createdAt: row.created_at,
+          shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
         }));
         setCustomers(fetched);
         localStorage.setItem('saloniq_customers', JSON.stringify(fetched));
@@ -72,10 +195,13 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     };
     void loadCustomers();
     return () => { active = false; };
-  }, []);
+  }, [activeShopId]);
 
-  const addCustomer = (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number }) => {
+  const addCustomer = (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => {
     let resultCustomer: Customer;
+    const isLocked = isManagerShopLocked();
+    const effectiveShopId = isLocked ? String(activeShopId) : (customerData.shopId || String(activeShopId));
+
     setCustomers(prev => {
       const cleanPhone = (customerData.phone || '').replace(/\D/g, '');
       const existingIdx = prev.findIndex(c => {
@@ -116,7 +242,8 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           lastVisit: new Date().toISOString(),
           preferredServices: customerData.preferredServices || [],
           notes: customerData.notes || '',
-          photo: customerData.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+          photo: customerData.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+          shopId: effectiveShopId
         };
         resultCustomer = newCustomer;
         updatedList = [newCustomer, ...prev];
@@ -130,7 +257,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     const persistedCustomer = resultCustomer!;
     void (async () => {
       try {
-        const shopId = await getActiveShopId();
+        const shopId = isLocked ? activeShopId : Number(persistedCustomer.shopId || activeShopId);
         const payload = {
           id: persistedCustomer.id, shop_id: shopId, name: persistedCustomer.name, phone: persistedCustomer.phone,
           email: persistedCustomer.email || null, gender: persistedCustomer.gender, visit_count: persistedCustomer.visitCount,
@@ -193,8 +320,13 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const isLocked = isManagerShopLocked();
+  const visibleCustomers = isLocked
+    ? customers.filter(c => Number(c.shopId || 1) === activeShopId)
+    : customers;
+
   return (
-    <CustomersContext.Provider value={{ customers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount }}>
+    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount }}>
       {children}
     </CustomersContext.Provider>
   );

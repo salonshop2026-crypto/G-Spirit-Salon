@@ -3,40 +3,167 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, CreditCard, Wallet, Smartphone, CheckCircle2, XCircle, Clock, AlertTriangle } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Calendar } from '@/components/ui/calendar';
+import { format, addDays } from 'date-fns';
+import { 
+  Loader2, 
+  CreditCard, 
+  Wallet, 
+  Smartphone, 
+  CheckCircle2, 
+  XCircle, 
+  Clock, 
+  AlertTriangle,
+  CalendarPlus,
+  Calendar as CalendarIcon,
+  Sparkles,
+  ChevronLeft,
+  Search,
+  X
+} from 'lucide-react';
 import { PaymentMethod } from '@/contexts/TallyContext';
+import { useStaff } from '@/contexts/StaffContext';
+import { useServices } from '@/contexts/ServicesContext';
+import { useAppointments } from '@/contexts/AppointmentsContext';
+import { isStaffSlotBooked } from '@/utils/staffAvailability';
+import { toast } from 'sonner';
 
-export type ExtendedPaymentMethod = PaymentMethod | 'cancel' | 'pending';
+export type ExtendedPaymentMethod = PaymentMethod | 'cancel' | 'pending' | 'book_next';
+
+export interface NextAppointmentData {
+  customerId: string;
+  date: string;
+  time: string;
+  serviceIds: string[];
+  employeeId: string;
+  total: number;
+  notes?: string;
+}
 
 interface PaymentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   amount: number;
   customerPhone: string;
+  customerId?: string;
+  customerName?: string;
+  currentServiceIds?: string[];
+  currentEmployeeId?: string;
   onPaymentComplete: (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number) => Promise<void>;
   onCancelAppointment?: () => Promise<void>;
+  onBookNextAppointment?: (data: NextAppointmentData) => Promise<void> | void;
 }
+
+const DEFAULT_TIME_SLOTS = [
+  '09:00 AM',
+  '10:00 AM',
+  '11:00 AM',
+  '12:00 PM',
+  '01:00 PM',
+  '02:00 PM',
+  '03:00 PM',
+  '04:00 PM',
+  '05:00 PM',
+  '06:00 PM',
+  '07:00 PM',
+  '08:00 PM'
+];
 
 export function PaymentDialog({ 
   open, 
   onOpenChange, 
   amount, 
   customerPhone, 
+  customerId = '',
+  customerName = '',
+  currentServiceIds = [],
+  currentEmployeeId = '',
   onPaymentComplete,
-  onCancelAppointment 
+  onCancelAppointment,
+  onBookNextAppointment
 }: PaymentDialogProps) {
+  const { employees } = useStaff();
+  const { services } = useServices();
+  const { appointments } = useAppointments();
+
   const [selectedMethod, setSelectedMethod] = useState<ExtendedPaymentMethod | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentStatus, setPaymentStatus] = useState<'success' | 'cancelled' | 'error' | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<'success' | 'cancelled' | 'error' | 'booked_next' | null>(null);
   const [upiId, setUpiId] = useState('');
   const [pendingAmount, setPendingAmount] = useState<number>(amount);
 
+  // Next Appointment Scheduling State
+  const [isBookingNextStep, setIsBookingNextStep] = useState(false);
+  const [bookNextAfterPay, setBookNextAfterPay] = useState(false);
+  const [nextDate, setNextDate] = useState<Date>(() => addDays(new Date(), 14)); // default 2 weeks ahead
+  const [nextTime, setNextTime] = useState<string>('10:00 AM');
+  const [nextEmployeeId, setNextEmployeeId] = useState<string>(currentEmployeeId || (employees[0]?.id || '1'));
+  const [nextServiceIds, setNextServiceIds] = useState<string[]>(currentServiceIds);
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [bookedAppointmentInfo, setBookedAppointmentInfo] = useState<{ date: string; time: string } | null>(null);
+
   useEffect(() => {
     setPendingAmount(amount);
-  }, [amount]);
+    if (currentEmployeeId) setNextEmployeeId(currentEmployeeId);
+    if (currentServiceIds && currentServiceIds.length > 0) setNextServiceIds(currentServiceIds);
+  }, [amount, currentEmployeeId, currentServiceIds]);
+
+  const nextServicesData = services.filter(s => nextServiceIds.includes(s.id));
+  const nextTotalAmount = nextServicesData.length > 0 
+    ? nextServicesData.reduce((sum, s) => sum + (s.price || 0), 0)
+    : amount;
+  const nextTotalDuration = nextServicesData.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const nextServiceNames = nextServicesData.length > 0
+    ? nextServicesData.map(s => s.name).join(', ')
+    : 'Salon Services';
+
+  const handleConfirmNextAppointment = async () => {
+    if (!nextDate) return;
+
+    const formattedDate = format(nextDate, 'yyyy-MM-dd');
+    const targetEmployeeId = nextEmployeeId || (employees[0]?.id || '1');
+
+    if (isStaffSlotBooked(appointments, targetEmployeeId, formattedDate, nextTime)) {
+      const staffName = employees.find(e => e.id === targetEmployeeId)?.name || 'Stylist';
+      toast.error(`${staffName} is already booked at ${nextTime} on ${format(nextDate, 'dd MMM yyyy')}. Please select another time slot.`);
+      return;
+    }
+
+    try {
+      setIsProcessing(true);
+      if (onBookNextAppointment) {
+        await onBookNextAppointment({
+          customerId,
+          date: formattedDate,
+          time: nextTime,
+          serviceIds: nextServiceIds.length > 0 ? nextServiceIds : (currentServiceIds.length > 0 ? currentServiceIds : ['srv-1']),
+          employeeId: targetEmployeeId,
+          total: nextTotalAmount,
+          notes: `Next appointment scheduled during payment for ${customerName || 'customer'}`
+        });
+      }
+      setBookedAppointmentInfo({
+        date: format(nextDate, 'EEE, dd MMM yyyy'),
+        time: nextTime
+      });
+      setPaymentStatus('booked_next');
+    } catch (err) {
+      console.error('Failed to book next appointment:', err);
+      setPaymentStatus('error');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const handlePayment = async () => {
     if (!selectedMethod) return;
+
+    if (selectedMethod === 'book_next') {
+      setIsBookingNextStep(true);
+      return;
+    }
 
     try {
       setIsProcessing(true);
@@ -49,15 +176,30 @@ export function PaymentDialog({
       } else if (selectedMethod === 'pending') {
         const numPending = typeof pendingAmount === 'number' && !isNaN(pendingAmount) ? pendingAmount : amount;
         await onPaymentComplete('pending', undefined, numPending);
-        setPaymentStatus('success');
+        if (bookNextAfterPay) {
+          setIsBookingNextStep(true);
+          setSelectedMethod('book_next');
+        } else {
+          setPaymentStatus('success');
+        }
       } else if (selectedMethod === 'upi') {
         await new Promise(resolve => setTimeout(resolve, 1000));
         const transactionId = `TXN${Date.now()}`;
         await onPaymentComplete('upi', transactionId);
-        setPaymentStatus('success');
+        if (bookNextAfterPay) {
+          setIsBookingNextStep(true);
+          setSelectedMethod('book_next');
+        } else {
+          setPaymentStatus('success');
+        }
       } else {
         await onPaymentComplete(selectedMethod as PaymentMethod);
-        setPaymentStatus('success');
+        if (bookNextAfterPay) {
+          setIsBookingNextStep(true);
+          setSelectedMethod('book_next');
+        } else {
+          setPaymentStatus('success');
+        }
       }
     } catch (error) {
       console.error('Payment / Action failed:', error);
@@ -74,28 +216,49 @@ export function PaymentDialog({
       setPaymentStatus(null);
       setUpiId('');
       setPendingAmount(amount);
+      setIsBookingNextStep(false);
+      setBookNextAfterPay(false);
+      setBookedAppointmentInfo(null);
     }, 300);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Complete Payment & Action</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <span>Complete Payment & Action</span>
+            {isBookingNextStep && (
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                Book Next Visit
+              </span>
+            )}
+          </DialogTitle>
           <DialogDescription>
-            {!paymentStatus && `Total amount: ₹${amount.toLocaleString('en-IN')}`}
+            {!paymentStatus && !isBookingNextStep && (
+              <span className="font-medium">
+                Customer: <strong className="text-foreground">{customerName || 'Customer'}</strong> ({customerPhone}) • Total amount: <strong className="text-foreground">₹{amount.toLocaleString('en-IN')}</strong>
+              </span>
+            )}
+            {isBookingNextStep && (
+              <span>Schedule future appointment for <strong className="text-foreground">{customerName || 'Customer'}</strong></span>
+            )}
           </DialogDescription>
         </DialogHeader>
 
         {!paymentStatus && (
           <div className="space-y-4">
-            {/* 5 Options Grid */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* 6 Options Grid */}
+            <div className="grid grid-cols-3 gap-2.5">
               {/* Cash */}
               <Button
+                type="button"
                 variant={selectedMethod === 'cash' ? 'default' : 'outline'}
-                className="h-20 flex-col gap-1 text-xs"
-                onClick={() => setSelectedMethod('cash')}
+                className="h-20 flex-col gap-1 text-xs cursor-pointer"
+                onClick={() => {
+                  setSelectedMethod('cash');
+                  setIsBookingNextStep(false);
+                }}
               >
                 <Wallet className="h-5 w-5 text-emerald-500" />
                 <span>Cash</span>
@@ -103,9 +266,13 @@ export function PaymentDialog({
 
               {/* Card */}
               <Button
+                type="button"
                 variant={selectedMethod === 'card' ? 'default' : 'outline'}
-                className="h-20 flex-col gap-1 text-xs"
-                onClick={() => setSelectedMethod('card')}
+                className="h-20 flex-col gap-1 text-xs cursor-pointer"
+                onClick={() => {
+                  setSelectedMethod('card');
+                  setIsBookingNextStep(false);
+                }}
               >
                 <CreditCard className="h-5 w-5 text-blue-500" />
                 <span>Card</span>
@@ -113,9 +280,13 @@ export function PaymentDialog({
 
               {/* UPI */}
               <Button
+                type="button"
                 variant={selectedMethod === 'upi' ? 'default' : 'outline'}
-                className="h-20 flex-col gap-1 text-xs"
-                onClick={() => setSelectedMethod('upi')}
+                className="h-20 flex-col gap-1 text-xs cursor-pointer"
+                onClick={() => {
+                  setSelectedMethod('upi');
+                  setIsBookingNextStep(false);
+                }}
               >
                 <Smartphone className="h-5 w-5 text-purple-500" />
                 <span>UPI</span>
@@ -123,13 +294,17 @@ export function PaymentDialog({
 
               {/* Cancel Appointment Card */}
               <Button
+                type="button"
                 variant={selectedMethod === 'cancel' ? 'destructive' : 'outline'}
-                className={`h-20 flex-col gap-1 text-xs ${
+                className={`h-20 flex-col gap-1 text-xs cursor-pointer ${
                   selectedMethod === 'cancel' 
                     ? 'bg-rose-600 text-white' 
                     : 'border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                 }`}
-                onClick={() => setSelectedMethod('cancel')}
+                onClick={() => {
+                  setSelectedMethod('cancel');
+                  setIsBookingNextStep(false);
+                }}
               >
                 <XCircle className="h-5 w-5 text-rose-500" />
                 <span className="text-[11px] font-semibold">Cancel Appt</span>
@@ -137,21 +312,43 @@ export function PaymentDialog({
 
               {/* Pending Payment Card */}
               <Button
+                type="button"
                 variant={selectedMethod === 'pending' ? 'default' : 'outline'}
-                className={`h-20 flex-col gap-1 text-xs ${
+                className={`h-20 flex-col gap-1 text-xs cursor-pointer ${
                   selectedMethod === 'pending'
                     ? 'bg-amber-600 text-white'
                     : 'border-amber-200 dark:border-amber-900 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                 }`}
-                onClick={() => setSelectedMethod('pending')}
+                onClick={() => {
+                  setSelectedMethod('pending');
+                  setIsBookingNextStep(false);
+                }}
               >
                 <Clock className="h-5 w-5 text-amber-500" />
                 <span className="text-[11px] font-semibold">Pending Payment</span>
               </Button>
+
+              {/* Book Next Appointment Card */}
+              <Button
+                type="button"
+                variant={selectedMethod === 'book_next' ? 'default' : 'outline'}
+                className={`h-20 flex-col gap-1 text-xs cursor-pointer transition-all ${
+                  selectedMethod === 'book_next'
+                    ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md ring-2 ring-indigo-500/30'
+                    : 'border-indigo-200 dark:border-indigo-900 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                }`}
+                onClick={() => {
+                  setSelectedMethod('book_next');
+                  setIsBookingNextStep(true);
+                }}
+              >
+                <CalendarPlus className="h-5 w-5 text-indigo-500" />
+                <span className="text-[11px] font-bold">Book Next Appt</span>
+              </Button>
             </div>
 
             {/* UPI ID Input */}
-            {selectedMethod === 'upi' && (
+            {selectedMethod === 'upi' && !isBookingNextStep && (
               <div className="space-y-2 bg-muted/40 p-3 rounded-lg border">
                 <p className="text-xs text-muted-foreground">
                   A payment link will be sent to {customerPhone}
@@ -166,7 +363,7 @@ export function PaymentDialog({
             )}
 
             {/* Pending Payment Input */}
-            {selectedMethod === 'pending' && (
+            {selectedMethod === 'pending' && !isBookingNextStep && (
               <div className="space-y-2 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
                 <Label className="text-xs font-bold text-amber-800 dark:text-amber-200">
                   Enter Pending Amount (₹)
@@ -187,7 +384,7 @@ export function PaymentDialog({
             )}
 
             {/* Cancel Appointment Warning */}
-            {selectedMethod === 'cancel' && (
+            {selectedMethod === 'cancel' && !isBookingNextStep && (
               <div className="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-lg border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
                 <div>
@@ -199,30 +396,273 @@ export function PaymentDialog({
               </div>
             )}
 
-            {/* Submit Button */}
-            <Button
-              className={`w-full mt-4 font-bold ${
-                selectedMethod === 'cancel' 
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white' 
-                  : selectedMethod === 'pending'
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-primary hover:bg-primary/90'
-              }`}
-              disabled={!selectedMethod || isProcessing}
-              onClick={handlePayment}
-            >
-              {isProcessing ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : selectedMethod === 'cancel' ? (
-                'Confirm Cancellation'
-              ) : selectedMethod === 'pending' ? (
-                `Save Pending Payment (₹${(pendingAmount || amount).toLocaleString('en-IN')})`
-              ) : (
-                `Pay ₹${amount.toLocaleString('en-IN')}`
-              )}
+            {/* Book Next Appointment Checkbox for cash/card/upi/pending */}
+            {['cash', 'card', 'upi', 'pending'].includes(selectedMethod || '') && !isBookingNextStep && (
+              <div className="flex items-center space-x-2 pt-1 pb-1 px-1 bg-indigo-50/50 dark:bg-indigo-950/20 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-900/50">
+                <Checkbox 
+                  id="book-next-after-pay" 
+                  checked={bookNextAfterPay} 
+                  onCheckedChange={(checked) => setBookNextAfterPay(Boolean(checked))}
+                />
+                <label 
+                  htmlFor="book-next-after-pay" 
+                  className="text-xs font-medium cursor-pointer flex items-center gap-1.5 text-foreground select-none"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Also schedule next appointment for this customer</span>
+                </label>
+              </div>
+            )}
+
+            {/* Calendar & Next Appointment Form */}
+            {(selectedMethod === 'book_next' || isBookingNextStep) && (
+              <div className="space-y-4 pt-3 border-t">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400">
+                      <CalendarPlus className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h4 className="text-xs font-bold text-foreground">
+                        Select Next Appointment Date
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground">
+                        For {customerName || 'Customer'}
+                      </p>
+                    </div>
+                  </div>
+                  {nextDate && (
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                      {format(nextDate, 'EEE, dd MMM yyyy')}
+                    </span>
+                  )}
+                </div>
+
+                {/* Calendar Component */}
+                <div className="border rounded-xl p-1 bg-card flex justify-center shadow-inner">
+                  <Calendar
+                    mode="single"
+                    selected={nextDate}
+                    onSelect={(date) => date && setNextDate(date)}
+                    disabled={{ before: new Date() }}
+                    initialFocus
+                    className="rounded-lg"
+                  />
+                </div>
+
+                {/* Time Slot Picker */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-bold flex items-center gap-1 text-foreground">
+                      <Clock className="h-3.5 w-3.5 text-amber-500" />
+                      Select Time Slot
+                    </Label>
+                    <span className="text-[10px] text-muted-foreground">Red = Booked</span>
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                    {DEFAULT_TIME_SLOTS.map((slot) => {
+                      const isSelected = nextTime === slot;
+                      const formattedDate = nextDate ? format(nextDate, 'yyyy-MM-dd') : '';
+                      const targetEmployeeId = nextEmployeeId || (employees[0]?.id || '1');
+                      const isBooked = isStaffSlotBooked(appointments, targetEmployeeId, formattedDate, slot);
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          disabled={isBooked || isProcessing}
+                          onClick={() => setNextTime(slot)}
+                          className={`py-1.5 px-1 text-[11px] rounded-lg border font-semibold transition-all flex flex-col items-center justify-center ${
+                            isBooked
+                              ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 opacity-80 cursor-not-allowed'
+                              : isSelected
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-pointer'
+                              : 'bg-muted/40 hover:bg-muted border-border text-foreground cursor-pointer'
+                          }`}
+                        >
+                          <span>{slot}</span>
+                          {isBooked && (
+                            <span className="text-[8px] font-semibold text-rose-600 dark:text-rose-400">
+                              Occupied
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Staff Assignment */}
+                <div className="space-y-1 pt-1">
+                  <Label className="text-xs font-semibold text-foreground">Assigned Stylist</Label>
+                  <Select value={nextEmployeeId} onValueChange={setNextEmployeeId}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Select Stylist" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {employees.map((emp) => (
+                        <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                          {emp.name} ({emp.role})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Dynamic Customizable Service Picker */}
+                <div className="space-y-2 pt-2 border-t">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-bold text-foreground">
+                      Custom Services ({nextServicesData.length})
+                    </Label>
+                    <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                      Total: ₹{nextTotalAmount} • {nextTotalDuration} mins
+                    </span>
+                  </div>
+
+                  {/* Selected Service Chips with remove button */}
+                  <div className="flex flex-wrap gap-1 p-1 bg-muted/30 border border-border rounded-lg min-h-[34px] max-h-[75px] overflow-y-auto scrollbar-thin">
+                    {nextServicesData.map((s) => (
+                      <span
+                        key={s.id}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 rounded-md px-2 py-0.5"
+                      >
+                        <span className="truncate max-w-[120px]">{s.name} (₹{s.price})</span>
+                        <button
+                          type="button"
+                          onClick={() => setNextServiceIds(nextServiceIds.filter((id) => id !== s.id))}
+                          className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-100 cursor-pointer"
+                          title="Remove service"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </span>
+                    ))}
+                    {nextServicesData.length === 0 && (
+                      <p className="text-[11px] text-muted-foreground p-1">No services selected.</p>
+                    )}
+                  </div>
+
+                  {/* Search & Add services list */}
+                  <div className="space-y-1">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={serviceSearch}
+                        onChange={(e) => setServiceSearch(e.target.value)}
+                        placeholder="Search salon catalog to add services..."
+                        className="h-7 text-xs pl-8 bg-background"
+                      />
+                    </div>
+                    <div className="max-h-[90px] overflow-y-auto border border-border rounded-lg p-1 space-y-0.5 bg-background scrollbar-thin">
+                      {services
+                        .filter(
+                          (s) =>
+                            s.isActive !== false &&
+                            (s.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+                              s.category.toLowerCase().includes(serviceSearch.toLowerCase()))
+                        )
+                        .slice(0, 15)
+                        .map((service) => {
+                          const isChecked = nextServiceIds.includes(service.id);
+                          return (
+                            <label
+                              key={service.id}
+                              className="flex items-center justify-between text-xs p-1 rounded hover:bg-muted/50 cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setNextServiceIds([...nextServiceIds, service.id]);
+                                    } else {
+                                      setNextServiceIds(nextServiceIds.filter((id) => id !== service.id));
+                                    }
+                                  }}
+                                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                                />
+                                <span className="font-medium text-[11px] text-foreground truncate max-w-[150px]">
+                                  {service.name}
+                                </span>
+                              </div>
+                              <span className="font-bold text-[10px] text-muted-foreground shrink-0">
+                                ₹{service.price} • {service.duration}m
+                              </span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Book Next Appointment Confirm Button */}
+                <Button
+                  type="button"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-10 shadow-md cursor-pointer mt-2"
+                  disabled={!nextDate || isProcessing}
+                  onClick={handleConfirmNextAppointment}
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Scheduling Appointment...
+                    </>
+                  ) : (
+                    <>
+                      <CalendarPlus className="mr-2 h-4 w-4" />
+                      Confirm Next Appointment on {nextDate ? format(nextDate, 'dd MMM yyyy') : ''} ({nextTime}) • ₹{nextTotalAmount}
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {/* Standard Payment / Cancellation Submit Button when not in standalone Book Next mode */}
+            {selectedMethod && selectedMethod !== 'book_next' && !isBookingNextStep && (
+              <Button
+                type="button"
+                className={`w-full mt-3 font-bold cursor-pointer ${
+                  selectedMethod === 'cancel' 
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white' 
+                    : selectedMethod === 'pending'
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'bg-primary hover:bg-primary/90'
+                }`}
+                disabled={!selectedMethod || isProcessing}
+                onClick={handlePayment}
+              >
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : selectedMethod === 'cancel' ? (
+                  'Confirm Cancellation'
+                ) : selectedMethod === 'pending' ? (
+                  `Save Pending Payment (₹${(pendingAmount || amount).toLocaleString('en-IN')})`
+                ) : (
+                  `Pay ₹${amount.toLocaleString('en-IN')}${bookNextAfterPay ? ' & Schedule Next' : ''}`
+                )}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* Status: Booked Next Appointment */}
+        {paymentStatus === 'booked_next' && (
+          <div className="flex flex-col items-center justify-center py-6 text-center">
+            <div className="h-12 w-12 rounded-full bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center mb-3">
+              <CalendarPlus className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+            </div>
+            <h3 className="text-base font-bold text-foreground">Next Appointment Booked!</h3>
+            <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+              Successfully scheduled for <strong className="text-foreground">{customerName || 'Customer'}</strong> on{' '}
+              <strong className="text-indigo-600 dark:text-indigo-400">{bookedAppointmentInfo?.date}</strong> at{' '}
+              <strong className="text-foreground">{bookedAppointmentInfo?.time}</strong>.
+            </p>
+            <Button className="mt-4 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white" onClick={handleClose}>
+              Done
             </Button>
           </div>
         )}
@@ -231,15 +671,28 @@ export function PaymentDialog({
         {paymentStatus === 'success' && (
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-emerald-500 mb-3" />
-            <h3 className="text-base font-bold">Action Completed!</h3>
+            <h3 className="text-base font-bold text-foreground">Payment Recorded!</h3>
             <p className="text-xs text-muted-foreground mt-1">
               {selectedMethod === 'pending'
                 ? `Pending payment of ₹${pendingAmount.toLocaleString('en-IN')} added to customer profile.`
                 : 'Payment recorded successfully.'}
             </p>
-            <Button className="mt-4 text-xs font-bold" onClick={handleClose}>
-              Done
-            </Button>
+            <div className="flex items-center gap-2 mt-4">
+              <Button variant="outline" className="text-xs font-bold" onClick={handleClose}>
+                Done
+              </Button>
+              <Button 
+                className="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5"
+                onClick={() => {
+                  setPaymentStatus(null);
+                  setIsBookingNextStep(true);
+                  setSelectedMethod('book_next');
+                }}
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                Book Next Visit
+              </Button>
+            </div>
           </div>
         )}
 
@@ -261,7 +714,7 @@ export function PaymentDialog({
         {paymentStatus === 'error' && (
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <XCircle className="h-12 w-12 text-rose-500 mb-3" />
-            <h3 className="text-base font-bold">Action Failed</h3>
+            <h3 className="text-base font-bold text-rose-600">Action Failed</h3>
             <p className="text-xs text-muted-foreground mt-1">
               An error occurred. Please try again.
             </p>

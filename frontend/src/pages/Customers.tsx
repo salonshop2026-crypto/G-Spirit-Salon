@@ -1,19 +1,39 @@
-import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext-Loginpage";
+import { getActiveShopIdSync, isManagerShopLocked } from "@/services/salonDataService";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import ImageModal from "@/components/ImageModal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Phone, Calendar, Star, ArrowRight, Filter, User, Users, User2, List, Grid } from "lucide-react";
+import { 
+  Search, 
+  Phone, 
+  Calendar, 
+  Star, 
+  ArrowRight, 
+  Filter, 
+  User, 
+  Users, 
+  User2, 
+  List, 
+  Grid,
+  Store,
+  UserCheck,
+  RotateCcw,
+  X
+} from "lucide-react";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { CustomerProfileModal } from "@/components/CustomerProfileModal";
 import { useCustomers } from "@/contexts/CustomersContext";
 import type { Customer } from "@/contexts/CustomersContext";
 import { format } from "date-fns";
 import { useAppointments } from "@/contexts/AppointmentsContext";
+import { useStaff } from "@/contexts/StaffContext";
 import { useTally } from '@/contexts/TallyContext';
+import { shopService } from "@/services/shopService";
 
 // Define Transaction interface
 interface Transaction {
@@ -27,6 +47,21 @@ interface Transaction {
 type GenderFilter = 'all' | 'male' | 'female';
 type SortBy = 'name' | 'visits' | 'spent' | 'lastVisit';
 
+interface ShopOption {
+  id: string;
+  name: string;
+}
+
+const DEFAULT_SHOPS: ShopOption[] = [
+  { id: '1', name: 'Shop 1 - Glow & Style Salon' },
+  { id: '2', name: 'Shop 2 - Bandra West' },
+  { id: '3', name: 'Shop 3 - Indiranagar' },
+  { id: '4', name: 'Shop 4 - Jubilee Hills' },
+  { id: '5', name: 'Shop 5 - Connaught Place' },
+  { id: '6', name: 'Shop 6 - Salt Lake' },
+  { id: '7', name: 'Shop 7 - Anna Nagar' },
+];
+
 interface ZoomedImage {
   src: string;
   alt: string;
@@ -34,18 +69,58 @@ interface ZoomedImage {
 
 export default function Customers() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
   const { customers } = useCustomers();
-  const { setSelectedCustomerId } = useAppointments();
+  const { setSelectedCustomerId, appointments } = useAppointments();
+  const { employees } = useStaff();
   const { tallyItems } = useTally();
+
+  const isManager = user?.role === 'MANAGER' || location.pathname.startsWith('/manager') || isManagerShopLocked();
+  const managerShopId = String(user?.shopId || getActiveShopIdSync());
+
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("name");
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('all');
+  const [selectedShop, setSelectedShop] = useState<string>(() => isManager ? managerShopId : "all");
+  const [selectedStaff, setSelectedStaff] = useState<string>("all");
+  const [shops, setShops] = useState<ShopOption[]>(DEFAULT_SHOPS);
   const [zoomedImage, setZoomedImage] = useState<ZoomedImage | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  useEffect(() => {
+    if (isManager) {
+      setSelectedShop(managerShopId);
+    }
+  }, [isManager, managerShopId]);
 
   // Customer Profile Modal state
   const [selectedProfileCustomer, setSelectedProfileCustomer] = useState<Customer | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Load registered salons/shops dynamically
+  useEffect(() => {
+    let active = true;
+    const fetchShops = async () => {
+      try {
+        const shopMap = await shopService.getAllShops();
+        if (!active) return;
+        const mapped = Object.entries(shopMap).map(([id, name]) => ({
+          id: String(id),
+          name: String(name),
+        }));
+        if (mapped.length > 0) {
+          setShops(mapped);
+        }
+      } catch (error) {
+        console.error('Failed to load shops for customer filter:', error);
+      }
+    };
+    void fetchShops();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Handle booking appointment for a customer
   const handleBookAppointment = (customerId: string) => {
@@ -71,6 +146,145 @@ export default function Customers() {
     setZoomedImage({ src, alt });
   };
 
+  // Helper to resolve associated shop name for a customer
+  const getCustomerShopName = (custShopId?: string) => {
+    const id = String(custShopId || '1');
+    const found = shops.find(s => s.id === id);
+    if (found) return found.name;
+    return `Shop ${id}`;
+  };
+
+  // Reset all filters and search to default
+  const handleResetFilters = () => {
+    setSelectedShop(isManager ? managerShopId : "all");
+    setSelectedStaff("all");
+    setGenderFilter("all");
+    setSearchTerm("");
+  };
+
+  // Check if a customer matches the active Shop and Staff filters
+  const doesCustomerMatchShopAndStaff = (customer: Customer): boolean => {
+    const effectiveShop = isManager ? managerShopId : selectedShop;
+
+    // Strict Shop Isolation:
+    // If manager or a specific shop is active, customer MUST belong to that shop ID
+    if (isManager || effectiveShop !== 'all') {
+      const custShopId = String(customer.shopId || '1');
+      if (custShopId !== effectiveShop) {
+        return false;
+      }
+    }
+
+    if (effectiveShop === 'all' && selectedStaff === 'all') {
+      return true;
+    }
+
+    const cleanPhone = customer.phone ? customer.phone.replace(/\D/g, '') : '';
+    
+    // Find all appointments associated with this customer
+    const customerApts = (appointments || []).filter((apt) => {
+      if (!apt) return false;
+      if (apt.customerId && apt.customerId === customer.id) return true;
+      if (cleanPhone && apt.notes) {
+        const aptCleanNotes = apt.notes.replace(/\D/g, '');
+        if (aptCleanNotes.includes(cleanPhone)) return true;
+      }
+      return false;
+    });
+
+    // Find all billing/tally transactions associated with this customer
+    const customerTallies = (tallyItems || []).filter((item) => {
+      if (!item) return false;
+      if (cleanPhone && item.customerPhone) {
+        const tallyCleanPhone = item.customerPhone.replace(/\D/g, '');
+        if (tallyCleanPhone === cleanPhone || tallyCleanPhone.includes(cleanPhone) || cleanPhone.includes(tallyCleanPhone)) {
+          return true;
+        }
+      }
+      if (customer.name && item.customerName) {
+        if (item.customerName.trim().toLowerCase() === customer.name.trim().toLowerCase()) {
+          return true;
+        }
+      }
+      return false;
+    });
+
+    const targetStaff = employees.find((e) => String(e.id) === String(selectedStaff));
+
+    // Case 1: Filter by Shop only
+    if (selectedShop !== 'all' && selectedStaff === 'all') {
+      // Direct customer profile shopId match
+      if (customer.shopId && String(customer.shopId) === String(selectedShop)) {
+        return true;
+      }
+      // Any appointment at the selected shop
+      const hasShopAppointment = customerApts.some((apt) => {
+        const aptShopId = String(apt.shopId || (apt as any).shop_id || '1');
+        return aptShopId === String(selectedShop);
+      });
+      if (hasShopAppointment) return true;
+
+      // Any tally item at the selected shop
+      const hasShopTally = customerTallies.some((item) => {
+        const tallyShopId = String((item as any).shopId || (item as any).shop_id || '1');
+        return tallyShopId === String(selectedShop);
+      });
+      if (hasShopTally) return true;
+
+      // Fallback for demo customer if no appointments or tallies yet
+      if (!customer.shopId && customerApts.length === 0 && customerTallies.length === 0) {
+        return String(selectedShop) === '1';
+      }
+
+      return false;
+    }
+
+    // Case 2: Filter by Staff only
+    if (selectedShop === 'all' && selectedStaff !== 'all') {
+      // Any appointment with the selected staff member
+      const hasStaffAppointment = customerApts.some((apt) => {
+        if (String(apt.employeeId) === String(selectedStaff)) return true;
+        if (targetStaff && String(apt.employeeId).toLowerCase() === targetStaff.name.toLowerCase()) return true;
+        return false;
+      });
+      if (hasStaffAppointment) return true;
+
+      // Any tally item with the selected staff member
+      if (targetStaff) {
+        const hasStaffTally = customerTallies.some((item) => {
+          return Boolean(item.staffName && item.staffName.toLowerCase() === targetStaff.name.toLowerCase());
+        });
+        if (hasStaffTally) return true;
+      }
+
+      return false;
+    }
+
+    // Case 3: Combined Filter (Shop + Staff)
+    // Must satisfy BOTH conditions for the SAME selected shop and staff member
+    const hasCombinedAppointment = customerApts.some((apt) => {
+      const aptShopId = String(apt.shopId || (apt as any).shop_id || '1');
+      const matchesShop = aptShopId === String(selectedShop);
+      const matchesStaff =
+        String(apt.employeeId) === String(selectedStaff) ||
+        Boolean(targetStaff && String(apt.employeeId).toLowerCase() === targetStaff.name.toLowerCase());
+      return matchesShop && matchesStaff;
+    });
+    if (hasCombinedAppointment) return true;
+
+    if (targetStaff) {
+      const hasCombinedTally = customerTallies.some((item) => {
+        const tallyShopId = String((item as any).shopId || (item as any).shop_id || '1');
+        const matchesShop = tallyShopId === String(selectedShop);
+        const matchesStaff = Boolean(item.staffName && item.staffName.toLowerCase() === targetStaff.name.toLowerCase());
+        return matchesShop && matchesStaff;
+      });
+      if (hasCombinedTally) return true;
+    }
+
+    return false;
+  };
+
   const filteredCustomers = useMemo(() => {
     return customers
       .filter((customer: Customer) => {
@@ -82,8 +296,11 @@ export default function Customers() {
         
         // Apply gender filter
         const matchesGender = genderFilter === 'all' || customer.gender === genderFilter;
+
+        // Apply shop and staff filter
+        const matchesShopAndStaff = doesCustomerMatchShopAndStaff(customer);
         
-        return matchesSearch && matchesGender;
+        return matchesSearch && matchesGender && matchesShopAndStaff;
       })
       .sort((a: Customer, b: Customer) => {
         // Apply sorting based on sortBy state
@@ -100,7 +317,7 @@ export default function Customers() {
             return 0;
         }
       });
-  }, [customers, searchTerm, genderFilter, sortBy]);
+  }, [customers, searchTerm, genderFilter, sortBy, selectedShop, selectedStaff, appointments, tallyItems, employees]);
 
   // Format price with Indian Rupee symbol
   const formatPrice = (price: number = 0) => {
@@ -159,55 +376,147 @@ export default function Customers() {
         <AddCustomerButton variant="salon" />
       </div>
 
-      {/* Filters */}
+      {/* Filters Toolbar */}
       <Card className="bg-gradient-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row md:items-center space-y-4 md:space-y-0 md:space-x-4">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
             {/* Search */}
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-[220px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
                 placeholder="Search customers..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
+                className="pl-9 h-9 text-xs sm:text-sm bg-background"
               />
             </div>
             
-            {/* Sort Options */}
-            <div className="flex items-center space-x-2">
-              <div className="flex items-center space-x-2">
+            {/* Dropdown Filters & Sort Options */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Filter A: Shop-Wise Dropdown for Admin, or Assigned Shop Badge for Manager */}
+              {isManager ? (
+                <div className="flex items-center gap-1.5 h-9 px-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-500 shrink-0" title="Assigned Shop (Locked)">
+                  <Store className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate max-w-[140px]">
+                    {shops.find(s => s.id === managerShopId)?.name || (managerShopId === '2' ? 'Bandra West' : 'Glow & Style Salon')}
+                  </span>
+                  <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-0.5">Assigned</span>
+                </div>
+              ) : (
+                <div className="w-[150px] sm:w-[165px]">
+                  <Select 
+                    value={selectedShop}
+                    onValueChange={setSelectedShop}
+                  >
+                    <SelectTrigger className="h-9 text-xs font-semibold bg-background border-slate-300 dark:border-slate-700">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Store className="h-3.5 w-3.5 text-primary shrink-0" />
+                        <SelectValue placeholder="All Shops" />
+                      </div>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs font-bold">
+                        <div className="flex items-center gap-2">
+                          <Store className="h-3.5 w-3.5 text-primary" />
+                          <span>All Shops</span>
+                        </div>
+                      </SelectItem>
+                      {shops.map((shop) => (
+                        <SelectItem key={shop.id} value={shop.id} className="text-xs">
+                          <div className="flex items-center gap-2">
+                            <Store className="h-3.5 w-3.5 text-muted-foreground opacity-70" />
+                            <span className="truncate">{shop.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Filter B: Staff-Wise Dropdown */}
+              <div className="w-[150px] sm:w-[165px]">
+                <Select 
+                  value={selectedStaff}
+                  onValueChange={setSelectedStaff}
+                >
+                  <SelectTrigger className="h-9 text-xs font-semibold bg-background border-slate-300 dark:border-slate-700">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <UserCheck className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                      <SelectValue placeholder="All Staff" />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs font-bold">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-3.5 w-3.5 text-purple-600" />
+                        <span>All Staff</span>
+                      </div>
+                    </SelectItem>
+                    {(isManager
+                      ? employees.filter(emp => String((emp as any).shopId || '1') === managerShopId)
+                      : (selectedShop !== 'all' ? employees.filter(emp => String((emp as any).shopId || '1') === selectedShop) : employees)
+                    ).map((emp) => (
+                      <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                        <div className="flex items-center gap-2">
+                          <User className="h-3.5 w-3.5 text-muted-foreground opacity-70" />
+                          <span className="truncate">{emp.name}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Gender Filter */}
+              <div className="w-[100px] sm:w-[110px]">
                 <Select 
                   value={genderFilter}
                   onValueChange={(value: GenderFilter) => setGenderFilter(value)}
                 >
-                  <SelectTrigger className="w-[120px]">
+                  <SelectTrigger className="h-9 text-xs font-semibold bg-background border-slate-300 dark:border-slate-700">
                     <SelectValue placeholder="Gender" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">
+                    <SelectItem value="all" className="text-xs">
                       <div className="flex items-center">
-                        <Users className="h-4 w-4 mr-2" />
+                        <Users className="h-3.5 w-3.5 mr-1.5" />
                         All
                       </div>
                     </SelectItem>
-                    <SelectItem value="male">
+                    <SelectItem value="male" className="text-xs">
                       <div className="flex items-center">
-                        <User className="h-4 w-4 mr-2" />
+                        <User className="h-3.5 w-3.5 mr-1.5" />
                         Gents
                       </div>
                     </SelectItem>
-                    <SelectItem value="female">
+                    <SelectItem value="female" className="text-xs">
                       <div className="flex items-center">
-                        <User2 className="h-4 w-4 mr-2" />
+                        <User2 className="h-3.5 w-3.5 mr-1.5" />
                         Ladies
                       </div>
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <div className="flex space-x-2">
+
+              {/* Reset Button (shows when any filter or search is active) */}
+              {(((!isManager && selectedShop !== 'all') || (isManager && selectedShop !== managerShopId)) || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-9 px-2.5 text-xs font-bold text-muted-foreground hover:text-foreground border-dashed border-slate-400 dark:border-slate-600 gap-1 cursor-pointer"
+                  title="Reset all filters to default"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 text-rose-500" />
+                  <span className="hidden sm:inline">Reset</span>
+                </Button>
+              )}
+
+              {/* Sorting Controls */}
+              <div className="flex items-center gap-1 pl-1 border-l border-border/80">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground hidden sm:block mr-0.5" />
                 {[
                   { key: "name", label: "Name" },
                   { key: "visits", label: "Visits" },
@@ -219,6 +528,7 @@ export default function Customers() {
                     variant={sortBy === option.key ? "default" : "outline"}
                     size="sm"
                     onClick={() => setSortBy(option.key as any)}
+                    className="h-9 text-xs px-2.5 font-semibold cursor-pointer"
                   >
                     {option.label}
                   </Button>
@@ -229,12 +539,42 @@ export default function Customers() {
         </CardContent>
       </Card>
 
-      {/* View Toggle and Customer Count */}
-      <div className="flex justify-between items-center mb-4">
-        <div className="text-sm text-muted-foreground">
-          Showing <span className="font-medium text-foreground">{filteredCustomers.length}</span> of <span className="font-medium text-foreground">{customers.length}</span> customers
+      {/* View Toggle, Customer Count, and Filter Pills */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>
+            Showing <strong className="font-extrabold text-foreground">{filteredCustomers.length}</strong> of <strong className="font-extrabold text-foreground">{customers.length}</strong> customers
+          </span>
+          {selectedShop !== 'all' && (
+            <Badge variant="outline" className="text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 gap-1 pl-2 pr-1.5 py-0.5">
+              <Store className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+              <span>{shops.find(s => s.id === selectedShop)?.name || `Shop #${selectedShop}`}</span>
+              <button
+                type="button"
+                onClick={() => setSelectedShop('all')}
+                className="ml-1 hover:text-rose-500 rounded-full p-0.5 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 cursor-pointer"
+                title="Remove shop filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {selectedStaff !== 'all' && (
+            <Badge variant="outline" className="text-[11px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-300 dark:border-purple-800 gap-1 pl-2 pr-1.5 py-0.5">
+              <UserCheck className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+              <span>{employees.find(e => e.id === selectedStaff)?.name || `Staff #${selectedStaff}`}</span>
+              <button
+                type="button"
+                onClick={() => setSelectedStaff('all')}
+                className="ml-1 hover:text-rose-500 rounded-full p-0.5 hover:bg-purple-200/50 dark:hover:bg-purple-900/50 cursor-pointer"
+                title="Remove staff filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 self-end sm:self-auto">
           <Button
             variant={viewMode === 'grid' ? 'default' : 'outline'}
             size="sm"
@@ -286,7 +626,13 @@ export default function Customers() {
                         </div>
                       </div>
                       <div>
-                        <div className="font-semibold">{customer.name}</div>
+                        <div className="font-semibold flex items-center gap-2">
+                          <span>{customer.name}</span>
+                          <Badge variant="outline" className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 px-1.5 py-0">
+                            <Store className="h-2.5 w-2.5 mr-1" />
+                            {getCustomerShopName(customer.shopId)}
+                          </Badge>
+                        </div>
                         <div className="flex items-center text-sm text-muted-foreground">
                           <Phone className="h-3 w-3 mr-1" />
                           <span>{formatPhoneNumber(customer.phone)}</span>
@@ -362,9 +708,15 @@ export default function Customers() {
                           </Badge>
                         ) : null}
                       </CardTitle>
-                      <CardDescription className="flex items-center space-x-2">
-                        <Phone className="h-3 w-3" />
-                        <span>{customer.phone}</span>
+                      <CardDescription className="flex items-center flex-wrap gap-2 mt-1">
+                        <span className="flex items-center">
+                          <Phone className="h-3 w-3 mr-1" />
+                          <span>{customer.phone}</span>
+                        </span>
+                        <Badge variant="outline" className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 px-1.5 py-0">
+                          <Store className="h-2.5 w-2.5 mr-1" />
+                          {getCustomerShopName(customer.shopId)}
+                        </Badge>
                       </CardDescription>
                     </div>
                   </div>
@@ -515,13 +867,20 @@ export default function Customers() {
         <Card className="bg-gradient-card border-border/50 shadow-card">
           <CardContent className="text-center py-12">
             <div className="text-muted-foreground mb-4">
-              <Search className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p className="text-lg">No customers found</p>
-              <p className="text-sm">Try adjusting your search criteria</p>
+              <Users className="h-12 w-12 mx-auto mb-4 opacity-40 text-muted-foreground" />
+              <p className="text-lg font-semibold text-foreground">No customers found</p>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
+                {selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== ''
+                  ? 'No customer records match the selected shop, staff, gender, or search criteria.'
+                  : 'There are currently no customers recorded in the system.'}
+              </p>
             </div>
-            <Button onClick={() => setSearchTerm("")}>
-              Clear Search
-            </Button>
+            {(selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '') && (
+              <Button onClick={handleResetFilters} variant="salon" className="gap-2 font-bold cursor-pointer">
+                <RotateCcw className="h-4 w-4" />
+                Reset All Filters
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
@@ -530,26 +889,35 @@ export default function Customers() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="bg-gradient-card border-border/50 shadow-soft">
           <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-primary">{customers.length}</div>
-            <div className="text-sm text-muted-foreground">Total Customers</div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-gradient-card border-border/50 shadow-soft">
-          <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-primary">
-              {customers.filter(c => c.visitCount >= 10).length}
+              {filteredCustomers.length}
+              {filteredCustomers.length !== customers.length && (
+                <span className="text-sm font-normal text-muted-foreground ml-1.5">
+                  / {customers.length}
+                </span>
+              )}
             </div>
-            <div className="text-sm text-muted-foreground">Loyal Customers</div>
+            <div className="text-sm text-muted-foreground">
+              {filteredCustomers.length !== customers.length ? 'Filtered Customers' : 'Total Customers'}
+            </div>
           </CardContent>
         </Card>
         
         <Card className="bg-gradient-card border-border/50 shadow-soft">
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-primary">
-              {customers.length > 0 
-                ? `₹${Math.round(customers.reduce((acc, c) => acc + c.totalSpent, 0) / customers.length)}`
-                : '0'}
+              {filteredCustomers.filter(c => c.visitCount >= 10).length}
+            </div>
+            <div className="text-sm text-muted-foreground">Loyal Customers (10+ visits)</div>
+          </CardContent>
+        </Card>
+        
+        <Card className="bg-gradient-card border-border/50 shadow-soft">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-primary">
+              {filteredCustomers.length > 0 
+                ? formatPrice(Math.round(filteredCustomers.reduce((acc, c) => acc + c.totalSpent, 0) / filteredCustomers.length))
+                : '₹0'}
             </div>
             <div className="text-sm text-muted-foreground">Avg. Lifetime Value</div>
           </CardContent>
@@ -558,8 +926,8 @@ export default function Customers() {
         <Card className="bg-gradient-card border-border/50 shadow-soft">
           <CardContent className="p-4 text-center">
             <div className="text-2xl font-bold text-primary">
-              {customers.length > 0 
-                ? Math.round(customers.reduce((acc, c) => acc + c.visitCount, 0) / customers.length)
+              {filteredCustomers.length > 0 
+                ? Math.round(filteredCustomers.reduce((acc, c) => acc + c.visitCount, 0) / filteredCustomers.length)
                 : '0'}
             </div>
             <div className="text-sm text-muted-foreground">Avg. Visit Count</div>

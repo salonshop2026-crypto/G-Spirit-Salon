@@ -1,58 +1,275 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Calendar, Clock, Star, User, Search, Plus } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { 
+  Calendar, 
+  Clock, 
+  User, 
+  Search, 
+  Plus, 
+  Scissors, 
+  Sparkles, 
+  Check, 
+  SlidersHorizontal, 
+  RotateCcw, 
+  Pencil, 
+  Trash2, 
+  CheckCircle2,
+  Tag,
+  AlertCircle,
+  CalendarPlus,
+  CalendarDays,
+  History
+} from "lucide-react";
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { StaffAndTimeSelector } from "@/components/StaffAndTimeSelector";
-import { useAppointments } from "@/contexts/AppointmentsContext";
-import type { Appointment } from "@/contexts/AppointmentsContext";
+import { useAppointments, Appointment } from "@/contexts/AppointmentsContext";
 import { useCustomers } from "@/contexts/CustomersContext";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { useStaff } from '@/contexts/StaffContext';
-import { useServices } from '@/contexts/ServicesContext';
+import { useServices, SALON_CATEGORIES, SalonService } from '@/contexts/ServicesContext';
+import { useTally, PaymentMethod } from "@/contexts/TallyContext";
+import { isStaffSlotBooked, getAppointmentPaymentInfo } from "@/utils/staffAvailability";
+import { UpcomingAppointmentsView } from "@/components/appointments/UpcomingAppointmentsView";
+import { TodaysAppointmentsView } from "@/components/appointments/TodaysAppointmentsView";
+import { AppointmentsHistoryView } from "@/components/appointments/AppointmentsHistoryView";
+import { AppointmentDetailsModal } from "@/components/AppointmentDetailsModal";
+import { PaymentDialog } from "@/components/PaymentDialog";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext-Loginpage";
+import { getActiveShopIdSync } from "@/services/salonDataService";
 
-const timeSlots = [
-  "9:00 AM", "10:00 AM", "11:00 AM", "12:00 AM", "01:00 PM", "02:00 PM",
-  "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM",
-  "09:00 PM", "10:00 PM", "11:00 PM"
-];
+const DEFAULT_SHOPS: Record<string, string> = {
+  '1': 'Shop 1 - Pune',
+  '2': 'Shop 2 - Mumbai',
+  '3': 'Shop 3 - Bengaluru',
+  '4': 'Shop 4 - Hyderabad',
+  '5': 'Shop 5 - New Delhi',
+  '6': 'Shop 6 - Kolkata',
+  '7': 'Shop 7 - Chennai',
+};
+
+// Modal Error Boundary to prevent any detail popup crashes from affecting the page
+interface ModalErrorBoundaryProps {
+  children: React.ReactNode;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+interface ModalErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class ModalErrorBoundary extends React.Component<ModalErrorBoundaryProps, ModalErrorBoundaryState> {
+  constructor(props: ModalErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error): ModalErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('[AppointmentDetailsModal Error caught by boundary in Booking page]:', error, errorInfo);
+  }
+
+  componentDidUpdate(prevProps: ModalErrorBoundaryProps) {
+    if (prevProps.isOpen !== this.props.isOpen && this.state.hasError) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
+  render() {
+    if (this.state.hasError && this.props.isOpen) {
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-background border-2 border-rose-300 dark:border-rose-800 rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2.5 text-rose-600 font-bold text-base">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <span>Unable to Display Appointment</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              An unexpected error occurred while rendering the appointment card. The appointments view remains protected and active.
+            </p>
+            {this.state.error?.message && (
+              <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 rounded-lg text-[11px] font-mono text-rose-700 dark:text-rose-300 overflow-auto max-h-24">
+                {this.state.error.message}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  this.setState({ hasError: false, error: null });
+                  this.props.onClose();
+                }}
+                className="text-xs font-semibold"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function Booking() {
   const navigate = useNavigate();
-  const { addAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
-  const { customers } = useCustomers();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dateQueryParam = searchParams.get('date');
+  const tabQueryParam = searchParams.get('tab');
+
+  type BookingTab = 'book' | 'today' | 'upcoming' | 'history';
+
+  const [activeTab, setActiveTab] = useState<BookingTab>(() => {
+    if (tabQueryParam === 'today' || tabQueryParam === 'upcoming' || tabQueryParam === 'history') {
+      return tabQueryParam;
+    }
+    return 'book';
+  });
+
+  // Sync tab state when URL changes
+  useEffect(() => {
+    if (tabQueryParam === 'today' || tabQueryParam === 'upcoming' || tabQueryParam === 'history' || tabQueryParam === 'book') {
+      if (tabQueryParam !== activeTab) {
+        setActiveTab(tabQueryParam as BookingTab);
+      }
+    }
+  }, [tabQueryParam]);
+
+  const handleTabChange = (newTab: BookingTab) => {
+    setActiveTab(newTab);
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('tab', newTab);
+    setSearchParams(newParams);
+  };
+
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+  const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
+  const currentStaffName = user?.staffName || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? 'Rahul Sharma' : user?.userName?.toLowerCase().includes('deepak') ? 'Deepak Verma' : 'Priyanka Patil') : null);
+
+  const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
+  const { customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
-  const { services } = useServices();
+  const { tallyItems, addTallyItem, updatePaymentStatus } = useTally();
+  const { 
+    services, 
+    addService, 
+    updateService, 
+    deleteService, 
+    toggleServiceStatus, 
+    resetToDefaultServices 
+  } = useServices();
   
-  const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null);
+  const [selectedEmployee, setSelectedEmployee] = useState<string | null>(() => {
+    return (isStaff && currentStaffId) ? currentStaffId : null;
+  });
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(() => {
+    if (dateQueryParam) {
+      const parsed = new Date(`${dateQueryParam}T00:00:00`);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date();
+  });
   const [selectedCustomer, setSelectedCustomer] = useState<any>(
     selectedCustomerId ? customers.find(c => c.id === selectedCustomerId) || null : null
   );
   const [customerSearch, setCustomerSearch] = useState("");
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+
+  // Admin Service Management Modal State
+  const [isManageServicesOpen, setIsManageServicesOpen] = useState(false);
+  const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
+  const [editingService, setEditingService] = useState<SalonService | null>(null);
+  const [newServiceForm, setNewServiceForm] = useState({
+    name: '',
+    category: 'Hair Services',
+    price: 300,
+    duration: 30,
+    description: ''
+  });
   
+  const currentStaffShopId = String(user?.shopId || getActiveShopIdSync() || '1');
+
   // Update selectedCustomer when selectedCustomerId changes
   useEffect(() => {
     if (selectedCustomerId) {
       const customer = customers.find(c => c.id === selectedCustomerId);
       if (customer) {
+        if (isStaff && customer.shopId && String(customer.shopId) !== currentStaffShopId) {
+          setSelectedCustomerId(null);
+          setSelectedCustomer(null);
+          return;
+        }
         setSelectedCustomer(customer);
       }
     }
-  }, [selectedCustomerId, customers]);
+  }, [selectedCustomerId, customers, isStaff, currentStaffShopId]);
+
+  // Ensure staff member's own staffId is always locked if user role is STAFF
+  useEffect(() => {
+    if (isStaff && currentStaffId && selectedEmployee !== currentStaffId) {
+      setSelectedEmployee(currentStaffId);
+    }
+  }, [isStaff, currentStaffId, selectedEmployee]);
+
+  // Update selectedDate if date query param changes in URL
+  useEffect(() => {
+    if (dateQueryParam) {
+      const parsed = new Date(`${dateQueryParam}T00:00:00`);
+      if (!isNaN(parsed.getTime())) {
+        setSelectedDate(parsed);
+      }
+    }
+  }, [dateQueryParam]);
   
-  const filteredCustomers = customers.filter(customer => 
+  const availableCustomers = useMemo(() => {
+    if (isStaff) {
+      return customers.filter(c => String(c.shopId || '1') === currentStaffShopId);
+    }
+    return customers;
+  }, [customers, isStaff, currentStaffShopId]);
+
+  const filteredCustomers = availableCustomers.filter(customer => 
     customer.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
     customer.phone.includes(customerSearch)
   );
+
+  // Active salon services (excluding inactive ones for public/booking catalog)
+  const activeServices = useMemo(() => {
+    return services.filter(s => s.isActive !== false);
+  }, [services]);
+
+  // Filtered by selected category and search term
+  const displayServices = useMemo(() => {
+    return activeServices.filter(service => {
+      const matchesCategory = selectedCategory === "All" || service.category === selectedCategory;
+      const matchesSearch = 
+        service.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+        (service.description && service.description.toLowerCase().includes(serviceSearch.toLowerCase())) ||
+        service.category.toLowerCase().includes(serviceSearch.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [activeServices, selectedCategory, serviceSearch]);
+
   const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [isBooking, setIsBooking] = useState(false);
@@ -68,8 +285,8 @@ export default function Booking() {
     : null;
 
   const selectedServicesData = services.filter(s => selectedServices.includes(s.id));
-  const totalDuration = selectedServicesData.reduce((acc, service) => acc + service.duration, 0);
-  const totalPrice = selectedServicesData.reduce((acc, service) => acc + service.price, 0);
+  const totalDuration = selectedServicesData.reduce((acc, service) => acc + (Number(service.duration) || 0), 0);
+  const totalPrice = selectedServicesData.reduce((acc, service) => acc + (Number(service.price) || 0), 0);
 
   const handleServiceToggle = (serviceId: string) => {
     setSelectedServices(prev => 
@@ -79,9 +296,43 @@ export default function Booking() {
     );
   };
 
+  const formatPrice = (price: number | undefined | null) => {
+    const validPrice = typeof price === 'number' && !isNaN(price) ? price : 0;
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(validPrice);
+  };
+
+  const formatDuration = (minutes: number | undefined | null) => {
+    const m = typeof minutes === 'number' && !isNaN(minutes) ? minutes : 0;
+    if (m < 60) return `${m} min`;
+    const hrs = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem > 0 ? `${hrs}h ${rem}m` : `${hrs} hr${hrs > 1 ? 's' : ''}`;
+  };
+  
+  const formatPhoneNumber = (phone: string) => {
+    return phone.replace(/(\d{2})(\d{5})(\d{5})/, '+$1 $2 $3');
+  };
+
   const handleBooking = async () => {
     if (!selectedEmployeeData || !selectedCustomer || !selectedTime || selectedServices.length === 0) {
-      alert('Please fill in all required fields');
+      toast.error('Please complete all required fields (customer, staff, time, and at least one service)');
+      return;
+    }
+
+    if (isStaff && selectedCustomer.shopId && String(selectedCustomer.shopId) !== currentStaffShopId) {
+      toast.error('Unauthorized: Customer does not belong to your assigned branch.');
+      return;
+    }
+
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    if (isStaffSlotBooked(appointments, selectedEmployeeData.id, dateStr, selectedTime)) {
+      toast.error(
+        `${selectedEmployeeData.name} is already booked at ${selectedTime} on ${format(selectedDate, 'PPP')}. Please choose another time slot or stylist.`
+      );
       return;
     }
 
@@ -97,163 +348,484 @@ export default function Booking() {
         time: selectedTime,
         status: 'scheduled' as const,
         total: totalPrice,
-        notes: ''
+        notes: `Salon services: ${selectedServicesData.map(s => s.name).join(', ')} (${totalDuration} mins)`,
+        bookingMode: 'offline' as const
       };
 
       // Add the new appointment to the context
       addAppointment(newAppointment);
       
-      // Show success message
-      const formatPrice = (price: number) => {
-        return new Intl.NumberFormat('en-IN', {
-          style: 'currency',
-          currency: 'INR',
-          maximumFractionDigits: 0
-        }).format(price);
-      };
-      
-      alert(`Booking confirmed!\n\n` +
-        `Customer: ${selectedCustomer.name}\n` +
-        `Employee: ${selectedEmployeeData.name}\n` +
-        `Services: ${selectedServicesData.map(s => s.name).join(', ')}\n` +
-        `Date: ${format(selectedDate, 'PPP')}\n` +
-        `Time: ${selectedTime}\n` +
-        `Total: ${formatPrice(totalPrice)}`
+      toast.success(
+        `Booking confirmed for ${selectedCustomer.name} with ${selectedEmployeeData.name} on ${format(selectedDate, 'PPP')} at ${selectedTime}! Total: ${formatPrice(totalPrice)}`
       );
       
-          // Reset form and context, then redirect to dashboard
+      // Reset form and context
       setSelectedCustomer(null);
       setSelectedCustomerId(null);
       setSelectedServices([]);
-      setSelectedEmployee(null);
+      setSelectedEmployee(isStaff && user?.staffId ? user.staffId : null);
       setSelectedTime(null);
       setStep(1);
-      navigate('/booking');
+      const isBookedForToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+      handleTabChange(isBookedForToday ? 'today' : 'upcoming');
     } catch (error) {
       console.error('Error creating booking:', error);
-      alert('Failed to create booking. Please try again.');
+      toast.error('Failed to create booking. Please try again.');
     } finally {
       setIsBooking(false);
     }
   };
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(price);
+  const handleSaveNewService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newServiceForm.name.trim()) {
+      toast.error('Please enter a service name');
+      return;
+    }
+    await addService({
+      name: newServiceForm.name.trim(),
+      category: newServiceForm.category,
+      price: Number(newServiceForm.price) || 200,
+      duration: Number(newServiceForm.duration) || 30,
+      description: newServiceForm.description.trim() || 'Professional salon service',
+      isActive: true
+    });
+    setNewServiceForm({
+      name: '',
+      category: 'Hair Services',
+      price: 300,
+      duration: 30,
+      description: ''
+    });
+    setIsAddServiceOpen(false);
+    toast.success('Salon service added successfully');
   };
-  
-  const formatPhoneNumber = (phone: string) => {
-    return phone.replace(/(\d{2})(\d{5})(\d{5})/, '+$1 $2 $3');
+
+  const handleUpdateService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingService) return;
+    await updateService(editingService.id, {
+      name: editingService.name,
+      category: editingService.category,
+      price: Number(editingService.price) || 0,
+      duration: Number(editingService.duration) || 0,
+      description: editingService.description
+    });
+    setEditingService(null);
+    toast.success('Service updated successfully');
+  };
+
+  const handleResetCatalog = () => {
+    if (window.confirm('Reset all services to the official default salon catalog? Custom services and modified prices will be restored.')) {
+      resetToDefaultServices();
+      setSelectedServices([]);
+      toast.success('Service catalog restored to default salon services');
+    }
+  };
+
+  // Counts for top navigation badges
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+
+  const isStaffApt = (apt: Appointment) => {
+    if (!isStaff) return true;
+    const matchId = currentStaffId && String(apt.employeeId || '').toLowerCase() === String(currentStaffId).toLowerCase();
+    const matchName = currentStaffName && String(apt.employeeId || '').toLowerCase() === String(currentStaffName).toLowerCase();
+    return Boolean(matchId || matchName);
+  };
+
+  const todayCount = useMemo(() => {
+    return (appointments || []).filter((apt) => 
+      apt && apt.status !== 'cancelled' && (apt.date || '') === todayStr && isStaffApt(apt)
+    ).length;
+  }, [appointments, todayStr, isStaff, currentStaffId, currentStaffName]);
+
+  const upcomingCount = useMemo(() => {
+    return (appointments || []).filter((apt) => 
+      apt && apt.status !== 'cancelled' && apt.status !== 'completed' && (apt.date || '') > todayStr && isStaffApt(apt)
+    ).length;
+  }, [appointments, todayStr, isStaff, currentStaffId, currentStaffName]);
+
+  const historyCount = useMemo(() => {
+    return (appointments || []).filter((apt) => 
+      apt && (apt.status === 'completed' || apt.status === 'cancelled' || (apt.date || '') < todayStr) && isStaffApt(apt)
+    ).length;
+  }, [appointments, todayStr, isStaff, currentStaffId, currentStaffName]);
+
+  // Shared modals state (Details & Payment)
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [detailsAppointment, setDetailsAppointment] = useState<Appointment | null>(null);
+
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [selectedPaymentAppointment, setSelectedPaymentAppointment] = useState<{
+    id: string;
+    customerName: string;
+    customerPhone: string;
+    amount: number;
+  } | null>(null);
+
+  const activeDetailsAppointment = useMemo(() => {
+    if (!detailsAppointment) return null;
+    return appointments.find((a) => a.id === detailsAppointment.id) || detailsAppointment;
+  }, [appointments, detailsAppointment]);
+
+  const handleOpenDetails = (apt: Appointment) => {
+    setDetailsAppointment(apt);
+    setDetailsModalOpen(true);
+  };
+
+  const handleOpenPay = (apt: Appointment) => {
+    const customer = customers.find((c) => c.id === apt.customerId);
+    const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+    const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
+    const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+    setSelectedPaymentAppointment({
+      id: apt.id,
+      customerName,
+      customerPhone,
+      amount: paymentInfo.pendingAmount > 0 ? paymentInfo.pendingAmount : (apt.total || 0)
+    });
+    setPaymentDialogOpen(true);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Book Appointment</h1>
-        <p className="text-muted-foreground mt-2">
-          Choose your preferred service provider and book your appointment
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <Scissors className="h-7 w-7 text-amber-500" />
+            {activeTab === 'book' && 'Book Salon Appointment'}
+            {activeTab === 'today' && "Today's Appointments"}
+            {activeTab === 'upcoming' && 'Upcoming Appointments'}
+            {activeTab === 'history' && 'Appointments History'}
+          </h1>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-1">
+            {activeTab === 'book' && 'Select specialized salon services, allocate professional stylists, and schedule appointments.'}
+            {activeTab === 'today' && "Track today's live client schedule, monitor stylist allocations, and manage real-time appointments."}
+            {activeTab === 'upcoming' && 'View upcoming schedule, manage customer visits, initiate calls/WhatsApp, and reschedule.'}
+            {activeTab === 'history' && 'Browse past, completed, and cancelled client records with full audit trail and receipts.'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {activeTab === 'book' ? (
+            !isStaff && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsManageServicesOpen(true)}
+                className="border-2 border-slate-300 dark:border-slate-700 text-xs font-semibold h-9 gap-1.5 hover:border-amber-500"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-500" />
+                Manage Services ({services.length})
+              </Button>
+            )
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => handleTabChange('book')}
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold h-9 gap-1.5 shadow-sm"
+            >
+              <CalendarPlus className="h-4 w-4" />
+              Book New Appointment
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Steps Indicator */}
-      <div className="flex items-center justify-center space-x-4 mb-8">
-        {steps.map((stepItem) => (
-          <div key={stepItem.number} className="flex items-center">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-              step >= stepItem.number 
-                ? 'bg-primary text-primary-foreground' 
-                : 'bg-muted text-muted-foreground'
-            }`}>
-              {stepItem.number}
-            </div>
-            <span className={`ml-2 text-sm ${
-              step >= stepItem.number ? 'text-foreground' : 'text-muted-foreground'
-            }`}>
-              {stepItem.title}
-            </span>
-            {stepItem.number < 4 && (
-              <div className={`w-8 h-0.5 mx-4 ${
-                step > stepItem.number ? 'bg-primary' : 'bg-muted'
-              }`} />
+      {/* Top-Level Segmented Navigation Tabs */}
+      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1.5 shadow-sm">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+          {/* Tab 1: Book Appointment */}
+          <button
+            type="button"
+            onClick={() => handleTabChange('book')}
+            className={cn(
+              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              activeTab === 'book'
+                ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
-          </div>
-        ))}
+          >
+            <CalendarPlus className="w-4 h-4 shrink-0" />
+            <span>Book Appointment</span>
+          </button>
+
+          {/* Tab 2: Today's Appointments */}
+          <button
+            type="button"
+            onClick={() => handleTabChange('today')}
+            className={cn(
+              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              activeTab === 'today'
+                ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            )}
+          >
+            <Clock className="w-4 h-4 shrink-0" />
+            <span>Today's Appointments</span>
+            <Badge
+              variant="secondary"
+              className={cn(
+                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                activeTab === 'today'
+                  ? "bg-slate-950 text-amber-400 border border-slate-800"
+                  : "bg-muted text-muted-foreground border border-border"
+              )}
+            >
+              {todayCount}
+            </Badge>
+          </button>
+
+          {/* Tab 3: Upcoming Appointments */}
+          <button
+            type="button"
+            onClick={() => handleTabChange('upcoming')}
+            className={cn(
+              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              activeTab === 'upcoming'
+                ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            )}
+          >
+            <CalendarDays className="w-4 h-4 shrink-0" />
+            <span>Upcoming Appointments</span>
+            <Badge
+              variant="secondary"
+              className={cn(
+                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                activeTab === 'upcoming'
+                  ? "bg-slate-950 text-amber-400 border border-slate-800"
+                  : "bg-muted text-muted-foreground border border-border"
+              )}
+            >
+              {upcomingCount}
+            </Badge>
+          </button>
+
+          {/* Tab 4: Appointments History */}
+          <button
+            type="button"
+            onClick={() => handleTabChange('history')}
+            className={cn(
+              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              activeTab === 'history'
+                ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            )}
+          >
+            <History className="w-4 h-4 shrink-0" />
+            <span>Appointments History</span>
+            <Badge
+              variant="secondary"
+              className={cn(
+                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                activeTab === 'history'
+                  ? "bg-slate-950 text-amber-400 border border-slate-800"
+                  : "bg-muted text-muted-foreground border border-border"
+              )}
+            >
+              {historyCount}
+            </Badge>
+          </button>
+        </div>
       </div>
+
+      {/* TAB 1: BOOK APPOINTMENT CONTENT */}
+      {activeTab === 'book' && (
+        <>
+          {/* Steps Indicator */}
+          <div className="flex items-center justify-center space-x-2 sm:space-x-4 mb-6">
+            {steps.map((stepItem) => (
+              <div key={stepItem.number} className="flex items-center">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all ${
+                  step >= stepItem.number 
+                    ? 'bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/30' 
+                    : 'bg-muted text-muted-foreground'
+                }`}>
+                  {stepItem.number}
+                </div>
+                <span className={`ml-2 text-xs sm:text-sm font-bold ${
+                  step >= stepItem.number ? 'text-foreground' : 'text-muted-foreground'
+                }`}>
+                  {stepItem.title}
+                </span>
+                {stepItem.number < 3 && (
+                  <div className={`w-6 sm:w-12 h-0.5 mx-2 sm:mx-4 ${
+                    step > stepItem.number ? 'bg-amber-500' : 'bg-muted'
+                  }`} />
+                )}
+              </div>
+            ))}
+          </div>
 
       {/* Step 1: Select Services */}
       {step === 1 && (
         <div className="space-y-6">
           <Card className="bg-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
-            <CardHeader className="pb-3 border-b-2 border-slate-300 dark:border-slate-700">
-              <CardTitle className="text-lg font-bold">Select Services</CardTitle>
-              <CardDescription className="text-xs">
-                Choose the services you'd like to book
-              </CardDescription>
+            <CardHeader className="pb-4 border-b-2 border-slate-300 dark:border-slate-700">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-lg font-extrabold flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-amber-500" />
+                    Salon Services Catalog
+                  </CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground mt-0.5">
+                    Browse hair, skin, grooming, manicure/pedicure, and bridal packages with exact pricing and durations
+                  </CardDescription>
+                </div>
+
+                {/* Search Box */}
+                <div className="relative w-full md:w-72">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search salon services..."
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                    className="pl-9 text-xs h-9 border-2 border-slate-300 dark:border-slate-700 rounded-xl"
+                  />
+                  {serviceSearch && (
+                    <button 
+                      onClick={() => setServiceSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Category Filter Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
+                {SALON_CATEGORIES.map((category) => {
+                  const count = category === 'All' 
+                    ? activeServices.length 
+                    : activeServices.filter(s => s.category === category).length;
+                  const isSelected = selectedCategory === category;
+
+                  return (
+                    <button
+                      key={category}
+                      onClick={() => setSelectedCategory(category)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
+                        isSelected
+                          ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                          : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      {category} <span className="opacity-75 text-[11px]">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
             </CardHeader>
-            <CardContent className="pt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {services.map((service) => (
-                  <div
-                    key={service.id}
-                    onClick={() => handleServiceToggle(service.id)}
-                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all text-sm ${
-                      selectedServices.includes(service.id)
-                        ? 'border-amber-500 bg-amber-500/10 shadow-md'
-                        : 'border-slate-300 dark:border-slate-700 hover:border-amber-500/50 hover:shadow-sm'
-                    }`}
+
+            <CardContent className="pt-5">
+              {displayServices.length === 0 ? (
+                <div className="text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+                  <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
+                  <h3 className="font-bold text-sm">No services found</h3>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Try searching with another term or switch categories.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="mt-4 text-xs font-semibold"
+                    onClick={() => { setSelectedCategory('All'); setServiceSearch(''); }}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-bold">{service.name}</h3>
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {service.description}
-                        </p>
-                        <div className="flex items-center space-x-3 mt-2">
-                          <Badge variant="secondary" className="text-xs h-5">
-                            <Clock className="h-2.5 w-2.5 mr-1" />
-                            {service.duration}min
-                          </Badge>
-                          <span className="font-extrabold text-amber-500 text-sm">
+                    Clear Filters
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {displayServices.map((service) => {
+                    const isSelected = selectedServices.includes(service.id);
+
+                    return (
+                      <div
+                        key={service.id}
+                        onClick={() => handleServiceToggle(service.id)}
+                        className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between relative group ${
+                          isSelected
+                            ? 'border-amber-500 bg-amber-500/10 shadow-md ring-1 ring-amber-500/30'
+                            : 'border-slate-300 dark:border-slate-700 hover:border-amber-500/60 hover:shadow-sm bg-card'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-bold text-sm text-foreground group-hover:text-amber-500 transition-colors">
+                              {service.name}
+                            </h3>
+                            <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                              isSelected 
+                                ? 'bg-amber-500 text-slate-950 font-bold' 
+                                : 'border border-slate-400 dark:border-slate-600'
+                            }`}>
+                              {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 mt-1.5">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium text-muted-foreground border-slate-300 dark:border-slate-700">
+                              {service.category}
+                            </Badge>
+                          </div>
+
+                          <p className="text-xs text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
+                            {service.description || 'Professional salon treatment tailored for you.'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center text-xs font-semibold text-muted-foreground">
+                            <Clock className="h-3.5 w-3.5 mr-1 text-amber-500" />
+                            {formatDuration(service.duration)}
+                          </div>
+                          <span className="font-extrabold text-base text-amber-500">
                             {formatPrice(service.price)}
                           </span>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
               
+              {/* Selected Services Sticky Summary Banner */}
               {selectedServices.length > 0 && (
-                <div className="mt-4 p-4 bg-muted/40 rounded-xl border-2 border-amber-500/40">
-                  <div className="flex justify-between items-center">
+                <div className="mt-6 p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent rounded-2xl border-2 border-amber-500 shadow-lg">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                      <div className="text-sm font-bold">
-                        {selectedServices.length} service{selectedServices.length > 1 ? 's' : ''} selected
+                      <div className="text-sm sm:text-base font-extrabold flex items-center gap-2 text-foreground">
+                        <CheckCircle2 className="h-5 w-5 text-amber-500" />
+                        {selectedServices.length} Salon Service{selectedServices.length > 1 ? 's' : ''} Selected
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {totalDuration} minutes total
+                      <div className="text-xs text-muted-foreground mt-1 flex items-center gap-3">
+                        <span><strong className="text-foreground">{formatDuration(totalDuration)}</strong> estimated duration</span>
+                        <span>•</span>
+                        <span className="line-clamp-1">{selectedServicesData.map(s => s.name).join(', ')}</span>
                       </div>
                     </div>
-                    <div className="text-lg font-extrabold text-amber-500">
-                      {formatPrice(totalPrice)}
+
+                    <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+                      <div className="text-right">
+                        <div className="text-xs text-muted-foreground font-medium">Total Amount</div>
+                        <div className="text-xl sm:text-2xl font-black text-amber-500">
+                          {formatPrice(totalPrice)}
+                        </div>
+                      </div>
+
+                      <Button 
+                        onClick={() => setStep(2)}
+                        className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-6 h-11 text-sm shadow-md"
+                      >
+                        Next: Staff & Time →
+                      </Button>
                     </div>
                   </div>
                 </div>
               )}
-              
-              <div className="flex justify-end mt-6 pt-4 border-t-2 border-slate-300 dark:border-slate-700">
-                <Button 
-                  onClick={() => setStep(2)}
-                  disabled={selectedServices.length === 0}
-                  className="min-w-32 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold"
-                >
-                  Next →
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </div>
@@ -264,13 +836,61 @@ export default function Booking() {
         <div className="space-y-6">
           <Card className="bg-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
             <CardHeader className="border-b-2 border-slate-300 dark:border-slate-700">
-              <CardTitle className="font-bold">Select Staff & Time</CardTitle>
-              <CardDescription className="text-xs">
-                Choose your preferred staff member and time slot for the appointment
-              </CardDescription>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="font-bold flex items-center gap-2">
+                    <User className="h-5 w-5 text-amber-500" />
+                    Select Stylist & Appointment Time
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Pick your preferred salon professional and schedule a slot ({formatDuration(totalDuration)} needed)
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd') ? 'default' : 'ghost'}
+                      className={`h-7 px-2.5 text-xs font-bold ${format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd') ? 'bg-amber-500 text-slate-950 hover:bg-amber-600' : ''}`}
+                      onClick={() => {
+                        setSelectedDate(new Date());
+                        setSelectedTime(null);
+                      }}
+                    >
+                      Today
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={format(selectedDate, 'yyyy-MM-dd') === format(new Date(Date.now() + 86400000), 'yyyy-MM-dd') ? 'default' : 'ghost'}
+                      className={`h-7 px-2.5 text-xs font-bold ${format(selectedDate, 'yyyy-MM-dd') === format(new Date(Date.now() + 86400000), 'yyyy-MM-dd') ? 'bg-amber-500 text-slate-950 hover:bg-amber-600' : ''}`}
+                      onClick={() => {
+                        setSelectedDate(new Date(Date.now() + 86400000));
+                        setSelectedTime(null);
+                      }}
+                    >
+                      Tomorrow
+                    </Button>
+                    <Input
+                      type="date"
+                      value={format(selectedDate, 'yyyy-MM-dd')}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          const [y, m, d] = e.target.value.split('-').map(Number);
+                          setSelectedDate(new Date(y, m - 1, d));
+                          setSelectedTime(null);
+                        }
+                      }}
+                      className="h-7 w-32 text-xs font-bold bg-background border border-slate-300 dark:border-slate-700 px-2 rounded-lg"
+                    />
+                  </div>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent className="pt-4">
+            <CardContent className="pt-5">
               <StaffAndTimeSelector
+                selectedDate={selectedDate}
                 selectedEmployee={selectedEmployee}
                 selectedTime={selectedTime}
                 onEmployeeSelect={setSelectedEmployee}
@@ -290,17 +910,17 @@ export default function Booking() {
             <CardHeader className="border-b-2 border-slate-300 dark:border-slate-700">
               <CardTitle className="font-bold">Confirm Your Appointment</CardTitle>
               <CardDescription className="text-xs">
-                Please review your booking details before confirming
+                Please review your salon booking details before confirming
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6 pt-4">
+            <CardContent className="space-y-6 pt-5">
               {/* Customer Selection */}
               <div className="space-y-2">
-                <h3 className="font-bold text-sm">Customer</h3>
-                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-xl border-2 border-slate-300 dark:border-slate-700">
+                <h3 className="font-bold text-sm">Customer Details</h3>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-muted/40 rounded-2xl border-2 border-slate-300 dark:border-slate-700 gap-3">
                   {selectedCustomer ? (
                     <div className="flex items-center space-x-3">
-                      <Avatar>
+                      <Avatar className="h-11 w-11 border-2 border-amber-500">
                         <AvatarImage 
                           src={selectedCustomer.photo} 
                           alt={selectedCustomer.name}
@@ -312,19 +932,24 @@ export default function Booking() {
                         <AvatarFallback>{selectedCustomer.name.charAt(0)}</AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="font-bold">{selectedCustomer.name}</p>
+                        <p className="font-bold text-sm">{selectedCustomer.name}</p>
                         <p className="text-xs text-muted-foreground">{formatPhoneNumber(selectedCustomer.phone.replace(/\D/g,''))}</p>
+                        {selectedCustomer.email && (
+                          <p className="text-[11px] text-muted-foreground">{selectedCustomer.email}</p>
+                        )}
                       </div>
                     </div>
                   ) : (
                     <div>
-                      <p className="text-xs text-muted-foreground">No customer selected</p>
+                      <p className="text-xs text-rose-500 font-bold flex items-center gap-1.5">
+                        <AlertCircle className="h-4 w-4" /> Please select a customer to link this booking
+                      </p>
                     </div>
                   )}
                   <Dialog open={isCustomerDialogOpen} onOpenChange={setIsCustomerDialogOpen}>
                     <DialogTrigger asChild>
                       <Button variant="outline" className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
-                        <User className="h-4 w-4 mr-2" />
+                        <User className="h-4 w-4 mr-2 text-amber-500" />
                         {selectedCustomer ? 'Change Customer' : 'Select Customer'}
                       </Button>
                     </DialogTrigger>
@@ -336,7 +961,7 @@ export default function Booking() {
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
-                            placeholder="Search customers..."
+                            placeholder="Search by customer name or phone..."
                             className="pl-9 text-xs"
                             value={customerSearch}
                             onChange={(e) => setCustomerSearch(e.target.value)}
@@ -344,10 +969,15 @@ export default function Booking() {
                         </div>
                         <div className="border-2 border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden flex-1 overflow-y-auto">
                           <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                            {filteredCustomers.map((customer) => (
+                            {filteredCustomers.length === 0 ? (
+                              <div className="p-8 text-center text-xs text-muted-foreground">
+                                No customers found for this branch.
+                              </div>
+                            ) : (
+                              filteredCustomers.map((customer) => (
                                 <div 
                                   key={customer.id}
-                                  className={`p-4 flex items-center justify-between cursor-pointer hover:bg-accent/50 ${selectedCustomer?.id === customer.id ? 'bg-accent' : ''}`}
+                                  className={`p-3.5 flex items-center justify-between cursor-pointer hover:bg-accent/50 ${selectedCustomer?.id === customer.id ? 'bg-accent' : ''}`}
                                   onClick={() => {
                                     setSelectedCustomer(customer);
                                     setSelectedCustomerId(customer.id);
@@ -355,27 +985,26 @@ export default function Booking() {
                                   }}
                                 >
                                   <div className="flex items-center space-x-3">
-                                    <Avatar>
-                                      <AvatarImage 
-                                        src={customer.photo} 
-                                        alt={customer.name}
-                                        onError={(e) => {
-                                          const target = e.target as HTMLImageElement;
-                                          target.src = '/default-avatar.png';
-                                        }}
-                                      />
+                                    <Avatar className="h-9 w-9">
+                                      <AvatarImage src={customer.photo} alt={customer.name} />
                                       <AvatarFallback>{customer.name.charAt(0)}</AvatarFallback>
                                     </Avatar>
                                     <div>
-                                      <p className="font-bold">{customer.name}</p>
-                                      <p className="text-xs text-muted-foreground">{formatPhoneNumber(customer.phone.replace(/\D/g,''))}</p>
+                                      <div className="flex items-center gap-1.5">
+                                        <p className="font-bold text-xs">{customer.name}</p>
+                                        <Badge variant="outline" className="text-[9px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 px-1 py-0">
+                                          {DEFAULT_SHOPS[String(customer.shopId || '1')] || `Shop ${customer.shopId}`}
+                                        </Badge>
+                                      </div>
+                                      <p className="text-[11px] text-muted-foreground">{formatPhoneNumber(customer.phone.replace(/\D/g,''))}</p>
                                     </div>
                                   </div>
                                   <div className="text-xs text-muted-foreground font-semibold">
                                     {customer.visitCount} visits
                                   </div>
                                 </div>
-                              ))}
+                              ))
+                            )}
                           </div>
                         </div>
                         <AddCustomerButton 
@@ -396,81 +1025,562 @@ export default function Booking() {
 
               {/* Services Summary */}
               <div>
-                <h3 className="font-bold text-sm mb-3">Services</h3>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-bold text-sm">Selected Salon Services ({selectedServicesData.length})</h3>
+                  <span className="text-xs font-semibold text-muted-foreground">Total: {formatDuration(totalDuration)}</span>
+                </div>
                 <div className="space-y-2">
                   {selectedServicesData.map((service) => (
                     <div key={service.id} className="flex justify-between items-center p-3.5 bg-muted/40 rounded-xl border-2 border-slate-300 dark:border-slate-700">
                       <div>
-                        <div className="font-bold">{service.name}</div>
-                        <div className="text-xs text-muted-foreground">{service.duration} minutes</div>
+                        <div className="font-bold text-sm text-foreground">{service.name}</div>
+                        <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0">{service.category}</Badge>
+                          <span>•</span>
+                          <span>{formatDuration(service.duration)}</span>
+                        </div>
                       </div>
-                      <div className="font-extrabold text-amber-500">{formatPrice(service.price)}</div>
+                      <div className="font-extrabold text-amber-500 text-sm">{formatPrice(service.price)}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* Staff & Time Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <h3 className="font-bold text-sm mb-3">Staff Member</h3>
+                  <h3 className="font-bold text-sm mb-2">Assigned Stylist</h3>
                   <div className="flex items-center space-x-3 p-3.5 bg-muted/40 rounded-xl border-2 border-slate-300 dark:border-slate-700">
-                    <Avatar className="w-12 h-12">
+                    <Avatar className="w-11 h-11 border-2 border-amber-500">
                       <AvatarImage src={selectedEmployeeData?.photo} alt={selectedEmployeeData?.name} />
                       <AvatarFallback>
                         {selectedEmployeeData?.name.split(' ').map(n => n[0]).join('')}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <div className="font-bold">{selectedEmployeeData?.name}</div>
-                      <div className="text-xs text-muted-foreground">{selectedEmployeeData?.role}</div>
+                      <div className="font-bold text-sm">{selectedEmployeeData?.name || 'Any Available Stylist'}</div>
+                      <div className="text-xs text-muted-foreground">{selectedEmployeeData?.role || 'Salon Specialist'}</div>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-sm mb-3">Appointment Time</h3>
+                  <h3 className="font-bold text-sm mb-2">Appointment Schedule</h3>
                   <div className="p-3.5 bg-muted/40 rounded-xl border-2 border-slate-300 dark:border-slate-700">
-                    <div className="flex items-center space-x-2">
-                      <Calendar className="h-4 w-4 text-amber-500" />
-                      <span className="font-bold text-xs">Today</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Calendar className="h-4 w-4 text-amber-500" />
+                        <span className="font-bold text-xs">{format(selectedDate, 'EEEE, dd MMMM yyyy')}</span>
+                      </div>
+                      <div className="flex items-center space-x-1.5 text-xs font-bold text-amber-500">
+                        <Clock className="h-4 w-4" />
+                        <span>{selectedTime}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center space-x-2 mt-1">
-                      <Clock className="h-4 w-4 text-amber-500" />
-                      <span className="font-bold text-xs">{selectedTime}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Duration: {totalDuration} minutes
+                    <div className="text-xs text-muted-foreground mt-2">
+                      Reserved slot: {formatDuration(totalDuration)}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Total */}
+              {/* Grand Total */}
               <div className="border-t-2 border-slate-300 dark:border-slate-700 pt-4">
-                <div className="flex justify-between items-center text-xl font-black">
-                  <span>Total Amount</span>
+                <div className="flex justify-between items-center text-lg sm:text-xl font-black">
+                  <span>Grand Total</span>
                   <span className="text-amber-500">{formatPrice(totalPrice)}</span>
                 </div>
               </div>
 
               <div className="flex justify-between mt-6">
-                <Button variant="outline" onClick={() => setStep(2)}>
-                  Back
+                <Button 
+                  variant="outline" 
+                  onClick={() => setStep(2)}
+                  className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs"
+                >
+                  ← Back to Staff & Time
                 </Button>
                 <Button 
                   onClick={handleBooking} 
-                  variant="salon" 
-                  className="min-w-32"
-                  disabled={isBooking}
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-8 shadow-md"
+                  disabled={isBooking || !selectedCustomer || !selectedEmployee}
                 >
-                  {isBooking ? 'Booking...' : 'Confirm Booking'}
+                  {isBooking ? 'Confirming...' : 'Confirm Appointment ✓'}
                 </Button>
               </div>
             </CardContent>
           </Card>
         </div>
       )}
+    </>
+  )}
+
+      {/* TAB 2: TODAY'S APPOINTMENTS */}
+      {activeTab === 'today' && (
+        <TodaysAppointmentsView
+          onManage={handleOpenDetails}
+          onPay={handleOpenPay}
+          onSwitchToBook={() => handleTabChange('book')}
+        />
+      )}
+
+      {/* TAB 3: UPCOMING APPOINTMENTS */}
+      {activeTab === 'upcoming' && (
+        <UpcomingAppointmentsView
+          onManage={handleOpenDetails}
+          onPay={handleOpenPay}
+          onSwitchToBook={() => handleTabChange('book')}
+          mode="future_only"
+        />
+      )}
+
+      {/* TAB 4: APPOINTMENTS HISTORY */}
+      {activeTab === 'history' && (
+        <AppointmentsHistoryView
+          onManage={handleOpenDetails}
+          onPay={handleOpenPay}
+        />
+      )}
+
+  {/* Admin Service Management Modal */}
+  <Dialog open={isManageServicesOpen} onOpenChange={setIsManageServicesOpen}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col border-2 border-slate-300 dark:border-slate-700">
+          <DialogHeader>
+            <div className="flex items-center justify-between pr-6">
+              <div>
+                <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                  <Scissors className="h-5 w-5 text-amber-500" />
+                  Salon Services Configuration
+                </DialogTitle>
+                <DialogDescription className="text-xs mt-0.5">
+                  Update prices, service durations, toggle active status, or add custom salon treatments.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="flex items-center justify-between gap-3 pt-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <Button
+              size="sm"
+              onClick={() => setIsAddServiceOpen(true)}
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-8 gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Custom Service
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleResetCatalog}
+              className="border-2 border-slate-300 dark:border-slate-700 text-xs font-semibold h-8 gap-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset to Default Catalog
+            </Button>
+          </div>
+
+          {/* Services List Table */}
+          <div className="flex-1 overflow-y-auto pr-1">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {services.map((service) => (
+                <div key={service.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-foreground">{service.name}</span>
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                        {service.category}
+                      </Badge>
+                      {service.isActive === false && (
+                        <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                          Inactive
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                      {service.description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-4 shrink-0">
+                    <div className="text-right">
+                      <div className="font-extrabold text-amber-500 text-sm">{formatPrice(service.price)}</div>
+                      <div className="text-[11px] text-muted-foreground">{formatDuration(service.duration)}</div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingService(service)}
+                        className="h-8 px-2.5 text-xs font-medium border-slate-300 dark:border-slate-700"
+                      >
+                        <Pencil className="h-3 w-3 mr-1" /> Edit
+                      </Button>
+                      <Button
+                        variant={service.isActive === false ? 'outline' : 'secondary'}
+                        size="sm"
+                        onClick={() => toggleServiceStatus(service.id)}
+                        className="h-8 px-2.5 text-xs font-medium"
+                      >
+                        {service.isActive === false ? 'Enable' : 'Disable'}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          if (window.confirm(`Delete "${service.name}"?`)) {
+                            deleteService(service.id);
+                          }
+                        }}
+                        className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add New Service Dialog */}
+      <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
+        <DialogContent className="max-w-md border-2 border-slate-300 dark:border-slate-700">
+          <DialogHeader>
+            <DialogTitle className="font-bold">Add New Salon Service</DialogTitle>
+            <DialogDescription className="text-xs">
+              Configure treatment name, category, price in INR, and duration in minutes.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveNewService} className="space-y-4 pt-2">
+            <div>
+              <Label className="text-xs font-semibold">Service Name</Label>
+              <Input
+                required
+                placeholder="e.g., Keratin Hair Treatment"
+                value={newServiceForm.name}
+                onChange={(e) => setNewServiceForm({ ...newServiceForm, name: e.target.value })}
+                className="text-xs mt-1"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-semibold">Price (₹ INR)</Label>
+                <Input
+                  required
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={newServiceForm.price}
+                  onChange={(e) => setNewServiceForm({ ...newServiceForm, price: Number(e.target.value) })}
+                  className="text-xs mt-1"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-semibold">Duration (Mins)</Label>
+                <Input
+                  required
+                  type="number"
+                  min="5"
+                  step="5"
+                  value={newServiceForm.duration}
+                  onChange={(e) => setNewServiceForm({ ...newServiceForm, duration: Number(e.target.value) })}
+                  className="text-xs mt-1"
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs font-semibold">Category</Label>
+              <select
+                value={newServiceForm.category}
+                onChange={(e) => setNewServiceForm({ ...newServiceForm, category: e.target.value })}
+                className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 mt-1"
+              >
+                {SALON_CATEGORIES.filter(c => c !== 'All').map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs font-semibold">Short Description</Label>
+              <Input
+                placeholder="e.g., Deep conditioning and repair"
+                value={newServiceForm.description}
+                onChange={(e) => setNewServiceForm({ ...newServiceForm, description: e.target.value })}
+                className="text-xs mt-1"
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsAddServiceOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                Save Service
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Service Dialog */}
+      {editingService && (
+        <Dialog open={Boolean(editingService)} onOpenChange={(open) => !open && setEditingService(null)}>
+          <DialogContent className="max-w-md border-2 border-slate-300 dark:border-slate-700">
+            <DialogHeader>
+              <DialogTitle className="font-bold">Edit Salon Service</DialogTitle>
+              <DialogDescription className="text-xs">
+                Modify pricing, category, duration, or description for "{editingService.name}".
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleUpdateService} className="space-y-4 pt-2">
+              <div>
+                <Label className="text-xs font-semibold">Service Name</Label>
+                <Input
+                  required
+                  value={editingService.name}
+                  onChange={(e) => setEditingService({ ...editingService, name: e.target.value })}
+                  className="text-xs mt-1"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs font-semibold">Price (₹ INR)</Label>
+                  <Input
+                    required
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={editingService.price}
+                    onChange={(e) => setEditingService({ ...editingService, price: Number(e.target.value) })}
+                    className="text-xs mt-1"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">Duration (Mins)</Label>
+                  <Input
+                    required
+                    type="number"
+                    min="5"
+                    step="5"
+                    value={editingService.duration}
+                    onChange={(e) => setEditingService({ ...editingService, duration: Number(e.target.value) })}
+                    className="text-xs mt-1"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs font-semibold">Category</Label>
+                <select
+                  value={editingService.category}
+                  onChange={(e) => setEditingService({ ...editingService, category: e.target.value })}
+                  className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 mt-1"
+                >
+                  {SALON_CATEGORIES.filter(c => c !== 'All').map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label className="text-xs font-semibold">Description</Label>
+                <Input
+                  value={editingService.description || ''}
+                  onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
+                  className="text-xs mt-1"
+                />
+              </div>
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditingService(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                  Update Changes
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Payment Dialog */}
+      {selectedPaymentAppointment && (
+        <PaymentDialog
+          open={paymentDialogOpen}
+          onOpenChange={setPaymentDialogOpen}
+          amount={selectedPaymentAppointment.amount}
+          customerPhone={selectedPaymentAppointment.customerPhone}
+          customerId={appointments.find((a) => a.id === selectedPaymentAppointment.id)?.customerId}
+          customerName={selectedPaymentAppointment.customerName}
+          currentServiceIds={appointments.find((a) => a.id === selectedPaymentAppointment.id)?.serviceIds}
+          currentEmployeeId={appointments.find((a) => a.id === selectedPaymentAppointment.id)?.employeeId}
+          onBookNextAppointment={async (nextData) => {
+            if (isStaffSlotBooked(appointments, nextData.employeeId, nextData.date, nextData.time)) {
+              const staffName = employees.find((e) => e.id === nextData.employeeId)?.name || 'Selected staff member';
+              toast.error(`${staffName} is already booked at ${nextData.time} on ${format(new Date(nextData.date), 'dd MMM yyyy')}. Please select another time slot.`);
+              return;
+            }
+
+            const newApt = {
+              id: `apt-${Date.now()}`,
+              customerId: nextData.customerId || appointments.find((a) => a.id === selectedPaymentAppointment.id)?.customerId || '',
+              employeeId: nextData.employeeId,
+              serviceIds: nextData.serviceIds,
+              date: nextData.date,
+              time: nextData.time,
+              status: 'scheduled' as const,
+              paymentStatus: 'pending' as const,
+              paidAmount: 0,
+              total: nextData.total,
+              notes: nextData.notes || `Next appointment for ${selectedPaymentAppointment.customerName}`,
+              createdAt: new Date().toISOString(),
+              bookingMode: 'scheduled' as const
+            };
+            addAppointment(newApt);
+            toast.success(`Next appointment scheduled for ${selectedPaymentAppointment.customerName} on ${format(new Date(nextData.date), 'dd MMM yyyy')}!`);
+          }}
+          onCancelAppointment={async (): Promise<void> => {
+            const appointment = appointments.find((a) => a.id === selectedPaymentAppointment.id);
+            if (!appointment) return;
+            
+            await updateAppointment(appointment.id, { status: 'cancelled' });
+            const customer = customers.find((c) => c.id === appointment.customerId);
+            const employee = employees.find((e) => e.id === appointment.employeeId);
+            
+            if (customer && employee) {
+              addTallyItem({
+                date: appointment.date,
+                time: appointment.time,
+                customerName: customer.name,
+                customerPhone: customer.phone,
+                staffName: employee.name,
+                services: appointment.serviceIds
+                  .map((id) => ({
+                    name: services.find((s) => s.id === id)?.name || 'Unknown Service',
+                    price: services.find((s) => s.id === id)?.price || 0
+                  }))
+                  .filter((service) => service.name !== 'Unknown Service'),
+                totalCost: selectedPaymentAppointment.amount,
+                paymentMethod: 'cash',
+                paymentStatus: 'cancelled'
+              });
+            }
+            toast.success('Appointment cancelled successfully');
+          }}
+          onPaymentComplete={async (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number): Promise<void> => {
+            const appointment = appointments.find((a) => a.id === selectedPaymentAppointment.id);
+            if (!appointment) {
+              toast.error('Appointment not found');
+              return;
+            }
+            
+            const customer = customers.find((c) => c.id === appointment.customerId);
+            const employee = employees.find((e) => e.id === appointment.employeeId);
+            
+            if (method === 'pending') {
+              const pendingAmt = pendingAmount !== undefined ? pendingAmount : selectedPaymentAppointment.amount;
+              await updateAppointment(appointment.id, { 
+                status: 'scheduled',
+                paymentStatus: 'pending',
+                paidAmount: 0
+              });
+              
+              if (customer) {
+                addPendingAmount(customer.id, pendingAmt);
+              }
+
+              if (customer && employee) {
+                addTallyItem({
+                  date: appointment.date,
+                  time: appointment.time,
+                  customerName: customer.name,
+                  customerPhone: customer.phone,
+                  staffName: employee.name,
+                  services: appointment.serviceIds
+                    .map((id) => ({
+                      name: services.find((s) => s.id === id)?.name || 'Unknown Service',
+                      price: services.find((s) => s.id === id)?.price || 0
+                    }))
+                    .filter((service) => service.name !== 'Unknown Service'),
+                  totalCost: pendingAmt,
+                  paymentMethod: 'cash',
+                  paymentStatus: 'pending'
+                });
+              }
+              toast.success(`Pending payment of ₹${pendingAmt.toLocaleString('en-IN')} added to ${customer?.name || 'customer'}`);
+            } else {
+              const previousPaid = appointment.paidAmount || 0;
+              const newPaidTotal = previousPaid + selectedPaymentAppointment.amount;
+              const isFullPayment = newPaidTotal >= appointment.total;
+
+              await updateAppointment(appointment.id, { 
+                status: 'completed',
+                paymentStatus: isFullPayment ? 'completed' : 'partial',
+                paidAmount: newPaidTotal,
+                paymentMethod: method
+              });
+              
+              if (customer && employee) {
+                const newTallyItem = addTallyItem({
+                  date: appointment.date,
+                  time: appointment.time,
+                  customerName: customer.name,
+                  customerPhone: customer.phone,
+                  staffName: employee.name,
+                  services: appointment.serviceIds
+                    .map((id) => ({
+                      name: services.find((s) => s.id === id)?.name || 'Unknown Service',
+                      price: services.find((s) => s.id === id)?.price || 0
+                    }))
+                    .filter((service) => service.name !== 'Unknown Service'),
+                  totalCost: selectedPaymentAppointment.amount,
+                  paymentMethod: method,
+                  paymentStatus: 'completed'
+                });
+                
+                if (method === 'upi' && upiTransactionId) {
+                  updatePaymentStatus(newTallyItem.id, 'completed', upiTransactionId);
+                }
+              }
+              toast.success(`Payment of ₹${selectedPaymentAppointment.amount.toLocaleString('en-IN')} processed successfully!`);
+            }
+          }}
+        />
+      )}
+
+      {/* Appointment Details Modal protected by Error Boundary */}
+      <ModalErrorBoundary 
+        key={activeDetailsAppointment?.id || 'none'}
+        isOpen={detailsModalOpen} 
+        onClose={() => {
+          setDetailsModalOpen(false);
+          setDetailsAppointment(null);
+        }}
+      >
+        <AppointmentDetailsModal
+          open={detailsModalOpen}
+          onOpenChange={(isOpen) => {
+            setDetailsModalOpen(isOpen);
+            if (!isOpen) setDetailsAppointment(null);
+          }}
+          appointment={activeDetailsAppointment}
+          onPayClick={(apt) => {
+            const customer = customers.find((c) => c.id === apt.customerId);
+            const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+            const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
+            const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+            setSelectedPaymentAppointment({
+              id: apt.id,
+              customerName,
+              customerPhone,
+              amount: paymentInfo.pendingAmount > 0 ? paymentInfo.pendingAmount : (apt.total || 0)
+            });
+            setPaymentDialogOpen(true);
+          }}
+        />
+      </ModalErrorBoundary>
     </div>
   );
 }
+

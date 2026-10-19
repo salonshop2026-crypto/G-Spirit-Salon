@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Google+Sans:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Google+Sans:wght@400;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Cinzel:wght@600;700;800&family=Alex+Brush&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -38,6 +38,15 @@
     --ring: 266 74% 53%;
 
     --radius: 0.75rem;
+
+    --brand: oklch(0.56 0.22 15);
+    --brand-foreground: oklch(0.99 0 0);
+    --brand-soft: oklch(0.975 0.015 15);
+    --maroon: oklch(0.25 0.06 20);
+    --maroon-foreground: oklch(0.99 0 0);
+    --success: oklch(0.48 0.13 150);
+    --success-soft: oklch(0.96 0.04 150);
+    --star: oklch(0.78 0.16 75);
 
     --gradient-primary: linear-gradient(90deg, hsl(266 74% 53%) 0%, hsl(322 84% 60%) 100%);
     --gradient-secondary: hsl(var(--secondary));
@@ -599,10 +608,124 @@
 }
 
 /* Hide scrollbar utility */
+.scrollbar-none,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.container-x {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 10px;
+}
+
+@media (min-width: 640px) {
+  .container-x {
+    padding-inline: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container-x {
+    padding-inline: 32px;
+  }
+}
+
+.font-instrument {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+}
+
+/* Glassmorphic Footer Navigation with Balanced Lite Pink Glow & Box Selector */
+.glass-footer {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.05), 0 -1px 4px rgba(255, 182, 193, 0.15) !important;
+}
+
+/* Active Tab Box Selector (Warm Luxury Champagne) */
+.tab-box-selector {
+  background: linear-gradient(180deg, #FFFDF8 0%, #FFF5E6 100%) !important;
+  border: 1px solid #F3E2C4 !important;
+  box-shadow: 0 2px 10px rgba(184, 135, 40, 0.12), inset 0 1px 1px #ffffff !important;
+}
+
+/* Balanced Light Behind Active Icon */
+.pink-backlight-icon-active {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(245, 213, 128, 0.65) 0%, rgba(229, 181, 88, 0.22) 55%, transparent 75%);
+  filter: blur(3.5px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Subtle Ambient Light Behind Inactive Icon */
+.pink-backlight-icon-subtle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(245, 213, 128, 0.15) 0%, transparent 70%);
+  filter: blur(3px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Balanced Glowing Active Icon */
+.pink-glow-icon-active {
+  color: #B88728 !important;
+  filter: drop-shadow(0 1px 3px rgba(184, 135, 40, 0.35)) drop-shadow(0 0 8px rgba(245, 213, 128, 0.3)) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* Clean, High-Contrast Inactive Icon */
+.pink-glow-icon-subtle {
+  color: #4A4548 !important;
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.6)) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* Balanced Glowing Active Text */
+.pink-glow-text-active {
+  color: #9A6F1A !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 6px rgba(245, 213, 128, 0.35) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* Clean, High-Contrast Inactive Text */
+.pink-glow-text-subtle {
+  color: #4A4548 !important;
+  font-weight: 600 !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* Reels Feed Scrollbar Utility */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}
+
+

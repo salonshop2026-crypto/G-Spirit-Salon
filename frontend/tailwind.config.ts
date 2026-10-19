@@ -20,7 +20,11 @@ export default {
 		extend: {
 			fontFamily: {
 				sans: ['"Google Sans"', '"Product Sans"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
-				serif: ['"Google Sans"', '"Product Sans"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+				serif: ['"Playfair Display"', 'Georgia', 'serif'],
+				cinzel: ['"Cinzel"', 'serif'],
+				cursive: ['"Alex Brush"', 'cursive'],
+				instrument: ['"Instrument Sans"', 'sans-serif'],
+				jakarta: ['"Plus Jakarta Sans"', 'sans-serif'],
 			},
 			colors: {
 				border: 'hsl(var(--border))',
@@ -66,6 +70,22 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				},
+				brand: {
+					DEFAULT: 'var(--brand, oklch(0.56 0.22 15))',
+					foreground: 'var(--brand-foreground, oklch(0.99 0 0))',
+					soft: 'var(--brand-soft, oklch(0.975 0.015 15))',
+				},
+				maroon: {
+					DEFAULT: 'var(--maroon, oklch(0.25 0.06 20))',
+					foreground: 'var(--maroon-foreground, oklch(0.99 0 0))',
+				},
+				success: {
+					DEFAULT: 'var(--success, oklch(0.48 0.13 150))',
+					soft: 'var(--success-soft, oklch(0.96 0.04 150))',
+				},
+				star: {
+					DEFAULT: 'var(--star, oklch(0.78 0.16 75))',
 				}
 			},
 			backgroundImage: {

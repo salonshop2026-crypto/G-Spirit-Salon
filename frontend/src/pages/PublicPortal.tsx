@@ -69,6 +69,7 @@ import { useStaff } from '@/contexts/StaffContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useServices } from '@/contexts/ServicesContext';
 import { useStyles } from '@/contexts/StylesContext';
+import { isStaffSlotBooked } from '@/utils/staffAvailability';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useSalonLogo } from '@/hooks/useSalonLogo';
@@ -163,7 +164,7 @@ export default function PublicPortal() {
   const { services } = useServices();
   const { styles: dynamicStyles } = useStyles();
 
-  const { install, installed } = usePwaInstall('public');
+  const { install, installed } = usePwaInstall('customer');
 
   // Active Tab state: 'styles' | 'booking' | 'store' | 'orders' | 'appointments' | 'profile' | 'saved' | 'director'
   const [activeTab, setActiveTab] = useState<'styles' | 'booking' | 'store' | 'orders' | 'appointments' | 'profile' | 'saved' | 'director'>('styles');
@@ -517,6 +518,14 @@ export default function PublicPortal() {
 
     const selectedStaffObj = employees.find(e => e.id === selectedEmployeeId);
 
+    // Validate staff availability against all active appointments
+    if (isStaffSlotBooked(appointments, selectedEmployeeId, bookingDate, selectedTimeSlot)) {
+      toast.error(
+        `${selectedStaffObj?.name || 'Stylist'} is already booked at ${selectedTimeSlot} on ${bookingDate}. Please select another time slot or stylist.`
+      );
+      return;
+    }
+
     const updatedProfile: PublicCustomerProfile = {
       name: bookingCustomerName.trim(),
       phone: bookingCustomerPhone.trim(),
@@ -550,7 +559,8 @@ export default function PublicPortal() {
       time: selectedTimeSlot || '10:00 AM',
       status: 'scheduled',
       total: totalPrice,
-      notes: `Public Booking: ${bookingCustomerName.trim()} (${bookingCustomerPhone.trim()})`
+      notes: `Public Booking: ${bookingCustomerName.trim()} (${bookingCustomerPhone.trim()})`,
+      bookingMode: 'online'
     });
 
     toast.success(`Booking Confirmed! Stylist: ${selectedStaffObj?.name || 'Staff'}, Date: ${bookingDate} at ${selectedTimeSlot}`);
@@ -621,6 +631,14 @@ export default function PublicPortal() {
                 </span>
               )}
             </button>
+
+            {/* PWA Install Button for Desktop & Tablet */}
+            <div className="hidden sm:flex items-center">
+              <PwaInstallButton
+                kind="customer"
+                className="h-9 px-3 rounded-xl grad-styles text-white text-xs font-bold shadow-xs hover:opacity-95"
+              />
+            </div>
 
             {/* Top Right Hamburger Sidebar Drawer */}
             <Sheet open={isHamburgerOpen} onOpenChange={setIsHamburgerOpen}>
@@ -737,19 +755,10 @@ export default function PublicPortal() {
 
                 {!installed && (
                   <div className="p-6 border-t border-border/50 bg-muted/20 space-y-2">
-                    <Button
-                      onClick={async () => {
-                        setIsHamburgerOpen(false);
-                        const result = await install();
-                        if (result === 'accepted') toast.success('SALONIQ App is installing on your device.');
-                        if (result === 'dismissed') toast.info('App installation was cancelled.');
-                        if (result === 'ios') toast.info('In Safari, tap Share and choose "Add to Home Screen".', { duration: 6000 });
-                        if (result === 'unavailable') toast.info('Open this page in Chrome or Edge to install.', { duration: 5000 });
-                      }}
+                    <PwaInstallButton
+                      kind="customer"
                       className="w-full h-11 rounded-2xl grad-styles text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer hover:opacity-95"
-                    >
-                      <Download className="h-4 w-4" /> Install App
-                    </Button>
+                    />
                     <p className="text-[10px] text-center text-muted-foreground">Install app for 1-tap bookings & offline access.</p>
                   </div>
                 )}
@@ -1010,34 +1019,66 @@ export default function PublicPortal() {
                     </PopoverContent>
                   </Popover>
                   <div className="grid grid-cols-3 gap-2 pt-1">
-                    {timeSlotsList.map((slot) => (
-                      <button
-                        key={slot.display}
-                        onClick={() => setSelectedTimeSlot(slot.display)}
-                        className={cn(
-                          "py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer text-center",
-                          selectedTimeSlot === slot.display ? "grad-styles text-white shadow-xs border-transparent" : "neu text-muted-foreground"
-                        )}
-                      >
-                        {slot.display}
-                      </button>
-                    ))}
+                    {timeSlotsList.map((slot) => {
+                      const isBooked = selectedEmployeeId 
+                        ? isStaffSlotBooked(appointments, selectedEmployeeId, bookingDate, slot.display)
+                        : false;
+                      const isSelected = selectedTimeSlot === slot.display;
+
+                      return (
+                        <button
+                          key={slot.display}
+                          disabled={isBooked}
+                          onClick={() => !isBooked && setSelectedTimeSlot(slot.display)}
+                          className={cn(
+                            "py-2 rounded-xl text-xs font-semibold border transition-all text-center flex flex-col items-center justify-center gap-0.5",
+                            isBooked
+                              ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 cursor-not-allowed opacity-80 shadow-none"
+                              : isSelected
+                                ? "grad-styles text-white shadow-xs border-transparent cursor-pointer"
+                                : "neu text-muted-foreground cursor-pointer hover:border-primary/40"
+                          )}
+                        >
+                          <span>{slot.display}</span>
+                          {isBooked && (
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                              Occupied
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="sticky bottom-28 z-30 rounded-2xl neu p-3.5 flex items-center justify-between shadow-xl bg-background/95 backdrop-blur-xl border border-white/40 dark:border-white/10">
-                  <div>
-                    <p className="text-[11px] text-muted-foreground font-medium">Selected: {selectedEmployeeData?.name || 'Staff'}</p>
-                    <p className="text-xs font-bold text-foreground">{selectedTimeSlot || 'Select slot'}</p>
-                  </div>
-                  <Button
-                    onClick={() => setBookingStep(3)}
-                    disabled={!selectedTimeSlot || !selectedEmployeeId}
-                    className="rounded-2xl grad-styles text-white font-bold text-xs px-5 py-2.5 shadow-md cursor-pointer disabled:opacity-50"
-                  >
-                    Continue to Confirm →
-                  </Button>
-                </div>
+                {(() => {
+                  const isCurrentSlotBooked = Boolean(
+                    selectedEmployeeId && selectedTimeSlot && isStaffSlotBooked(appointments, selectedEmployeeId, bookingDate, selectedTimeSlot)
+                  );
+
+                  return (
+                    <div className="sticky bottom-28 z-30 rounded-2xl neu p-3.5 flex items-center justify-between shadow-xl bg-background/95 backdrop-blur-xl border border-white/40 dark:border-white/10">
+                      <div>
+                        <p className="text-[11px] text-muted-foreground font-medium">Selected: {selectedEmployeeData?.name || 'Staff'}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-bold text-foreground">{selectedTimeSlot || 'Select slot'}</p>
+                          {isCurrentSlotBooked && (
+                            <Badge variant="destructive" className="text-[10px] py-0 px-1.5 h-4">
+                              Slot Occupied
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() => setBookingStep(3)}
+                        disabled={!selectedTimeSlot || !selectedEmployeeId || isCurrentSlotBooked}
+                        className="rounded-2xl grad-styles text-white font-bold text-xs px-5 py-2.5 shadow-md cursor-pointer disabled:opacity-50"
+                      >
+                        Continue to Confirm →
+                      </Button>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
