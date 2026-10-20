@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners } from "@/contexts/HeroBannersContext";
 import { 
   ChevronRight, 
+  ChevronLeft,
   Crown,
   Gem,
   Leaf,
@@ -276,98 +277,57 @@ export function HomePage() {
   return (
     <main className="pb-16 overflow-x-hidden">
       {/* ============================================================ */}
-      {/* 1. HERO CAMPAIGN BANNER: Edge-to-Edge Flush on Both Sides    */}
+      {/* 1. HERO CAMPAIGN BANNER: Image-First Premium Carousel        */}
       {/* ============================================================ */}
       <section className="relative w-full overflow-hidden bg-stone-950">
-        <div className="relative w-full aspect-[16/12] sm:aspect-[21/9] md:aspect-[24/9] min-h-[410px] sm:min-h-[480px] group">
-          {/* Banner Model Photo (Responsive Picture) */}
-          <picture className="absolute inset-0 h-full w-full">
-            {currentBanner.mobileSrc && (
-              <source media="(max-width: 640px)" srcSet={currentBanner.mobileSrc} />
-            )}
-            <img
-              src={currentBanner.src}
-              alt={currentBanner.headline || currentBanner.title || 'Salon Promotion'}
-              className="absolute inset-0 h-full w-full object-cover object-[center_15%] sm:object-center transition-transform duration-700 ease-out group-hover:scale-102"
-            />
-          </picture>
+        <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] md:aspect-[24/9] min-h-[340px] sm:min-h-[460px] group select-none">
+          {/* Full-bleed Promotional Image */}
+          <img
+            src={currentBanner.src}
+            alt="Salon Promotion"
+            className="absolute inset-0 h-full w-full object-cover object-center transition-all duration-700 ease-out"
+          />
 
-          {/* Luxury Left Shadow Gradient for Crisp Headline Contrast */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-transparent z-10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/20 z-10" />
+          {/* Subtle Bottom Vignette Gradient to gently ground pagination dots */}
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-10" />
 
-          {/* Banner Typography & CTA */}
-          <div className="relative z-20 h-full max-w-[1200px] mx-auto flex flex-col justify-between p-4 sm:p-8 md:p-10 pb-16 sm:pb-20">
-            {/* Top Eyebrow */}
-            <div>
-              <span className="text-[9.5px] sm:text-xs font-bold tracking-[0.25em] text-[#E5B558] uppercase drop-shadow-sm">
-                {currentBanner.tag || "PREMIUM HAIR COLOUR"}
-              </span>
+          {/* Bottom Pagination Dots */}
+          {bannersList.length > 1 && (
+            <div className="absolute bottom-4 inset-x-0 z-20 flex items-center justify-center gap-2 pointer-events-auto">
+              {bannersList.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setActiveBannerIndex(idx)}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className={`transition-all rounded-full cursor-pointer ${
+                    activeBannerIndex === idx
+                      ? "w-7 h-2 bg-[#E5B558] shadow-md shadow-amber-500/30"
+                      : "w-2 h-2 bg-white/60 hover:bg-white backdrop-blur-xs"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
 
-              {/* Main Luxury Serif Headline (Dynamic with Gold Ampersand Accent) */}
-              <h1 className="font-serif text-2xl sm:text-4xl md:text-5xl font-extrabold text-white leading-[1.12] mt-1.5 sm:mt-2 drop-shadow-md max-w-xs sm:max-w-xl">
-                {currentBanner.headline && currentBanner.headline.includes('&') ? (
-                  currentBanner.headline.split('&').map((segment, idx, arr) => (
-                    <span key={idx}>
-                      {segment.trim()}
-                      {idx < arr.length - 1 && (
-                        <> <span className="font-normal italic text-[#F4CF74]">&</span> </>
-                      )}
-                    </span>
-                  ))
-                ) : (
-                  currentBanner.headline || "G-Spirit Balayage & Colour Assurance"
-                )}
-              </h1>
-
-              {/* Subtitle Description */}
-              <p className="text-stone-200 text-[11px] sm:text-sm font-normal max-w-[240px] sm:max-w-md leading-relaxed mt-1.5 sm:mt-2.5 drop-shadow-xs line-clamp-2 sm:line-clamp-none">
-                {currentBanner.subtitle || (currentBanner as any).subhead || "Expert colourists, bespoke formulas, and a complimentary pre-chair consultation."}
-              </p>
-
-              {/* CTA Button */}
-              <Link
-                to={currentBanner.to || "/services"}
-                className="mt-3 sm:mt-4 bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-xs sm:text-sm px-4 sm:px-6 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 shadow-md hover:brightness-105 active:scale-95 transition-all"
+          {/* Navigation Chevron Arrows (Previous & Next) */}
+          {bannersList.length > 1 && (
+            <>
+              <button
+                onClick={() => setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length)}
+                aria-label="Previous Slide"
+                className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-full bg-black/30 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md"
               >
-                <span>{currentBanner.ctaText || "Explore Offers"}</span>
-                <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
-              </Link>
-            </div>
-
-            {/* Bottom Controls Row: Dots + Cursive Story Accent */}
-            <div className="flex items-end justify-between w-full mb-3 sm:mb-4">
-              {/* Pagination Dots for all active banners */}
-              <div className="flex items-center gap-1.5 z-20">
-                {bannersList.map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setActiveBannerIndex(idx)}
-                    aria-label={`Go to slide ${idx + 1}`}
-                    className={`transition-all rounded-full ${
-                      activeBannerIndex === idx
-                        ? "w-6 h-1.5 sm:w-7 sm:h-2 bg-[#E5B558] shadow-xs"
-                        : "w-1.5 h-1.5 sm:w-2 sm:h-2 bg-white/45 hover:bg-white"
-                    }`}
-                  />
-                ))}
-              </div>
-
-              {/* Cursive Brand Accent: "Colour Your Story" */}
-              <div className="font-cursive text-2xl sm:text-4xl text-[#F4CF74] -rotate-12 select-none drop-shadow-md pr-1 sm:pr-4">
-                Colour Your Story
-              </div>
-            </div>
-          </div>
-
-          {/* Next Banner Chevron Button */}
-          <button
-            onClick={handleNextBanner}
-            aria-label="Next Banner"
-            className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-10 sm:w-10 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-85 group-hover:opacity-100 active:scale-95 shadow-sm"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                onClick={handleNextBanner}
+                aria-label="Next Slide"
+                className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-full bg-black/30 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
         </div>
       </section>
 

@@ -1,31 +1,40 @@
 -- ==============================================================================
--- SALONIQ CRM: Hero Banners & Public Notifications Schema Upgrade
--- Additive migration: safely creates tables, indexes, and Row Level Security (RLS)
+-- SALONIQ CRM: Simplified Image-First Hero Banners & Public Notifications Schema
+-- Additive migration: safely creates/alters tables, indexes, and Row Level Security (RLS)
 -- ==============================================================================
 
 create extension if not exists "uuid-ossp";
 
 -- ------------------------------------------------------------------------------
--- 1. HERO BANNERS TABLE
+-- 1. HERO BANNERS TABLE (Image-First)
 -- ------------------------------------------------------------------------------
 create table if not exists public.hero_banners (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint references public.shops(id) on delete cascade,
-  title text not null,
-  headline text not null,
-  subtitle text,
   image_url text not null,
-  mobile_image_url text,
-  cta_text text not null default 'Explore Offers',
-  cta_url text not null default '/services',
-  badge text,
+  duration_type text not null default 'permanent' check (duration_type in ('permanent', 'specific_date')),
+  end_date timestamptz,
   display_order integer not null default 0,
   is_active boolean not null default true,
+  title text default '',
+  headline text default '',
+  subtitle text default '',
+  mobile_image_url text,
+  cta_text text default '',
+  cta_url text default '',
+  badge text default '',
   start_date timestamptz,
-  end_date timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Ensure title and headline are nullable in case table was created with previous schema
+do $$ begin
+  alter table public.hero_banners alter column title drop not null;
+  alter table public.hero_banners alter column headline drop not null;
+  alter table public.hero_banners add column if not exists duration_type text not null default 'permanent';
+exception when others then null;
+end $$;
 
 create index if not exists hero_banners_active_order_idx 
   on public.hero_banners(is_active, display_order);
@@ -33,15 +42,14 @@ create index if not exists hero_banners_active_order_idx
 alter table public.hero_banners enable row level security;
 
 -- Policies for hero_banners:
--- Public (anonymous + authenticated) can read active banners within schedule
+-- Public can read active banners (permanent or within end_date)
 do $$ begin
   drop policy if exists hero_banners_public_read on public.hero_banners;
   create policy hero_banners_public_read on public.hero_banners
     for select to anon, authenticated
     using (
       is_active = true 
-      and (start_date is null or start_date <= now())
-      and (end_date is null or end_date >= now())
+      and (duration_type = 'permanent' or end_date is null or end_date >= now())
     );
 end $$;
 
@@ -59,24 +67,22 @@ do $$ begin
 end $$;
 
 -- ------------------------------------------------------------------------------
--- 2. PUBLIC NOTIFICATIONS TABLE
+-- 2. PUBLIC NOTIFICATIONS TABLE (Image-First Promotional Flyers)
 -- ------------------------------------------------------------------------------
 create table if not exists public.public_notifications (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint references public.shops(id) on delete cascade,
-  title text not null,
-  message text not null,
-  image_url text,
-  cta_text text,
-  cta_url text,
-  category text not null default 'general' 
-    check (category in ('general', 'offer', 'appointment', 'announcement')),
-  audience text not null default 'all' 
-    check (audience in ('all', 'women', 'men', 'vip')),
-  status text not null default 'draft' 
-    check (status in ('draft', 'scheduled', 'published', 'cancelled')),
-  scheduled_at timestamptz,
+  image_url text not null,
+  duration_type text not null default 'permanent' check (duration_type in ('permanent', 'specific_date')),
   expires_at timestamptz,
+  status text not null default 'published' check (status in ('draft', 'published', 'cancelled')),
+  title text default 'Exclusive Promotion',
+  message text default '',
+  category text default 'offer',
+  audience text default 'all',
+  cta_text text default '',
+  cta_url text default '',
+  scheduled_at timestamptz,
   sent_count integer not null default 0,
   read_count integer not null default 0,
   click_count integer not null default 0,
@@ -84,8 +90,16 @@ create table if not exists public.public_notifications (
   updated_at timestamptz not null default now()
 );
 
+-- Ensure title and message are nullable in case table was created previously
+do $$ begin
+  alter table public.public_notifications alter column title drop not null;
+  alter table public.public_notifications alter column message drop not null;
+  alter table public.public_notifications add column if not exists duration_type text not null default 'permanent';
+exception when others then null;
+end $$;
+
 create index if not exists public_notifications_status_idx 
-  on public.public_notifications(status, scheduled_at, expires_at);
+  on public.public_notifications(status, expires_at);
 
 alter table public.public_notifications enable row level security;
 
@@ -97,8 +111,7 @@ do $$ begin
     for select to anon, authenticated
     using (
       status = 'published'
-      and (scheduled_at is null or scheduled_at <= now())
-      and (expires_at is null or expires_at >= now())
+      and (duration_type = 'permanent' or expires_at is null or expires_at >= now())
     );
 end $$;
 

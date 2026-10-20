@@ -8,8 +8,6 @@ import {
   ShoppingBag, 
   Sparkles, 
   CheckCircle2, 
-  Percent, 
-  Gift, 
   Scissors,
   Home,
   MapPin,
@@ -32,6 +30,7 @@ const links = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [selectedFlyer, setSelectedFlyer] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -40,18 +39,9 @@ export function Navbar() {
     unreadCount,
     markAsRead,
     markAllAsRead,
-    trackClick,
     isRead,
   } = usePublicNotifications();
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case 'offer': return Percent;
-      case 'announcement': return Gift;
-      case 'appointment': return Scissors;
-      default: return Bell;
-    }
-  };
 
   return (
     <>
@@ -118,7 +108,7 @@ export function Navbar() {
           <DialogHeader className="pb-2 border-b border-border/50">
             <div className="flex items-center justify-between">
               <DialogTitle className="flex items-center gap-2 text-base font-bold">
-                <Bell className="h-4 w-4 text-amber-500" /> Notifications & Offers
+                <Bell className="h-4 w-4 text-amber-500" /> Promotional Flyers
               </DialogTitle>
               {unreadCount > 0 && (
                 <button
@@ -131,73 +121,65 @@ export function Navbar() {
               )}
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Latest exclusive updates and broadcasts from G-Spirit Salon
+              Latest salon flyers and special promotional updates from G-Spirit
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 mt-2 overflow-y-auto pr-1 flex-1 max-h-[50vh]">
+          <div className="space-y-3 mt-2 overflow-y-auto pr-1 flex-1 max-h-[55vh]">
             {publicNotifications.length === 0 ? (
               <div className="text-center py-8">
                 <Bell className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-40" />
                 <p className="text-xs font-semibold text-foreground">You're all caught up!</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">No active notifications right now.</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">No active promotional flyers right now.</p>
               </div>
             ) : (
               publicNotifications.map((item) => {
-                const Icon = getCategoryIcon(item.category);
                 const read = isRead(item.id);
+                const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                });
 
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-xl border p-3 flex flex-col gap-2 transition-all ${
+                    onClick={() => {
+                      markAsRead(item.id);
+                      setSelectedFlyer(item.imageUrl);
+                    }}
+                    className={`group relative rounded-2xl overflow-hidden border cursor-pointer transition-all duration-200 hover:shadow-md ${
                       read
-                        ? 'border-border/60 bg-muted/20 opacity-80'
-                        : 'border-amber-500/30 bg-amber-500/5 shadow-2xs'
+                        ? 'border-border/60 bg-muted/20 opacity-80 hover:opacity-100'
+                        : 'border-amber-500/50 bg-card ring-2 ring-amber-500/20 shadow-xs'
                     }`}
                   >
-                    <div className="flex gap-2.5 items-start">
-                      <div className="h-7 w-7 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 mt-0.5">
-                        <Icon className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500 truncate">
-                            {item.category}
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-stone-900">
+                      <img
+                        src={item.imageUrl}
+                        alt="Salon Promotional Flyer"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30 pointer-events-none" />
+
+                      {/* Top Badges */}
+                      <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                        <span className="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/60 text-white backdrop-blur-md">
+                          Flyer • {formattedDate}
+                        </span>
+                        {!read && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FF3B69] text-white shadow-xs">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                            NEW
                           </span>
-                          {!read && (
-                            <span className="h-2 w-2 rounded-full bg-[#FF3B69] shrink-0" title="Unread" />
-                          )}
-                        </div>
-                        <h4 className="text-xs font-bold text-foreground mt-0.5 leading-snug">
-                          {item.title}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                          {item.message}
-                        </p>
+                        )}
+                      </div>
+
+                      {/* Bottom action hint */}
+                      <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-medium backdrop-blur-md group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
+                        <span>View Flyer</span>
+                        <ArrowRight className="h-3 w-3" />
                       </div>
                     </div>
-
-                    {item.imageUrl && (
-                      <div className="w-full h-24 rounded-lg overflow-hidden border border-border/40 mt-1">
-                        <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
-                      </div>
-                    )}
-
-                    {item.ctaText && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          trackClick(item.id);
-                          setNotificationsOpen(false);
-                          if (item.ctaUrl) navigate(item.ctaUrl);
-                        }}
-                        className="w-full mt-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
-                      >
-                        <span>{item.ctaText}</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </button>
-                    )}
                   </div>
                 );
               })
@@ -211,6 +193,35 @@ export function Navbar() {
                 navigate("/services");
               }}
               className="w-full py-2.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors"
+            >
+              Explore Services
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Enlarged Promotional Flyer Lightbox */}
+      <Dialog open={!!selectedFlyer} onOpenChange={(open) => !open && setSelectedFlyer(null)}>
+        <DialogContent className="max-w-xl p-3 sm:p-4 rounded-2xl bg-stone-950 border-stone-800 text-white">
+          <div className="relative w-full rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-[75vh]">
+            {selectedFlyer && (
+              <img
+                src={selectedFlyer}
+                alt="Salon Promotional Flyer"
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded-lg"
+              />
+            )}
+          </div>
+          <div className="pt-2 flex items-center justify-between gap-3">
+            <span className="text-xs text-stone-400 font-medium">G-Spirit Promotional Flyer</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedFlyer(null);
+                setNotificationsOpen(false);
+                navigate("/services");
+              }}
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors"
             >
               Explore Services
             </button>
