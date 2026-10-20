@@ -237,6 +237,10 @@ const App = () => {
                             <Route path="/admin" element={<AdminDashboard />} />
                             <Route path="/admin/*" element={<AdminDashboard />} />
 
+                            {/* Redirect misspelled admin routes */}
+                            <Route path="/admiin" element={<Navigate to="/admin" replace />} />
+                            <Route path="/admiin/*" element={<Navigate to="/admin" replace />} />
+
                             {/* Legacy /index route redirecting to canonical /admin */}
                             <Route path="/index" element={
                               <Navigate to="/admin" replace />

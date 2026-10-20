@@ -139,7 +139,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             updateAuthState(null, null);
           } else {
             const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-            const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index' || pathname.startsWith('/index/') || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
+            const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index' || pathname.startsWith('/index/') || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
 
             // Auto-heal / restore Admin session if on /admin or if user is admin
             const isExplicitAdminUser = Boolean(
@@ -199,7 +199,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const handleAdminRouteSync = () => {
       const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-      if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index') {
+      if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index') {
         const storedUser = localStorage.getItem('user');
         if (storedUser) {
           try {

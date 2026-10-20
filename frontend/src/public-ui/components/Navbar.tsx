@@ -14,7 +14,8 @@ import {
   Home,
   MapPin,
   Crown,
-  User
+  User,
+  ShieldCheck
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -324,6 +325,28 @@ export function Navbar() {
               >
                 <User className="h-4.5 w-4.5 text-slate-700 dark:text-slate-300 shrink-0" />
                 <span>My Profile & Wallet</span>
+              </NavLink>
+
+              {/* Dedicated Salon Management Section */}
+              <div className="pt-3 pb-1 border-t border-zinc-200 dark:border-zinc-800 mt-2">
+                <div className="px-4 text-[10px] font-extrabold tracking-wider uppercase text-zinc-500 dark:text-zinc-400">
+                  Salon Management
+                </div>
+              </div>
+
+              <NavLink
+                to="/admin"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive
+                      ? "text-black dark:text-white font-extrabold bg-amber-500/15 border border-amber-500/30 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <ShieldCheck className="h-4.5 w-4.5 text-amber-500 shrink-0" />
+                <span>Admin & Staff Portal</span>
               </NavLink>
             </div>
 

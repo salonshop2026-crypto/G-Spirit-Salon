@@ -13,7 +13,7 @@ try {
   if (storedUser) {
     const parsed = JSON.parse(storedUser);
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-    const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index' || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
+    const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index' || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
 
     if (isAdminRoute || parsed.role === 'ADMIN' || parsed.role === 'SUPER_ADMIN') {
       isShopLockedToManager = false;
@@ -74,7 +74,7 @@ export const isUuid = (value?: string | null) =>
  */
 export function setTrustedUserShop(user?: { role?: string; shopId?: number; staffId?: string; staffName?: string; userName?: string } | null) {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/index';
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index';
 
   if (isAdminRoute || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
     isShopLockedToManager = false;

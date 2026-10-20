@@ -15,6 +15,8 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
   if (
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
+    pathname === '/admiin' ||
+    pathname.startsWith('/admiin/') ||
     pathname === '/login' ||
     pathname === '/forgot-password' ||
     pathname === '/change-password' ||
