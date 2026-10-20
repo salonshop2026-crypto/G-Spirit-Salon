@@ -7,61 +7,515 @@ export interface SalonService {
   name: string;
   duration: number; // in minutes
   price: number;    // in INR
-  category: 'Hair Services' | 'Skin and Facial Services' | 'Grooming Services' | 'Manicure and Pedicure' | 'Bridal and Makeup Services' | string;
+  category: string;
   description: string;
   isActive?: boolean;
+  imageUrl?: string;
+  genderApplicable?: 'Women' | 'Men' | 'Unisex';
+  isFeatured?: boolean;
+  displayOrder?: number;
+  badge?: 'Popular' | 'Trending' | 'Essential' | 'Relax' | string;
 }
 
 export const SALON_CATEGORIES = [
   'All',
-  'Hair Services',
-  'Skin and Facial Services',
-  'Grooming Services',
-  'Manicure and Pedicure',
-  'Bridal and Makeup Services'
+  'Hair Cut',
+  'Hair Wash',
+  'Colour',
+  'Head Massage',
+  'Skin & Facial',
+  'Beard & Shave',
+  'Manicure & Pedicure',
+  'Bridal & Makeup'
 ] as const;
 
 export const INITIAL_SALON_SERVICES: SalonService[] = [
-  // A. Hair Services
-  { id: 'hair-1', name: 'Basic Haircut', duration: 30, price: 200, category: 'Hair Services', description: 'Standard haircut and shape-up by senior barber', isActive: true },
-  { id: 'hair-2', name: 'Premium Haircut', duration: 45, price: 350, category: 'Hair Services', description: 'Precision haircut, hair wash, and professional blow dry styling', isActive: true },
-  { id: 'hair-3', name: 'Hair Wash', duration: 15, price: 100, category: 'Hair Services', description: 'Refreshing hair cleanse with premium shampoo and conditioner', isActive: true },
-  { id: 'hair-4', name: 'Hair Styling', duration: 30, price: 300, category: 'Hair Services', description: 'Custom blow dry and heat styling for casual or formal occasions', isActive: true },
-  { id: 'hair-5', name: 'Blow Dry', duration: 30, price: 250, category: 'Hair Services', description: 'Classic blow dry for natural bounce, volume, and smoothness', isActive: true },
-  { id: 'hair-6', name: 'Hair Spa', duration: 60, price: 700, category: 'Hair Services', description: 'Deep conditioning therapy, steam, and relaxing scalp massage', isActive: true },
-  { id: 'hair-7', name: 'Hair Coloring', duration: 90, price: 1200, category: 'Hair Services', description: 'Root touch-up or global coloring with rich, ammonia-free shades', isActive: true },
-  { id: 'hair-8', name: 'Hair Smoothening', duration: 120, price: 2500, category: 'Hair Services', description: 'Keratin-infused smoothening treatment for silky, frizz-free hair', isActive: true },
-  { id: 'hair-9', name: 'Hair Straightening', duration: 120, price: 2000, category: 'Hair Services', description: 'Thermal or chemical straightening for permanent sleek finish', isActive: true },
-  { id: 'hair-10', name: 'Beard Trim', duration: 15, price: 100, category: 'Hair Services', description: 'Quick beard shape-up, moustache trim, and cheek line contouring', isActive: true },
-  { id: 'hair-11', name: 'Beard Styling', duration: 20, price: 200, category: 'Hair Services', description: 'Detailed beard grooming with hot towel therapy and beard oil massage', isActive: true },
+  // --- Women Featured Services ---
+  {
+    id: 'w-feat-1',
+    name: 'Haircut',
+    duration: 30,
+    price: 1200,
+    category: 'Hair Cut',
+    genderApplicable: 'Women',
+    isFeatured: true,
+    badge: 'Popular',
+    imageUrl: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&auto=format&fit=crop&q=80',
+    description: 'Signature consultation, precision cut, and blow dry finish by senior stylist.',
+    displayOrder: 1,
+    isActive: true,
+  },
+  {
+    id: 'w-feat-2',
+    name: 'Hair Colour',
+    duration: 90,
+    price: 2500,
+    category: 'Colour',
+    genderApplicable: 'Women',
+    isFeatured: true,
+    badge: 'Trending',
+    imageUrl: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=400&auto=format&fit=crop&q=80',
+    description: 'Ammonia-free rich gloss tint for radiant, multidimensional shine.',
+    displayOrder: 2,
+    isActive: true,
+  },
+  {
+    id: 'w-feat-3',
+    name: 'Hair Wash',
+    duration: 20,
+    price: 300,
+    category: 'Hair Wash',
+    genderApplicable: 'Women',
+    isFeatured: true,
+    badge: 'Essential',
+    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    description: 'Invigorating scalp cleanse and nourishing botanical conditioner.',
+    displayOrder: 3,
+    isActive: true,
+  },
+  {
+    id: 'w-feat-4',
+    name: 'Head Massage',
+    duration: 30,
+    price: 500,
+    category: 'Head Massage',
+    genderApplicable: 'Women',
+    isFeatured: true,
+    badge: 'Relax',
+    imageUrl: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&auto=format&fit=crop&q=80',
+    description: 'Aromatherapy acupressure scalp massage relieving tension and stress.',
+    displayOrder: 4,
+    isActive: true,
+  },
 
-  // B. Skin and Facial Services
-  { id: 'skin-1', name: 'Cleanup', duration: 30, price: 400, category: 'Skin and Facial Services', description: 'Basic skin pore cleansing, exfoliation, and blackhead removal', isActive: true },
-  { id: 'skin-2', name: 'Basic Facial', duration: 45, price: 600, category: 'Skin and Facial Services', description: 'Gentle hydrating facial for everyday glow and skin refreshment', isActive: true },
-  { id: 'skin-3', name: 'Premium Facial', duration: 60, price: 1200, category: 'Skin and Facial Services', description: 'Luxury anti-aging and brightening facial with collagen mask', isActive: true },
-  { id: 'skin-4', name: 'De-Tan Treatment', duration: 30, price: 500, category: 'Skin and Facial Services', description: 'Instant sun damage removal and skin tone evening pack', isActive: true },
-  { id: 'skin-5', name: 'Face Bleach', duration: 20, price: 250, category: 'Skin and Facial Services', description: 'Gentle herbal face bleaching for instant brightness', isActive: true },
-  { id: 'skin-6', name: 'Anti-Acne Facial', duration: 60, price: 900, category: 'Skin and Facial Services', description: 'Targeted tea-tree and salicylic therapy for clear, blemish-free skin', isActive: true },
+  // --- Women Hair Cut ---
+  {
+    id: 'w-cut-1',
+    name: 'Basic Haircut',
+    duration: 30,
+    price: 700,
+    category: 'Hair Cut',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=400&auto=format&fit=crop&q=80',
+    description: 'Classic trim, ends reshaping, and clean perimeter edge.',
+    displayOrder: 5,
+    isActive: true,
+  },
+  {
+    id: 'w-cut-2',
+    name: 'Layer Cut',
+    duration: 40,
+    price: 900,
+    category: 'Hair Cut',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=400&auto=format&fit=crop&q=80',
+    description: 'Feathered cascading layers that boost natural volume and movement.',
+    displayOrder: 6,
+    isActive: true,
+  },
+  {
+    id: 'w-cut-3',
+    name: 'U Cut',
+    duration: 40,
+    price: 800,
+    category: 'Hair Cut',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&auto=format&fit=crop&q=80',
+    description: 'Soft curved U-silhouette enhancing thickness and silhouette.',
+    displayOrder: 7,
+    isActive: true,
+  },
+  {
+    id: 'w-cut-4',
+    name: 'Fringe Cut',
+    duration: 30,
+    price: 600,
+    category: 'Hair Cut',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
+    description: 'Face-framing curtain bangs or classic French wispy fringe.',
+    displayOrder: 8,
+    isActive: true,
+  },
 
-  // C. Grooming Services
-  { id: 'groom-1', name: 'Eyebrow Threading', duration: 10, price: 50, category: 'Grooming Services', description: 'Precision eyebrow shaping using organic antibacterial thread', isActive: true },
-  { id: 'groom-2', name: 'Upper Lip Threading', duration: 10, price: 30, category: 'Grooming Services', description: 'Quick and hygienic hair removal from the upper lip area', isActive: true },
-  { id: 'groom-3', name: 'Full Face Threading', duration: 20, price: 150, category: 'Grooming Services', description: 'Complete facial hair removal including brows, upper lip, and chin', isActive: true },
-  { id: 'groom-4', name: 'Waxing', duration: 30, price: 300, category: 'Grooming Services', description: 'Gentle strip waxing with soothing post-wax application', isActive: true },
-  { id: 'groom-5', name: 'Full Arms Waxing', duration: 30, price: 250, category: 'Grooming Services', description: 'Smooth arm hair removal with skin-calming aloe vera gel', isActive: true },
-  { id: 'groom-6', name: 'Full Legs Waxing', duration: 45, price: 400, category: 'Grooming Services', description: 'Thorough legs waxing followed by moisturizing massage', isActive: true },
-  { id: 'groom-7', name: 'Underarms Waxing', duration: 15, price: 100, category: 'Grooming Services', description: 'Hygienic and gentle underarms waxing', isActive: true },
+  // --- Women Hair Wash ---
+  {
+    id: 'w-wash-1',
+    name: 'Basic Hair Wash',
+    duration: 20,
+    price: 300,
+    category: 'Hair Wash',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=400&auto=format&fit=crop&q=80',
+    description: 'Gentle lathering wash with pH-balanced salon care shampoo.',
+    displayOrder: 9,
+    isActive: true,
+  },
+  {
+    id: 'w-wash-2',
+    name: 'Premium Wash',
+    duration: 30,
+    price: 500,
+    category: 'Hair Wash',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=400&auto=format&fit=crop&q=80',
+    description: 'Luxury dual-cleanse followed by hydrating argan hair mask.',
+    displayOrder: 10,
+    isActive: true,
+  },
+  {
+    id: 'w-wash-3',
+    name: 'Anti Hair Fall Wash',
+    duration: 30,
+    price: 600,
+    category: 'Hair Wash',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    description: 'Strengthening biotin and keratin-infused root fortifying wash.',
+    displayOrder: 11,
+    isActive: true,
+  },
+  {
+    id: 'w-wash-4',
+    name: 'Scalp Detox',
+    duration: 40,
+    price: 700,
+    category: 'Hair Wash',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&auto=format&fit=crop&q=80',
+    description: 'Deep clarifying sea salt scrub that clears residue and sebum.',
+    displayOrder: 12,
+    isActive: true,
+  },
 
-  // D. Manicure and Pedicure
-  { id: 'mani-1', name: 'Manicure', duration: 30, price: 350, category: 'Manicure and Pedicure', description: 'Classic hand care, cuticle treatment, gentle scrub, and nail polish', isActive: true },
-  { id: 'mani-2', name: 'Pedicure', duration: 45, price: 450, category: 'Manicure and Pedicure', description: 'Aromatic foot soak, dead skin exfoliation, and relaxing foot massage', isActive: true },
-  { id: 'mani-3', name: 'Nail Art', duration: 30, price: 300, category: 'Manicure and Pedicure', description: 'Creative nail designs, French tips, and gel accents', isActive: true },
+  // --- Women Colour ---
+  {
+    id: 'w-col-1',
+    name: 'Global Colour',
+    duration: 120,
+    price: 2500,
+    category: 'Colour',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&auto=format&fit=crop&q=80',
+    description: 'All-over uniform high-definition shade with glossy mirror finish.',
+    displayOrder: 13,
+    isActive: true,
+  },
+  {
+    id: 'w-col-2',
+    name: 'Roots Touch Up',
+    duration: 90,
+    price: 1800,
+    category: 'Colour',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=400&auto=format&fit=crop&q=80',
+    description: 'Seamless regrowth grey coverage blended with existing tone.',
+    displayOrder: 14,
+    isActive: true,
+  },
+  {
+    id: 'w-col-3',
+    name: 'Highlights',
+    duration: 120,
+    price: 3000,
+    category: 'Colour',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&auto=format&fit=crop&q=80',
+    description: 'Precision foil highlights giving radiant dimension and brightness.',
+    displayOrder: 15,
+    isActive: true,
+  },
+  {
+    id: 'w-col-4',
+    name: 'Balayage',
+    duration: 150,
+    price: 3500,
+    category: 'Colour',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=400&auto=format&fit=crop&q=80',
+    description: 'Freehand hand-painted graduated caramel or blonde gradients.',
+    displayOrder: 16,
+    isActive: true,
+  },
 
-  // E. Bridal and Makeup Services
-  { id: 'bridal-1', name: 'Party Makeup', duration: 60, price: 1500, category: 'Bridal and Makeup Services', description: 'Glamorous event makeover with HD foundation and eye makeup', isActive: true },
-  { id: 'bridal-2', name: 'Engagement Makeup', duration: 90, price: 3500, category: 'Bridal and Makeup Services', description: 'Special celebration makeover with hairstyling and dupatta drape', isActive: true },
-  { id: 'bridal-3', name: 'Bridal Makeup', duration: 180, price: 8000, category: 'Bridal and Makeup Services', description: 'Luxury full bridal makeover with premium HD cosmetics and jewel styling', isActive: true },
-  { id: 'bridal-4', name: 'Saree Draping', duration: 30, price: 500, category: 'Bridal and Makeup Services', description: 'Professional traditional or contemporary saree pleating and draping', isActive: true },
+  // --- Skin & Facial ---
+  {
+    id: 'w-face-1',
+    name: 'HydraFacial Glow',
+    duration: 45,
+    price: 2499,
+    category: 'Skin & Facial',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    badge: 'Popular',
+    imageUrl: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=400&auto=format&fit=crop&q=80',
+    description: 'Vortex vacuum pore extraction with antioxidant hydration.',
+    displayOrder: 17,
+    isActive: true,
+  },
+  {
+    id: 'w-face-2',
+    name: 'De-Tan Therapy',
+    duration: 30,
+    price: 899,
+    category: 'Skin & Facial',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&auto=format&fit=crop&q=80',
+    description: 'Lactic and fruit acid active pack for instant sun-tan clearing.',
+    displayOrder: 18,
+    isActive: true,
+  },
+  {
+    id: 'w-face-3',
+    name: 'Brightening Facial',
+    duration: 60,
+    price: 1899,
+    category: 'Skin & Facial',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=400&auto=format&fit=crop&q=80',
+    description: 'Vitamin C infused brightening treatment restoring natural glow.',
+    displayOrder: 19,
+    isActive: true,
+  },
+  {
+    id: 'w-face-4',
+    name: 'Gold Radiance',
+    duration: 60,
+    price: 3299,
+    category: 'Skin & Facial',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    badge: 'Essential',
+    imageUrl: 'https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?w=400&auto=format&fit=crop&q=80',
+    description: '24K colloidal gold facial for tightening and opulent luminosity.',
+    displayOrder: 20,
+    isActive: true,
+  },
+
+  // --- Men Featured Services ---
+  {
+    id: 'm-feat-1',
+    name: 'Men\'s Haircut',
+    duration: 30,
+    price: 450,
+    category: 'Hair Cut',
+    genderApplicable: 'Men',
+    isFeatured: true,
+    badge: 'Popular',
+    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    description: 'Tailored masculine cut with taper, fade, and razor neckline.',
+    displayOrder: 21,
+    isActive: true,
+  },
+  {
+    id: 'm-feat-2',
+    name: 'Beard Sculpt',
+    duration: 20,
+    price: 350,
+    category: 'Beard & Shave',
+    genderApplicable: 'Men',
+    isFeatured: true,
+    badge: 'Trending',
+    imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&auto=format&fit=crop&q=80',
+    description: 'Sharp straight-razor cheek line contour and moustache styling.',
+    displayOrder: 22,
+    isActive: true,
+  },
+  {
+    id: 'm-feat-3',
+    name: 'Men\'s Hair Wash',
+    duration: 15,
+    price: 200,
+    category: 'Hair Wash',
+    genderApplicable: 'Men',
+    isFeatured: true,
+    badge: 'Essential',
+    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    description: 'Refreshing mint-tea tree cleanse with cooling conditioner.',
+    displayOrder: 23,
+    isActive: true,
+  },
+  {
+    id: 'm-feat-4',
+    name: 'Men\'s Head Massage',
+    duration: 30,
+    price: 400,
+    category: 'Head Massage',
+    genderApplicable: 'Men',
+    isFeatured: true,
+    badge: 'Relax',
+    imageUrl: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&auto=format&fit=crop&q=80',
+    description: 'Stress relief pressure point massage with almond therapy oil.',
+    displayOrder: 24,
+    isActive: true,
+  },
+
+  // --- Men Hair Cut ---
+  {
+    id: 'm-cut-1',
+    name: 'Classic Cut',
+    duration: 30,
+    price: 350,
+    category: 'Hair Cut',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=400&auto=format&fit=crop&q=80',
+    description: 'Timeless gentleman scissor cut with side parting.',
+    displayOrder: 25,
+    isActive: true,
+  },
+  {
+    id: 'm-cut-2',
+    name: 'Mid Fade',
+    duration: 30,
+    price: 450,
+    category: 'Hair Cut',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    description: 'Seamless skin to mid fade with textured crown volume.',
+    displayOrder: 26,
+    isActive: true,
+  },
+  {
+    id: 'm-cut-3',
+    name: 'Taper Fade',
+    duration: 30,
+    price: 400,
+    category: 'Hair Cut',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400&auto=format&fit=crop&q=80',
+    description: 'Subtle temple and nape taper with blended length.',
+    displayOrder: 27,
+    isActive: true,
+  },
+  {
+    id: 'm-cut-4',
+    name: 'Buzz Cut',
+    duration: 20,
+    price: 250,
+    category: 'Hair Cut',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    description: 'Uniform clipper cut with razor boundary clean-up.',
+    displayOrder: 28,
+    isActive: true,
+  },
+
+  // --- Men Beard & Shave ---
+  {
+    id: 'm-brd-1',
+    name: 'Beard Trim',
+    duration: 15,
+    price: 200,
+    category: 'Beard & Shave',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&auto=format&fit=crop&q=80',
+    description: 'Quick length reduction and line maintenance.',
+    displayOrder: 29,
+    isActive: true,
+  },
+  {
+    id: 'm-brd-2',
+    name: 'Hot Towel Shave',
+    duration: 25,
+    price: 300,
+    category: 'Beard & Shave',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400&auto=format&fit=crop&q=80',
+    description: 'Pre-shave steam towel, rich lather, and straight razor shave.',
+    displayOrder: 30,
+    isActive: true,
+  },
+  {
+    id: 'm-brd-3',
+    name: 'Beard Spa',
+    duration: 30,
+    price: 450,
+    category: 'Beard & Shave',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    description: 'Deep conditioning steam, softening balm, and beard comb out.',
+    displayOrder: 31,
+    isActive: true,
+  },
+  {
+    id: 'm-brd-4',
+    name: 'Grey Blending',
+    duration: 30,
+    price: 500,
+    category: 'Beard & Shave',
+    genderApplicable: 'Men',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    description: 'Natural semi-permanent tint camouflaging grey beard hairs.',
+    displayOrder: 32,
+    isActive: true,
+  },
+
+  // --- Unisex Manicure & Pedicure ---
+  {
+    id: 'uni-mani-1',
+    name: 'Classic Manicure',
+    duration: 30,
+    price: 350,
+    category: 'Manicure & Pedicure',
+    genderApplicable: 'Unisex',
+    isFeatured: false,
+    imageUrl: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?w=400&auto=format&fit=crop&q=80',
+    description: 'Hand care, cuticle treatment, gentle scrub, and nail finish.',
+    displayOrder: 33,
+    isActive: true,
+  },
+  {
+    id: 'uni-pedi-1',
+    name: 'Luxury Pedicure',
+    duration: 45,
+    price: 550,
+    category: 'Manicure & Pedicure',
+    genderApplicable: 'Unisex',
+    isFeatured: false,
+    badge: 'Relax',
+    imageUrl: 'https://images.unsplash.com/photo-1519415510236-718bdfcd89c8?w=400&auto=format&fit=crop&q=80',
+    description: 'Aromatic herbal foot soak, dead skin exfoliation, and relaxing foot massage.',
+    displayOrder: 34,
+    isActive: true,
+  },
+
+  // --- Bridal & Makeup ---
+  {
+    id: 'w-bridal-1',
+    name: 'Bridal Makeover Luxury',
+    duration: 180,
+    price: 8500,
+    category: 'Bridal & Makeup',
+    genderApplicable: 'Women',
+    isFeatured: false,
+    badge: 'Popular',
+    imageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400&auto=format&fit=crop&q=80',
+    description: 'Luxury full bridal makeover with premium HD cosmetics, hair styling and draping.',
+    displayOrder: 35,
+    isActive: true,
+  },
 ];
 
 const REPAIR_KEYWORDS = [
@@ -87,24 +541,74 @@ function isRepairOrCorrupt(service: Partial<SalonService>): boolean {
   return false;
 }
 
+export async function uploadServiceImage(file: File): Promise<string> {
+  if (!isSupabaseConfigured || !supabase) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  try {
+    const fileExt = file.name.split('.').pop() || 'jpg';
+    const fileName = `service_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+    const filePath = `catalog/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('services')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.warn('Supabase storage upload failed, falling back to data URL:', uploadError);
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from('services')
+      .getPublicUrl(filePath);
+
+    return publicUrlData.publicUrl;
+  } catch (err) {
+    console.warn('Storage error, falling back to data URL:', err);
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+}
+
 interface ServicesContextValue {
   services: SalonService[];
-  addService: (service: Omit<SalonService, 'id'>) => Promise<void>;
+  isLoading: boolean;
+  addService: (service: Omit<SalonService, 'id'>) => Promise<SalonService>;
   updateService: (id: string, updates: Partial<SalonService>) => Promise<void>;
   deleteService: (id: string) => Promise<void>;
   toggleServiceStatus: (id: string) => Promise<void>;
+  uploadServiceImage: (file: File) => Promise<string>;
   resetToDefaultServices: () => void;
 }
 
 const ServicesContext = createContext<ServicesContextValue | undefined>(undefined);
 
 export function ServicesProvider({ children }: { children: ReactNode }) {
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [services, setServices] = useState<SalonService[]>(() => {
     try {
-      const saved = localStorage.getItem('saloniq_services');
+      const saved = localStorage.getItem('saloniq_services_v2');
       if (saved) {
         const parsed: SalonService[] = JSON.parse(saved);
-        // Check if cached services have any mobile repair items or lack valid price/duration
         const hasRepairItems = parsed.some(isRepairOrCorrupt);
         const hasMinimalSalonServices = parsed.length >= 10;
         
@@ -112,12 +616,11 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
           return parsed;
         }
       }
-    } catch (e) {
+    } catch {
       console.warn('Error reading cached services, falling back to default catalog');
     }
     
-    // Default to clean official salon catalog
-    localStorage.setItem('saloniq_services', JSON.stringify(INITIAL_SALON_SERVICES));
+    localStorage.setItem('saloniq_services_v2', JSON.stringify(INITIAL_SALON_SERVICES));
     return INITIAL_SALON_SERVICES;
   });
 
@@ -127,17 +630,21 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     const loadServices = async () => {
+      setIsLoading(true);
       try {
         const shopId = await getActiveShopId();
         const { data, error } = await supabase
           .from('services')
           .select('*')
           .eq('shop_id', shopId)
-          .eq('is_active', true)
-          .order('id');
+          .order('display_order', { ascending: true })
+          .order('id', { ascending: true });
 
         if (error) throw error;
-        if (!active || !data || data.length === 0) return;
+        if (!active || !data || data.length === 0) {
+          setIsLoading(false);
+          return;
+        }
 
         // Map and filter out any invalid/repair entries
         const fetched: SalonService[] = data
@@ -146,21 +653,31 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
             name: row.service_name,
             duration: Number(row.duration_minutes) || 30,
             price: Number(row.total_price) || 200,
-            category: row.category || 'Hair Services',
+            category: row.category || 'Hair Cut',
             description: row.description || '',
             isActive: row.is_active ?? true,
+            imageUrl: row.photo_url || '',
+            genderApplicable: (row.gender_applicable === 'FEMALE' || row.gender_applicable === 'Women') 
+              ? 'Women' 
+              : (row.gender_applicable === 'MALE' || row.gender_applicable === 'Men') 
+                ? 'Men' 
+                : 'Unisex',
+            isFeatured: row.is_featured ?? false,
+            displayOrder: typeof row.display_order === 'number' ? row.display_order : 0,
+            badge: row.badge || undefined,
           }))
           .filter(s => !isRepairOrCorrupt(s));
 
-        // If database returned valid salon services, use them
         if (fetched.length >= 5) {
           setServices(fetched);
-          localStorage.setItem('saloniq_services', JSON.stringify(fetched));
+          localStorage.setItem('saloniq_services_v2', JSON.stringify(fetched));
         } else {
-          console.info('Database services table needs seeding with default salon catalog');
+          console.info('Database services table has few items; keeping defaults');
         }
       } catch (error) {
         reportPersistenceError('services.load', error);
+      } finally {
+        if (active) setIsLoading(false);
       }
     };
 
@@ -168,7 +685,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  const addService = async (service: Omit<SalonService, 'id'>) => {
+  const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
     const newId = `srv-${Date.now()}`;
     const newService: SalonService = {
       ...service,
@@ -176,37 +693,62 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       isActive: service.isActive ?? true,
       price: Number(service.price) || 0,
       duration: Number(service.duration) || 30,
+      category: service.category || 'Hair Cut',
+      genderApplicable: service.genderApplicable || 'Unisex',
+      isFeatured: service.isFeatured ?? false,
+      displayOrder: Number(service.displayOrder) || 0,
+      imageUrl: service.imageUrl || '',
+      badge: service.badge,
     };
 
     setServices(prev => {
       const updated = [...prev, newService];
-      localStorage.setItem('saloniq_services', JSON.stringify(updated));
+      localStorage.setItem('saloniq_services_v2', JSON.stringify(updated));
       return updated;
     });
 
     if (isSupabaseConfigured && supabase) {
       try {
         const shopId = await getActiveShopId();
-        await supabase.from('services').insert({
+        const genderDB = newService.genderApplicable === 'Women' ? 'FEMALE' : newService.genderApplicable === 'Men' ? 'MALE' : 'UNISEX';
+        const { data, error } = await supabase.from('services').insert({
           shop_id: shopId,
           service_name: newService.name,
           duration_minutes: newService.duration,
           total_price: newService.price,
           category: newService.category,
           description: newService.description,
-          gender_applicable: 'UNISEX',
+          gender_applicable: genderDB,
           is_active: newService.isActive ?? true,
-        });
+          photo_url: newService.imageUrl || null,
+          is_featured: newService.isFeatured ?? false,
+          display_order: newService.displayOrder ?? 0,
+          badge: newService.badge || null,
+        }).select().single();
+
+        if (data && !error) {
+          // If Supabase returned an auto-increment id, update local id
+          const createdId = String(data.id);
+          const finalCreated = { ...newService, id: createdId };
+          setServices(prev => {
+            const updated = prev.map(s => s.id === newId ? finalCreated : s);
+            localStorage.setItem('saloniq_services_v2', JSON.stringify(updated));
+            return updated;
+          });
+          return finalCreated;
+        }
       } catch (error) {
         reportPersistenceError('services.add', error);
       }
     }
+
+    return newService;
   };
 
   const updateService = async (id: string, updates: Partial<SalonService>) => {
     setServices(prev => {
       const updated = prev.map(s => (s.id === id ? { ...s, ...updates } : s));
-      localStorage.setItem('saloniq_services', JSON.stringify(updated));
+      localStorage.setItem('saloniq_services_v2', JSON.stringify(updated));
       return updated;
     });
 
@@ -219,6 +761,13 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         if (updates.category !== undefined) payload.category = updates.category;
         if (updates.description !== undefined) payload.description = updates.description;
         if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+        if (updates.imageUrl !== undefined) payload.photo_url = updates.imageUrl;
+        if (updates.isFeatured !== undefined) payload.is_featured = updates.isFeatured;
+        if (updates.displayOrder !== undefined) payload.display_order = updates.displayOrder;
+        if (updates.badge !== undefined) payload.badge = updates.badge;
+        if (updates.genderApplicable !== undefined) {
+          payload.gender_applicable = updates.genderApplicable === 'Women' ? 'FEMALE' : updates.genderApplicable === 'Men' ? 'MALE' : 'UNISEX';
+        }
 
         const numericId = Number(id);
         if (!isNaN(numericId)) {
@@ -233,7 +782,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const deleteService = async (id: string) => {
     setServices(prev => {
       const updated = prev.filter(s => s.id !== id);
-      localStorage.setItem('saloniq_services', JSON.stringify(updated));
+      localStorage.setItem('saloniq_services_v2', JSON.stringify(updated));
       return updated;
     });
 
@@ -257,16 +806,18 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   const resetToDefaultServices = () => {
     setServices(INITIAL_SALON_SERVICES);
-    localStorage.setItem('saloniq_services', JSON.stringify(INITIAL_SALON_SERVICES));
+    localStorage.setItem('saloniq_services_v2', JSON.stringify(INITIAL_SALON_SERVICES));
   };
 
   return (
     <ServicesContext.Provider value={{
       services,
+      isLoading,
       addService,
       updateService,
       deleteService,
       toggleServiceStatus,
+      uploadServiceImage,
       resetToDefaultServices,
     }}>
       {children}
@@ -279,4 +830,3 @@ export function useServices() {
   if (!context) throw new Error('useServices must be used within a ServicesProvider');
   return context;
 }
-

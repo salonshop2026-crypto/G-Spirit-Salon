@@ -54,6 +54,7 @@ import { PlansProvider } from "./contexts/PlansContext";
 import PlansPage from "./pages/PlansPage";
 import HeroManagement from "./pages/HeroManagement";
 import PushNotificationsManagement from "./pages/PushNotificationsManagement";
+import ServicesManagement from "./pages/ServicesManagement";
 import { HeroBannersProvider } from "./contexts/HeroBannersContext";
 import { PublicNotificationsProvider } from "./contexts/PublicNotificationsContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
@@ -224,6 +225,11 @@ const App = () => {
                             <Route path="/manager/schedule" element={
                               <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
                                 <Layout><Schedule /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/manager/services" element={
+                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                                <Layout><ServicesManagement /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/*" element={<ManagerDashboard />} />
@@ -413,6 +419,14 @@ const App = () => {
                             } />
                             <Route path="/index/notifications" element={
                               <Navigate to="/admin/notifications" replace />
+                            } />
+                            <Route path="/admin/services" element={
+                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                                <Layout><ServicesManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/services" element={
+                              <Navigate to="/admin/services" replace />
                             } />
                             <Route path="/profile" element={
                               <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF']}>

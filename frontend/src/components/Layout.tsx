@@ -37,7 +37,8 @@ import {
   Calculator,
   Palette,
   Coins,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Scissors
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
@@ -80,6 +81,12 @@ const allNavigation: NavItemDef[] = [
     href: "/booking",
     managerHref: "/manager/booking",
     icon: Calendar,
+  },
+  {
+    name: "Services",
+    href: "/admin/services",
+    managerHref: "/manager/services",
+    icon: Scissors,
   },
   {
     name: "Add Expenses",

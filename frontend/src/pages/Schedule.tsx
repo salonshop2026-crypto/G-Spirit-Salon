@@ -46,8 +46,10 @@ import {
   History,
   AlertCircle,
   Crown,
-  ShieldCheck
+  ShieldCheck,
+  ExternalLink
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useStaff, Employee, StaffType } from "@/contexts/StaffContext";
 import StaffCreditModal from "@/components/staff/StaffCreditModal";
 import { useAppointments } from "@/contexts/AppointmentsContext";
@@ -1347,18 +1349,27 @@ export default function Schedule() {
             <CardHeader className="pb-3">
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Services</CardTitle>
-                <Button 
-                  variant={editServicesMode ? "default" : "ghost"} 
-                  size="sm"
-                  onClick={() => setEditServicesMode(!editServicesMode)}
-                >
-                  {editServicesMode ? (
-                    <Save className="h-4 w-4 mr-1" />
-                  ) : (
-                    <Edit className="h-4 w-4 mr-1" />
-                  )}
-                  {editServicesMode ? 'Done' : 'Edit'}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                    <Link to="/admin/services">
+                      <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                      Manage Catalogue
+                    </Link>
+                  </Button>
+                  <Button 
+                    variant={editServicesMode ? "default" : "ghost"} 
+                    size="sm"
+                    className="h-8"
+                    onClick={() => setEditServicesMode(!editServicesMode)}
+                  >
+                    {editServicesMode ? (
+                      <Save className="h-4 w-4 mr-1" />
+                    ) : (
+                      <Edit className="h-4 w-4 mr-1" />
+                    )}
+                    {editServicesMode ? 'Done' : 'Edit'}
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
