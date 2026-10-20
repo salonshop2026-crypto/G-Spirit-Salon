@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useHeroBanners } from "@/contexts/HeroBannersContext";
 import { 
   ChevronRight, 
   Crown,
@@ -236,8 +237,8 @@ export function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
 
-  // Hero Banners State (Auto-slides + Signature Balayage First)
-  const [bannersList] = useState<HeroBanner[]>(DEFAULT_BANNERS);
+  // Hero Banners from Admin Context (Dynamic with Safe Fallback)
+  const { activeBanners: bannersList } = useHeroBanners();
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
 
@@ -279,12 +280,17 @@ export function HomePage() {
       {/* ============================================================ */}
       <section className="relative w-full overflow-hidden bg-stone-950">
         <div className="relative w-full aspect-[16/12] sm:aspect-[21/9] md:aspect-[24/9] min-h-[410px] sm:min-h-[480px] group">
-          {/* Banner Model Photo */}
-          <img
-            src={currentBanner.src}
-            alt={currentBanner.alt}
-            className="absolute inset-0 h-full w-full object-cover object-[center_15%] sm:object-center transition-transform duration-700 ease-out group-hover:scale-102"
-          />
+          {/* Banner Model Photo (Responsive Picture) */}
+          <picture className="absolute inset-0 h-full w-full">
+            {currentBanner.mobileSrc && (
+              <source media="(max-width: 640px)" srcSet={currentBanner.mobileSrc} />
+            )}
+            <img
+              src={currentBanner.src}
+              alt={currentBanner.headline || currentBanner.title || 'Salon Promotion'}
+              className="absolute inset-0 h-full w-full object-cover object-[center_15%] sm:object-center transition-transform duration-700 ease-out group-hover:scale-102"
+            />
+          </picture>
 
           {/* Luxury Left Shadow Gradient for Crisp Headline Contrast */}
           <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-transparent z-10" />
@@ -298,16 +304,25 @@ export function HomePage() {
                 {currentBanner.tag || "PREMIUM HAIR COLOUR"}
               </span>
 
-              {/* Main Luxury Serif Headline */}
+              {/* Main Luxury Serif Headline (Dynamic with Gold Ampersand Accent) */}
               <h1 className="font-serif text-2xl sm:text-4xl md:text-5xl font-extrabold text-white leading-[1.12] mt-1.5 sm:mt-2 drop-shadow-md max-w-xs sm:max-w-xl">
-                G-Spirit<br />
-                Balayage <span className="font-normal italic text-[#F4CF74]">&</span> <span className="text-[#F4CF74]">Colour</span><br />
-                Assurance
+                {currentBanner.headline && currentBanner.headline.includes('&') ? (
+                  currentBanner.headline.split('&').map((segment, idx, arr) => (
+                    <span key={idx}>
+                      {segment.trim()}
+                      {idx < arr.length - 1 && (
+                        <> <span className="font-normal italic text-[#F4CF74]">&</span> </>
+                      )}
+                    </span>
+                  ))
+                ) : (
+                  currentBanner.headline || "G-Spirit Balayage & Colour Assurance"
+                )}
               </h1>
 
               {/* Subtitle Description */}
               <p className="text-stone-200 text-[11px] sm:text-sm font-normal max-w-[240px] sm:max-w-md leading-relaxed mt-1.5 sm:mt-2.5 drop-shadow-xs line-clamp-2 sm:line-clamp-none">
-                {currentBanner.subhead || "Expert colourists, bespoke formulas, and a complimentary pre-chair consultation."}
+                {currentBanner.subtitle || (currentBanner as any).subhead || "Expert colourists, bespoke formulas, and a complimentary pre-chair consultation."}
               </p>
 
               {/* CTA Button */}
@@ -315,16 +330,16 @@ export function HomePage() {
                 to={currentBanner.to || "/services"}
                 className="mt-3 sm:mt-4 bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-xs sm:text-sm px-4 sm:px-6 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 shadow-md hover:brightness-105 active:scale-95 transition-all"
               >
-                <span>{currentBanner.ctaText || "Book Master Colourist"}</span>
+                <span>{currentBanner.ctaText || "Explore Offers"}</span>
                 <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
               </Link>
             </div>
 
             {/* Bottom Controls Row: Dots + Cursive Story Accent */}
             <div className="flex items-end justify-between w-full mb-3 sm:mb-4">
-              {/* Pagination Dots */}
+              {/* Pagination Dots for all active banners */}
               <div className="flex items-center gap-1.5 z-20">
-                {bannersList.slice(0, 4).map((_, idx) => (
+                {bannersList.map((_, idx) => (
                   <button
                     key={idx}
                     onClick={() => setActiveBannerIndex(idx)}

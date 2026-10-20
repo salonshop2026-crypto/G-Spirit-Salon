@@ -52,6 +52,10 @@ import StylesManagement from "./pages/StylesManagement";
 import { StylesProvider } from "./contexts/StylesContext";
 import { PlansProvider } from "./contexts/PlansContext";
 import PlansPage from "./pages/PlansPage";
+import HeroManagement from "./pages/HeroManagement";
+import PushNotificationsManagement from "./pages/PushNotificationsManagement";
+import { HeroBannersProvider } from "./contexts/HeroBannersContext";
+import { PublicNotificationsProvider } from "./contexts/PublicNotificationsContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
 
 const queryClient = new QueryClient();
@@ -162,6 +166,8 @@ const App = () => {
                         <NotificationsProvider>
                         <StoreProvider>
                           <StylesProvider>
+                            <HeroBannersProvider>
+                            <PublicNotificationsProvider>
                             <PlansProvider>
                             <AdminThemeProvider>
                             <Routes>
@@ -392,6 +398,22 @@ const App = () => {
                             <Route path="/index/styles" element={
                               <Navigate to="/admin/styles" replace />
                             } />
+                            <Route path="/admin/hero" element={
+                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                                <Layout><HeroManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/hero" element={
+                              <Navigate to="/admin/hero" replace />
+                            } />
+                            <Route path="/admin/notifications" element={
+                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                                <Layout><PushNotificationsManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/notifications" element={
+                              <Navigate to="/admin/notifications" replace />
+                            } />
                             <Route path="/profile" element={
                               <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF']}>
                                 <Layout><Profile /></Layout>
@@ -401,6 +423,8 @@ const App = () => {
                           </Routes>
                         </AdminThemeProvider>
                         </PlansProvider>
+                        </PublicNotificationsProvider>
+                        </HeroBannersProvider>
                       </StylesProvider>
                     </StoreProvider>
                       </NotificationsProvider>

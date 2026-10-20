@@ -36,7 +36,8 @@ import {
   Pencil,
   Calculator,
   Palette,
-  Coins
+  Coins,
+  Image as ImageIcon
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
@@ -149,6 +150,18 @@ const allNavigation: NavItemDef[] = [
     name: "Styles Showcase",
     href: "/admin/styles",
     icon: Sparkles,
+    adminOnly: true,
+  },
+  {
+    name: "Hero Section",
+    href: "/admin/hero",
+    icon: ImageIcon,
+    adminOnly: true,
+  },
+  {
+    name: "Push Notifications",
+    href: "/admin/notifications",
+    icon: Bell,
     adminOnly: true,
   },
   {

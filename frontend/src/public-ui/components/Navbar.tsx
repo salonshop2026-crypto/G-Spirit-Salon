@@ -15,10 +15,12 @@ import {
   MapPin,
   Crown,
   User,
-  ShieldCheck
+  ShieldCheck,
+  ArrowRight
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { usePublicNotifications } from "@/contexts/PublicNotificationsContext";
 
 const links = [
   { to: "/services", label: "Services" },
@@ -32,6 +34,24 @@ export function Navbar() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const {
+    publicNotifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    trackClick,
+    isRead,
+  } = usePublicNotifications();
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'offer': return Percent;
+      case 'announcement': return Gift;
+      case 'appointment': return Scissors;
+      default: return Bell;
+    }
+  };
 
   return (
     <>
@@ -73,7 +93,7 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* Top Right: Squircle Notification Bell with Coral/Pink Dot */}
+          {/* Top Right: Squircle Notification Bell with Unread Badge */}
           <div className="flex items-center justify-end shrink-0">
             <button
               onClick={() => setNotificationsOpen(true)}
@@ -82,7 +102,11 @@ export function Navbar() {
               aria-label="Notifications & Offers"
             >
               <Bell className="h-5 w-5 text-stone-900" />
-              <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-[#FF3B69] ring-2 ring-white" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B69] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white shadow-xs">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -90,57 +114,107 @@ export function Navbar() {
 
       {/* Notifications Dialog */}
       <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-        <DialogContent className="max-w-md rounded-2xl bg-card border-border">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-              <Bell className="h-5 w-5 text-amber-500" /> Notifications & Offers
-            </DialogTitle>
+        <DialogContent className="max-w-md max-h-[85vh] flex flex-col rounded-2xl bg-card border-border p-4 sm:p-6">
+          <DialogHeader className="pb-2 border-b border-border/50">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="flex items-center gap-2 text-base font-bold">
+                <Bell className="h-4 w-4 text-amber-500" /> Notifications & Offers
+              </DialogTitle>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllAsRead}
+                  className="text-[11px] font-semibold text-amber-500 hover:text-amber-400"
+                >
+                  Mark all read
+                </button>
+              )}
+            </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Latest exclusive updates from G-Spirit Salon
+              Latest exclusive updates and broadcasts from G-Spirit Salon
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 mt-3">
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 flex gap-3 items-start">
-              <Percent className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-xs font-bold text-foreground">Flat 30% Off on Hair Rituals</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Book any Kérastase or Balayage treatment this week and get instant discount.
-                </div>
+          <div className="space-y-3 mt-2 overflow-y-auto pr-1 flex-1 max-h-[50vh]">
+            {publicNotifications.length === 0 ? (
+              <div className="text-center py-8">
+                <Bell className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-40" />
+                <p className="text-xs font-semibold text-foreground">You're all caught up!</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">No active notifications right now.</p>
               </div>
-            </div>
+            ) : (
+              publicNotifications.map((item) => {
+                const Icon = getCategoryIcon(item.category);
+                const read = isRead(item.id);
 
-            <div className="rounded-xl border border-brand/20 bg-brand/5 p-3 flex gap-3 items-start">
-              <Gift className="h-5 w-5 text-brand shrink-0 mt-0.5" />
-              <div>
-                <div className="text-xs font-bold text-foreground">100% Product Cashback Active</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Purchase any haircare product and get equivalent cashback on your salon services.
-                </div>
-              </div>
-            </div>
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-xl border p-3 flex flex-col gap-2 transition-all ${
+                      read
+                        ? 'border-border/60 bg-muted/20 opacity-80'
+                        : 'border-amber-500/30 bg-amber-500/5 shadow-2xs'
+                    }`}
+                  >
+                    <div className="flex gap-2.5 items-start">
+                      <div className="h-7 w-7 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+                        <Icon className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500 truncate">
+                            {item.category}
+                          </span>
+                          {!read && (
+                            <span className="h-2 w-2 rounded-full bg-[#FF3B69] shrink-0" title="Unread" />
+                          )}
+                        </div>
+                        <h4 className="text-xs font-bold text-foreground mt-0.5 leading-snug">
+                          {item.title}
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                          {item.message}
+                        </p>
+                      </div>
+                    </div>
 
-            <div className="rounded-xl border border-border bg-muted/40 p-3 flex gap-3 items-start">
-              <Scissors className="h-5 w-5 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-xs font-bold text-foreground">Complimentary Hair Consultation</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Walk in at Vikhroli or Bandra branch for a personalized master stylist assessment.
-                </div>
-              </div>
-            </div>
+                    {item.imageUrl && (
+                      <div className="w-full h-24 rounded-lg overflow-hidden border border-border/40 mt-1">
+                        <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+                      </div>
+                    )}
+
+                    {item.ctaText && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          trackClick(item.id);
+                          setNotificationsOpen(false);
+                          if (item.ctaUrl) navigate(item.ctaUrl);
+                        }}
+                        className="w-full mt-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+                      >
+                        <span>{item.ctaText}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
 
-          <button
-            onClick={() => {
-              setNotificationsOpen(false);
-              navigate("/services");
-            }}
-            className="w-full mt-3 py-2.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors"
-          >
-            Explore Services
-          </button>
+          <div className="pt-2 border-t border-border/50">
+            <button
+              onClick={() => {
+                setNotificationsOpen(false);
+                navigate("/services");
+              }}
+              className="w-full py-2.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors"
+            >
+              Explore Services
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
 
