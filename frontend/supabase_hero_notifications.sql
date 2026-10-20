@@ -107,15 +107,12 @@ create index if not exists public_notifications_status_idx
 alter table public.public_notifications enable row level security;
 
 -- Policies for public_notifications:
--- Public can read published non-expired notifications
+-- Public can read published notifications
 do $$ begin
   drop policy if exists public_notifications_public_read on public.public_notifications;
   create policy public_notifications_public_read on public.public_notifications
     for select to anon, authenticated
-    using (
-      status = 'published'
-      and (duration_type = 'permanent' or expires_at is null or expires_at >= now())
-    );
+    using (status = 'published' or status is null);
 end $$;
 
 -- Administrators can manage all public notifications
@@ -162,7 +159,37 @@ do $$ begin
 end $$;
 
 -- ------------------------------------------------------------------------------
--- 4. PUSH SUBSCRIPTIONS TABLE
+-- 4. USER NOTIFICATION DISMISSALS (Per-User Deletion of Read Notifications)
+-- ------------------------------------------------------------------------------
+create table if not exists public.user_notification_dismissals (
+  id uuid primary key default uuid_generate_v4(),
+  notification_id uuid not null references public.public_notifications(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  device_id text,
+  dismissed_at timestamptz not null default now(),
+  constraint user_dismissal_unique unique (notification_id, user_id, device_id)
+);
+
+alter table public.user_notification_dismissals enable row level security;
+
+do $$ begin
+  drop policy if exists user_notification_dismissals_policy on public.user_notification_dismissals;
+  create policy user_notification_dismissals_policy on public.user_notification_dismissals
+    for all to anon, authenticated
+    using (
+      (auth.uid() is not null and user_id = auth.uid())
+      or (device_id is not null)
+      or (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
+    )
+    with check (
+      (auth.uid() is not null and user_id = auth.uid())
+      or (device_id is not null)
+      or (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
+    );
+end $$;
+
+-- ------------------------------------------------------------------------------
+-- 5. PUSH SUBSCRIPTIONS TABLE
 -- ------------------------------------------------------------------------------
 create table if not exists public.push_subscriptions (
   id uuid primary key default uuid_generate_v4(),

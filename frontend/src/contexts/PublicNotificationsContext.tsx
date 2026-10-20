@@ -1,34 +1,39 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, reportPersistenceError } from '@/services/salonDataService';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
 export interface PublicNotificationItem {
   id: string;
-  type?: 'notification' | 'flyer';
-  title?: string;
-  message?: string;
-  imageUrl?: string;
-  durationType: 'permanent' | 'specific_date';
-  expiresAt?: string;
-  status: 'published' | 'draft' | 'cancelled';
+  title: string;
+  message: string;
   createdAt: string;
-  readCount: number;
-
+  readCount?: number;
+  status?: 'published' | 'draft' | 'cancelled';
   // Optional backward compatibility fields
+  type?: string;
+  imageUrl?: string;
+  durationType?: string;
+  expiresAt?: string;
   category?: string;
   audience?: string;
-  ctaText?: string;
-  ctaUrl?: string;
-  sentCount?: number;
-  clickCount?: number;
-  scheduledAt?: string;
 }
 
 export function isFlyerNotification(item: PublicNotificationItem): boolean {
-  if (item.type === 'flyer') return true;
-  if (item.type === 'notification') return false;
-  // If no explicit type: if it has an image and no custom message, it's a flyer
-  return Boolean(item.imageUrl && !item.message?.trim());
+  return false;
+}
+
+export function getClientDeviceId(): string {
+  try {
+    let id = localStorage.getItem('saloniq_visitor_device_id_v2');
+    if (!id) {
+      id = 'dev_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now().toString(36);
+      localStorage.setItem('saloniq_visitor_device_id_v2', id);
+    }
+    return id;
+  } catch {
+    return 'dev_default';
+  }
 }
 
 interface PublicNotificationsContextType {
@@ -37,88 +42,83 @@ interface PublicNotificationsContextType {
   unreadCount: number;
   isLoading: boolean;
   createNotification: (
-    data: Omit<PublicNotificationItem, 'id' | 'createdAt' | 'readCount'>
+    data: { title: string; message: string; [key: string]: any }
   ) => Promise<PublicNotificationItem>;
-  updateNotification: (id: string, updates: Partial<PublicNotificationItem>) => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
-  togglePublish: (id: string) => Promise<void>;
-  markAsRead: (id: string) => void;
-  markAllAsRead: () => void;
+  deleteNotificationGlobal: (id: string) => Promise<void>;
+  markAsRead: (id: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
+  dismissNotificationUser: (id: string) => Promise<void>;
   isRead: (id: string) => boolean;
+  isDismissed: (id: string) => boolean;
+  updateNotification: (id: string, updates: Partial<PublicNotificationItem>) => Promise<void>;
+  togglePublish: (id: string) => Promise<void>;
 }
 
 export const INITIAL_PUBLIC_NOTIFICATIONS: PublicNotificationItem[] = [
   {
-    id: 'pnotif-1',
-    type: 'notification',
+    id: 'notif-1',
     title: 'Festival Styling & Hair Spa Special',
     message: 'Celebrate this week with flat 20% savings on all balayage, keratin, and restorative hair spa rituals. Walk-ins and reservations welcome!',
-    imageUrl: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=800&q=80',
-    durationType: 'permanent',
-    status: 'published',
     createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    readCount: 140,
+    status: 'published',
   },
   {
-    id: 'pnotif-2',
-    type: 'notification',
+    id: 'notif-2',
     title: 'Salon Extended Hours Today',
     message: 'Our flagship downtown salon is open late until 9:30 PM this evening for your convenience. Reserve your slot directly in the app.',
-    imageUrl: '',
-    durationType: 'permanent',
-    status: 'published',
     createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-    readCount: 88,
+    status: 'published',
   },
   {
-    id: 'pnotif-3',
-    type: 'flyer',
-    title: 'Product Cashback Special',
-    message: '',
-    imageUrl: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=800&q=80',
-    durationType: 'permanent',
+    id: 'notif-3',
+    title: 'Complimentary Hair Consultation',
+    message: 'Meet our senior creative stylists for a complimentary hair texture analysis and custom haircut consultation this week.',
+    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
     status: 'published',
-    createdAt: new Date(Date.now() - 3600000 * 14).toISOString(),
-    readCount: 220,
-  },
-  {
-    id: 'pnotif-4',
-    type: 'flyer',
-    title: 'Master Balayage Artistry',
-    message: '',
-    imageUrl: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=800&q=80',
-    durationType: 'permanent',
-    status: 'published',
-    createdAt: new Date(Date.now() - 3600000 * 26).toISOString(),
-    readCount: 310,
   },
 ];
 
-const LOCAL_STORAGE_NOTIFS = 'saloniq_public_notifications_v3';
-const LOCAL_STORAGE_READS = 'saloniq_public_reads_v3';
+const LOCAL_STORAGE_NOTIFS = 'saloniq_public_text_notifications_v4';
+const LOCAL_STORAGE_READS = 'saloniq_user_reads_v4';
+const LOCAL_STORAGE_DISMISSALS = 'saloniq_user_dismissals_v4';
 
 const PublicNotificationsContext = createContext<PublicNotificationsContextType | undefined>(undefined);
 
 export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const currentUserId = user ? String((user as any).id || user.adminId || user.staffId || user.userName) : null;
+  const clientDeviceId = useMemo(() => getClientDeviceId(), []);
+
+  // All notifications list (for admin management)
   const [notifications, setNotifications] = useState<PublicNotificationItem[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_NOTIFS);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((item: any) => ({
-            ...item,
-            type: item.type || (item.message && item.message.trim() ? 'notification' : (item.imageUrl ? 'flyer' : 'notification'))
-          }));
+          return parsed;
         }
       }
     } catch {}
     return INITIAL_PUBLIC_NOTIFICATIONS;
   });
 
+  // Read notifications by current user/device
   const [readIds, setReadIds] = useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_READS);
+      if (saved) {
+        return new Set(JSON.parse(saved));
+      }
+    } catch {}
+    return new Set();
+  });
+
+  // Notifications dismissed by current user/device (removed for this user only)
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_DISMISSALS);
       if (saved) {
         return new Set(JSON.parse(saved));
       }
@@ -133,7 +133,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     try {
       localStorage.setItem(LOCAL_STORAGE_NOTIFS, JSON.stringify(notifications));
     } catch (e) {
-      console.error('Failed to save public notifications:', e);
+      console.error('Failed to cache notifications:', e);
     }
   }, [notifications]);
 
@@ -142,11 +142,20 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     try {
       localStorage.setItem(LOCAL_STORAGE_READS, JSON.stringify(Array.from(readIds)));
     } catch (e) {
-      console.error('Failed to save read status:', e);
+      console.error('Failed to cache read status:', e);
     }
   }, [readIds]);
 
-  // Load from Supabase if configured
+  // Sync dismissed status to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_DISMISSALS, JSON.stringify(Array.from(dismissedIds)));
+    } catch (e) {
+      console.error('Failed to cache dismissals:', e);
+    }
+  }, [dismissedIds]);
+
+  // Load notifications, user reads, and user dismissals from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
 
@@ -154,28 +163,79 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     (async () => {
       try {
         setIsLoading(true);
-        const { data, error } = await supabase
+
+        // 1. Fetch published notifications
+        const { data: notifsData, error: notifsError } = await supabase
           .from('public_notifications')
           .select('*')
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
+        if (notifsError) throw notifsError;
 
-        if (active && data && data.length > 0) {
-          const mapped: PublicNotificationItem[] = data.map((row: any) => ({
-            id: row.id,
-            type: row.type || (row.message && row.message.trim() ? 'notification' : (row.image_url ? 'flyer' : 'notification')),
-            imageUrl: row.image_url || '',
-            durationType: row.duration_type || (row.expires_at ? 'specific_date' : 'permanent'),
-            expiresAt: row.expires_at || undefined,
-            status: row.status || 'published',
-            createdAt: row.created_at,
-            readCount: row.read_count || 0,
-            title: row.title || '',
-            message: row.message || '',
-          }));
-          setNotifications(mapped);
-          localStorage.setItem(LOCAL_STORAGE_NOTIFS, JSON.stringify(mapped));
+        if (active && notifsData && notifsData.length > 0) {
+          const mapped: PublicNotificationItem[] = notifsData
+            .filter((row: any) => row.title && row.title.trim())
+            .map((row: any) => ({
+              id: row.id,
+              title: row.title,
+              message: row.message || '',
+              createdAt: row.created_at,
+              status: row.status || 'published',
+              readCount: row.read_count || 0,
+            }));
+
+          if (mapped.length > 0) {
+            setNotifications(mapped);
+            localStorage.setItem(LOCAL_STORAGE_NOTIFS, JSON.stringify(mapped));
+          }
+        }
+
+        // 2. Fetch user reads
+        try {
+          let readQuery = supabase
+            .from('user_notification_reads')
+            .select('notification_id');
+
+          if (currentUserId) {
+            readQuery = readQuery.or(`user_id.eq.${currentUserId},device_id.eq.${clientDeviceId}`);
+          } else {
+            readQuery = readQuery.eq('device_id', clientDeviceId);
+          }
+
+          const { data: readsData } = await readQuery;
+          if (active && readsData) {
+            setReadIds((prev) => {
+              const updated = new Set(prev);
+              readsData.forEach((r: any) => updated.add(r.notification_id));
+              return updated;
+            });
+          }
+        } catch (e) {
+          console.warn('Note: user_notification_reads table not queryable, using local cache:', e);
+        }
+
+        // 3. Fetch user dismissals
+        try {
+          let dismissQuery = supabase
+            .from('user_notification_dismissals')
+            .select('notification_id');
+
+          if (currentUserId) {
+            dismissQuery = dismissQuery.or(`user_id.eq.${currentUserId},device_id.eq.${clientDeviceId}`);
+          } else {
+            dismissQuery = dismissQuery.eq('device_id', clientDeviceId);
+          }
+
+          const { data: dismissData } = await dismissQuery;
+          if (active && dismissData) {
+            setDismissedIds((prev) => {
+              const updated = new Set(prev);
+              dismissData.forEach((d: any) => updated.add(d.notification_id));
+              return updated;
+            });
+          }
+        } catch (e) {
+          console.warn('Note: user_notification_dismissals table not queryable, using local cache:', e);
         }
       } catch (err) {
         reportPersistenceError('public_notifications.load', err);
@@ -187,60 +247,98 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [currentUserId, clientDeviceId]);
 
-  // Compute published, valid notifications for public viewers
+  // Compute public notifications for THIS user (filters out items dismissed by this user)
   const publicNotifications = useMemo(() => {
-    const now = new Date().getTime();
     return notifications
       .filter((n) => {
-        if (n.status !== 'published') return false;
-        if (n.durationType === 'specific_date' && n.expiresAt) {
-          const exp = new Date(n.expiresAt).getTime();
-          if (now > exp) return false;
-        }
+        if (n.status && n.status !== 'published') return false;
+        if (dismissedIds.has(n.id)) return false; // Hidden for this user
         return true;
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [notifications]);
+  }, [notifications, dismissedIds]);
 
-  // Compute unread count
+  // Compute unread count for visible notifications
   const unreadCount = useMemo(() => {
     return publicNotifications.filter((n) => !readIds.has(n.id)).length;
   }, [publicNotifications, readIds]);
 
   const isRead = (id: string) => readIds.has(id);
+  const isDismissed = (id: string) => dismissedIds.has(id);
 
-  const markAsRead = (id: string) => {
+  // User marks a notification as read
+  const markAsRead = async (id: string) => {
     if (readIds.has(id)) return;
+
     setReadIds((prev) => new Set([...prev, id]));
 
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, readCount: (n.readCount || 0) + 1 } : n))
-    );
-
     if (isSupabaseConfigured && supabase) {
-      void supabase
-        .from('public_notifications')
-        .update({ read_count: 1 })
-        .eq('id', id);
+      try {
+        await supabase.from('user_notification_reads').insert({
+          notification_id: id,
+          user_id: currentUserId || null,
+          device_id: clientDeviceId,
+          read_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('Failed to record read status in Supabase:', err);
+      }
     }
   };
 
-  const markAllAsRead = () => {
-    const allIds = new Set([...readIds, ...publicNotifications.map((n) => n.id)]);
-    setReadIds(allIds);
+  // User marks all currently visible notifications as read
+  const markAllAsRead = async () => {
+    const unreadVisible = publicNotifications.filter((n) => !readIds.has(n.id));
+    if (unreadVisible.length === 0) return;
+
+    const newReadIds = new Set(readIds);
+    unreadVisible.forEach((n) => newReadIds.add(n.id));
+    setReadIds(newReadIds);
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const rows = unreadVisible.map((n) => ({
+          notification_id: n.id,
+          user_id: currentUserId || null,
+          device_id: clientDeviceId,
+          read_at: new Date().toISOString(),
+        }));
+        await supabase.from('user_notification_reads').insert(rows);
+      } catch (err) {
+        console.warn('Failed to batch record read status in Supabase:', err);
+      }
+    }
   };
 
-  const createNotification = async (
-    data: Omit<PublicNotificationItem, 'id' | 'createdAt' | 'readCount'>
-  ) => {
+  // User removes/deletes a read notification for themselves only
+  const dismissNotificationUser = async (id: string) => {
+    // Only allowed if user has already read the notification
+    setDismissedIds((prev) => new Set([...prev, id]));
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('user_notification_dismissals').insert({
+          notification_id: id,
+          user_id: currentUserId || null,
+          device_id: clientDeviceId,
+          dismissed_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('Failed to record user dismissal in Supabase:', err);
+      }
+    }
+  };
+
+  // Admin creates notification (instantly available to all public users)
+  const createNotification = async (data: { title: string; message: string; [key: string]: any }) => {
     const newId = createId();
-    const resolvedType = data.type || (data.message && data.message.trim() ? 'notification' : (data.imageUrl ? 'flyer' : 'notification'));
     const newNotif: PublicNotificationItem = {
-      ...data,
       id: newId,
-      type: resolvedType,
+      title: data.title.trim(),
+      message: data.message.trim(),
+      status: 'published',
       createdAt: new Date().toISOString(),
       readCount: 0,
     };
@@ -251,15 +349,11 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
       try {
         await supabase.from('public_notifications').insert({
           id: newNotif.id,
-          type: newNotif.type,
-          title: newNotif.title || '',
-          message: newNotif.message || '',
-          image_url: newNotif.imageUrl || null,
-          duration_type: newNotif.durationType,
-          expires_at: newNotif.durationType === 'specific_date' ? newNotif.expiresAt || null : null,
-          status: newNotif.status,
-          category: newNotif.category || 'general',
-          read_count: 0,
+          title: newNotif.title,
+          message: newNotif.message,
+          status: 'published',
+          duration_type: 'permanent',
+          created_at: newNotif.createdAt,
         });
       } catch (err) {
         reportPersistenceError('public_notifications.insert', err);
@@ -269,6 +363,29 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     return newNotif;
   };
 
+  // Admin deletes notification globally for everyone
+  const deleteNotificationGlobal = async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    setDismissedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('public_notifications').delete().eq('id', id);
+      } catch (err) {
+        reportPersistenceError('public_notifications.delete', err);
+      }
+    }
+  };
+
   const updateNotification = async (id: string, updates: Partial<PublicNotificationItem>) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, ...updates } : n))
@@ -276,30 +393,9 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const payload: Record<string, any> = {};
-        if (updates.type !== undefined) payload.type = updates.type;
-        if (updates.title !== undefined) payload.title = updates.title;
-        if (updates.message !== undefined) payload.message = updates.message;
-        if (updates.imageUrl !== undefined) payload.image_url = updates.imageUrl || null;
-        if (updates.durationType !== undefined) payload.duration_type = updates.durationType;
-        if (updates.expiresAt !== undefined) payload.expires_at = updates.expiresAt || null;
-        if (updates.status !== undefined) payload.status = updates.status;
-
-        await supabase.from('public_notifications').update(payload).eq('id', id);
+        await supabase.from('public_notifications').update(updates).eq('id', id);
       } catch (err) {
         reportPersistenceError('public_notifications.update', err);
-      }
-    }
-  };
-
-  const deleteNotification = async (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('public_notifications').delete().eq('id', id);
-      } catch (err) {
-        reportPersistenceError('public_notifications.delete', err);
       }
     }
   };
@@ -320,12 +416,15 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
         unreadCount,
         isLoading,
         createNotification,
-        updateNotification,
-        deleteNotification,
-        togglePublish,
+        deleteNotification: deleteNotificationGlobal,
+        deleteNotificationGlobal,
         markAsRead,
         markAllAsRead,
+        dismissNotificationUser,
         isRead,
+        isDismissed,
+        updateNotification,
+        togglePublish,
       }}
     >
       {children}
@@ -340,3 +439,4 @@ export const usePublicNotifications = () => {
   }
   return context;
 };
+
