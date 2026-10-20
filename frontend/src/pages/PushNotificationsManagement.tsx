@@ -13,17 +13,31 @@ import {
   Smartphone,
   Eye,
   Info,
-  Check
+  Check,
+  Image as ImageIcon,
+  X,
+  Send,
+  Radio
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { usePublicNotifications, PublicNotificationItem } from '@/contexts/PublicNotificationsContext';
-import { showLocalNotification, requestNotificationPermission, isPushSupported, getNotificationPermission } from '@/lib/pushNotifications';
+import {
+  usePublicNotifications,
+  PublicNotificationItem,
+  isFlyerNotification
+} from '@/contexts/PublicNotificationsContext';
+import {
+  dispatchPushNotification,
+  requestNotificationPermission,
+  getWebPushConfigStatus,
+  isPushSupported
+} from '@/lib/pushNotifications';
 import { toast } from 'sonner';
 
 export default function PushNotificationsManagement() {
@@ -36,34 +50,56 @@ export default function PushNotificationsManagement() {
     togglePublish,
   } = usePublicNotifications();
 
+  // Active filter tab
+  const [activeTab, setActiveTab] = useState<'all' | 'notifications' | 'flyers'>('all');
+
   // Modals
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'notification' | 'flyer'>('notification');
   const [editingNotification, setEditingNotification] = useState<PublicNotificationItem | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  // Simplified Form State (Image, Duration, Publish Toggle)
+  // Form State
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [durationType, setDurationType] = useState<'permanent' | 'specific_date'>('permanent');
   const [expiresAt, setExpiresAt] = useState('');
   const [isPublished, setIsPublished] = useState(true);
 
+  // Push Config Status
+  const pushConfig = getWebPushConfigStatus();
+
   const resetForm = () => {
     setEditingNotification(null);
+    setTitle('');
+    setMessage('');
     setImageUrl('');
     setDurationType('permanent');
     setExpiresAt('');
     setIsPublished(true);
   };
 
-  const handleOpenAdd = () => {
+  const handleOpenAddNotification = () => {
     resetForm();
+    setFormMode('notification');
+    setIsFormOpen(true);
+  };
+
+  const handleOpenAddFlyer = () => {
+    resetForm();
+    setFormMode('flyer');
     setIsFormOpen(true);
   };
 
   const handleOpenEdit = (n: PublicNotificationItem) => {
     setEditingNotification(n);
-    setImageUrl(n.imageUrl);
+    const isFlyer = isFlyerNotification(n);
+    setFormMode(isFlyer ? 'flyer' : 'notification');
+    setTitle(n.title || '');
+    setMessage(n.message || '');
+    setImageUrl(n.imageUrl || '');
     setDurationType(n.durationType || (n.expiresAt ? 'specific_date' : 'permanent'));
     setExpiresAt(n.expiresAt ? n.expiresAt.slice(0, 16) : '');
     setIsPublished(n.status === 'published');
@@ -88,7 +124,7 @@ export default function PushNotificationsManagement() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setImageUrl(reader.result);
-        toast.success('Promotional flyer loaded');
+        toast.success('Image attached successfully');
       }
     };
     reader.readAsDataURL(file);
@@ -97,77 +133,122 @@ export default function PushNotificationsManagement() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!imageUrl.trim()) {
-      toast.error('Please upload an image or provide an image URL');
-      return;
+    // Validation
+    if (formMode === 'notification') {
+      if (!title.trim()) {
+        toast.error('Please enter a notification title');
+        return;
+      }
+      if (!message.trim()) {
+        toast.error('Please enter a notification message');
+        return;
+      }
+    } else {
+      if (!imageUrl.trim()) {
+        toast.error('Please upload an image or provide an image URL for the flyer');
+        return;
+      }
     }
 
     if (durationType === 'specific_date' && !expiresAt) {
-      toast.error('Please specify an end date for the promotion');
+      toast.error('Please specify an expiration date');
       return;
     }
 
     try {
+      const payload: Partial<PublicNotificationItem> = {
+        type: formMode,
+        title: formMode === 'notification' ? title.trim() : (title.trim() || 'Exclusive Flyer'),
+        message: formMode === 'notification' ? message.trim() : '',
+        imageUrl: imageUrl.trim() || undefined,
+        durationType,
+        expiresAt: durationType === 'specific_date' && expiresAt ? new Date(expiresAt).toISOString() : undefined,
+        status: isPublished ? 'published' : 'draft',
+      };
+
       if (editingNotification) {
-        await updateNotification(editingNotification.id, {
-          imageUrl: imageUrl.trim(),
-          durationType,
-          expiresAt: durationType === 'specific_date' && expiresAt ? new Date(expiresAt).toISOString() : undefined,
-          status: isPublished ? 'published' : 'draft',
-        });
-        toast.success('Promotional notification updated');
+        await updateNotification(editingNotification.id, payload);
+        toast.success(
+          formMode === 'notification'
+            ? 'Push notification updated'
+            : 'Promotional flyer updated'
+        );
       } else {
         await createNotification({
-          imageUrl: imageUrl.trim(),
+          type: formMode,
+          title: payload.title,
+          message: payload.message,
+          imageUrl: payload.imageUrl || '',
           durationType,
-          expiresAt: durationType === 'specific_date' && expiresAt ? new Date(expiresAt).toISOString() : undefined,
+          expiresAt: payload.expiresAt,
           status: isPublished ? 'published' : 'draft',
         });
         toast.success(
           isPublished
-            ? 'Promotional flyer published to customer notification bell!'
-            : 'Notification flyer saved as draft'
+            ? formMode === 'notification'
+              ? 'Push notification published to customer notification center!'
+              : 'Promotional flyer published to customer bell!'
+            : 'Notification saved as draft'
         );
       }
       setIsFormOpen(false);
       resetForm();
     } catch {
-      toast.error('Failed to save promotional notification');
+      toast.error('Failed to save notification');
     }
   };
 
   const handleDelete = async () => {
     if (!deleteConfirmId) return;
     await deleteNotification(deleteConfirmId);
-    toast.success('Notification deleted');
+    toast.success('Notification removed');
     setDeleteConfirmId(null);
   };
 
-  // Test local OS push
-  const handleTestDevicePush = async (imgUrl?: string) => {
+  // Test push dispatch
+  const handleTestDispatch = async (n?: PublicNotificationItem) => {
     if (!isPushSupported()) {
-      toast.error('Web Notifications are not supported in this browser.');
+      toast.error('Browser push notifications are not supported in this environment.');
       return;
     }
 
-    const permission = await requestNotificationPermission();
-    if (permission !== 'granted') {
-      toast.error(`Browser notification permission is ${permission}. Please allow notifications in browser settings.`);
-      return;
-    }
+    const testTitle = n ? (n.title || 'G-Spirit Salon') : (title.trim() || 'G-Spirit Salon Notification');
+    const testBody = n ? (n.message || 'Tap to view exclusive salon updates') : (message.trim() || 'Exclusive salon offers and rituals await you.');
+    const testImage = n ? n.imageUrl : (imageUrl || undefined);
 
-    const sent = await showLocalNotification('G-Spirit Salon Promotion', {
-      body: 'Tap to view exclusive salon offer flyer',
-      image: imgUrl || imageUrl || undefined,
+    const result = await dispatchPushNotification({
+      title: testTitle,
+      body: testBody,
+      image: testImage || undefined,
       url: '/',
     });
 
-    if (sent) {
-      toast.success('Test device push notification sent to your operating system!');
+    if (result.success) {
+      toast.success(result.message);
     } else {
-      toast.error('Could not display device push notification. Ensure notifications are allowed.');
+      toast.error(result.message);
     }
   };
+
+  const handleRequestPermission = async () => {
+    const res = await requestNotificationPermission();
+    if (res === 'granted') {
+      toast.success('Browser notification permission granted!');
+    } else {
+      toast.error(`Permission was ${res}. Please update notification settings in your browser.`);
+    }
+  };
+
+  // Filtered notifications
+  const displayedNotifications = notifications.filter((n) => {
+    const isFlyer = isFlyerNotification(n);
+    if (activeTab === 'notifications') return !isFlyer;
+    if (activeTab === 'flyers') return isFlyer;
+    return true;
+  });
+
+  const textCount = notifications.filter(n => !isFlyerNotification(n)).length;
+  const flyerCount = notifications.filter(n => isFlyerNotification(n)).length;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -182,39 +263,49 @@ export default function PushNotificationsManagement() {
               Push Notification Management
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Send promotional offer flyers and announcements directly to public customers.
+              Send text notifications with optional images or post promotional flyers to customer notification bells.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
-            onClick={() => handleTestDevicePush()}
+            onClick={() => handleTestDispatch()}
             variant="outline"
             size="sm"
             className="text-xs border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
-            title="Trigger test OS notification"
+            title="Trigger test notification on this device"
           >
             <Smartphone className="h-3.5 w-3.5 mr-1.5" />
             Test Device Push
           </Button>
 
           <Button
-            onClick={handleOpenAdd}
-            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-md shadow-amber-500/20"
+            onClick={handleOpenAddFlyer}
+            variant="outline"
+            size="sm"
+            className="text-xs border-border"
+          >
+            <Upload className="h-3.5 w-3.5 mr-1.5" />
+            Upload Flyer
+          </Button>
+
+          <Button
+            onClick={handleOpenAddNotification}
+            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-md shadow-amber-500/20 text-xs sm:text-sm"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Send Image Flyer
+            New Push Notification
           </Button>
         </div>
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Card className="bg-card/60 border-border/60">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">Total Image Flyers</p>
+              <p className="text-xs text-muted-foreground">All Broadcasts</p>
               <h3 className="text-xl font-bold text-foreground mt-0.5">{notifications.length}</h3>
             </div>
             <Bell className="h-5 w-5 text-amber-400" />
@@ -224,50 +315,126 @@ export default function PushNotificationsManagement() {
         <Card className="bg-card/60 border-border/60">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">Live in Public Bell</p>
+              <p className="text-xs text-muted-foreground">Text Notifications</p>
+              <h3 className="text-xl font-bold text-foreground mt-0.5">{textCount}</h3>
+            </div>
+            <Send className="h-5 w-5 text-amber-400" />
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/60 border-border/60">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">Image Flyers</p>
+              <h3 className="text-xl font-bold text-foreground mt-0.5">{flyerCount}</h3>
+            </div>
+            <ImageIcon className="h-5 w-5 text-amber-400" />
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/60 border-border/60">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">Live in Bell</p>
               <h3 className="text-xl font-bold text-emerald-500 mt-0.5">{publicNotifications.length}</h3>
             </div>
             <CheckCircle2 className="h-5 w-5 text-emerald-500" />
           </CardContent>
         </Card>
+      </div>
 
-        <Card className="bg-card/60 border-border/60 col-span-2 sm:col-span-1">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Expiring Offers</p>
-              <h3 className="text-xl font-bold text-amber-500 mt-0.5">
-                {notifications.filter(n => n.durationType === 'specific_date' && n.expiresAt).length}
-              </h3>
+      {/* Honest Push Delivery Infrastructure Status Banner */}
+      <div className="p-4 rounded-xl bg-card border border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-start gap-3">
+          <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+            <Radio className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+              <span className="font-bold text-foreground">Delivery Mode:</span>
+              <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/30 font-semibold">
+                {pushConfig.mode === 'remote_push' ? 'Remote Web Push Active' : 'Local Browser Push Mode'}
+              </Badge>
+              <span className="text-[11px] text-muted-foreground">
+                Device Permission: <strong className="text-foreground">{pushConfig.permission}</strong>
+              </span>
             </div>
-            <Clock className="h-5 w-5 text-amber-500" />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Info Notice: In-App Image Flyers vs OS Push */}
-      <div className="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-start gap-2.5 text-xs text-muted-foreground">
-        <Info className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-        <div className="leading-relaxed">
-          <strong className="text-foreground">Image-First System:</strong> Promotional flyers display instantly in the website's top-right notification bell. Operating system browser push notifications require user permission (Permission status:{' '}
-          <span className="font-semibold text-foreground">{getNotificationPermission()}</span>).
+            <p className="text-muted-foreground leading-relaxed">
+              {pushConfig.explanation}
+            </p>
+          </div>
         </div>
+
+        {pushConfig.permission !== 'granted' && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRequestPermission}
+            className="text-xs shrink-0 self-start sm:self-center border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
+          >
+            Enable Device Push
+          </Button>
+        )}
       </div>
 
-      {/* Notifications List (Promotional Image Flyers) */}
+      {/* Tabs Filter Bar */}
+      <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            activeTab === 'all'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          All Broadcasts ({notifications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('notifications')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            activeTab === 'notifications'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Push Notifications ({textCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('flyers')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            activeTab === 'flyers'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Promotional Flyers ({flyerCount})
+        </button>
+      </div>
+
+      {/* Notifications List */}
       <div className="space-y-3">
-        {notifications.length === 0 ? (
+        {displayedNotifications.length === 0 ? (
           <Card className="p-8 text-center bg-card/40 border-dashed border-border/80">
             <Bell className="h-10 w-10 text-muted-foreground mx-auto mb-2 opacity-40" />
-            <h3 className="text-sm font-semibold text-foreground">No promotional flyers sent</h3>
+            <h3 className="text-sm font-semibold text-foreground">No broadcasts in this category</h3>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              Upload an image flyer to notify public customers about salon deals.
+              Create a new text push notification or upload an image flyer to notify customers.
             </p>
-            <Button onClick={handleOpenAdd} size="sm" className="mt-4 bg-amber-500 text-slate-950 font-bold">
-              <Plus className="h-3.5 w-3.5 mr-1" /> Send Image Flyer
-            </Button>
+            <div className="flex items-center justify-center gap-2 mt-4">
+              <Button onClick={handleOpenAddNotification} size="sm" className="bg-amber-500 text-slate-950 font-bold">
+                <Plus className="h-3.5 w-3.5 mr-1" /> New Push Notification
+              </Button>
+              <Button onClick={handleOpenAddFlyer} size="sm" variant="outline">
+                <Upload className="h-3.5 w-3.5 mr-1" /> Upload Flyer
+              </Button>
+            </div>
           </Card>
         ) : (
-          notifications.map((n) => {
+          displayedNotifications.map((n) => {
+            const isFlyer = isFlyerNotification(n);
             const now = Date.now();
             const isExpired = n.durationType === 'specific_date' && n.expiresAt && new Date(n.expiresAt).getTime() < now;
 
@@ -277,24 +444,44 @@ export default function PushNotificationsManagement() {
                 className="overflow-hidden bg-card/80 border-border/70 hover:border-amber-500/40 transition-all shadow-xs"
               >
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-3.5 sm:p-4 gap-4">
-                  {/* Left: Thumbnail & Duration Status */}
-                  <div className="flex items-center gap-3">
-                    <div 
-                      className="relative w-28 sm:w-36 aspect-[4/3] rounded-lg overflow-hidden bg-stone-900 border border-border/80 shrink-0 cursor-pointer group"
-                      onClick={() => setPreviewImage(n.imageUrl)}
-                    >
-                      <img
-                        src={n.imageUrl}
-                        alt="Promotional Flyer"
-                        className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                        <Eye className="h-4 w-4 text-white" />
+                  {/* Left Column: Visual Icon/Thumbnail + Content */}
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    {/* Visual Media */}
+                    {n.imageUrl ? (
+                      <div
+                        className="relative w-24 sm:w-28 aspect-[4/3] rounded-lg overflow-hidden bg-stone-900 border border-border/80 shrink-0 cursor-pointer group"
+                        onClick={() => setPreviewImage(n.imageUrl || null)}
+                        title="Click to preview image"
+                      >
+                        <img
+                          src={n.imageUrl}
+                          alt="Notification Visual"
+                          className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                          <Eye className="h-4 w-4 text-white" />
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
+                        <Bell className="h-5 w-5" />
+                      </div>
+                    )}
 
-                    <div>
+                    {/* Content Details */}
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-semibold ${
+                            isFlyer
+                              ? 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+                              : 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                          }`}
+                        >
+                          {isFlyer ? 'Flyer Poster' : 'Text Push'}
+                        </Badge>
+
                         {n.durationType === 'permanent' || !n.expiresAt ? (
                           <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30 font-semibold">
                             Permanent
@@ -320,21 +507,27 @@ export default function PushNotificationsManagement() {
                         )}
                       </div>
 
-                      <p className="text-xs text-muted-foreground">
-                        {n.durationType === 'permanent'
-                          ? 'Visible continuously until disabled'
-                          : n.expiresAt
-                          ? `Auto-expires: ${new Date(n.expiresAt).toLocaleString()}`
-                          : 'Permanent duration'}
-                      </p>
+                      {/* Title & Message */}
+                      <h3 className="text-sm font-bold text-foreground leading-snug">
+                        {n.title || (isFlyer ? 'Promotional Flyer' : 'Salon Notification')}
+                      </h3>
 
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        Sent on {new Date(n.createdAt).toLocaleDateString()}
-                      </p>
+                      {n.message && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-relaxed">
+                          {n.message}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground">
+                        <span>Sent: {new Date(n.createdAt).toLocaleDateString()}</span>
+                        {n.durationType === 'specific_date' && n.expiresAt && (
+                          <span>Expires: {new Date(n.expiresAt).toLocaleString()}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Right Actions: Switch + Replace + Delete */}
+                  {/* Right Actions: Switch + Test Push + Edit + Delete */}
                   <div className="flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
                     <div className="flex items-center gap-2 mr-2">
                       <Switch
@@ -348,9 +541,9 @@ export default function PushNotificationsManagement() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => handleTestDevicePush(n.imageUrl)}
+                      onClick={() => handleTestDispatch(n)}
                       className="text-xs h-8 px-2.5"
-                      title="Test OS Notification"
+                      title="Test push notification"
                     >
                       <Smartphone className="h-3.5 w-3.5 mr-1 text-amber-400" />
                       Test Push
@@ -363,7 +556,7 @@ export default function PushNotificationsManagement() {
                       className="text-xs h-8 px-2.5"
                     >
                       <Pencil className="h-3.5 w-3.5 mr-1" />
-                      Replace
+                      Edit
                     </Button>
 
                     <Button
@@ -371,7 +564,7 @@ export default function PushNotificationsManagement() {
                       size="sm"
                       onClick={() => setDeleteConfirmId(n.id)}
                       className="text-xs h-8 px-2 text-rose-500 hover:text-rose-400 hover:bg-rose-500/10"
-                      title="Delete Flyer"
+                      title="Delete"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -383,62 +576,177 @@ export default function PushNotificationsManagement() {
         )}
       </div>
 
-      {/* ULTRA-SIMPLE MODAL (Upload Image, Duration, Publish Toggle) */}
+      {/* CREATE / EDIT BROADCAST MODAL (Push Notification vs Image Flyer) */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="max-w-lg bg-card border-border p-5">
+        <DialogContent className="max-w-lg bg-card border-border p-5 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amber-500" />
-              {editingNotification ? 'Replace Notification Flyer' : 'Send Promotional Image Flyer'}
+              {editingNotification
+                ? formMode === 'notification' ? 'Edit Push Notification' : 'Edit Promotional Flyer'
+                : formMode === 'notification' ? 'Send Push Notification' : 'Upload Promotional Flyer'}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Broadcast an image flyer directly to the public website notification bell.
+              {formMode === 'notification'
+                ? 'Broadcast a text notification with an optional image directly to customers.'
+                : 'Upload a visual poster to display in the customer notification bell.'}
             </DialogDescription>
+
+            {/* Mode Selector Pill (if creating new) */}
+            {!editingNotification && (
+              <div className="flex items-center gap-1.5 p-1 bg-muted/40 rounded-xl text-xs font-semibold mt-3 border border-border/50">
+                <button
+                  type="button"
+                  onClick={() => setFormMode('notification')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-center transition-all ${
+                    formMode === 'notification'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Text Push Notification
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormMode('flyer')}
+                  className={`flex-1 py-1.5 px-3 rounded-lg text-center transition-all ${
+                    formMode === 'flyer'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Image-Only Flyer
+                </button>
+              </div>
+            )}
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 mt-2">
-            {/* 1. UPLOAD IMAGE */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">Promotional Flyer Image *</Label>
-                <label className="text-xs text-amber-500 hover:text-amber-400 font-medium cursor-pointer inline-flex items-center gap-1">
-                  <Upload className="h-3 w-3" /> Upload File
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleImageFileChange}
+            {/* TEXT NOTIFICATION SPECIFIC FIELDS */}
+            {formMode === 'notification' ? (
+              <>
+                {/* 1. NOTIFICATION TITLE (REQUIRED) */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold flex items-center justify-between">
+                    <span>Notification Title *</span>
+                    <span className="text-[10px] text-muted-foreground">Required</span>
+                  </Label>
+                  <Input
+                    placeholder="e.g. Special Weekend Offer — 20% Off"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="text-xs h-9"
+                    required
                   />
-                </label>
+                </div>
+
+                {/* 2. NOTIFICATION MESSAGE (REQUIRED) */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold flex items-center justify-between">
+                    <span>Notification Message *</span>
+                    <span className="text-[10px] text-muted-foreground">Required</span>
+                  </Label>
+                  <Textarea
+                    placeholder="e.g. Enjoy flat 20% savings on all luxury hair rituals, balayage, and restorative spas this Saturday. Book your slot now!"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    rows={3}
+                    className="text-xs resize-none"
+                    required
+                  />
+                </div>
+
+                {/* 3. OPTIONAL ATTACHED IMAGE */}
+                <div className="space-y-2 pt-2 border-t border-border/50">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5">
+                      <ImageIcon className="h-3.5 w-3.5 text-amber-500" />
+                      <span>Attached Image (Optional)</span>
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      {imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setImageUrl('')}
+                          className="text-[11px] text-rose-500 hover:text-rose-400 font-medium inline-flex items-center gap-0.5"
+                        >
+                          <X className="h-3 w-3" /> Remove
+                        </button>
+                      )}
+                      <label className="text-xs text-amber-500 hover:text-amber-400 font-medium cursor-pointer inline-flex items-center gap-1">
+                        <Upload className="h-3 w-3" /> Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleImageFileChange}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <Input
+                    placeholder="Paste image URL (https://...) or click Upload"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    className="text-xs h-8.5"
+                  />
+
+                  {imageUrl && (
+                    <div className="relative w-full max-h-36 rounded-xl overflow-hidden bg-black/40 border border-border/80">
+                      <img
+                        src={imageUrl}
+                        alt="Attached Preview"
+                        className="w-full h-36 object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              /* PROMOTIONAL FLYER SPECIFIC FIELDS */
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold">Promotional Flyer Image *</Label>
+                  <label className="text-xs text-amber-500 hover:text-amber-400 font-medium cursor-pointer inline-flex items-center gap-1">
+                    <Upload className="h-3 w-3" /> Upload File
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleImageFileChange}
+                    />
+                  </label>
+                </div>
+
+                <Input
+                  placeholder="Paste flyer URL (https://...) or click Upload File"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  className="text-xs h-9"
+                  required
+                />
+
+                {/* Live Image Preview */}
+                {imageUrl ? (
+                  <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black/40 border border-border/80">
+                    <img
+                      src={imageUrl}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-full aspect-[4/3] rounded-xl border border-dashed border-border/80 flex flex-col items-center justify-center text-muted-foreground p-4 bg-muted/20">
+                    <Bell className="h-8 w-8 mb-1 opacity-50 text-amber-400" />
+                    <p className="text-xs font-medium">No flyer selected</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Upload a square or 4:3 promotional flyer</p>
+                  </div>
+                )}
               </div>
+            )}
 
-              <Input
-                placeholder="Paste flyer URL (https://...) or click Upload File"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                className="text-xs h-9"
-                required
-              />
-
-              {/* Live Image Preview */}
-              {imageUrl ? (
-                <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black/40 border border-border/80">
-                  <img
-                    src={imageUrl}
-                    alt="Preview"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div className="w-full aspect-[4/3] rounded-xl border border-dashed border-border/80 flex flex-col items-center justify-center text-muted-foreground p-4 bg-muted/20">
-                  <Bell className="h-8 w-8 mb-1 opacity-50 text-amber-400" />
-                  <p className="text-xs font-medium">No flyer selected</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Upload a square or 4:3 promotional flyer</p>
-                </div>
-              )}
-            </div>
-
-            {/* 2. DISPLAY DURATION */}
+            {/* 4. DURATION (PERMANENT OR SPECIFIC DATE) */}
             <div className="space-y-2 pt-2 border-t border-border/50">
               <Label className="text-xs font-semibold">Display Duration</Label>
               <div className="grid grid-cols-2 gap-2">
@@ -489,7 +797,7 @@ export default function PushNotificationsManagement() {
               )}
             </div>
 
-            {/* 3. PUBLISH / UNPUBLISH TOGGLE */}
+            {/* 5. PUBLISH IMMEDIATELY TOGGLE */}
             <div className="flex items-center justify-between pt-2 border-t border-border/50">
               <Label htmlFor="notif-active-switch" className="text-xs font-medium cursor-pointer">
                 {isPublished ? 'Publish to notification bell immediately' : 'Save as Draft'}
@@ -501,7 +809,7 @@ export default function PushNotificationsManagement() {
               />
             </div>
 
-            {/* 4. SAVE BUTTON */}
+            {/* ACTION FOOTER */}
             <DialogFooter className="gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setIsFormOpen(false)}>
                 Cancel
@@ -511,7 +819,11 @@ export default function PushNotificationsManagement() {
                 size="sm"
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold"
               >
-                {editingNotification ? 'Update Flyer' : 'Publish Flyer'}
+                {editingNotification
+                  ? 'Update Notification'
+                  : isPublished
+                  ? 'Send / Publish Now'
+                  : 'Save as Draft'}
               </Button>
             </DialogFooter>
           </form>
@@ -525,7 +837,7 @@ export default function PushNotificationsManagement() {
             <div className="relative w-full aspect-[4/3] bg-black">
               <img
                 src={previewImage}
-                alt="Promotional Flyer"
+                alt="Notification Visual Preview"
                 className="w-full h-full object-contain"
               />
             </div>
@@ -544,10 +856,10 @@ export default function PushNotificationsManagement() {
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2 text-rose-500">
               <AlertCircle className="h-4 w-4" />
-              Delete Promotional Flyer?
+              Delete Broadcast?
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              This flyer will immediately be removed from the public customer notification bell.
+              This notification will immediately be removed from the public customer notification center.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 mt-3">

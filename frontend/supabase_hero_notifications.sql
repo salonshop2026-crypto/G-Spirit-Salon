@@ -67,18 +67,19 @@ do $$ begin
 end $$;
 
 -- ------------------------------------------------------------------------------
--- 2. PUBLIC NOTIFICATIONS TABLE (Image-First Promotional Flyers)
+-- 2. PUBLIC NOTIFICATIONS & PROMOTIONAL FLYERS TABLE
 -- ------------------------------------------------------------------------------
 create table if not exists public.public_notifications (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint references public.shops(id) on delete cascade,
-  image_url text not null,
+  type text not null default 'notification' check (type in ('notification', 'flyer')),
+  title text default '',
+  message text default '',
+  image_url text,
   duration_type text not null default 'permanent' check (duration_type in ('permanent', 'specific_date')),
   expires_at timestamptz,
   status text not null default 'published' check (status in ('draft', 'published', 'cancelled')),
-  title text default 'Exclusive Promotion',
-  message text default '',
-  category text default 'offer',
+  category text default 'general',
   audience text default 'all',
   cta_text text default '',
   cta_url text default '',
@@ -90,10 +91,12 @@ create table if not exists public.public_notifications (
   updated_at timestamptz not null default now()
 );
 
--- Ensure title and message are nullable in case table was created previously
+-- Ensure image_url, title, and message are flexible and additive migration applied
 do $$ begin
+  alter table public.public_notifications alter column image_url drop not null;
   alter table public.public_notifications alter column title drop not null;
   alter table public.public_notifications alter column message drop not null;
+  alter table public.public_notifications add column if not exists type text not null default 'notification';
   alter table public.public_notifications add column if not exists duration_type text not null default 'permanent';
 exception when others then null;
 end $$;

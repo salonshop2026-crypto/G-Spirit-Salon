@@ -14,11 +14,12 @@ import {
   Crown,
   User,
   ShieldCheck,
-  ArrowRight
+  ArrowRight,
+  Image as ImageIcon
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { usePublicNotifications } from "@/contexts/PublicNotificationsContext";
+import { usePublicNotifications, isFlyerNotification } from "@/contexts/PublicNotificationsContext";
 
 const links = [
   { to: "/services", label: "Services" },
@@ -31,6 +32,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [selectedFlyer, setSelectedFlyer] = useState<string | null>(null);
+  const [bellTab, setBellTab] = useState<'all' | 'notifications' | 'flyers'>('all');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -108,7 +110,7 @@ export function Navbar() {
           <DialogHeader className="pb-2 border-b border-border/50">
             <div className="flex items-center justify-between">
               <DialogTitle className="flex items-center gap-2 text-base font-bold">
-                <Bell className="h-4 w-4 text-amber-500" /> Promotional Flyers
+                <Bell className="h-4 w-4 text-amber-500" /> Notifications & Offers
               </DialogTitle>
               {unreadCount > 0 && (
                 <button
@@ -121,20 +123,145 @@ export function Navbar() {
               )}
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Latest salon flyers and special promotional updates from G-Spirit
+              Latest announcements, exclusive offers, and promotional flyers
             </DialogDescription>
+
+            {/* Filter Tabs */}
+            <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl text-xs font-semibold mt-2 border border-border/40">
+              <button
+                type="button"
+                onClick={() => setBellTab('all')}
+                className={`flex-1 py-1 px-2 rounded-lg text-center transition-all ${
+                  bellTab === 'all'
+                    ? 'bg-background text-foreground shadow-2xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                All ({publicNotifications.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBellTab('notifications')}
+                className={`flex-1 py-1 px-2 rounded-lg text-center transition-all ${
+                  bellTab === 'notifications'
+                    ? 'bg-background text-foreground shadow-2xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Updates ({publicNotifications.filter(n => !isFlyerNotification(n)).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBellTab('flyers')}
+                className={`flex-1 py-1 px-2 rounded-lg text-center transition-all ${
+                  bellTab === 'flyers'
+                    ? 'bg-background text-foreground shadow-2xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Flyers ({publicNotifications.filter(n => isFlyerNotification(n)).length})
+              </button>
+            </div>
           </DialogHeader>
 
           <div className="space-y-3 mt-2 overflow-y-auto pr-1 flex-1 max-h-[55vh]">
-            {publicNotifications.length === 0 ? (
-              <div className="text-center py-8">
-                <Bell className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-semibold text-foreground">You're all caught up!</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">No active promotional flyers right now.</p>
-              </div>
-            ) : (
-              publicNotifications.map((item) => {
+            {(() => {
+              const displayedItems = publicNotifications.filter((item) => {
+                if (bellTab === 'notifications') return !isFlyerNotification(item);
+                if (bellTab === 'flyers') return isFlyerNotification(item);
+                return true;
+              });
+
+              if (displayedItems.length === 0) {
+                return (
+                  <div className="text-center py-8">
+                    <Bell className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-40" />
+                    <p className="text-xs font-semibold text-foreground">You're all caught up!</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">No notifications in this section.</p>
+                  </div>
+                );
+              }
+
+              return displayedItems.map((item) => {
                 const read = isRead(item.id);
+                const isFlyer = isFlyerNotification(item);
+
+                // 1. Text-based Push Notification Card (has title and message)
+                if (!isFlyer) {
+                  const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => markAsRead(item.id)}
+                      className={`rounded-2xl border p-3.5 flex flex-col gap-2 transition-all duration-200 cursor-pointer ${
+                        read
+                          ? 'border-border/60 bg-muted/15 opacity-80 hover:opacity-100'
+                          : 'border-amber-500/40 bg-card shadow-2xs ring-1 ring-amber-500/20'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+                            <Bell className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="text-xs sm:text-sm font-bold text-foreground leading-snug truncate">
+                              {item.title}
+                            </h4>
+                            <span className="text-[10px] text-muted-foreground font-medium">
+                              {formattedDate}
+                            </span>
+                          </div>
+                        </div>
+                        {!read && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FF3B69] text-white shrink-0 shadow-2xs">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                            NEW
+                          </span>
+                        )}
+                      </div>
+
+                      {item.message && (
+                        <p className="text-xs text-muted-foreground leading-relaxed pl-10">
+                          {item.message}
+                        </p>
+                      )}
+
+                      {/* Optional attached image */}
+                      {item.imageUrl && (
+                        <div
+                          className="mt-1 pl-10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markAsRead(item.id);
+                            setSelectedFlyer(item.imageUrl || null);
+                          }}
+                        >
+                          <div className="group/img relative rounded-xl overflow-hidden border border-border/50 max-h-36 w-full cursor-zoom-in bg-stone-900">
+                            <img
+                              src={item.imageUrl}
+                              alt={item.title || 'Notification visual'}
+                              className="w-full h-36 object-cover transition-transform duration-200 group-hover/img:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-black/20 group-hover/img:bg-transparent transition-colors" />
+                            <div className="absolute bottom-2 right-2 text-[10px] font-semibold bg-black/70 text-white px-2 py-0.5 rounded-full backdrop-blur-md flex items-center gap-1">
+                              <ImageIcon className="h-2.5 w-2.5" />
+                              Tap to expand
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                // 2. Image-only Promotional Flyer Card (existing visual poster)
                 const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
                   month: 'short',
                   day: 'numeric',
@@ -145,7 +272,7 @@ export function Navbar() {
                     key={item.id}
                     onClick={() => {
                       markAsRead(item.id);
-                      setSelectedFlyer(item.imageUrl);
+                      if (item.imageUrl) setSelectedFlyer(item.imageUrl);
                     }}
                     className={`group relative rounded-2xl overflow-hidden border cursor-pointer transition-all duration-200 hover:shadow-md ${
                       read
@@ -182,8 +309,8 @@ export function Navbar() {
                     </div>
                   </div>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
 
           <div className="pt-2 border-t border-border/50">

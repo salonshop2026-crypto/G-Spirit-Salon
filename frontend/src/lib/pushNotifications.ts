@@ -1,10 +1,20 @@
 // Web Push & Browser Notification Client Utility for SALONIQ CRM
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export interface PushSubscriptionResult {
   success: boolean;
   permission: NotificationPermission;
   subscription?: PushSubscription | null;
   error?: string;
+}
+
+export interface WebPushConfigStatus {
+  isSupported: boolean;
+  permission: NotificationPermission;
+  hasVapidPublicKey: boolean;
+  hasBackendRelay: boolean;
+  mode: 'remote_push' | 'local_notification' | 'unsupported';
+  explanation: string;
 }
 
 export function isPushSupported(): boolean {
@@ -29,6 +39,52 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
     console.error('Failed to request notification permission:', error);
     return 'denied';
   }
+}
+
+/**
+ * Audit Web Push configuration status to honestly reflect whether
+ * remote push relay is configured or running in local device notification mode.
+ */
+export function getWebPushConfigStatus(): WebPushConfigStatus {
+  const supported = isPushSupported();
+  const permission = getNotificationPermission();
+  const hasVapidPublicKey = Boolean(import.meta.env.VITE_VAPID_PUBLIC_KEY);
+  // Backend relay requires either an explicit backend push URL or configured Supabase functions
+  const hasBackendRelay = Boolean(
+    import.meta.env.VITE_PUSH_BACKEND_URL || 
+    (isSupabaseConfigured && import.meta.env.VITE_SUPABASE_PUSH_FUNCTION)
+  );
+
+  if (!supported) {
+    return {
+      isSupported: false,
+      permission,
+      hasVapidPublicKey,
+      hasBackendRelay,
+      mode: 'unsupported',
+      explanation: 'Browser notifications are not supported in this browser environment.'
+    };
+  }
+
+  if (hasVapidPublicKey && hasBackendRelay) {
+    return {
+      isSupported: true,
+      permission,
+      hasVapidPublicKey,
+      hasBackendRelay,
+      mode: 'remote_push',
+      explanation: 'Real Remote Web Push configured via server relay and VAPID.'
+    };
+  }
+
+  return {
+    isSupported: true,
+    permission,
+    hasVapidPublicKey,
+    hasBackendRelay,
+    mode: 'local_notification',
+    explanation: 'Local Device Browser Notifications active. (Remote background push to offline devices requires VAPID keys and a backend push relay to be deployed).'
+  };
 }
 
 /**
@@ -63,7 +119,7 @@ export async function showLocalNotification(
         body: options?.body || 'New notification from G-Spirit Salon',
         icon: options?.icon || '/pwa-customer-192.png',
         badge: options?.badge || '/pwa-customer-192.png',
-        image: options?.image,
+        image: options?.image || undefined,
         data: {
           url: options?.url || '/'
         },
@@ -93,6 +149,49 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 /**
+ * Securely stores push subscription in database or local storage.
+ * Never stores or transmits private keys.
+ */
+export async function savePushSubscription(subscription: PushSubscription): Promise<boolean> {
+  try {
+    const subJson = subscription.toJSON();
+    const endpoint = subscription.endpoint;
+    const p256dh = subJson.keys?.p256dh || '';
+    const auth = subJson.keys?.auth || '';
+
+    if (!endpoint || !p256dh || !auth) {
+      return false;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from('push_subscriptions').upsert(
+        {
+          endpoint,
+          p256dh,
+          auth,
+          user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'endpoint' }
+      );
+      if (error) {
+        console.warn('Failed to upsert push subscription to Supabase:', error.message);
+      }
+    }
+
+    // Always keep a local copy
+    try {
+      localStorage.setItem('saloniq_push_subscription', JSON.stringify({ endpoint, p256dh, auth }));
+    } catch {}
+
+    return true;
+  } catch (err) {
+    console.error('Error saving push subscription:', err);
+    return false;
+  }
+}
+
+/**
  * Subscribes user to Web Push if a VAPID public key is configured.
  */
 export async function subscribeToWebPush(vapidPublicKey?: string): Promise<PushSubscriptionResult> {
@@ -107,7 +206,7 @@ export async function subscribeToWebPush(vapidPublicKey?: string): Promise<PushS
 
   const key = vapidPublicKey || (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined);
   if (!key) {
-    // Permission granted, local notifications can fire directly
+    // Permission granted, local device notifications can fire directly
     return {
       success: true,
       permission,
@@ -126,9 +225,68 @@ export async function subscribeToWebPush(vapidPublicKey?: string): Promise<PushS
       });
     }
 
+    if (subscription) {
+      await savePushSubscription(subscription);
+    }
+
     return { success: true, permission, subscription };
   } catch (err: any) {
     console.error('PushManager subscription failed:', err);
     return { success: false, permission, error: err?.message || 'Failed to subscribe to Web Push' };
   }
+}
+
+/**
+ * Dispatches a push notification:
+ * If remote backend relay is configured, posts through it.
+ * Otherwise, triggers a local browser notification and honestly reports the local status.
+ */
+export async function dispatchPushNotification(payload: {
+  title: string;
+  body: string;
+  image?: string;
+  url?: string;
+}): Promise<{ success: boolean; mode: 'remote' | 'local'; message: string }> {
+  const backendUrl = import.meta.env.VITE_PUSH_BACKEND_URL as string | undefined;
+
+  // 1. Try remote server push if backend URL is provided
+  if (backendUrl) {
+    try {
+      const res = await fetch(backendUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        return {
+          success: true,
+          mode: 'remote',
+          message: 'Notification successfully dispatched via remote push server!'
+        };
+      }
+    } catch (err) {
+      console.warn('Remote push relay failed, falling back to local notification:', err);
+    }
+  }
+
+  // 2. Local device push notification
+  const sent = await showLocalNotification(payload.title, {
+    body: payload.body,
+    image: payload.image,
+    url: payload.url || '/'
+  });
+
+  if (sent) {
+    return {
+      success: true,
+      mode: 'local',
+      message: 'Local browser notification triggered on this device. (Remote push relay not configured in backend).'
+    };
+  }
+
+  return {
+    success: false,
+    mode: 'local',
+    message: 'Could not trigger browser notification. Ensure notifications are allowed in browser settings.'
+  };
 }
