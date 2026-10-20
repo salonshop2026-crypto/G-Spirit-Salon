@@ -235,7 +235,7 @@ do $$ begin
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='shops' and policyname='public_read_shops') then create policy public_read_shops on public.shops for select to anon using (true); end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='services' and policyname='public_read_services') then create policy public_read_services on public.services for select to anon using (is_active = true); end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='staff_members' and policyname='public_read_available_staff') then create policy public_read_available_staff on public.staff_members for select to anon using (available = true); end if;
-  if not exists (select 1 from pg_policies where schemaname='public' and tablename='store_products' and policyname='public_read_store_products') then create policy public_read_store_products on public.store_products for select to anon using (status = 'active'); end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='store_products' and policyname='public_read_store_products') then create policy public_read_store_products on public.store_products for select to anon using (status in ('active', 'out_of_stock')); end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='customers' and policyname='public_create_customers') then create policy public_create_customers on public.customers for insert to anon with check (true); end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='appointments' and policyname='public_create_appointments') then create policy public_create_appointments on public.appointments for insert to anon with check (true); end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='store_orders' and policyname='public_create_orders') then create policy public_create_orders on public.store_orders for insert to anon with check (true); end if;
@@ -387,3 +387,103 @@ do $$ begin
       or (public.get_auth_user_role() = 'MANAGER' and (shop_id is null or shop_id = public.get_auth_user_shop_id()))
     );
 end $$;
+
+-- ==========================================
+-- STYLES SHOWCASE & CUSTOMER SAVED STYLES
+-- ==========================================
+
+create table if not exists public.styles_showcase (
+  id uuid primary key default uuid_generate_v4(),
+  shop_id bigint not null references public.shops(id) on delete cascade,
+  title text not null,
+  category text not null,
+  description text,
+  price numeric(12,2) not null default 0,
+  service_id text,
+  image_mode text not null default 'before_after' check (image_mode in ('single', 'before_after')),
+  before_image text not null,
+  after_image text not null,
+  is_published boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_styles_showcase_shop_published 
+  on public.styles_showcase(shop_id, is_published, created_at desc);
+
+alter table public.styles_showcase enable row level security;
+
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='styles_showcase' and policyname='public_read_published_styles') then
+    create policy public_read_published_styles on public.styles_showcase for select to anon using (is_published = true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='styles_showcase' and policyname='admin_manage_styles') then
+    create policy admin_manage_styles on public.styles_showcase for all to authenticated using (true) with check (true);
+  end if;
+end $$;
+
+create table if not exists public.customer_saved_styles (
+  id uuid primary key default uuid_generate_v4(),
+  shop_id bigint not null references public.shops(id) on delete cascade,
+  customer_phone text not null,
+  style_id uuid not null references public.styles_showcase(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (customer_phone, style_id)
+);
+
+create index if not exists idx_customer_saved_styles_phone 
+  on public.customer_saved_styles(customer_phone, created_at desc);
+
+alter table public.customer_saved_styles enable row level security;
+
+create or replace function public.get_customer_saved_styles(p_customer_phone text)
+returns table (
+  id uuid,
+  style_id uuid,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+as $$
+begin
+  return query
+  select s.id, s.style_id, s.created_at
+  from public.customer_saved_styles s
+  where s.customer_phone = p_customer_phone
+  order by s.created_at desc;
+end;
+$$;
+
+create or replace function public.toggle_customer_saved_style(
+  p_customer_phone text, 
+  p_style_id uuid, 
+  p_shop_id bigint default 1
+)
+returns boolean
+language plpgsql
+security definer
+as $$
+declare
+  v_exists boolean;
+begin
+  select exists(
+    select 1 from public.customer_saved_styles
+    where customer_phone = p_customer_phone and style_id = p_style_id
+  ) into v_exists;
+
+  if v_exists then
+    delete from public.customer_saved_styles
+    where customer_phone = p_customer_phone and style_id = p_style_id;
+    return false;
+  else
+    insert into public.customer_saved_styles (shop_id, customer_phone, style_id)
+    values (p_shop_id, p_customer_phone, p_style_id)
+    on conflict (customer_phone, style_id) do nothing;
+    return true;
+  end if;
+end;
+$$;
+
+grant execute on function public.get_customer_saved_styles(text) to anon, authenticated;
+grant execute on function public.toggle_customer_saved_style(text, uuid, bigint) to anon, authenticated;
+

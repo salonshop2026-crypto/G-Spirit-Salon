@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners } from "@/contexts/HeroBannersContext";
 import { 
@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { products } from "../data";
 import { ProductCard } from "../components/ProductCard";
+import { useStore } from "@/contexts/StoreContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const IMG = "https://storage.googleapis.com/media.enrichbeauty.com";
@@ -240,6 +241,13 @@ export function HomePage() {
 
   // Hero Banners from Admin Context (Dynamic with Safe Fallback)
   const { activeBanners: bannersList } = useHeroBanners();
+
+  // Store products from Admin Context (Dynamic with Safe Fallback)
+  const { products: storeProducts } = useStore();
+  const displayProducts = useMemo(() => {
+    const published = storeProducts.filter(p => p.status !== 'draft');
+    return published.length > 0 ? published : products;
+  }, [storeProducts]);
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
 
@@ -586,11 +594,11 @@ export function HomePage() {
             Bestsellers in Store
           </h2>
           <Link to="/products" className="text-xs font-bold text-[#B38328] hover:underline">
-            Shop all →
+            View Store →
           </Link>
         </div>
         <div className="no-scrollbar mt-4 flex gap-3 sm:gap-4 overflow-x-auto pb-2">
-          {products.slice(0, 8).map((p) => (
+          {displayProducts.slice(0, 8).map((p) => (
             <div key={p.id} className="w-[170px] sm:w-[220px] shrink-0">
               <ProductCard p={p} badge />
             </div>

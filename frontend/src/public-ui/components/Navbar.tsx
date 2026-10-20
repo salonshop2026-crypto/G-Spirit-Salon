@@ -414,7 +414,7 @@ export function Navbar() {
                 }
               >
                 <ShoppingBag className="h-4.5 w-4.5 text-brand shrink-0" />
-                <span>Products & Retail</span>
+                <span>Store</span>
               </NavLink>
 
               <NavLink

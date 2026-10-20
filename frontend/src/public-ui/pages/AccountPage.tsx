@@ -18,22 +18,35 @@ import {
   RefreshCw, 
   ShieldCheck,
   Percent,
-  Scissors
+  Scissors,
+  Bookmark,
+  Trash2,
+  ExternalLink
 } from "lucide-react";
+import { useStyles } from "@/contexts/StylesContext";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 
-type AccountTab = "appointments" | "orders" | "profile";
+type AccountTab = "appointments" | "orders" | "saved" | "profile";
 
 export function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
 
+  const { styles, savedStyleIds, toggleSaveStyle } = useStyles();
+
   const [activeTab, setActiveTab] = useState<AccountTab>(() => {
     if (tabParam === "orders") return "orders";
+    if (tabParam === "saved") return "saved";
     if (tabParam === "profile") return "profile";
     return "appointments";
   });
 
   const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [authStep, setAuthStep] = useState<"phone" | "otp">("phone");
+  const [resendTimer, setResendTimer] = useState(0);
+  const [isVerifying, setIsVerifying] = useState(false);
+
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     return !!localStorage.getItem("enrich_customer_phone");
   });
@@ -41,10 +54,23 @@ export function AccountPage() {
     return localStorage.getItem("enrich_customer_phone") || "";
   });
 
+  // Countdown timer for OTP resend
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer]);
+
   // Sync with searchParams
   useEffect(() => {
     if (tabParam === "orders") {
       setActiveTab("orders");
+    } else if (tabParam === "saved" || tabParam === "bookmarks") {
+      setActiveTab("saved");
     } else if (tabParam === "appointments" || tabParam === "bookings") {
       setActiveTab("appointments");
     } else if (tabParam === "profile") {
@@ -57,7 +83,8 @@ export function AccountPage() {
     setSearchParams({ tab });
   };
 
-  const handleContinue = (e: React.FormEvent) => {
+  // Step 1: Send OTP
+  const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = phone.replace(/\D/g, "");
     if (clean.length < 10) {
@@ -65,20 +92,65 @@ export function AccountPage() {
       return;
     }
 
-    localStorage.setItem("enrich_customer_phone", clean);
-    setCustomerPhone(clean);
-    setIsLoggedIn(true);
-    toast.success(`Welcome back, +91 ${clean}!`, {
-      description: "Signed in to your G-Spirit Customer Portal."
+    setAuthStep("otp");
+    setResendTimer(30);
+    toast.success(`Verification OTP sent to +91 ${clean}`, {
+      description: "For demo verification: Your OTP is 123456",
+      duration: 6000
     });
+  };
+
+  const handleResendOtp = () => {
+    if (resendTimer > 0) return;
+    const clean = phone.replace(/\D/g, "");
+    setResendTimer(30);
+    toast.success(`New OTP sent to +91 ${clean}`, {
+      description: "Your OTP is 123456"
+    });
+  };
+
+  // Step 2: Verify OTP
+  const handleVerifyOtp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otp.length < 6) {
+      toast.error("Please enter the complete 6-digit OTP");
+      return;
+    }
+
+    setIsVerifying(true);
+    setTimeout(() => {
+      if (otp === "123456") {
+        const clean = phone.replace(/\D/g, "");
+        localStorage.setItem("enrich_customer_phone", clean);
+        window.dispatchEvent(new CustomEvent("saloniq_customer_auth", { detail: { phone: clean } }));
+        setCustomerPhone(clean);
+        setIsLoggedIn(true);
+        toast.success(`Welcome back, +91 ${clean}!`, {
+          description: "Signed in to your G-Spirit Customer Portal."
+        });
+      } else {
+        toast.error("Invalid OTP. Please enter 123456.");
+      }
+      setIsVerifying(false);
+    }, 400);
   };
 
   const handleSignOut = () => {
     localStorage.removeItem("enrich_customer_phone");
+    window.dispatchEvent(new CustomEvent("saloniq_customer_auth", { detail: { phone: "" } }));
     setIsLoggedIn(false);
     setPhone("");
+    setOtp("");
+    setAuthStep("phone");
     toast.info("Signed out of your account.");
   };
+
+  const handleRemoveSavedPost = async (styleId: string, styleTitle: string) => {
+    await toggleSaveStyle(styleId, customerPhone);
+    toast.info(`Removed "${styleTitle}" from saved posts`);
+  };
+
+  const savedPosts = styles.filter((s) => savedStyleIds.includes(s.id));
 
   if (isLoggedIn) {
     return (
@@ -118,8 +190,8 @@ export function AccountPage() {
             </button>
           </div>
 
-          {/* Navigation Tab Pills */}
-          <div className="mt-6 grid grid-cols-3 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-muted/70 border border-border/60">
+          {/* Navigation Tab Pills (4 Columns) */}
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-muted/70 border border-border/60">
             <button
               onClick={() => handleTabChange("appointments")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
@@ -151,6 +223,23 @@ export function AccountPage() {
             </button>
 
             <button
+              onClick={() => handleTabChange("saved")}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "saved"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Bookmark className="h-4 w-4 text-amber-500" />
+              <span>Saved Posts</span>
+              {savedStyleIds.length > 0 && (
+                <span className="text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded-full font-bold">
+                  {savedStyleIds.length}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => handleTabChange("profile")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                 activeTab === "profile"
@@ -159,7 +248,7 @@ export function AccountPage() {
               }`}
             >
               <Wallet className="h-4 w-4 text-emerald-500" />
-              <span>Wallet & Perks</span>
+              <span>Wallet</span>
             </button>
           </div>
         </div>
@@ -327,7 +416,7 @@ export function AccountPage() {
                 to="/products"
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors shadow-xs"
               >
-                <ShoppingBag className="h-3.5 w-3.5" /> Shop More
+                <ShoppingBag className="h-3.5 w-3.5" /> Visit Store
               </Link>
             </div>
 
@@ -449,7 +538,127 @@ export function AccountPage() {
         )}
 
         {/* ============================================================== */}
-        {/* TAB 3: WALLET & PERKS                                          */}
+        {/* TAB 3: SAVED POSTS (STYLES SHOWCASE BOOKMARKS)                */}
+        {/* ============================================================== */}
+        {activeTab === "saved" && (
+          <div className="mt-6 space-y-5 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black text-foreground">
+                  Saved Styles & Looks
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Hairstyle and grooming inspiration saved to show your stylist
+                </p>
+              </div>
+              <Link
+                to="/styles"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors shadow-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Explore Showcase
+              </Link>
+            </div>
+
+            {savedPosts.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {savedPosts.map((post) => {
+                  const isSingle = post.imageMode === "single" || !post.beforeImage;
+                  const displayImg = post.afterImage || post.beforeImage;
+
+                  return (
+                    <div 
+                      key={post.id} 
+                      className="group rounded-3xl border border-border bg-card overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    >
+                      {/* Image Thumbnail */}
+                      <div className="relative aspect-[16/10] overflow-hidden bg-black/5">
+                        <img 
+                          src={displayImg} 
+                          alt={post.title} 
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute top-2.5 left-2.5">
+                          <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold tracking-wide">
+                            {post.category}
+                          </span>
+                        </div>
+                        {!isSingle && (
+                          <div className="absolute top-2.5 right-2.5">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase shadow-xs">
+                              Before & After
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Content */}
+                      <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-black text-base text-foreground leading-snug line-clamp-1">
+                              {post.title}
+                            </h3>
+                            <span className="text-xs font-black text-primary shrink-0">
+                              ₹{post.price}
+                            </span>
+                          </div>
+                          {post.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1 leading-relaxed">
+                              {post.description}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Actions */}
+                        <div className="pt-3 border-t border-border flex items-center justify-between gap-2 mt-auto">
+                          <Link
+                            to={`/styles?styleId=${post.id}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>View in Showcase</span>
+                          </Link>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSavedPost(post.id, post.title)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="Remove from saved"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Remove</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-dashed border-border bg-card/50 p-8 sm:p-10 text-center space-y-3">
+                <div className="h-12 w-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+                  <Bookmark className="h-6 w-6" />
+                </div>
+                <h3 className="text-base font-bold text-foreground">No saved styles yet</h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
+                  Browse our transformation showcase and bookmark looks you love to show your stylist during your visit.
+                </p>
+                <div className="pt-2">
+                  <Link
+                    to="/styles"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-xs hover:opacity-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Browse Styles Showcase
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* TAB 4: WALLET & PERKS                                          */}
         {/* ============================================================== */}
         {activeTab === "profile" && (
           <div className="mt-6 space-y-5 animate-in fade-in duration-200">
@@ -523,7 +732,7 @@ export function AccountPage() {
     );
   }
 
-  // Not Logged In View
+  // Not Logged In View - Enforce OTP Verification Flow
   return (
     <main className="container-x max-w-md py-12">
       <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-xs">
@@ -532,40 +741,111 @@ export function AccountPage() {
             G
           </div>
           <h1 className="text-2xl font-black tracking-tight text-foreground">
-            {tabParam === "orders" 
-              ? "Track Your Orders" 
-              : tabParam === "appointments" || tabParam === "bookings"
-              ? "Salon Appointments"
-              : "Sign in to G-Spirit"}
+            {authStep === "phone"
+              ? tabParam === "orders" 
+                ? "Track Your Orders" 
+                : tabParam === "saved"
+                ? "View Saved Looks"
+                : tabParam === "appointments" || tabParam === "bookings"
+                ? "Salon Appointments"
+                : "Sign in to G-Spirit"
+              : "Verify OTP"}
           </h1>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            {tabParam === "orders"
-              ? "Enter your mobile number to view retail orders, delivery tracking, and invoices."
-              : tabParam === "appointments" || tabParam === "bookings"
-              ? "Enter your mobile number to view upcoming salon appointments, reschedule, or manage visits."
-              : "Enter your mobile number to see appointments, orders, wallet balance, and VIP points."}
+            {authStep === "phone"
+              ? "Enter your 10-digit mobile number. We'll send an OTP to verify your account securely."
+              : `Enter the 6-digit verification code sent to +91 ${phone.replace(/\D/g, "")}.`}
           </p>
         </div>
 
-        <form onSubmit={handleContinue} className="mt-6">
-          <label className="flex h-12 items-center gap-2 rounded-full bg-muted px-4 border border-border/50 focus-within:border-brand transition-colors">
-            <span className="text-sm font-semibold text-muted-foreground">+91</span>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="98765 43210"
-              maxLength={10}
-              className="w-full bg-transparent outline-none text-sm font-medium tracking-wide placeholder:text-muted-foreground/60"
-            />
-          </label>
-          <button
-            type="submit"
-            className="mt-4 h-12 w-full rounded-full bg-maroon text-sm font-bold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95"
-          >
-            Continue to Account
-          </button>
-        </form>
+        {authStep === "phone" ? (
+          <form onSubmit={handleSendOtp} className="mt-6 space-y-4">
+            <label className="flex h-12 items-center gap-2 rounded-2xl bg-muted px-4 border border-border/50 focus-within:border-brand transition-colors">
+              <span className="text-sm font-bold text-muted-foreground">+91</span>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="98765 43210"
+                maxLength={10}
+                required
+                className="w-full bg-transparent outline-none text-sm font-medium tracking-wide placeholder:text-muted-foreground/60 text-foreground"
+              />
+            </label>
+
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-primary/5 p-2.5 rounded-xl border border-primary/10">
+              <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
+              <span>Mobile verification is required for data privacy and saved look access.</span>
+            </div>
+
+            <button
+              type="submit"
+              className="h-12 w-full rounded-2xl bg-maroon text-sm font-bold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95"
+            >
+              Get Verification Code
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
+            <div className="flex flex-col items-center justify-center space-y-3">
+              <InputOTP
+                maxLength={6}
+                value={otp}
+                onChange={(val) => setOtp(val)}
+                autoFocus
+              >
+                <InputOTPGroup className="gap-2">
+                  <InputOTPSlot index={0} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                  <InputOTPSlot index={1} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                  <InputOTPSlot index={2} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                  <InputOTPSlot index={3} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                  <InputOTPSlot index={4} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                  <InputOTPSlot index={5} className="rounded-xl border h-11 w-11 text-base font-bold" />
+                </InputOTPGroup>
+              </InputOTP>
+
+              <div className="text-center text-xs">
+                {resendTimer > 0 ? (
+                  <span className="text-muted-foreground">
+                    Resend code in <strong className="text-foreground">{resendTimer}s</strong>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    className="text-primary hover:underline font-bold inline-flex items-center gap-1"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Resend OTP
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthStep("phone");
+                  setOtp("");
+                }}
+                className="text-muted-foreground hover:text-foreground font-medium underline"
+              >
+                Change mobile number
+              </button>
+              <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-mono">
+                OTP: 123456
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={otp.length < 6 || isVerifying}
+              className="h-12 w-full rounded-2xl bg-maroon text-sm font-bold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95 disabled:opacity-50"
+            >
+              {isVerifying ? "Verifying..." : "Verify & Continue"}
+            </button>
+          </form>
+        )}
 
         <div className="mt-6 border-t border-border pt-4 text-center">
           <Link to="/membership" className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">

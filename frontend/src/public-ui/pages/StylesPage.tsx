@@ -1,27 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { 
-  Heart, 
-  Share2, 
   Bookmark, 
   Scissors, 
   Sparkles, 
-  Check, 
   ChevronUp, 
   ChevronDown, 
   ChevronLeft, 
   ChevronRight,
-  Calendar
+  Calendar,
+  Loader2
 } from "lucide-react";
 import { useStyles, StyleItem } from "@/contexts/StylesContext";
+import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
 import { toast } from "sonner";
-
-// Helper for formatting like counts (e.g. 2420 -> 2.4k)
-function formatCount(num: number): string {
-  if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
-  if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, "") + "k";
-  return num.toString();
-}
 
 /**
  * Interactive Before & After Comparison Slider
@@ -135,7 +127,7 @@ function BeforeAfterSlider({
 
 /**
  * Single Image Post View
- * Full-screen portrait 9:16 image
+ * Full-screen portrait image
  */
 function SingleImagePost({ 
   img, 
@@ -157,50 +149,42 @@ function SingleImagePost({
 }
 
 /**
- * Main Styles Page (Reels Feed)
+ * Main Styles Page (Public Styles Showcase)
  */
 export function StylesPage() {
-  const { styles } = useStyles();
+  const { styles, loading, isStyleSaved, toggleSaveStyle } = useStyles();
+  const [searchParams] = useSearchParams();
+  const deepLinkStyleId = searchParams.get("styleId");
+
+  // Filter only published styles for the public showcase
+  const publishedStyles = styles.filter(s => s.is_published !== false);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Interaction State Persisted in LocalStorage
-  const [likedMap, setLikedMap] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem("saloniq_liked_styles");
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  // Auth modal for unauthenticated visitors trying to bookmark
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [pendingSavePost, setPendingSavePost] = useState<StyleItem | null>(null);
 
-  const [likeDeltas, setLikeDeltas] = useState<Record<string, number>>({});
-
-  const [savedMap, setSavedMap] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem("saloniq_saved_styles");
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
+  // Auto-scroll to styleId if provided in query params
+  useEffect(() => {
+    if (deepLinkStyleId && publishedStyles.length > 0) {
+      const targetIdx = publishedStyles.findIndex(s => s.id === deepLinkStyleId);
+      if (targetIdx !== -1) {
+        // Small delay to allow container layout rendering
+        setTimeout(() => {
+          scrollToIndex(targetIdx);
+        }, 150);
+      }
     }
-  });
-
-  const [followedMap, setFollowedMap] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem("saloniq_followed_stylists");
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  }, [deepLinkStyleId, publishedStyles]);
 
   // Track active post based on vertical scroll
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     if (!el.clientHeight) return;
     const index = Math.round(el.scrollTop / el.clientHeight);
-    if (index !== activeIndex && index >= 0 && index < styles.length) {
+    if (index !== activeIndex && index >= 0 && index < publishedStyles.length) {
       setActiveIndex(index);
     }
   };
@@ -220,11 +204,11 @@ export function StylesPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeIndex, styles.length]);
+  }, [activeIndex, publishedStyles.length]);
 
   const scrollToIndex = (index: number) => {
     if (!containerRef.current) return;
-    const target = Math.max(0, Math.min(styles.length - 1, index));
+    const target = Math.max(0, Math.min(publishedStyles.length - 1, index));
     const targetTop = target * containerRef.current.clientHeight;
     containerRef.current.scrollTo({
       top: targetTop,
@@ -233,83 +217,65 @@ export function StylesPage() {
     setActiveIndex(target);
   };
 
-  // Toggle Like
-  const handleToggleLike = (post: StyleItem) => {
-    const isLiked = !!likedMap[post.id];
-    const newLiked = !isLiked;
-    
-    setLikedMap((prev) => {
-      const next = { ...prev, [post.id]: newLiked };
-      localStorage.setItem("saloniq_liked_styles", JSON.stringify(next));
-      return next;
-    });
-
-    setLikeDeltas((prev) => ({
-      ...prev,
-      [post.id]: (prev[post.id] || 0) + (newLiked ? 1 : -1)
-    }));
-  };
-
-  // Share Style
-  const handleShare = async (post: StyleItem) => {
-    const shareData = {
-      title: `${post.title} — G-Spirit Salon`,
-      text: `Check out this gorgeous ${post.category} look at G-Spirit Salon!`,
-      url: window.location.href,
-    };
-
-    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch {
-        // User cancelled or failed; fallback to clipboard
-      }
+  // Toggle Save Post
+  const handleToggleSave = async (post: StyleItem) => {
+    const customerPhone = localStorage.getItem("enrich_customer_phone");
+    if (!customerPhone) {
+      // Prompt customer to sign in via OTP
+      setPendingSavePost(post);
+      setIsAuthModalOpen(true);
+      return;
     }
 
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success("Style link copied to clipboard!");
-    } catch {
-      toast.info(`Sharing: ${post.title}`);
-    }
-  };
-
-  // Toggle Save
-  const handleToggleSave = (post: StyleItem) => {
-    const isSaved = !!savedMap[post.id];
-    const nextSaved = !isSaved;
-
-    setSavedMap((prev) => {
-      const next = { ...prev, [post.id]: nextSaved };
-      localStorage.setItem("saloniq_saved_styles", JSON.stringify(next));
-      return next;
-    });
-
-    if (nextSaved) {
-      toast.success(`Saved "${post.title}" to inspiration!`, {
-        description: "Show this look to your stylist during your visit."
+    const saved = await toggleSaveStyle(post.id, customerPhone);
+    if (saved) {
+      toast.success(`Saved "${post.title}" to your account!`, {
+        description: "View anytime under Account → Saved Posts."
       });
     } else {
-      toast.info(`Removed "${post.title}" from saved styles`);
+      toast.info(`Removed "${post.title}" from saved posts`);
     }
   };
 
-  // Toggle Follow
-  const handleToggleFollow = (handle: string) => {
-    const isFollowed = !!followedMap[handle];
-    const nextFollow = !isFollowed;
-
-    setFollowedMap((prev) => {
-      const next = { ...prev, [handle]: nextFollow };
-      localStorage.setItem("saloniq_followed_stylists", JSON.stringify(next));
-      return next;
-    });
-
-    if (nextFollow) {
-      toast.success(`Following ${handle}!`);
+  // Callback when customer logs in via OTP modal
+  const handleAuthSuccess = async (phone: string) => {
+    if (pendingSavePost) {
+      const saved = await toggleSaveStyle(pendingSavePost.id, phone);
+      if (saved) {
+        toast.success(`Saved "${pendingSavePost.title}" to your account!`, {
+          description: "View anytime under Account → Saved Posts."
+        });
+      }
+      setPendingSavePost(null);
     }
   };
+
+  if (loading && publishedStyles.length === 0) {
+    return (
+      <div className="relative w-full h-[calc(100vh-84px)] bg-black flex flex-col items-center justify-center text-white">
+        <Loader2 className="h-8 w-8 animate-spin text-[#F5D580] mb-3" />
+        <p className="text-sm font-semibold tracking-wide">Loading Styles Showcase...</p>
+      </div>
+    );
+  }
+
+  if (publishedStyles.length === 0) {
+    return (
+      <div className="relative w-full h-[calc(100vh-84px)] bg-black flex flex-col items-center justify-center text-white p-6 text-center">
+        <Sparkles className="h-12 w-12 text-[#F5D580] mb-3 opacity-60" />
+        <h2 className="text-xl font-bold">No published styles yet</h2>
+        <p className="text-xs text-stone-400 mt-1 max-w-sm">
+          Our stylists are curating fresh salon transformations. Check back soon!
+        </p>
+        <Link
+          to="/services"
+          className="mt-4 px-5 py-2.5 rounded-full bg-[#FAF5EB] text-stone-950 text-xs font-bold shadow-md hover:bg-white"
+        >
+          Explore Salon Services
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
@@ -323,13 +289,9 @@ export function StylesPage() {
           className="w-full h-full overflow-y-scroll snap-y snap-mandatory scrollbar-none overscroll-y-contain"
           style={{ scrollSnapType: "y mandatory", WebkitOverflowScrolling: "touch" }}
         >
-          {styles.map((post, index) => {
+          {publishedStyles.map((post, index) => {
             const isBeforeAfter = post.imageMode === "before_after" && !!post.beforeImage;
-            const isLiked = !!likedMap[post.id];
-            const isSaved = !!savedMap[post.id];
-            const currentLikes = post.likes + (likeDeltas[post.id] || 0);
-            const handle = post.handle || "@gspirit.salon";
-            const isFollowed = !!followedMap[handle];
+            const isSaved = isStyleSaved(post.id);
 
             return (
               <article
@@ -337,7 +299,7 @@ export function StylesPage() {
                 className="relative w-full h-full snap-start snap-always shrink-0 overflow-hidden flex items-center justify-center bg-black"
                 style={{ height: "100%" }}
               >
-                {/* 1. Full-Screen Visual Layer */}
+                {/* 1. Full-Screen Visual Layer (Before/After Slider or Single Photo) */}
                 {isBeforeAfter ? (
                   <BeforeAfterSlider
                     beforeImg={post.beforeImage}
@@ -365,73 +327,32 @@ export function StylesPage() {
 
                 {/* 3. Bottom Gradient Backdrop for Overlay Readability */}
                 <div 
-                  className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none z-10" 
+                  className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none z-10" 
                 />
 
-                {/* 4. Bottom-Left Style Information Overlay */}
+                {/* 4. Bottom Style Information Overlay */}
                 <div className="absolute left-4 bottom-5 right-20 z-20 pointer-events-auto flex flex-col gap-1.5">
-                  {/* Stylist / Salon Avatar & Follow Button */}
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative h-9 w-9 rounded-full p-[1.5px] bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] shrink-0">
-                      <img
-                        src={post.avatar || "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=160&auto=format&fit=crop&q=80"}
-                        alt={post.stylist || "G-Spirit"}
-                        className="h-full w-full rounded-full object-cover"
-                      />
-                    </div>
-                    <span className="font-semibold text-white text-sm tracking-tight drop-shadow-md">
-                      {handle}
-                    </span>
-                    <button
-                      onClick={() => handleToggleFollow(handle)}
-                      className={`text-xs font-bold px-3 py-1 rounded-full transition-all active:scale-95 shadow-sm ${
-                        isFollowed
-                          ? "bg-white/25 backdrop-blur-md text-white border border-white/30"
-                          : "bg-[#FDF6E2] text-stone-900 hover:bg-white"
-                      }`}
-                    >
-                      {isFollowed ? (
-                        <span className="flex items-center gap-1">
-                          <Check className="h-3 w-3" /> Following
-                        </span>
-                      ) : (
-                        "Follow"
-                      )}
-                    </button>
-                  </div>
-
                   {/* Title */}
-                  <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide leading-snug drop-shadow-md mt-1">
+                  <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide leading-snug drop-shadow-md">
                     {post.title}
                   </h2>
 
-                  {/* Short Description */}
+                  {/* Description */}
                   {post.description && (
                     <p className="text-xs text-stone-200 line-clamp-2 drop-shadow-sm leading-relaxed">
                       {post.description}
                     </p>
                   )}
 
-                  {/* Hashtags */}
-                  {post.hashtags && post.hashtags.length > 0 && (
-                    <div className="flex flex-wrap gap-2 text-xs font-medium text-stone-300 drop-shadow-sm">
-                      {post.hashtags.map((tag) => (
-                        <span key={tag} className="hover:text-white transition-colors">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Pagination Counter & Dots + Quick Book CTA */}
+                  {/* Navigation & Pricing Row */}
                   <div className="flex items-center justify-between mt-1 pt-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-white/90 drop-shadow-sm">
-                        {index + 1} / {styles.length}
+                        {index + 1} / {publishedStyles.length}
                       </span>
                       {/* Pagination Dots */}
                       <div className="flex items-center gap-1.5 ml-1">
-                        {styles.map((_, dotIdx) => (
+                        {publishedStyles.map((_, dotIdx) => (
                           <button
                             key={dotIdx}
                             aria-label={`Jump to style ${dotIdx + 1}`}
@@ -448,7 +369,7 @@ export function StylesPage() {
 
                     {/* Book This Look CTA */}
                     <Link
-                      to={`/services`}
+                      to="/services"
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5EB]/95 hover:bg-white text-stone-900 text-xs font-bold shadow-md transition-all active:scale-95"
                     >
                       <Calendar className="h-3 w-3 text-[#B38328]" />
@@ -457,61 +378,30 @@ export function StylesPage() {
                   </div>
                 </div>
 
-                {/* 5. Right-Side Vertical Engagement Toolbar */}
-                <div className="absolute right-3.5 bottom-24 z-30 flex flex-col items-center gap-5 pointer-events-auto">
-                  {/* Like Button */}
-                  <div className="flex flex-col items-center gap-1">
-                    <button
-                      onClick={() => handleToggleLike(post)}
-                      aria-label={isLiked ? "Unlike style" : "Like style"}
-                      className="grid h-11 w-11 place-items-center rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/50 transition-all active:scale-90"
-                    >
-                      <Heart
-                        className={`h-6 w-6 transition-transform duration-200 ${
-                          isLiked
-                            ? "fill-[#FF385C] text-[#FF385C] scale-110 drop-shadow-[0_0_8px_rgba(255,56,92,0.6)]"
-                            : "text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-                        }`}
-                      />
-                    </button>
-                    <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tight">
-                      {formatCount(currentLikes)}
-                    </span>
-                  </div>
-
-                  {/* Share Button */}
-                  <div className="flex flex-col items-center gap-1">
-                    <button
-                      onClick={() => handleShare(post)}
-                      aria-label="Share style"
-                      className="grid h-11 w-11 place-items-center rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/50 transition-all active:scale-90"
-                    >
-                      <Share2 className="h-6 w-6 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-                    </button>
-                    <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tight">
-                      Share
-                    </span>
-                  </div>
-
-                  {/* Save Button */}
-                  <div className="flex flex-col items-center gap-1">
-                    <button
-                      onClick={() => handleToggleSave(post)}
-                      aria-label={isSaved ? "Remove from saved" : "Save style"}
-                      className="grid h-11 w-11 place-items-center rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/50 transition-all active:scale-90"
-                    >
-                      <Bookmark
-                        className={`h-6 w-6 transition-transform duration-200 ${
-                          isSaved
-                            ? "fill-white text-white scale-105 drop-shadow-[0_0_8px_rgba(255,255,255,0.7)]"
-                            : "text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-                        }`}
-                      />
-                    </button>
-                    <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tight">
-                      Save
-                    </span>
-                  </div>
+                {/* 5. Right-Side Single Customer Action: Save / Saved Bookmark Button */}
+                <div className="absolute right-3.5 bottom-20 z-30 flex flex-col items-center gap-1 pointer-events-auto">
+                  <button
+                    onClick={() => handleToggleSave(post)}
+                    aria-label={isSaved ? "Remove from saved looks" : "Save this look"}
+                    className={`grid h-12 w-12 place-items-center rounded-full backdrop-blur-md border shadow-2xl transition-all active:scale-90 ${
+                      isSaved
+                        ? "bg-amber-400 border-amber-300 text-slate-950 shadow-amber-500/30"
+                        : "bg-black/40 border-white/20 text-white hover:bg-black/60"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-6 w-6 transition-transform duration-200 ${
+                        isSaved
+                          ? "fill-slate-950 text-slate-950 scale-110"
+                          : "text-white"
+                      }`}
+                    />
+                  </button>
+                  <span className={`text-[11px] font-bold drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] tracking-tight ${
+                    isSaved ? "text-amber-300" : "text-white"
+                  }`}>
+                    {isSaved ? "Saved" : "Save"}
+                  </span>
                 </div>
               </article>
             );
@@ -530,7 +420,7 @@ export function StylesPage() {
           </button>
           <button
             onClick={() => scrollToIndex(activeIndex + 1)}
-            disabled={activeIndex === styles.length - 1}
+            disabled={activeIndex === publishedStyles.length - 1}
             aria-label="Next style"
             className="grid h-10 w-10 place-items-center rounded-full bg-stone-900 border border-stone-700 text-white shadow-xl hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
           >
@@ -539,6 +429,18 @@ export function StylesPage() {
         </div>
 
       </div>
+
+      {/* Customer OTP Authentication Modal */}
+      <CustomerAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setPendingSavePost(null);
+        }}
+        onSuccess={handleAuthSuccess}
+        title="Sign In to Save This Look"
+        description="Verify your mobile number to save hairstyle inspiration directly to your customer account."
+      />
     </div>
   );
 }

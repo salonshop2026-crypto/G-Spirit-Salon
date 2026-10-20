@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { products, type Product } from "../data";
+import { useStore } from "@/contexts/StoreContext";
 import { ProductCard } from "../components/ProductCard";
 import { 
   Search, 
@@ -27,6 +27,13 @@ const sorts = [
 ] as const;
 
 export function ProductsPage() {
+  const { products: allStoreProducts } = useStore();
+
+  // Only published products (non-draft) appear on the public store
+  const products = useMemo(() => {
+    return allStoreProducts.filter(p => p.status !== 'draft');
+  }, [allStoreProducts]);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get("search") || "";
 
@@ -57,47 +64,75 @@ export function ProductsPage() {
     }
   }, [searchParams]);
 
-  const cats = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.category)))], []);
-  const brandList = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.brand)))], []);
+  // Dynamic categories and brands extracted from active database products
+  const cats = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.category?.trim()) set.add(p.category.trim());
+    });
+    return ["All", ...Array.from(set)];
+  }, [products]);
+
+  const brandList = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.brand?.trim()) set.add(p.brand.trim());
+    });
+    return ["All", ...Array.from(set)];
+  }, [products]);
 
   // Filtered Product List
   const list = useMemo(() => {
     let l = products.filter((p) => {
-      const matchCat = cat === "All" || p.category === cat;
-      const matchBrand = brand === "All" || p.brand === brand;
+      const matchCat = cat === "All" || (p.category || "").toLowerCase() === cat.toLowerCase();
+      const matchBrand = brand === "All" || (p.brand || "").toLowerCase() === brand.toLowerCase();
+      const q = search.trim().toLowerCase();
       const matchSearch =
-        !search.trim() ||
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.brand.toLowerCase().includes(search.toLowerCase()) ||
-        p.tags.toLowerCase().includes(search.toLowerCase());
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        (p.category && p.category.toLowerCase().includes(q)) ||
+        (p.description && p.description.toLowerCase().includes(q));
       return matchCat && matchBrand && matchSearch;
     });
 
-    if (sort === "Price: low to high") l = [...l].sort((a, b) => a.price - b.price);
-    if (sort === "Price: high to low") l = [...l].sort((a, b) => b.price - a.price);
-    if (sort === "Name: A to Z") l = [...l].sort((a, b) => a.name.localeCompare(b.name));
+    if (sort === "Available first") {
+      l = [...l].sort((a, b) => {
+        const aAvailable = (a.stock > 0 && a.status === 'active') ? 1 : 0;
+        const bAvailable = (b.stock > 0 && b.status === 'active') ? 1 : 0;
+        return bAvailable - aAvailable;
+      });
+    } else if (sort === "Price: low to high") {
+      l = [...l].sort((a, b) => a.price - b.price);
+    } else if (sort === "Price: high to low") {
+      l = [...l].sort((a, b) => b.price - a.price);
+    } else if (sort === "Name: A to Z") {
+      l = [...l].sort((a, b) => a.name.localeCompare(b.name));
+    }
     return l;
-  }, [sort, cat, brand, search]);
+  }, [products, sort, cat, brand, search]);
 
   // Preview Count inside the Bottom Sheet
   const previewCount = useMemo(() => {
     let l = products.filter((p) => {
-      const matchCat = tempCat === "All" || p.category === tempCat;
-      const matchBrand = tempBrand === "All" || p.brand === tempBrand;
+      const matchCat = tempCat === "All" || (p.category || "").toLowerCase() === tempCat.toLowerCase();
+      const matchBrand = tempBrand === "All" || (p.brand || "").toLowerCase() === tempBrand.toLowerCase();
+      const q = search.trim().toLowerCase();
       const matchSearch =
-        !search.trim() ||
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.brand.toLowerCase().includes(search.toLowerCase()) ||
-        p.tags.toLowerCase().includes(search.toLowerCase());
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        (p.category && p.category.toLowerCase().includes(q)) ||
+        (p.description && p.description.toLowerCase().includes(q));
       return matchCat && matchBrand && matchSearch;
     });
     return l.length;
-  }, [tempSort, tempCat, tempBrand, search]);
+  }, [products, tempSort, tempCat, tempBrand, search]);
 
-  // Counts for each category / brand option
+  // Dynamic counts for each category / brand option
   const getOptionCount = (type: "category" | "brand", val: string) => {
     if (val === "All") return products.length;
-    return products.filter((p) => p[type] === val).length;
+    return products.filter((p) => ((p[type] || "")).toLowerCase() === val.toLowerCase()).length;
   };
 
   const clearSearch = () => {
@@ -145,10 +180,10 @@ export function ProductsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-[#EAE4D9]/70">
         <div>
           <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-            Beauty products
+            Store
           </h1>
           <p className="text-[11px] sm:text-xs text-stone-500 font-medium mt-0.5">
-            {products.length} products · {brandList.length - 1} brands
+            {products.length} products · {Math.max(0, brandList.length - 1)} brands
           </p>
         </div>
 
@@ -181,7 +216,7 @@ export function ProductsPage() {
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-2xs shrink-0 active:scale-95 ${
               activeFiltersCount > 0
                 ? "bg-[#FAF5EB] border border-[#B38328] text-[#9A6F1A]"
-                : "bg-white border border-[#E8E2D5] text-stone-800 hover:bg-[#FAF5EB]"
+                : "bg-white border border-[#E8E2D5] text-stone-800 hover:bg-[#FAF8F5]"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#B38328]" />
@@ -195,7 +230,7 @@ export function ProductsPage() {
         </div>
       </div>
 
-      {/* 2. Active Filter Chips Summary (Compact and removable) */}
+      {/* 2. Active Filter Chips Summary */}
       {(activeFiltersCount > 0 || search) && (
         <div className="mt-3 flex items-center gap-2 flex-wrap">
           {search && (
@@ -243,7 +278,7 @@ export function ProductsPage() {
         </div>
       )}
 
-      {/* 3. Product Count and Delivery Information (Immediately above grid) */}
+      {/* 3. Product Count and Delivery Information */}
       <div className="mt-2.5 mb-2 flex items-center justify-between gap-2 text-xs sm:text-sm">
         <span className="font-semibold text-stone-800">
           <b>{list.length}</b> product{list.length === 1 ? "" : "s"}
@@ -253,7 +288,7 @@ export function ProductsPage() {
         </span>
       </div>
 
-      {/* 4. Product Grid (High on the screen in 2 columns on mobile) */}
+      {/* 4. Product Grid */}
       {list.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#DACFBD] rounded-2xl bg-white/60 p-6">
           <Search className="h-10 w-10 mx-auto text-stone-400 mb-3" />

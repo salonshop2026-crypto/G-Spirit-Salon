@@ -5,7 +5,7 @@ const tabs = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/services", label: "Services", icon: Scissors, end: false },
   { to: "/styles", label: "Styles", icon: Sparkles, end: false },
-  { to: "/products", label: "Shop", icon: ShoppingBag, end: false },
+  { to: "/products", label: "Store", icon: ShoppingBag, end: false },
   { to: "/account", label: "Account", icon: User, end: false },
 ] as const;
 

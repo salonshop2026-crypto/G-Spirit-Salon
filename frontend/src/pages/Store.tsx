@@ -272,7 +272,7 @@ export default function Store() {
 
         <div className="flex items-center gap-3">
           <Button
-            onClick={() => window.open('/public', '_blank')}
+            onClick={() => window.open('/products', '_blank')}
             variant="outline"
             className="border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30"
           >

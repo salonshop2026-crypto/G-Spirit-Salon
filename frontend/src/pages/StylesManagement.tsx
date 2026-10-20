@@ -4,15 +4,13 @@ import {
   Plus, 
   Pencil, 
   Trash2, 
-  Upload, 
   Search, 
-  Tag, 
-  DollarSign, 
-  FileText, 
   Image as ImageIcon,
-  Check,
   Layers,
-  Camera
+  Camera,
+  Eye,
+  EyeOff,
+  Loader2
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,16 +22,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useStyles, StyleItem } from '@/contexts/StylesContext';
 import { useServices } from '@/contexts/ServicesContext';
+import { uploadShowcaseImage } from '@/services/storageService';
 import { toast } from 'sonner';
 
 const DEFAULT_CATEGORIES = ['Haircuts', 'Colour', 'Beard', 'Skin', 'Styling', 'Nail Care', 'Spa'];
 
 export default function StylesManagement() {
-  const { styles, addStyle, updateStyle, deleteStyle } = useStyles();
+  const { styles, addStyle, updateStyle, deleteStyle, togglePublishStyle } = useStyles();
   const { services } = useServices();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('All');
+  const [uploadingField, setUploadingField] = useState<'beforeImage' | 'afterImage' | null>(null);
   
   // Custom categories list
   const [customCategoryList, setCustomCategoryList] = useState<string[]>(() => {
@@ -57,7 +57,8 @@ export default function StylesManagement() {
     serviceId: '1',
     beforeImage: '',
     afterImage: '',
-    description: ''
+    description: '',
+    isPublished: true
   });
 
   const allCategories = Array.from(new Set([...DEFAULT_CATEGORIES, ...customCategoryList, ...styles.map(s => s.category).filter(Boolean)]));
@@ -74,7 +75,8 @@ export default function StylesManagement() {
       serviceId: services[0]?.id || '1',
       beforeImage: '',
       afterImage: '',
-      description: ''
+      description: '',
+      isPublished: true
     });
   };
 
@@ -95,36 +97,38 @@ export default function StylesManagement() {
       serviceId: style.serviceId || '1',
       beforeImage: style.beforeImage || '',
       afterImage: style.afterImage || style.beforeImage || '',
-      description: style.description
+      description: style.description,
+      isPublished: style.is_published !== false
     });
     setIsModalOpen(true);
   };
 
-  const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>, targetField: 'beforeImage' | 'afterImage') => {
+  const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, targetField: 'beforeImage' | 'afterImage') => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image file must be smaller than 5MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          const resultStr = event.target?.result as string;
-          setFormData(prev => ({
-            ...prev,
-            [targetField]: resultStr,
-            // If single mode, keep both synced for fallback
-            ...(imageMode === 'single' ? { beforeImage: resultStr, afterImage: resultStr } : {})
-          }));
-          toast.success(`Photo uploaded!`);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image file must be smaller than 5MB.');
+      return;
+    }
+
+    try {
+      setUploadingField(targetField);
+      const publicUrl = await uploadShowcaseImage(file);
+      setFormData(prev => ({
+        ...prev,
+        [targetField]: publicUrl,
+        ...(imageMode === 'single' ? { beforeImage: publicUrl, afterImage: publicUrl } : {})
+      }));
+      toast.success('Photo uploaded to storage!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload photo.');
+    } finally {
+      setUploadingField(null);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
       toast.error('Please enter a style title.');
@@ -164,30 +168,40 @@ export default function StylesManagement() {
     }
 
     const payload = {
-      ...formData,
+      title: formData.title.trim(),
       category: finalCategory,
+      price: formData.price,
+      serviceId: formData.serviceId,
       imageMode,
       beforeImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.beforeImage,
       afterImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.afterImage,
+      description: formData.description.trim(),
+      is_published: formData.isPublished
     };
 
     if (editingStyle) {
-      updateStyle(editingStyle.id, payload);
+      await updateStyle(editingStyle.id, payload);
       toast.success('Style showcase item updated successfully!');
     } else {
-      addStyle(payload);
-      toast.success('New style showcase item published to public portal!');
+      await addStyle(payload);
+      toast.success('New style showcase item published!');
     }
 
     setIsModalOpen(false);
     resetForm();
   };
 
-  const handleDelete = (style: StyleItem) => {
-    if (window.confirm(`Are you sure you want to delete "${style.title}" from public showcase?`)) {
-      deleteStyle(style.id);
+  const handleDelete = async (style: StyleItem) => {
+    if (window.confirm(`Are you sure you want to delete "${style.title}" from the styles showcase?`)) {
+      await deleteStyle(style.id);
       toast.success(`Deleted "${style.title}"`);
     }
+  };
+
+  const handleTogglePublish = async (style: StyleItem) => {
+    await togglePublishStyle(style.id);
+    const newStatus = style.is_published === false;
+    toast.success(newStatus ? `Published "${style.title}" to public showcase` : `Moved "${style.title}" to drafts`);
   };
 
   const filteredStyles = styles.filter(s => {
@@ -254,6 +268,7 @@ export default function StylesManagement() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
         {filteredStyles.map((style) => {
           const isSingle = style.imageMode === 'single' || !style.beforeImage || style.beforeImage === style.afterImage;
+          const isPublished = style.is_published !== false;
 
           return (
             <Card key={style.id} className="bg-card/50 dark:bg-card border-2 border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between">
@@ -265,9 +280,11 @@ export default function StylesManagement() {
                       Category: <span className="font-semibold text-foreground">{style.category}</span>
                     </CardDescription>
                   </div>
-                  <Badge className="bg-primary text-white font-bold">
-                    ₹{style.price}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-primary text-white font-bold">
+                      ₹{style.price}
+                    </Badge>
+                  </div>
                 </div>
               </CardHeader>
 
@@ -303,11 +320,29 @@ export default function StylesManagement() {
                   </p>
                 )}
 
-                {/* Action Buttons */}
+                {/* Status Toggle & Action Buttons */}
                 <div className="flex items-center justify-between pt-3 border-t border-slate-300 dark:border-slate-700 mt-auto">
-                  <span className="text-xs text-muted-foreground font-semibold">
-                    ❤️ {style.likes} Likes on Public Portal
-                  </span>
+                  {/* 1-Click Publish / Draft Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePublish(style)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all shadow-xs ${
+                      isPublished
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 border border-amber-500/30'
+                    }`}
+                    title={isPublished ? 'Click to unpublish (hide from public portal)' : 'Click to publish on public portal'}
+                  >
+                    {isPublished ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5" /> Published
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" /> Draft (Hidden)
+                      </>
+                    )}
+                  </button>
 
                   <div className="flex items-center gap-2">
                     <Button
@@ -353,7 +388,7 @@ export default function StylesManagement() {
               {editingStyle ? 'Edit Style Showcase' : 'Add New Style Showcase'}
             </DialogTitle>
             <DialogDescription>
-              Upload hair style images or Before & After transformations to feature on the public customer portal.
+              Upload hairstyle images or Before & After transformations to feature on the public customer portal.
             </DialogDescription>
           </DialogHeader>
 
@@ -370,7 +405,7 @@ export default function StylesManagement() {
               />
             </div>
 
-            {/* Category Section with Custom Category Option */}
+            {/* Category & Price */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
@@ -460,16 +495,21 @@ export default function StylesManagement() {
               </div>
             </div>
 
-            {/* Image Upload Area based on Selected Mode */}
+            {/* Image Upload Area */}
             {imageMode === 'single' ? (
               <div className="space-y-2">
                 <Label className="font-bold flex items-center justify-between">
                   <span>Style Photo</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">Upload or Paste URL</span>
+                  <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
                 </Label>
 
                 <div className="relative aspect-[16/9] rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
-                  {(formData.afterImage || formData.beforeImage) ? (
+                  {uploadingField === 'afterImage' ? (
+                    <div className="flex flex-col items-center gap-2 p-4">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <p className="text-xs font-bold text-foreground">Uploading photo to storage...</p>
+                    </div>
+                  ) : (formData.afterImage || formData.beforeImage) ? (
                     <div className="relative w-full h-full">
                       <img src={formData.afterImage || formData.beforeImage} alt="Style preview" className="w-full h-full object-cover rounded-xl" />
                       <Button
@@ -509,11 +549,16 @@ export default function StylesManagement() {
                 <div className="space-y-2">
                   <Label className="font-bold flex items-center justify-between">
                     <span>1. Before Photo</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">Upload or Paste URL</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
                   </Label>
                   
                   <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
-                    {formData.beforeImage ? (
+                    {uploadingField === 'beforeImage' ? (
+                      <div className="flex flex-col items-center gap-2 p-2">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <p className="text-[10px] font-bold text-foreground">Uploading...</p>
+                      </div>
+                    ) : formData.beforeImage ? (
                       <div className="relative w-full h-full">
                         <img src={formData.beforeImage} alt="Before preview" className="w-full h-full object-cover rounded-xl" />
                         <Button
@@ -552,11 +597,16 @@ export default function StylesManagement() {
                 <div className="space-y-2">
                   <Label className="font-bold flex items-center justify-between">
                     <span>2. After Photo</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">Upload or Paste URL</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
                   </Label>
 
                   <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
-                    {formData.afterImage ? (
+                    {uploadingField === 'afterImage' ? (
+                      <div className="flex flex-col items-center gap-2 p-2">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <p className="text-[10px] font-bold text-foreground">Uploading...</p>
+                      </div>
+                    ) : formData.afterImage ? (
                       <div className="relative w-full h-full">
                         <img src={formData.afterImage} alt="After preview" className="w-full h-full object-cover rounded-xl" />
                         <Button
@@ -593,6 +643,7 @@ export default function StylesManagement() {
               </div>
             )}
 
+            {/* Description */}
             <div className="space-y-2">
               <Label htmlFor="description">Style Description</Label>
               <Textarea
@@ -604,12 +655,40 @@ export default function StylesManagement() {
               />
             </div>
 
+            {/* Visibility Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border">
+              <div className="space-y-0.5">
+                <Label className="text-sm font-bold text-foreground flex items-center gap-2">
+                  {formData.isPublished ? <Eye className="h-4 w-4 text-emerald-500" /> : <EyeOff className="h-4 w-4 text-amber-500" />}
+                  {formData.isPublished ? 'Published on Public Portal' : 'Draft (Hidden from Public)'}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {formData.isPublished 
+                    ? 'This style is visible to customers on the public styles showcase.' 
+                    : 'This style is saved as a draft and hidden from public visitors.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, isPublished: !prev.isPublished }))}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  formData.isPublished ? 'bg-primary' : 'bg-muted-foreground/30'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    formData.isPublished ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
             <DialogFooter className="pt-4 border-t flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" className="bg-primary text-primary-foreground font-bold">
-                {editingStyle ? 'Save Changes' : 'Publish Style'}
+                {editingStyle ? 'Save Changes' : (formData.isPublished ? 'Publish Style' : 'Save Draft')}
               </Button>
             </DialogFooter>
           </form>
