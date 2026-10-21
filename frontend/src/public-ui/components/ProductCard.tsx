@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { inr, productImg } from "../data";
 import { toast } from "sonner";
 
@@ -18,11 +19,15 @@ export interface ProductDisplayItem {
 
 export function ProductCard({ 
   p, 
-  badge 
+  badge,
+  variant 
 }: { 
   p: ProductDisplayItem; 
   badge?: boolean;
+  variant?: "store" | "default";
 }) {
+  const location = useLocation();
+  const isStore = variant === "store" || location.pathname === "/products" || location.pathname === "/shop";
   const isOutOfStock = (p.stock !== undefined && p.stock <= 0) || p.status === 'out_of_stock';
   const cashback = p.cashback !== undefined ? p.cashback : (p.price > 3000 ? 3000 : p.price);
 
@@ -54,10 +59,67 @@ export function ProductCard({
       return;
     }
 
-    toast.success(`Added ${p.name} to bag!`, {
-      description: `Get up to ₹${cashback.toLocaleString("en-IN")} cashback on your salon bill.`
-    });
+    if (isStore) {
+      toast.success(`Added ${p.name} to cart!`);
+    } else {
+      toast.success(`Added ${p.name} to bag!`, {
+        description: `Get up to ₹${cashback.toLocaleString("en-IN")} cashback on your salon bill.`
+      });
+    }
   };
+
+  // Minimal, compact Product Card specifically for Public Store page
+  if (isStore) {
+    return (
+      <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
+        <div>
+          {/* Product Image Container */}
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center p-1.5 sm:p-2">
+            <img 
+              src={imgSrc} 
+              alt={p.name} 
+              loading="lazy" 
+              onError={handleImageError}
+              className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
+                isOutOfStock ? "grayscale-50 opacity-70" : ""
+              }`} 
+            />
+          </div>
+
+          {/* 1. Product Name (Up to 2 lines with proper truncation, fixed height for row alignment) */}
+          <h3 
+            title={p.name}
+            className="mt-1.5 line-clamp-2 text-xs sm:text-[13px] font-bold text-stone-900 leading-snug min-h-[2rem] sm:min-h-[2.1rem]"
+          >
+            {p.name}
+          </h3>
+
+          {/* 2. Product Price */}
+          <div className="mt-1 text-xs sm:text-sm font-extrabold text-stone-950">
+            {inr(p.price)}
+          </div>
+        </div>
+
+        {/* 3. Add to Cart Button */}
+        {isOutOfStock ? (
+          <button 
+            disabled
+            aria-disabled="true"
+            className="mt-2 w-full h-7 sm:h-8 rounded-full border border-stone-200 bg-stone-100 text-stone-400 font-bold text-[11px] sm:text-xs cursor-not-allowed shadow-none flex items-center justify-center shrink-0"
+          >
+            Out of Stock
+          </button>
+        ) : (
+          <button 
+            onClick={handleAdd}
+            className="mt-2 w-full h-7 sm:h-8 rounded-full border border-stone-900 bg-white text-stone-900 font-bold text-[11px] sm:text-xs hover:bg-stone-950 hover:text-white transition-all active:scale-[0.98] shadow-2xs flex items-center justify-center shrink-0"
+          >
+            Add to Cart
+          </button>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">

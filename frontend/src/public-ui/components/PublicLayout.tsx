@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { MobileTabBar } from "./MobileTabBar";
@@ -11,9 +11,53 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const location = useLocation();
   const isStylesPage = location.pathname === "/styles";
 
+  // Permanently enforce light mode on all public pages, regardless of device system dark mode
+  useEffect(() => {
+    const enforceLightMode = () => {
+      if (document.documentElement.classList.contains("dark")) {
+        document.documentElement.classList.remove("dark");
+      }
+      document.documentElement.style.colorScheme = "light";
+      document.body.style.colorScheme = "light";
+      
+      const themeColorMeta = document.getElementById("app-theme-color");
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute("content", "#FAF8F5");
+      }
+
+      try {
+        if (localStorage.getItem("theme") === "dark" || localStorage.getItem("theme") === "system") {
+          localStorage.setItem("theme", "light");
+        }
+      } catch (e) {}
+    };
+
+    enforceLightMode();
+
+    // Guard against any external or asynchronous script adding 'dark' class
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === "attributes" && mutation.attributeName === "class") {
+          if (document.documentElement.classList.contains("dark")) {
+            document.documentElement.classList.remove("dark");
+          }
+        }
+      }
+    });
+
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [location.pathname]);
+
   if (isStylesPage) {
     return (
-      <div className="h-[100dvh] h-[100vh] w-full flex flex-col overflow-hidden bg-black text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
+      <div className="public-theme-root h-[100dvh] h-[100vh] w-full flex flex-col overflow-hidden bg-black text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
         <Navbar />
         <div className="flex-1 min-h-0 relative w-full overflow-hidden">
           {children}
@@ -26,7 +70,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
+    <div className="public-theme-root min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
       <Navbar />
       <div className="flex-1 pb-20 md:pb-8">
         {children}

@@ -235,7 +235,7 @@ const SHOP_IMAGES = [
 ];
 
 export function HomePage() {
-  const [g, setG] = useState<"Women" | "Men">("Women");
+  const [g, setG] = useState<"Men" | "Women">("Men");
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
 
@@ -271,8 +271,8 @@ export function HomePage() {
   const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
 
   // Services filtering
-  const baseFeatured = g === "Women" ? FEATURED_WOMEN_SERVICES : FEATURED_MEN_SERVICES;
-  const fullCatalog = g === "Women" ? WOMEN_CATALOG : MEN_CATALOG;
+  const baseFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
+  const fullCatalog = g === "Men" ? MEN_CATALOG : WOMEN_CATALOG;
   
   const displayedServices = searchQuery.trim()
     ? fullCatalog.filter((s) =>
@@ -382,17 +382,6 @@ export function HomePage() {
         {/* Segmented Gender Switcher Pill */}
         <div className="mt-3 flex rounded-full bg-[#EFECE6] p-1 border border-[#E5DEC3]/60 shadow-inner">
           <button
-            onClick={() => setG("Women")}
-            className={`rounded-full py-2.5 flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
-              g === "Women"
-                ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
-                : "text-stone-600 hover:text-stone-900 font-semibold"
-            }`}
-          >
-            <span className="text-base leading-none">♀</span>
-            <span>Women</span>
-          </button>
-          <button
             onClick={() => setG("Men")}
             className={`rounded-full py-2.5 flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
               g === "Men"
@@ -402,6 +391,17 @@ export function HomePage() {
           >
             <span className="text-base leading-none">♂</span>
             <span>Men</span>
+          </button>
+          <button
+            onClick={() => setG("Women")}
+            className={`rounded-full py-2.5 flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
+              g === "Women"
+                ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
+                : "text-stone-600 hover:text-stone-900 font-semibold"
+            }`}
+          >
+            <span className="text-base leading-none">♀</span>
+            <span>Women</span>
           </button>
         </div>
       </section>
@@ -502,45 +502,55 @@ export function HomePage() {
       {/* 4. PROMOTIONAL SALON EXPERIENCE BANNER                         */}
       {/* ============================================================ */}
       <section className="mt-6">
-        <div className="relative overflow-hidden rounded-2xl bg-[#0D0B09] text-white border border-white/10 shadow-lg p-4 sm:p-6 flex flex-row items-center justify-between gap-3 sm:gap-6">
-          {/* Left Column Content */}
-          <div className="flex-1 min-w-0 pr-1">
-            <span className="text-[9px] sm:text-[10px] tracking-[0.22em] text-[#D4AF37] font-bold uppercase block">
+        <div
+          onClick={() => navigate("/services")}
+          className="group relative overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-lg cursor-pointer transition-all duration-300 hover:shadow-xl hover:border-[#D4AF37]/60 active:scale-[0.995]"
+        >
+          {/* Background Image: The attached luxury promotional image */}
+          <img
+            src="/promo-experience.jpg"
+            alt="G-Spirit Salon Luxury Experience"
+            className="absolute inset-0 h-full w-full object-cover object-right sm:object-center opacity-90 transition-transform duration-700 group-hover:scale-105"
+            loading="lazy"
+          />
+
+          {/* Left Gradient Overlay to guarantee high contrast & readability for HTML text */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0B09] via-[#0D0B09]/92 sm:via-[#0D0B09]/80 to-transparent/30 pointer-events-none" />
+
+          {/* Inner Vignette / Gold Trim Ring */}
+          <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none" />
+
+          {/* Real, Accessible React Card Content */}
+          <div className="relative z-10 p-5 sm:p-7 md:p-8 flex flex-col justify-center min-h-[225px] sm:min-h-[260px] max-w-[85%] sm:max-w-md md:max-w-lg">
+            {/* Tagline */}
+            <span className="text-[10px] sm:text-[11px] tracking-[0.22em] text-[#D4AF37] font-bold uppercase block">
               EXPERIENCE THE G-SPIRIT TOUCH
             </span>
-            <h3 className="font-serif text-base sm:text-xl md:text-2xl font-bold text-white mt-1 leading-snug">
-              Professional Care.<br />
-              Personalised for You.
-            </h3>
-            <p className="text-stone-300 text-[10.5px] sm:text-xs mt-1.5 leading-relaxed max-w-[220px] sm:max-w-sm font-normal">
-              Premium products, expert stylists and a relaxing ambience, all in one place.
-            </p>
-            <Link
-              to="/services"
-              className="bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-[11px] sm:text-xs px-3.5 sm:px-4 py-2 rounded-full inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-95 transition-all mt-3"
-            >
-              <span>Book Your Experience</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
 
-          {/* Right Column Video Thumbnail with Play Button */}
-          <div
-            onClick={() => setVideoModalOpen(true)}
-            className="relative w-32 sm:w-44 aspect-[4/3] rounded-xl overflow-hidden shrink-0 group/video cursor-pointer border border-white/15 shadow-md"
-          >
-            <img
-              src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=800&q=80"
-              alt="G-Spirit Salon Ambiance"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover/video:scale-108"
-            />
-            <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center p-1 transition-colors group-hover/video:bg-black/30">
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/60 border border-white/40 text-white flex items-center justify-center backdrop-blur-xs group-hover/video:scale-110 transition-transform shadow-md">
-                <Play className="h-4 w-4 fill-white translate-x-0.5 text-white" />
-              </div>
-              <span className="text-[9px] sm:text-[10px] text-white/95 font-semibold text-center mt-1 drop-shadow-sm">
-                Watch Our Story
-              </span>
+            {/* Main Headline */}
+            <h3 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-white mt-1.5 leading-snug tracking-tight">
+              Professional Care.<br />
+              <span className="text-[#F5D580]">Personalised for You.</span>
+            </h3>
+
+            {/* Description Subtext */}
+            <p className="text-stone-300 text-xs sm:text-sm mt-2 leading-relaxed font-normal max-w-xs sm:max-w-sm">
+              Premium services, expert stylists and a relaxing ambience, all in one place.
+            </p>
+
+            {/* Separate, High-contrast, Accessible React CTA Button */}
+            <div className="mt-4 sm:mt-5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate("/services");
+                }}
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-xs sm:text-sm shadow-md hover:brightness-110 active:scale-95 transition-all group/btn"
+              >
+                <span>Book Your Services</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
+              </button>
             </div>
           </div>
         </div>

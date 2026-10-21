@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
     <title>SalonPro - Salon Management System</title>
     <meta name="description" content="Complete salon management system for appointments, customers, staff, and inventory" />
     <meta name="author" content="SalonPro" />
@@ -12,9 +14,32 @@
     <link id="app-favicon" rel="icon" type="image/png" href="/pwa-customer-192.png" />
     <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-customer-180.png" />
     <link id="app-manifest" rel="manifest" href="/manifest-customer.webmanifest" />
-    <meta id="app-theme-color" name="theme-color" content="#0f172a" />
+    <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
     <script>
       (function() {
+        // Enforce light theme color-scheme on root immediately for public app
+        try {
+          var p = location.pathname;
+          var isAdmin = (
+            p === '/admin' || p.startsWith('/admin/') ||
+            p === '/admiin' || p.startsWith('/admiin/') ||
+            p === '/login' || p === '/forgot-password' || p === '/change-password' ||
+            p === '/index' || p.startsWith('/index/') ||
+            p === '/booking' || p === '/inventory' || p === '/purchases' || p === '/store' ||
+            p === '/customers' || p === '/shops' || p.startsWith('/shops/') ||
+            p === '/schedule' || p === '/tally' || p === '/payments-tally' || p.startsWith('/payments-tally/') || p === '/reports' || p === '/expenses' ||
+            p === '/plans' || p === '/settings' || p === '/profile'
+          );
+
+          if (!isAdmin) {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+            if (localStorage.getItem('theme') === 'dark' || localStorage.getItem('theme') === 'system') {
+              localStorage.setItem('theme', 'light');
+            }
+          }
+        } catch (e) {}
+
         // Capture deferred install prompt at earliest lifecycle
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
@@ -24,7 +49,7 @@
 
         const p = location.pathname;
         let pwaKind = 'customer';
-        let themeColor = '#0f172a';
+        let themeColor = '#FAF8F5';
 
         if (p === '/manager' || p.startsWith('/manager/')) {
           pwaKind = 'manager';
@@ -40,13 +65,13 @@
           p === '/booking' || p === '/inventory' || p === '/purchases' || p === '/store' ||
           p === '/customers' || p === '/shops' || p.startsWith('/shops/') ||
           p === '/schedule' || p === '/tally' || p === '/payments-tally' || p.startsWith('/payments-tally/') || p === '/reports' || p === '/expenses' ||
-          p === '/plans' || p === '/settings' || p === '/styles' || p === '/profile'
+          p === '/plans' || p === '/settings' || p === '/profile'
         ) {
           pwaKind = 'admin';
           themeColor = '#071827';
         } else {
           pwaKind = 'customer';
-          themeColor = '#0f172a';
+          themeColor = '#FAF8F5';
         }
 
         const manifest = document.getElementById('app-manifest');

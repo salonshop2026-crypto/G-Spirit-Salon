@@ -13,12 +13,11 @@ import {
   MapPin,
   Crown,
   User,
-  ShieldCheck,
   Trash2,
-  Clock
+  Clock,
+  ArrowLeft
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { usePublicNotifications, PublicNotificationItem } from "@/contexts/PublicNotificationsContext";
 
 const links = [
@@ -44,19 +43,40 @@ export function Navbar() {
     isRead,
   } = usePublicNotifications();
 
-  // Close detail modal on Escape key
+  // Prevent background scrolling while notification drawer or left sidebar is open
   useEffect(() => {
-    if (!selectedNotification) return;
+    if (notificationsOpen || open) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [notificationsOpen, open]);
+
+  // Handle Escape key navigation
+  useEffect(() => {
+    if (!notificationsOpen && !open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setSelectedNotification(null);
+        if (selectedNotification) {
+          // If viewing details, back to list
+          setSelectedNotification(null);
+        } else if (notificationsOpen) {
+          // If viewing notification list, close drawer
+          setNotificationsOpen(false);
+        } else if (open) {
+          // If left sidebar open, close it
+          setOpen(false);
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedNotification]);
+  }, [selectedNotification, notificationsOpen, open]);
 
   const handleOpenNotificationDetail = (item: PublicNotificationItem) => {
     if (!isRead(item.id)) {
@@ -74,7 +94,11 @@ export function Navbar() {
           <div className="flex items-center shrink-0">
             <button
               aria-label="Toggle Sidebar Menu"
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                setOpen(true);
+                setNotificationsOpen(false);
+                setSelectedNotification(null);
+              }}
               className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
             >
               <Menu className="h-5 w-5 text-stone-900" />
@@ -109,7 +133,10 @@ export function Navbar() {
           {/* Top Right: Squircle Notification Bell with Unread Badge */}
           <div className="flex items-center justify-end shrink-0">
             <button
-              onClick={() => setNotificationsOpen(true)}
+              onClick={() => {
+                setNotificationsOpen(true);
+                setOpen(false);
+              }}
               className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
               title="Notifications & Offers"
               aria-label="Notifications & Offers"
@@ -125,184 +152,257 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Notifications Dialog */}
-      <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-        <DialogContent className="max-w-md max-h-[85vh] flex flex-col rounded-2xl bg-card border-border p-4 sm:p-6">
-          <DialogHeader className="pb-3 border-b border-border/50">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="flex items-center gap-2 text-base font-bold">
-                <Bell className="h-4 w-4 text-amber-500" /> Notifications
-              </DialogTitle>
-              {unreadCount > 0 && (
+      {/* Notification Slide-over Drawer - Opens from RIGHT */}
+      {notificationsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={() => {
+            setNotificationsOpen(false);
+            setSelectedNotification(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Salon Notifications"
+        >
+          <aside
+            className="ml-auto flex h-full w-full sm:w-[420px] max-w-[100vw] sm:max-w-[420px] flex-col bg-white dark:bg-zinc-900 shadow-2xl border-l border-stone-200 dark:border-zinc-800 animate-in slide-in-from-right duration-200 relative overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Notification Drawer Header */}
+            <div className="flex items-center justify-between p-4 sm:p-5 border-b border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-[#F5B800] grid place-items-center text-stone-950 shrink-0 shadow-xs">
+                  <Bell className="h-5 w-5 fill-stone-950 text-stone-950" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-xl tracking-tight text-stone-900 dark:text-stone-100 leading-none">
+                      Notifications
+                    </h2>
+                    {unreadCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#FF3B69] text-white text-[10px] font-black">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-stone-500 dark:text-zinc-400 mt-1">
+                    Updates, exclusive offers & announcements
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-500 px-2 py-1 rounded-md hover:bg-amber-500/10 transition-colors mr-1"
+                  >
+                    Mark all read
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={markAllAsRead}
-                  className="text-[11px] font-bold text-amber-600 hover:text-amber-500 transition-colors"
+                  aria-label="Close notifications"
+                  onClick={() => {
+                    setNotificationsOpen(false);
+                    setSelectedNotification(null);
+                  }}
+                  className="p-1 rounded-full text-stone-900 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors"
                 >
-                  Mark all read
+                  <X className="h-6 w-6" />
                 </button>
+              </div>
+            </div>
+
+            {/* Scrollable Notification List */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {publicNotifications.length === 0 ? (
+                <div className="text-center py-16 px-4 flex flex-col items-center justify-center">
+                  <div className="h-14 w-14 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+                    <Bell className="h-7 w-7 opacity-70" />
+                  </div>
+                  <p className="text-sm font-bold text-foreground">You're all caught up!</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
+                    No notifications or updates right now. Check back soon for exclusive salon offers.
+                  </p>
+                </div>
+              ) : (
+                publicNotifications.map((item) => {
+                  const read = isRead(item.id);
+                  const formattedDate = new Date(item.createdAt).toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => handleOpenNotificationDetail(item)}
+                      className={`rounded-2xl border p-4 flex flex-col transition-all duration-150 cursor-pointer active:scale-[0.99] select-none ${
+                        read
+                          ? 'border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-stone-800 hover:bg-stone-50/70 dark:hover:bg-zinc-800/60 shadow-2xs'
+                          : 'border-amber-400/80 bg-gradient-to-br from-amber-50/70 to-white dark:from-amber-950/20 dark:to-zinc-900 shadow-2xs ring-1 ring-amber-400/40 hover:shadow-xs'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
+                              read
+                                ? 'bg-stone-100 dark:bg-zinc-800 text-stone-400 dark:text-zinc-400'
+                                : 'bg-[#FEF3C7] text-[#D97706]'
+                            }`}
+                          >
+                            <Bell className="h-4 w-4" />
+                          </div>
+                          <h4
+                            className={`text-sm font-bold leading-snug truncate ${
+                              read ? 'text-stone-800 dark:text-stone-200' : 'text-stone-900 dark:text-white'
+                            }`}
+                          >
+                            {item.title}
+                          </h4>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!read ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FF3B69] text-white shadow-2xs">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                              NEW
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                dismissNotificationUser(item.id);
+                                if (selectedNotification?.id === item.id) {
+                                  setSelectedNotification(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-normal text-[#FF4D6D] hover:text-[#E63956] transition-colors"
+                              title="Remove notification"
+                              aria-label="Remove notification"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {item.message && (
+                        <p
+                          className={`text-xs leading-relaxed pl-10 mt-1 line-clamp-2 ${
+                            read ? 'text-stone-600 dark:text-zinc-400' : 'text-stone-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          {item.message}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between pl-10 mt-2 text-[11px]">
+                        <span className="text-stone-400 dark:text-zinc-500">{formattedDate}</span>
+                        <span
+                          className={`font-medium ${
+                            read ? 'text-stone-600 dark:text-zinc-400' : 'text-amber-600 dark:text-amber-400 font-bold'
+                          }`}
+                        >
+                          {read ? 'Read' : 'Unread'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
-            <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-              Latest salon updates and announcements
-            </DialogDescription>
-          </DialogHeader>
 
-          <div className="space-y-2.5 mt-3 overflow-y-auto pr-1 flex-1 max-h-[55vh]">
-            {publicNotifications.length === 0 ? (
-              <div className="text-center py-10">
-                <Bell className="h-9 w-9 text-muted-foreground mx-auto mb-2 opacity-30" />
-                <p className="text-xs font-semibold text-foreground">You're all caught up!</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">No notifications right now.</p>
-              </div>
-            ) : (
-              publicNotifications.map((item) => {
-                const read = isRead(item.id);
-                const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                });
+            {/* Notification Drawer Bottom Footer */}
+            <div className="p-4 border-t border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen(false);
+                  navigate("/services");
+                }}
+                className="w-full py-3.5 rounded-2xl bg-[#1C1B1F] hover:bg-black text-white text-xs font-bold transition-all shadow-xs active:scale-[0.99] flex items-center justify-center gap-2"
+              >
+                <Scissors className="h-4 w-4" />
+                <span>Explore Salon Services</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => handleOpenNotificationDetail(item)}
-                    className={`rounded-xl border p-3.5 flex flex-col gap-1.5 transition-all duration-200 cursor-pointer ${
-                      read
-                        ? 'border-border/50 bg-muted/15 text-muted-foreground hover:bg-muted/30 hover:border-border'
-                        : 'border-amber-500/40 bg-card shadow-2xs ring-1 ring-amber-500/20 hover:border-amber-500/70 hover:shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
-                            read ? 'bg-muted text-muted-foreground' : 'bg-amber-500/10 text-amber-500'
-                          }`}
-                        >
-                          <Bell className="h-3.5 w-3.5" />
-                        </div>
-                        <h4
-                          className={`text-xs sm:text-sm font-bold leading-snug truncate ${
-                            read ? 'text-foreground/80' : 'text-foreground'
-                          }`}
-                        >
-                          {item.title}
-                        </h4>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {!read ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FF3B69] text-white shadow-2xs">
-                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                            NEW
-                          </span>
-                        ) : (
-                          /* Remove button ONLY on notifications the user has already read */
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              dismissNotificationUser(item.id);
-                              if (selectedNotification?.id === item.id) {
-                                setSelectedNotification(null);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 text-[10px] font-medium text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 px-2 py-0.5 rounded-md transition-colors"
-                            title="Remove notification"
-                            aria-label="Remove notification"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span>Remove</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {item.message && (
-                      <p
-                        className={`text-xs leading-relaxed pl-9 line-clamp-2 ${
-                          read ? 'text-muted-foreground/80' : 'text-foreground/90'
-                        }`}
-                      >
-                        {item.message}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between pl-9 pt-1 text-[10px] text-muted-foreground">
-                      <span>{formattedDate}</span>
-                      <span className="font-medium">
-                        {read ? 'Read' : 'Unread'}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <div className="pt-3 border-t border-border/50">
-            <button
-              onClick={() => {
-                setNotificationsOpen(false);
-                navigate("/services");
-              }}
-              className="w-full py-2.5 rounded-full bg-maroon text-maroon-foreground text-xs font-bold hover:bg-maroon/90 transition-colors"
-            >
-              Explore Services
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Notification Detail Modal Popup */}
+      {/* Centered Notification Detail Modal Popup (Overlays drawer, keeps drawer open behind it) */}
       {selectedNotification && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setSelectedNotification(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="notification-detail-title"
         >
           <div
-            className="relative w-full max-w-md max-h-[85vh] bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-zinc-800 p-5 sm:p-6 flex flex-col animate-in zoom-in-95 duration-150"
+            className="relative w-full max-w-sm sm:max-w-md max-h-[88vh] bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-stone-200/90 dark:border-zinc-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Close button in top-right corner */}
-            <button
-              type="button"
-              onClick={() => setSelectedNotification(null)}
-              className="absolute top-4 right-4 h-8 w-8 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-200 dark:hover:bg-zinc-700 flex items-center justify-center transition-colors shadow-2xs"
-              aria-label="Close notification details"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-semibold text-stone-800 dark:text-stone-200 shadow-2xs hover:bg-stone-50 dark:hover:bg-zinc-700 active:scale-95 transition-all"
+                aria-label="Back to notifications"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back</span>
+              </button>
 
-            {/* Header: Icon, Announcement Pill, Title, Date & Read status */}
-            <div className="pr-8">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="h-7 w-7 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-stone-500 dark:text-zinc-400">
+                NOTIFICATION DETAILS
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="grid h-8 w-8 place-items-center rounded-full border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-zinc-700 transition-colors shadow-2xs"
+                aria-label="Close notification details"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3.5">
+              {/* Category Announcement Badge */}
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-full bg-[#FEF3C7] dark:bg-amber-950/40 text-[#D97706] dark:text-amber-400 flex items-center justify-center shrink-0">
                   <Bell className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-[10px] font-bold tracking-wider uppercase text-amber-600 dark:text-amber-400">
-                  Salon Announcement
+                <span className="text-[11px] font-bold tracking-wider uppercase text-[#D97706] dark:text-amber-400">
+                  SALON ANNOUNCEMENT
                 </span>
               </div>
 
+              {/* Title */}
               <h3
                 id="notification-detail-title"
-                className="text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100 leading-snug break-words"
+                className="text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100 leading-snug break-words"
               >
                 {selectedNotification.title}
               </h3>
 
-              <div className="flex items-center gap-2.5 flex-wrap mt-2 text-[11px] text-stone-500 dark:text-zinc-400">
-                <div className="flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
+              {/* Timestamp & Read Badge */}
+              <div className="flex items-center gap-2.5 flex-wrap text-xs text-stone-500 dark:text-zinc-400">
+                <div className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-stone-400" />
                   <span>
-                    {new Date(selectedNotification.createdAt).toLocaleDateString(undefined, {
+                    {new Date(selectedNotification.createdAt).toLocaleString(undefined, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
@@ -312,29 +412,41 @@ export function Navbar() {
                     })}
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                  <CheckCircle2 className="h-2.5 w-2.5" /> Read
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#059669] dark:text-emerald-400 bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800 px-2.5 py-0.5 rounded-full">
+                  <CheckCircle2 className="h-3 w-3" /> Read
                 </span>
+              </div>
+
+              <div className="h-px bg-stone-200/80 dark:bg-zinc-800 my-3" />
+
+              {/* Message Box */}
+              <div className="rounded-2xl border border-stone-200/90 dark:border-zinc-800 bg-[#FAFAFA] dark:bg-zinc-800/40 p-4 sm:p-5">
+                <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed whitespace-pre-wrap break-words">
+                  {selectedNotification.message || 'No additional message details provided.'}
+                </p>
               </div>
             </div>
 
-            <div className="h-px bg-stone-200/80 dark:bg-zinc-800 my-4" />
-
-            {/* Scrollable Message Content */}
-            <div className="flex-1 overflow-y-auto pr-1">
-              <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed whitespace-pre-wrap break-words">
-                {selectedNotification.message || 'No additional message details provided.'}
-              </p>
-            </div>
-
-            {/* Footer Action: Back to Notifications */}
-            <div className="pt-4 mt-3 border-t border-stone-200/80 dark:border-zinc-800 flex items-center justify-end">
+            {/* Modal Footer */}
+            <div className="p-4 sm:p-5 border-t border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedNotification(null)}
-                className="w-full py-2.5 rounded-xl bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 text-xs font-bold text-stone-800 dark:text-stone-200 transition-colors text-center"
+                className="w-full py-3 rounded-2xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-700 text-xs font-bold text-stone-900 dark:text-stone-100 transition-colors shadow-2xs text-center"
               >
                 Back to Notifications
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedNotification(null);
+                  setNotificationsOpen(false);
+                  navigate("/services");
+                }}
+                className="w-full py-3 rounded-2xl bg-[#1C1B1F] dark:bg-amber-500 hover:bg-black dark:hover:bg-amber-400 text-white dark:text-stone-950 text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+              >
+                <Scissors className="h-3.5 w-3.5" />
+                <span>Explore Salon Services</span>
               </button>
             </div>
           </div>
@@ -433,21 +545,6 @@ export function Navbar() {
               </NavLink>
 
               <NavLink
-                to="/membership"
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                    isActive
-                      ? "text-black dark:text-white font-extrabold bg-zinc-100 dark:bg-zinc-800 shadow-xs"
-                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
-                  }`
-                }
-              >
-                <Crown className="h-4.5 w-4.5 text-amber-500 shrink-0" />
-                <span>VIP Membership</span>
-              </NavLink>
-
-              <NavLink
                 to="/styles"
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
@@ -522,28 +619,6 @@ export function Navbar() {
               >
                 <User className="h-4.5 w-4.5 text-slate-700 dark:text-slate-300 shrink-0" />
                 <span>My Profile & Wallet</span>
-              </NavLink>
-
-              {/* Dedicated Salon Management Section */}
-              <div className="pt-3 pb-1 border-t border-zinc-200 dark:border-zinc-800 mt-2">
-                <div className="px-4 text-[10px] font-extrabold tracking-wider uppercase text-zinc-500 dark:text-zinc-400">
-                  Salon Management
-                </div>
-              </div>
-
-              <NavLink
-                to="/admin"
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                    isActive
-                      ? "text-black dark:text-white font-extrabold bg-amber-500/15 border border-amber-500/30 shadow-xs"
-                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
-                  }`
-                }
-              >
-                <ShieldCheck className="h-4.5 w-4.5 text-amber-500 shrink-0" />
-                <span>Admin & Staff Portal</span>
               </NavLink>
             </div>
 

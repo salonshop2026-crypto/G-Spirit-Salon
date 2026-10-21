@@ -306,7 +306,7 @@ export function ProductsPage() {
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 items-stretch">
           {list.map((p) => (
-            <ProductCard key={p.id} p={p} />
+            <ProductCard key={p.id} p={p} variant="store" />
           ))}
         </div>
       )}
