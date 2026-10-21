@@ -175,7 +175,7 @@ export function ProductsPage() {
     (brand !== "All" ? 1 : 0);
 
   return (
-    <main className="container-x py-3 sm:py-5 pb-28 sm:pb-16 text-stone-900 font-sans">
+    <main className="container-x py-3 sm:py-5 pb-6 sm:pb-8 text-stone-900 font-sans">
       {/* 1. Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-[#EAE4D9]/70">
         <div>

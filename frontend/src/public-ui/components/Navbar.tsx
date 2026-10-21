@@ -15,10 +15,13 @@ import {
   User,
   Trash2,
   Clock,
-  ArrowLeft
+  ArrowLeft,
+  Heart
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { usePublicNotifications, PublicNotificationItem } from "@/contexts/PublicNotificationsContext";
+import { useCart } from "@/contexts/CartContext";
+import { CartDrawer } from "./CartDrawer";
 
 const links = [
   { to: "/services", label: "Services" },
@@ -34,6 +37,40 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const { totalItemsCount, isCartOpen, setIsCartOpen } = useCart();
+
+  const [likedCount, setLikedCount] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem("gspirit_liked_products");
+      if (saved) {
+        const list = JSON.parse(saved);
+        return Array.isArray(list) ? list.length : 0;
+      }
+    } catch {
+      return 0;
+    }
+    return 0;
+  });
+
+  useEffect(() => {
+    const syncLikes = () => {
+      try {
+        const saved = localStorage.getItem("gspirit_liked_products");
+        if (saved) {
+          const list = JSON.parse(saved);
+          setLikedCount(Array.isArray(list) ? list.length : 0);
+          return;
+        }
+      } catch {
+        // fallback
+      }
+      setLikedCount(0);
+    };
+
+    window.addEventListener("gspirit_liked_updated", syncLikes);
+    return () => window.removeEventListener("gspirit_liked_updated", syncLikes);
+  }, []);
+
   const {
     publicNotifications,
     unreadCount,
@@ -43,9 +80,9 @@ export function Navbar() {
     isRead,
   } = usePublicNotifications();
 
-  // Prevent background scrolling while notification drawer or left sidebar is open
+  // Prevent background scrolling while notification drawer, cart drawer or left sidebar is open
   useEffect(() => {
-    if (notificationsOpen || open) {
+    if (notificationsOpen || open || isCartOpen) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -53,11 +90,11 @@ export function Navbar() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [notificationsOpen, open]);
+  }, [notificationsOpen, open, isCartOpen]);
 
   // Handle Escape key navigation
   useEffect(() => {
-    if (!notificationsOpen && !open) return;
+    if (!notificationsOpen && !open && !isCartOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -67,6 +104,9 @@ export function Navbar() {
         } else if (notificationsOpen) {
           // If viewing notification list, close drawer
           setNotificationsOpen(false);
+        } else if (isCartOpen) {
+          // If shopping bag is open, close bag
+          setIsCartOpen(false);
         } else if (open) {
           // If left sidebar open, close it
           setOpen(false);
@@ -76,7 +116,7 @@ export function Navbar() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedNotification, notificationsOpen, open]);
+  }, [selectedNotification, notificationsOpen, open, isCartOpen, setIsCartOpen]);
 
   const handleOpenNotificationDetail = (item: PublicNotificationItem) => {
     if (!isRead(item.id)) {
@@ -130,12 +170,33 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* Top Right: Squircle Notification Bell with Unread Badge */}
-          <div className="flex items-center justify-end shrink-0">
+          {/* Top Right: Cart / Bag Icon & Notification Bell */}
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            {/* Cart / Bag Icon (On left side of notification bell) */}
+            <button
+              onClick={() => {
+                setIsCartOpen(true);
+                setNotificationsOpen(false);
+                setOpen(false);
+              }}
+              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+              title="Shopping Bag"
+              aria-label="Shopping Bag"
+            >
+              <ShoppingBag className="h-5 w-5 text-stone-900" />
+              {totalItemsCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C9982E] text-stone-950 text-[10px] font-black flex items-center justify-center ring-2 ring-white shadow-xs">
+                  {totalItemsCount > 99 ? '99+' : totalItemsCount}
+                </span>
+              )}
+            </button>
+
+            {/* Notification Bell */}
             <button
               onClick={() => {
                 setNotificationsOpen(true);
                 setOpen(false);
+                setIsCartOpen(false);
               }}
               className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
               title="Notifications & Offers"
@@ -606,6 +667,33 @@ export function Navbar() {
                 </span>
               </NavLink>
 
+              {/* Favorites / Liked Materials Option */}
+              <NavLink
+                to="/account?tab=favorites"
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                    isActive && location.search.includes("favorites")
+                      ? "text-black dark:text-white font-extrabold bg-rose-500/15 border border-rose-500/30 shadow-xs"
+                      : "text-black dark:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80"
+                  }`
+                }
+              >
+                <div className="flex items-center gap-3">
+                  <Heart className="h-4.5 w-4.5 text-rose-500 shrink-0 fill-rose-500/20" />
+                  <span>Favorites</span>
+                </div>
+                {likedCount > 0 ? (
+                  <span className="text-[10px] bg-rose-500/20 text-rose-700 dark:text-rose-300 px-2 py-0.5 rounded-full font-bold">
+                    {likedCount} {likedCount === 1 ? 'item' : 'items'}
+                  </span>
+                ) : (
+                  <span className="text-[10px] bg-zinc-100 dark:bg-zinc-800 text-zinc-500 px-2 py-0.5 rounded-full font-bold">
+                    Wishlist
+                  </span>
+                )}
+              </NavLink>
+
               <NavLink
                 to="/account"
                 onClick={() => setOpen(false)}
@@ -632,6 +720,8 @@ export function Navbar() {
           </aside>
         </div>
       )}
+      {/* Shopping Bag Slide-Over Drawer */}
+      <CartDrawer />
     </>
   );
 }

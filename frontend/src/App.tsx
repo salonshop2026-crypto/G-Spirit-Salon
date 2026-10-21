@@ -38,6 +38,7 @@ import { PublicLayout } from "./public-ui/components/PublicLayout";
 import HomePage from "./public-ui/pages/HomePage";
 import ServicesPage from "./public-ui/pages/ServicesPage";
 import ProductsPage from "./public-ui/pages/ProductsPage";
+import ProductDetailPage from "./public-ui/pages/ProductDetailPage";
 import MembershipPage from "./public-ui/pages/MembershipPage";
 import StoresPage from "./public-ui/pages/StoresPage";
 import StylesPage from "./public-ui/pages/StylesPage";
@@ -57,6 +58,7 @@ import PushNotificationsManagement from "./pages/PushNotificationsManagement";
 import ServicesManagement from "./pages/ServicesManagement";
 import { HeroBannersProvider } from "./contexts/HeroBannersContext";
 import { PublicNotificationsProvider } from "./contexts/PublicNotificationsContext";
+import { CartProvider } from "./contexts/CartContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
 
 const queryClient = new QueryClient();
@@ -171,12 +173,15 @@ const App = () => {
                             <PublicNotificationsProvider>
                             <PlansProvider>
                             <AdminThemeProvider>
+                            <CartProvider>
                             <Routes>
                             {/* Public Website Routes (powered by public-ui) */}
                             <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
                             <Route path="/public" element={<Navigate to="/" replace />} />
                             <Route path="/services" element={<PublicLayout><ServicesPage /></PublicLayout>} />
                             <Route path="/products" element={<PublicLayout><ProductsPage /></PublicLayout>} />
+                            <Route path="/products/:id" element={<PublicLayout><ProductDetailPage /></PublicLayout>} />
+                            <Route path="/product/:id" element={<PublicLayout><ProductDetailPage /></PublicLayout>} />
                             <Route path="/shop" element={<Navigate to="/products" replace />} />
                             <Route path="/stores" element={<PublicLayout><StoresPage /></PublicLayout>} />
                             <Route path="/membership" element={<PublicLayout><MembershipPage /></PublicLayout>} />
@@ -435,6 +440,7 @@ const App = () => {
                             } />
                             <Route path="*" element={<NotFound />} />
                           </Routes>
+                          </CartProvider>
                         </AdminThemeProvider>
                         </PlansProvider>
                         </PublicNotificationsProvider>

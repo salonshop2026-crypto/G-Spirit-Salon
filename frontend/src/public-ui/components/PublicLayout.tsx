@@ -72,7 +72,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   return (
     <div className="public-theme-root min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
       <Navbar />
-      <div className="flex-1 pb-20 md:pb-8">
+      <div className="flex-1 pb-16 md:pb-4">
         {children}
       </div>
       <MobileTabBar />

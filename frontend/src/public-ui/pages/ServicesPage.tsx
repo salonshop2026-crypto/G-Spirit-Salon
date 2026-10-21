@@ -199,7 +199,7 @@ export function ServicesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] pb-24 text-stone-900 font-sans">
+    <main className="min-h-screen bg-[#FAF8F5] pb-6 text-stone-900 font-sans">
       {/* Top Header & Gender Toggle */}
       <div className="bg-[#FAF8F5] px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#EAE4D9]/60">
         <div className="flex items-center gap-2">

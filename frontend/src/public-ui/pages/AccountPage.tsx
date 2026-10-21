@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { 
@@ -21,21 +21,78 @@ import {
   Scissors,
   Bookmark,
   Trash2,
-  ExternalLink
+  ExternalLink,
+  Heart
 } from "lucide-react";
 import { useStyles } from "@/contexts/StylesContext";
+import { useStore } from "@/contexts/StoreContext";
+import { ProductCard } from "../components/ProductCard";
+import { products as staticProducts, productImg } from "../data";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 
-type AccountTab = "appointments" | "orders" | "saved" | "profile";
+type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
 
 export function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
 
   const { styles, savedStyleIds, toggleSaveStyle } = useStyles();
+  const { products: storeProducts } = useStore();
+
+  const [likedProductIds, setLikedProductIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("gspirit_liked_products");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    const syncLikes = () => {
+      try {
+        const saved = localStorage.getItem("gspirit_liked_products");
+        setLikedProductIds(saved ? JSON.parse(saved) : []);
+      } catch {
+        setLikedProductIds([]);
+      }
+    };
+
+    window.addEventListener("gspirit_liked_updated", syncLikes);
+    return () => window.removeEventListener("gspirit_liked_updated", syncLikes);
+  }, []);
+
+  const favoriteProducts = useMemo(() => {
+    const all = [
+      ...storeProducts.filter((p) => p.status !== "draft"),
+      ...staticProducts.map((sp) => ({
+        id: sp.id,
+        name: sp.name,
+        brand: sp.brand,
+        category: sp.category,
+        price: sp.price,
+        stock: 12,
+        image: productImg(sp.id),
+        description: "",
+        status: "active" as const,
+        createdDate: "",
+        cashback: sp.cashback,
+      })),
+    ];
+
+    const uniqueMap = new Map();
+    all.forEach((item) => {
+      if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
+    });
+
+    return likedProductIds
+      .map((id) => uniqueMap.get(id))
+      .filter(Boolean);
+  }, [likedProductIds, storeProducts]);
 
   const [activeTab, setActiveTab] = useState<AccountTab>(() => {
     if (tabParam === "orders") return "orders";
+    if (tabParam === "favorites" || tabParam === "wishlist") return "favorites";
     if (tabParam === "saved") return "saved";
     if (tabParam === "profile") return "profile";
     return "appointments";
@@ -69,6 +126,8 @@ export function AccountPage() {
   useEffect(() => {
     if (tabParam === "orders") {
       setActiveTab("orders");
+    } else if (tabParam === "favorites" || tabParam === "wishlist") {
+      setActiveTab("favorites");
     } else if (tabParam === "saved" || tabParam === "bookmarks") {
       setActiveTab("saved");
     } else if (tabParam === "appointments" || tabParam === "bookings") {
@@ -190,8 +249,8 @@ export function AccountPage() {
             </button>
           </div>
 
-          {/* Navigation Tab Pills (4 Columns) */}
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-muted/70 border border-border/60">
+          {/* Navigation Tab Pills (5 Tabs) */}
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-muted/70 border border-border/60">
             <button
               onClick={() => handleTabChange("appointments")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
@@ -220,6 +279,23 @@ export function AccountPage() {
               <span className="hidden sm:inline-block text-[10px] bg-brand/15 text-brand px-1.5 py-0.5 rounded-full font-bold">
                 2
               </span>
+            </button>
+
+            <button
+              onClick={() => handleTabChange("favorites")}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "favorites"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Heart className="h-4 w-4 text-rose-500 fill-rose-500/20" />
+              <span>Favorites</span>
+              {favoriteProducts.length > 0 && (
+                <span className="text-[10px] bg-rose-500/20 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 rounded-full font-bold">
+                  {favoriteProducts.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -534,6 +610,63 @@ export function AccountPage() {
                 </Link>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* TAB: FAVORITES (LIKED MATERIALS & PRODUCTS)                    */}
+        {/* ============================================================== */}
+        {activeTab === "favorites" && (
+          <div className="mt-6 space-y-5 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black text-foreground flex items-center gap-2">
+                  <span>My Favorite Materials & Products</span>
+                  {favoriteProducts.length > 0 && (
+                    <span className="text-xs bg-rose-500/15 text-rose-700 dark:text-rose-300 px-2.5 py-0.5 rounded-full font-bold">
+                      {favoriteProducts.length} {favoriteProducts.length === 1 ? 'item' : 'items'}
+                    </span>
+                  )}
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Your saved salon haircare, skincare, and beauty materials
+                </p>
+              </div>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 text-xs font-bold shadow-xs hover:brightness-105 transition-all"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" /> Explore Store
+              </Link>
+            </div>
+
+            {favoriteProducts.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 items-stretch">
+                {favoriteProducts.map((p) => (
+                  <ProductCard key={p.id} p={p} variant="store" />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center space-y-3">
+                <div className="h-14 w-14 rounded-2xl bg-rose-500/10 text-rose-600 grid place-items-center mx-auto">
+                  <Heart className="h-7 w-7 text-rose-500" />
+                </div>
+                <h3 className="font-bold text-base text-foreground">
+                  No Liked Materials Yet
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  Browse our professional salon products and tap the heart icon on any product to save it here for quick access.
+                </p>
+                <div className="pt-2">
+                  <Link
+                    to="/products"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-stone-900 text-white dark:bg-white dark:text-stone-950 font-bold text-xs shadow-sm hover:opacity-90 active:scale-95 transition-all"
+                  >
+                    <span>Browse Salon Store</span>
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

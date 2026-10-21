@@ -21,9 +21,16 @@ import {
   Linkedin, 
   Youtube, 
   MessageCircle, 
-  MapPin, 
   Award,
-  X
+  X,
+  Calendar,
+  Star,
+  ShieldCheck,
+  Scissors,
+  Droplets,
+  ShoppingBag,
+  Sparkles,
+  MapPin
 } from "lucide-react";
 import { products } from "../data";
 import { ProductCard } from "../components/ProductCard";
@@ -178,7 +185,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     duration: "45 min",
     tag: "Skin Glow",
     tagType: "skinglow",
-    img: "https://images.unsplash.com/photo-1512290900672-1f41443717d2?auto=format&fit=crop&w=800&q=80",
+    img: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80",
     to: "/services",
   },
   {
@@ -210,29 +217,34 @@ const MEN_CATALOG = [
   { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services" },
 ];
 
-// High-resolution Shop Images
-const SHOP_IMAGES = [
+// High-resolution Salon Spaces
+const SALON_SPACES = [
   {
-    title: "Main Styling Arena",
+    title: "Styling Arena",
     subtitle: "Italian leather ergonomic chairs, ambient vanity mirrors & daylight illumination",
     img: "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=80",
+    icon: Scissors,
   },
   {
-    title: "Kérastase Hydro Spa Lounge",
+    title: "Hydro Spa Lounge",
     subtitle: "Reclining hydro-massage wash beds & soothing aromatherapeutic soundscapes",
     img: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1200&q=80",
+    icon: Droplets,
   },
   {
-    title: "Private VIP Skin & Facial Suite",
+    title: "VIP Skin Suite",
     subtitle: "Acoustically isolated sanctuary for bespoke hydra therapies & medical peels",
     img: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80",
+    icon: Flower2,
   },
   {
-    title: "Marble Reception & Boutique",
+    title: "Reception & Boutique",
     subtitle: "Full retail showcase of Kérastase, L'Oréal Professionnel & Redken beauty collections",
     img: "https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=1200&q=80",
+    icon: ShoppingBag,
   },
 ];
+const SHOP_IMAGES = SALON_SPACES;
 
 export function HomePage() {
   const [g, setG] = useState<"Men" | "Women">("Men");
@@ -283,11 +295,11 @@ export function HomePage() {
     : baseFeatured;
 
   return (
-    <main className="pb-16 overflow-x-hidden">
+    <main className="overflow-x-clip">
       {/* ============================================================ */}
-      {/* 1. HERO CAMPAIGN BANNER: Image-First Premium Carousel        */}
+      {/* 1. HERO CAMPAIGN BANNER: Sticky Rollover Luxury Header       */}
       {/* ============================================================ */}
-      <section className="relative w-full overflow-hidden bg-stone-950">
+      <section className="sticky top-[68px] z-10 w-full overflow-hidden bg-stone-950">
         <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] md:aspect-[24/9] min-h-[340px] sm:min-h-[460px] group select-none">
           {/* Full-bleed Promotional Image */}
           <img
@@ -297,11 +309,11 @@ export function HomePage() {
           />
 
           {/* Subtle Bottom Vignette Gradient to gently ground pagination dots */}
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent pointer-events-none z-10" />
 
           {/* Bottom Pagination Dots */}
           {bannersList.length > 1 && (
-            <div className="absolute bottom-4 inset-x-0 z-20 flex items-center justify-center gap-2 pointer-events-auto">
+            <div className="absolute bottom-8 sm:bottom-12 inset-x-0 z-20 flex items-center justify-center gap-2 pointer-events-auto">
               {bannersList.map((_, idx) => (
                 <button
                   key={idx}
@@ -340,9 +352,9 @@ export function HomePage() {
       </section>
 
       {/* ============================================================ */}
-      {/* 2. OVERLAPPING ROUNDED CONTENT SHEET (Feels like up on it)   */}
+      {/* 2. OVERLAPPING ROUNDED CONTENT SHEET (Rolls Over Hero Image) */}
       {/* ============================================================ */}
-      <div className="relative z-30 -mt-8 sm:-mt-12 rounded-t-[32px] sm:rounded-t-[44px] bg-[#FAF8F5] pt-5 sm:pt-7 pb-12 shadow-[0_-12px_36px_rgba(0,0,0,0.18)] border-t border-[#EAE4D9]/80">
+      <div className="relative z-20 -mt-6 sm:-mt-10 rounded-t-[32px] sm:rounded-t-[44px] bg-[#FAF8F5] pt-5 sm:pt-7 pb-3 sm:pb-5 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] border-t border-[#EAE4D9]/80">
         <div className="container-x">
 
       {/* ============================================================ */}
@@ -429,13 +441,13 @@ export function HomePage() {
           </Link>
         </div>
 
-        {/* 2-Column Grid of Service Cards */}
+        {/* 2-Column Grid of Service Cards (Minimum text: only service name & price) */}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
           {displayedServices.map((s) => (
             <Link
               key={s.id || s.name}
               to={s.to || "/services"}
-              className="relative aspect-[4/4.8] sm:aspect-[4/4.2] rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950"
+              className="relative aspect-[4/4.5] sm:aspect-[4/4.2] rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950"
             >
               {/* Background Image */}
               <img
@@ -445,52 +457,13 @@ export function HomePage() {
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
               />
 
-              {/* Tag Badge Top Left */}
-              <div className="absolute top-2.5 left-2.5 z-10">
-                {s.tagType === "popular" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E5B558] text-stone-950 px-2.5 py-0.5 text-[10px] font-bold shadow-xs">
-                    <Crown className="h-3 w-3 fill-stone-950 text-stone-950" />
-                    <span>{s.tag}</span>
-                  </span>
-                )}
-                {s.tagType === "essential" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-stone-900/80 backdrop-blur-md border border-white/20 text-white px-2.5 py-0.5 text-[10px] font-semibold shadow-xs">
-                    <Gem className="h-3 w-3 text-white" />
-                    <span>{s.tag}</span>
-                  </span>
-                )}
-                {s.tagType === "skinglow" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E5B558] text-stone-950 px-2.5 py-0.5 text-[10px] font-bold shadow-xs">
-                    <Leaf className="h-3 w-3 fill-stone-950 text-stone-950" />
-                    <span>{s.tag}</span>
-                  </span>
-                )}
-                {s.tagType === "relax" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E5B558] text-stone-950 px-2.5 py-0.5 text-[10px] font-bold shadow-xs">
-                    <Flower2 className="h-3 w-3 text-stone-950" />
-                    <span>{s.tag}</span>
-                  </span>
-                )}
-              </div>
-
-              {/* Circular Action Arrow Affordance (Right Middle) */}
-              <div className="absolute right-2.5 bottom-12 sm:bottom-14 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/20 hover:bg-white/35 backdrop-blur-md border border-white/30 text-white flex items-center justify-center transition-all group-hover:scale-105 z-10 shadow-xs">
-                <ChevronRight className="h-4 w-4" />
-              </div>
-
-              {/* Bottom Details with Dark Gradient Vignette */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent flex flex-col justify-end p-3 sm:p-4 pointer-events-none">
+              {/* Bottom Details with Dark Gradient Vignette: ONLY service name and price */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex flex-col justify-end p-3 sm:p-4 pointer-events-none">
                 <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-1">
                   {s.name}
                 </div>
-                <div className="text-[10px] sm:text-xs text-stone-300 font-normal line-clamp-1 mt-0.5">
-                  {s.subtitle}
-                </div>
-                <div className="mt-1 flex items-center justify-between text-[11px] sm:text-xs pt-0.5">
-                  <span className="font-bold text-[#F4CF74] drop-shadow-xs">{s.price}</span>
-                  <span className="text-stone-300 font-medium text-[10px] sm:text-[11px] flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-stone-400" /> {s.duration}
-                  </span>
+                <div className="mt-1 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
+                  {s.price}
                 </div>
               </div>
             </Link>
@@ -499,61 +472,37 @@ export function HomePage() {
       </section>
 
       {/* ============================================================ */}
-      {/* 4. PROMOTIONAL SALON EXPERIENCE BANNER                         */}
+      {/* 4. LARGE CARD: VIEW ALL SERVICES                             */}
       {/* ============================================================ */}
-      <section className="mt-6">
-        <div
-          onClick={() => navigate("/services")}
-          className="group relative overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-lg cursor-pointer transition-all duration-300 hover:shadow-xl hover:border-[#D4AF37]/60 active:scale-[0.995]"
+      <section className="mt-4">
+        <Link
+          to="/services"
+          className="group relative block overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-md hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 active:scale-[0.99] cursor-pointer"
         >
-          {/* Background Image: The attached luxury promotional image */}
-          <img
-            src="/promo-experience.jpg"
-            alt="G-Spirit Salon Luxury Experience"
-            className="absolute inset-0 h-full w-full object-cover object-right sm:object-center opacity-90 transition-transform duration-700 group-hover:scale-105"
-            loading="lazy"
-          />
+          {/* Background Image Container with generous height & 95% visibility */}
+          <div className="relative aspect-[16/10] sm:aspect-[21/9] min-h-[220px] sm:min-h-[260px] w-full overflow-hidden">
+            <img
+              src="/promo-experience.jpg"
+              alt="View all services"
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-95 transition-transform duration-700 group-hover:scale-105"
+              loading="lazy"
+            />
 
-          {/* Left Gradient Overlay to guarantee high contrast & readability for HTML text */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0B09] via-[#0D0B09]/92 sm:via-[#0D0B09]/80 to-transparent/30 pointer-events-none" />
+            {/* Subtle bottom vignette to support button contrast while keeping 95% image clarity */}
+            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
 
-          {/* Inner Vignette / Gold Trim Ring */}
-          <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none" />
+            {/* Inner Vignette / Gold Trim Ring */}
+            <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none" />
 
-          {/* Real, Accessible React Card Content */}
-          <div className="relative z-10 p-5 sm:p-7 md:p-8 flex flex-col justify-center min-h-[225px] sm:min-h-[260px] max-w-[85%] sm:max-w-md md:max-w-lg">
-            {/* Tagline */}
-            <span className="text-[10px] sm:text-[11px] tracking-[0.22em] text-[#D4AF37] font-bold uppercase block">
-              EXPERIENCE THE G-SPIRIT TOUCH
-            </span>
-
-            {/* Main Headline */}
-            <h3 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-white mt-1.5 leading-snug tracking-tight">
-              Professional Care.<br />
-              <span className="text-[#F5D580]">Personalised for You.</span>
-            </h3>
-
-            {/* Description Subtext */}
-            <p className="text-stone-300 text-xs sm:text-sm mt-2 leading-relaxed font-normal max-w-xs sm:max-w-sm">
-              Premium services, expert stylists and a relaxing ambience, all in one place.
-            </p>
-
-            {/* Separate, High-contrast, Accessible React CTA Button */}
-            <div className="mt-4 sm:mt-5">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate("/services");
-                }}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-xs sm:text-sm shadow-md hover:brightness-110 active:scale-95 transition-all group/btn"
-              >
-                <span>Book Your Services</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-              </button>
+            {/* Button positioned on bottom left corner with 50% transparency and stylish font */}
+            <div className="absolute bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 z-10">
+              <span className="inline-flex items-center gap-2 px-4.5 sm:px-5 py-2.5 sm:py-3 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/35 hover:border-[#E5B558] text-white hover:text-[#F5D580] font-cinzel font-bold text-xs sm:text-sm tracking-wider shadow-xl transition-all group-hover:scale-105 active:scale-95">
+                <span>View all services</span>
+                <ArrowRight className="h-4 w-4 text-[#E5B558] transition-transform group-hover:translate-x-1" />
+              </span>
             </div>
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* ============================================================ */}
@@ -617,157 +566,224 @@ export function HomePage() {
       </section>
 
       {/* ============================================================ */}
-      {/* 7. ABOUT DIRECTOR & LUXURY SALON AMBIENCE                     */}
+      {/* 7. ABOUT DIRECTOR & LUXURY SALON SPACES                      */}
       {/* ============================================================ */}
       <section className="mt-12 relative">
-        <div className="relative overflow-hidden rounded-3xl border border-white/20 shadow-xl p-5 sm:p-8 text-white">
+        {/* Founder & Director Luxury Light Card */}
+        <div className="relative overflow-hidden rounded-3xl border border-[#ECE5D8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF6F0] to-[#F5EFEB] p-5 sm:p-7 shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
+          {/* Subtle warm salon interior background watermark */}
           <img
             src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1600&q=80"
             alt="G-Spirit Salon Ambiance"
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover object-right opacity-20 mix-blend-multiply pointer-events-none"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/85 to-black/95 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9]/95 via-[#FFFDF9]/85 to-transparent pointer-events-none" />
 
-          <div className="relative z-10 text-center sm:text-left sm:flex items-start gap-6">
-            <div className="mx-auto sm:mx-0 shrink-0 relative w-24 h-24 sm:w-28 sm:h-28">
-              <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80"
-                alt="G-Spirit Salon Director"
-                className="h-full w-full rounded-full object-cover ring-4 ring-amber-400/90 shadow-xl p-0.5 bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300"
-              />
-              <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full bg-amber-500 text-slate-950 ring-2 ring-white shadow-md">
-                <CheckCircle2 className="h-4 w-4 fill-slate-950 text-white" />
-              </span>
+          <div className="relative z-10">
+            {/* Header: Photo + Name & Badges */}
+            <div className="flex items-center sm:items-start gap-4 sm:gap-6">
+              {/* Profile Photo with Luxury Gold Ring */}
+              <div className="shrink-0 relative">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md">
+                  <img
+                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80"
+                    alt="Tejas K."
+                    className="h-full w-full rounded-full object-cover border-2 border-white"
+                  />
+                </div>
+              </div>
+
+              {/* Title & Info */}
+              <div className="flex-1 min-w-0">
+                <span className="inline-block rounded-md bg-[#FAF2DE] border border-[#E7D09C] px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#8C6219] uppercase tracking-wider">
+                  FOUNDER & DIRECTOR
+                </span>
+                <h3 className="mt-1 text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
+                  Tejas K.
+                </h3>
+                <p className="mt-0.5 text-xs sm:text-sm font-semibold text-[#A8792F] leading-snug">
+                  Salon Director & Creative Hair Specialist
+                </p>
+                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-600 font-medium">
+                  <Award className="h-3.5 w-3.5 text-[#B58536] shrink-0" />
+                  <span>12+ Years of Artistry</span>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 sm:mt-0 flex-1">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="rounded-full bg-amber-400/20 border border-amber-400/40 px-3 py-0.5 text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">
-                  Founder & Director
-                </span>
-                <span className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 flex items-center gap-1">
-                  <Award className="h-3 w-3 text-amber-400" /> 12+ Years Artistry
-                </span>
-              </div>
+            {/* Divider */}
+            <div className="my-4 h-px bg-gradient-to-r from-amber-300/40 via-amber-200/20 to-transparent" />
 
-              <h3 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-white font-serif">
-                Tejas K. & The G-Spirit Masters
-              </h3>
+            {/* Bio Quote */}
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
+              Guided by a decade-long devotion to luxury hair architecture, precision colour science, and personalized scalp
+              therapies, Tejas established G-Spirit Salon to deliver an unmatched standard of artistry and hospitality.
+            </p>
 
-              <p className="mt-1 text-xs font-bold text-amber-400">
-                Salon Director & Creative Hair Specialist
-              </p>
-
-              <p className="mt-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed font-normal">
-                Guided by a decade-long devotion to luxury hair architecture, precision colour science, and personalized scalp
-                therapies, Tejas established G-Spirit Salon to deliver an unmatched standard of artistry and hospitality.
-              </p>
-
-              {/* Metric Highlights */}
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                <div className="rounded-xl bg-black/40 backdrop-blur-md p-2.5 border border-white/15">
-                  <div className="text-base sm:text-lg font-black text-white">12+ Yrs</div>
-                  <div className="text-[10px] text-zinc-400 font-semibold">Mastery</div>
+            {/* Metric Highlights (2x2 Grid) */}
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
+                  <Calendar className="h-5 w-5 text-[#A8792F]" />
                 </div>
-                <div className="rounded-xl bg-black/40 backdrop-blur-md p-2.5 border border-white/15">
-                  <div className="text-base sm:text-lg font-black text-amber-400">4.9 ★</div>
-                  <div className="text-[10px] text-zinc-400 font-semibold">25K+ Clients</div>
-                </div>
-                <div className="rounded-xl bg-black/40 backdrop-blur-md p-2.5 border border-white/15">
-                  <div className="text-base sm:text-lg font-black text-white">7 Salons</div>
-                  <div className="text-[10px] text-zinc-400 font-semibold">Flagships</div>
-                </div>
-                <div className="rounded-xl bg-black/40 backdrop-blur-md p-2.5 border border-white/15">
-                  <div className="text-base sm:text-lg font-black text-emerald-400">100%</div>
-                  <div className="text-[10px] text-zinc-400 font-semibold">Certified</div>
+                <div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">12+</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Years of expertise</div>
                 </div>
               </div>
 
-              {/* Social Media Links */}
-              <div className="mt-5 pt-4 border-t border-white/15">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <a
-                    href="https://instagram.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-300 text-xs font-bold hover:scale-105 transition-transform"
-                  >
-                    <Instagram className="h-3.5 w-3.5" /> @gspirit.salon
-                  </a>
-                  <a
-                    href="https://wa.me/919876543210"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold hover:scale-105 transition-transform"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Chat
-                  </a>
-                  <a
-                    href="https://facebook.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-300 text-xs font-bold hover:scale-105 transition-transform"
-                  >
-                    <Facebook className="h-3.5 w-3.5" /> Facebook
-                  </a>
-                  <a
-                    href="https://youtube.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-xs font-bold hover:scale-105 transition-transform"
-                  >
-                    <Youtube className="h-3.5 w-3.5" /> Masterclasses
-                  </a>
-                  <a
-                    href="https://linkedin.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold hover:scale-105 transition-transform"
-                  >
-                    <Linkedin className="h-3.5 w-3.5" /> LinkedIn
-                  </a>
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
+                  <Star className="h-5 w-5 text-[#A8792F] fill-[#A8792F]" />
                 </div>
+                <div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">4.9 ★</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Client rating</div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
+                  <MapPin className="h-5 w-5 text-[#A8792F]" />
+                </div>
+                <div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">7</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Salon locations</div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="h-5 w-5 text-[#A8792F]" />
+                </div>
+                <div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">100%</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Certified</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Connect with our director Bar */}
+            <div className="mt-4 rounded-2xl bg-[#F8F5EE]/90 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs">
+              <h4 className="font-serif font-semibold text-stone-900 text-sm sm:text-base mb-3">
+                Connect with our director
+              </h4>
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                {/* Instagram */}
+                <a
+                  href="https://instagram.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                >
+                  <svg className="w-5 h-5 rounded-md shrink-0" viewBox="0 0 24 24" fill="none">
+                    <defs>
+                      <linearGradient id="ig-grad-founder" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#f09433" />
+                        <stop offset="25%" stopColor="#e6683c" />
+                        <stop offset="50%" stopColor="#dc2743" />
+                        <stop offset="75%" stopColor="#cc2366" />
+                        <stop offset="100%" stopColor="#bc1888" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="24" height="24" rx="6" fill="url(#ig-grad-founder)" />
+                    <rect x="5.5" y="5.5" width="13" height="13" rx="3.5" stroke="#fff" strokeWidth="1.5" />
+                    <circle cx="12" cy="12" r="3.2" stroke="#fff" strokeWidth="1.5" />
+                    <circle cx="15.8" cy="8.2" r="0.9" fill="#fff" />
+                  </svg>
+                  <span className="text-xs sm:text-sm font-medium text-stone-800">Instagram</span>
+                </a>
+
+                <span className="h-4 w-px bg-stone-300" />
+
+                {/* WhatsApp */}
+                <a
+                  href="https://wa.me/919876543210"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                >
+                  <div className="w-5 h-5 rounded-full bg-[#25D366] flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <MessageCircle className="w-3.5 h-3.5 fill-white text-[#25D366]" />
+                  </div>
+                  <span className="text-xs sm:text-sm font-medium text-stone-800">WhatsApp</span>
+                </a>
+
+                <span className="h-4 w-px bg-stone-300" />
+
+                {/* LinkedIn */}
+                <a
+                  href="https://linkedin.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                >
+                  <div className="w-5 h-5 rounded-md bg-[#0A66C2] flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <span className="text-[10px] font-black leading-none font-sans">in</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-medium text-stone-800">LinkedIn</span>
+                </a>
+
+                {/* Action arrow button on right */}
+                <button
+                  type="button"
+                  onClick={() => navigate("/contact")}
+                  aria-label="Connect with Director"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-[#9B6E28] to-[#C99846] flex items-center justify-center text-white shadow-sm hover:scale-105 active:scale-95 transition-all shrink-0 ml-auto"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Shop Spaces Gallery */}
-          <div className="relative z-10 mt-8 pt-6 border-t border-white/15">
-            <div className="flex items-center justify-between mb-3.5">
-              <div>
-                <h4 className="text-base sm:text-lg font-black text-white font-serif">
-                  Our Salon Spaces & Ambience
-                </h4>
-                <p className="text-xs text-zinc-300 font-normal">
-                  Experience the interior beauty, private spa suites & hygiene standards
-                </p>
-              </div>
-              <Link to="/stores" className="text-xs font-bold text-amber-400 hover:underline">
-                View 7 Locations →
-              </Link>
+        {/* Our Salon Spaces Section */}
+        <div className="mt-8">
+          <div className="flex items-end justify-between mb-3.5">
+            <div>
+              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+                Our Salon Spaces
+              </h3>
+              <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
+                Explore our signature experiences
+              </p>
             </div>
+            <Link
+              to="/stores"
+              className="text-xs sm:text-sm font-semibold text-[#8C6219] hover:text-[#704E12] flex items-center gap-1 transition-colors group"
+            >
+              <span>View all</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-              {SHOP_IMAGES.map((shop) => (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {SALON_SPACES.map((space) => {
+              const SpaceIcon = space.icon;
+              return (
                 <div
-                  key={shop.title}
-                  onClick={() => setSelectedShopImg(shop)}
-                  className="group relative rounded-2xl overflow-hidden aspect-[4/3] bg-zinc-950 border border-white/20 shadow-xs hover:shadow-md cursor-pointer transition-all active:scale-[0.98]"
+                  key={space.title}
+                  onClick={() => setSelectedShopImg(space)}
+                  className="group rounded-2xl overflow-hidden border border-[#ECE5D8] bg-white shadow-xs hover:shadow-md transition-all cursor-pointer active:scale-[0.99]"
                 >
-                  <img
-                    src={shop.img}
-                    alt={shop.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex flex-col justify-end p-2.5">
-                    <span className="text-[11px] sm:text-xs font-bold text-white drop-shadow-sm leading-tight">
-                      {shop.title}
+                  <div className="aspect-[16/10] w-full overflow-hidden bg-stone-100">
+                    <img
+                      src={space.img}
+                      alt={space.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2 bg-white">
+                    <SpaceIcon className="h-4 w-4 text-[#A8792F] shrink-0" />
+                    <span className="text-xs sm:text-sm font-medium text-stone-800 truncate">
+                      {space.title}
                     </span>
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -822,21 +838,21 @@ export function HomePage() {
       {/* ============================================================ */}
       <Dialog open={!!selectedShopImg} onOpenChange={(open) => !open && setSelectedShopImg(null)}>
         {selectedShopImg && (
-          <DialogContent className="max-w-xl p-0 overflow-hidden rounded-2xl bg-zinc-950 border-zinc-800 text-white">
-            <div className="relative aspect-[16/10] w-full">
+          <DialogContent className="max-w-xl p-0 overflow-hidden rounded-2xl bg-[#FCFAF7] border-[#ECE5D8] text-stone-900 shadow-2xl">
+            <div className="relative aspect-[16/10] w-full bg-stone-100">
               <img src={selectedShopImg.img} alt={selectedShopImg.title} className="h-full w-full object-cover" />
             </div>
             <div className="p-4 sm:p-6">
-              <h3 className="text-lg font-black text-white font-serif">{selectedShopImg.title}</h3>
-              <p className="mt-1 text-xs text-zinc-300 font-medium">{selectedShopImg.subtitle}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3">
-                <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1">
-                  <MapPin className="h-3 w-3 text-amber-400" /> Vikhroli & Bandra West Branches
+              <h3 className="text-lg font-bold text-stone-900 font-serif">{selectedShopImg.title}</h3>
+              <p className="mt-1 text-xs sm:text-sm text-stone-600 font-medium">{selectedShopImg.subtitle}</p>
+              <div className="mt-4 flex items-center justify-between border-t border-[#ECE5D8] pt-3">
+                <span className="text-[11px] sm:text-xs text-stone-500 font-medium flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-[#A8792F]" /> Vikhroli & Bandra West Branches
                 </span>
                 <Link
                   to="/stores"
                   onClick={() => setSelectedShopImg(null)}
-                  className="px-3 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs"
+                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#D4A33B] to-[#B8872B] text-white font-bold text-xs hover:opacity-90 transition-opacity"
                 >
                   Locate Salon
                 </Link>
