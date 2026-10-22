@@ -281,6 +281,12 @@ export function HomePage() {
   };
 
   const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
+  const bannerMeta = DEFAULT_BANNERS[activeBannerIndex % DEFAULT_BANNERS.length];
+  const headline = currentBanner.headline || bannerMeta?.headline || "G-Spirit Balayage & Colour Assurance";
+  const subhead = currentBanner.subtitle || (currentBanner as any).subhead || bannerMeta?.subhead || "Expert colourists, bespoke formulas, and a complimentary pre-chair consultation.";
+  const tag = currentBanner.tag || bannerMeta?.tag || "SIGNATURE ATELIER";
+  const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
+  const ctaTo = currentBanner.to || bannerMeta?.to || "/services";
 
   // Services filtering
   const baseFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
@@ -296,281 +302,360 @@ export function HomePage() {
 
   return (
     <main className="overflow-x-clip">
-      {/* ============================================================ */}
-      {/* 1. HERO CAMPAIGN BANNER: Sticky Rollover Luxury Header       */}
-      {/* ============================================================ */}
-      <section className="sticky top-[68px] z-10 w-full overflow-hidden bg-stone-950">
-        <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] md:aspect-[24/9] min-h-[340px] sm:min-h-[460px] group select-none">
-          {/* Full-bleed Promotional Image */}
-          <img
-            src={currentBanner.src}
-            alt="Salon Promotion"
-            className="absolute inset-0 h-full w-full object-cover object-center transition-all duration-700 ease-out"
-          />
-
-          {/* Subtle Bottom Vignette Gradient to gently ground pagination dots */}
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent pointer-events-none z-10" />
-
-          {/* Bottom Pagination Dots */}
-          {bannersList.length > 1 && (
-            <div className="absolute bottom-8 sm:bottom-12 inset-x-0 z-20 flex items-center justify-center gap-2 pointer-events-auto">
-              {bannersList.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setActiveBannerIndex(idx)}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  className={`transition-all rounded-full cursor-pointer ${
-                    activeBannerIndex === idx
-                      ? "w-7 h-2 bg-[#E5B558] shadow-md shadow-amber-500/30"
-                      : "w-2 h-2 bg-white/60 hover:bg-white backdrop-blur-xs"
-                  }`}
+      {/* ========================================================================= */}
+      {/* 1. TOP SECTION: DESKTOP TWO-COLUMN SPLIT (Hero Left / Services Right)     */}
+      {/*    On Mobile (<1024px): Preserves Sticky Full-Bleed Hero & Rollover Sheet  */}
+      {/* ========================================================================= */}
+      <div className="lg:container-x lg:pt-6 xl:pt-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-7 xl:gap-8 items-stretch">
+          
+          {/* ------------------------------------------------------------- */}
+          {/* 1. HERO CAMPAIGN CAROUSEL (Left Col, Row 1 on Desktop)         */}
+          {/* ------------------------------------------------------------- */}
+          <div className="order-1 lg:col-start-1 lg:row-start-1 flex flex-col">
+            <section className="sticky top-[68px] sm:top-[74px] lg:static lg:top-auto z-10 w-full overflow-hidden bg-stone-950 lg:rounded-3xl lg:border lg:border-[#ECE5D8] lg:shadow-md lg:h-[520px] xl:h-[540px] flex flex-col relative group select-none">
+              <div className="relative w-full h-full aspect-[16/10] sm:aspect-[21/9] lg:aspect-auto flex-1 overflow-hidden">
+                {/* Full-bleed Promotional Image */}
+                <img
+                  src={currentBanner.src}
+                  alt={headline}
+                  className="absolute inset-0 h-full w-full object-cover object-[center_32%] transition-all duration-700 ease-out group-hover:scale-104"
                 />
-              ))}
-            </div>
-          )}
 
-          {/* Navigation Chevron Arrows (Previous & Next) */}
-          {bannersList.length > 1 && (
-            <>
-              <button
-                onClick={() => setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length)}
-                aria-label="Previous Slide"
-                className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-full bg-black/30 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={handleNextBanner}
-                aria-label="Next Slide"
-                className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-full bg-black/30 hover:bg-black/60 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </>
-          )}
-        </div>
-      </section>
+                {/* Dark Vignette Gradients for Luxury Contrast */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/25 pointer-events-none z-10" />
 
-      {/* ============================================================ */}
-      {/* 2. OVERLAPPING ROUNDED CONTENT SHEET (Rolls Over Hero Image) */}
-      {/* ============================================================ */}
-      <div className="relative z-20 -mt-6 sm:-mt-10 rounded-t-[32px] sm:rounded-t-[44px] bg-[#FAF8F5] pt-5 sm:pt-7 pb-3 sm:pb-5 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] border-t border-[#EAE4D9]/80">
-        <div className="container-x">
-
-      {/* ============================================================ */}
-      {/* 2. SEARCH BAR & SEGMENTED GENDER SWITCHER                    */}
-      {/* ============================================================ */}
-      <section className="mt-4">
-        {/* Search Bar */}
-        <div className="relative">
-          <div className="flex items-center gap-3 w-full bg-white rounded-full border border-[#EAE4D9] px-4 py-3 shadow-2xs focus-within:border-[#D4A33B] transition-all">
-            <Search className="h-4.5 w-4.5 text-stone-400 shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search services, stylists or treatments..."
-              className="w-full bg-transparent text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 outline-none"
-            />
-            {searchQuery ? (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="text-stone-400 hover:text-stone-700 p-0.5"
-                title="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-            <button 
-              onClick={() => navigate("/services")}
-              aria-label="Filter Services"
-              className="text-stone-800 hover:text-stone-950 shrink-0 p-0.5"
-            >
-              <SlidersHorizontal className="h-4.5 w-4.5 text-stone-800" />
-            </button>
-          </div>
-        </div>
-
-        {/* Segmented Gender Switcher Pill */}
-        <div className="mt-3 flex rounded-full bg-[#EFECE6] p-1 border border-[#E5DEC3]/60 shadow-inner">
-          <button
-            onClick={() => setG("Men")}
-            className={`rounded-full py-2.5 flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
-              g === "Men"
-                ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
-                : "text-stone-600 hover:text-stone-900 font-semibold"
-            }`}
-          >
-            <span className="text-base leading-none">♂</span>
-            <span>Men</span>
-          </button>
-          <button
-            onClick={() => setG("Women")}
-            className={`rounded-full py-2.5 flex-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
-              g === "Women"
-                ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
-                : "text-stone-600 hover:text-stone-900 font-semibold"
-            }`}
-          >
-            <span className="text-base leading-none">♀</span>
-            <span>Women</span>
-          </button>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 3. BOOK A SERVICE SECTION (2x2 Grid matching reference)       */}
-      {/* ============================================================ */}
-      <section className="mt-7">
-        {/* Section Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-              Book a Service
-            </h2>
-            <p className="text-xs text-stone-500 mt-0.5 font-normal">
-              Choose from our expert services and let us bring out your best look.
-            </p>
-          </div>
-          <Link
-            to="/services"
-            className="text-xs sm:text-sm font-bold text-[#B38328] hover:text-[#916517] flex items-center gap-1 shrink-0 ml-2 group"
-          >
-            <span>View All</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-          </Link>
-        </div>
-
-        {/* 2-Column Grid of Service Cards (Minimum text: only service name & price) */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
-          {displayedServices.map((s) => (
-            <Link
-              key={s.id || s.name}
-              to={s.to || "/services"}
-              className="relative aspect-[4/4.5] sm:aspect-[4/4.2] rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950"
-            >
-              {/* Background Image */}
-              <img
-                src={s.img}
-                alt={s.name}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
-              />
-
-              {/* Bottom Details with Dark Gradient Vignette: ONLY service name and price */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex flex-col justify-end p-3 sm:p-4 pointer-events-none">
-                <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-1">
-                  {s.name}
+                {/* Top Badge: Floating Glass Atelier Tag */}
+                <div className="absolute top-4 left-4 sm:top-5 sm:left-5 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-[#E5B558]/50 text-[#F5D580] text-[10px] sm:text-xs font-semibold tracking-wider uppercase">
+                  <Sparkles className="h-3 w-3 text-[#E5B558]" />
+                  <span>{tag}</span>
                 </div>
-                <div className="mt-1 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
-                  {s.price}
+
+                {/* Editorial Content & Actions Overlay */}
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 lg:p-6 xl:p-7 z-20 flex flex-col justify-end">
+                  <div className="space-y-1 sm:space-y-1.5 mb-3 sm:mb-4 max-w-md">
+                    <h2 className="font-serif text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold text-white leading-tight drop-shadow-md">
+                      {headline}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-stone-200/90 line-clamp-2 drop-shadow-xs font-normal">
+                      {subhead}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <Link
+                      to={ctaTo}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-gradient-to-r from-[#DFB260] to-[#E5BE72] hover:from-[#E5BE72] hover:to-[#DFB260] text-[#2C1802] font-bold text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all duration-200 group/btn active:scale-95 cursor-pointer"
+                    >
+                      <span>{ctaText}</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#2C1802] transition-transform group-hover/btn:translate-x-0.5" />
+                    </Link>
+
+                    {bannersList.length > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        {bannersList.map((_, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => setActiveBannerIndex(idx)}
+                            aria-label={`Go to slide ${idx + 1}`}
+                            className={`transition-all rounded-full cursor-pointer ${
+                              activeBannerIndex === idx
+                                ? "w-6 h-2 bg-[#E5B558] shadow-md shadow-amber-500/40"
+                                : "w-2 h-2 bg-white/60 hover:bg-white backdrop-blur-xs"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                {bannersList.length > 1 && (
+                  <>
+                    <button
+                      onClick={() => setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length)}
+                      aria-label="Previous Slide"
+                      className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={handleNextBanner}
+                      aria-label="Next Slide"
+                      className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
               </div>
-            </Link>
-          ))}
+            </section>
+          </div>
+
+          {/* ------------------------------------------------------------- */}
+          {/* 2. BOOK A SERVICE STUDIO (Right Col, Row 1 on Desktop)         */}
+          {/* ------------------------------------------------------------- */}
+          <div className="order-2 lg:col-start-2 lg:row-start-1 flex flex-col">
+            <div className="relative z-20 -mt-8 sm:-mt-12 lg:mt-0 rounded-t-[36px] sm:rounded-t-[48px] lg:rounded-3xl bg-[#FAF8F5] lg:bg-white/95 lg:backdrop-blur-xs pt-5 sm:pt-8 lg:p-5 xl:p-6 pb-4 sm:pb-6 lg:pb-5 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] lg:shadow-md border-t border-[#EAE4D9]/80 lg:border lg:border-[#ECE5D8] flex flex-col justify-between lg:h-[520px] xl:h-[540px]">
+              <div className="container-x lg:px-0 lg:max-w-none flex flex-col h-full justify-between">
+                
+                {/* Header Row: Title & Subtext on Left, Men/Women Pill on Right */}
+                <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#ECE5D8]/80">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="font-serif text-xl sm:text-2xl lg:text-[22px] xl:text-2xl font-bold text-stone-900 tracking-tight">
+                          Book a Service
+                        </h2>
+                        <Link
+                          to="/services"
+                          className="text-xs font-bold text-[#B38328] hover:text-[#916517] flex items-center gap-1 group ml-1"
+                        >
+                          <span>View All</span>
+                          <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-stone-500 mt-0.5">
+                        Choose from our master services and let us bring out your best look.
+                      </p>
+                    </div>
+
+                    {/* Segmented Gender Switcher Pill */}
+                    <div className="flex rounded-full bg-[#EFECE6] p-1 border border-[#E5DEC3]/60 shadow-inner w-full sm:w-auto shrink-0">
+                      <button
+                        onClick={() => setG("Men")}
+                        className={`rounded-full px-4 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                          g === "Men"
+                            ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
+                            : "text-stone-600 hover:text-stone-900 font-semibold"
+                        }`}
+                      >
+                        <span className="text-sm leading-none">♂</span>
+                        <span>Men</span>
+                      </button>
+                      <button
+                        onClick={() => setG("Women")}
+                        className={`rounded-full px-4 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                          g === "Women"
+                            ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
+                            : "text-stone-600 hover:text-stone-900 font-semibold"
+                        }`}
+                      >
+                        <span className="text-sm leading-none">♀</span>
+                        <span>Women</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Compact Search Bar */}
+                  <div className="relative mt-2.5 sm:mt-3">
+                    <div className="flex items-center gap-2.5 w-full bg-white lg:bg-[#FAF8F5] rounded-full border border-[#EAE4D9] px-3.5 py-2 shadow-2xs focus-within:border-[#D4A33B] focus-within:ring-2 focus-within:ring-[#D4A33B]/20 transition-all">
+                      <Search className="h-4 w-4 text-stone-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search services, stylists or treatments..."
+                        className="w-full bg-transparent text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 outline-none"
+                      />
+                      {searchQuery ? (
+                        <button
+                          onClick={() => setSearchQuery("")}
+                          className="text-stone-400 hover:text-stone-700 p-0.5 cursor-pointer"
+                          title="Clear search"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      <button 
+                        onClick={() => navigate("/services")}
+                        aria-label="Filter Services"
+                        className="text-stone-800 hover:text-stone-950 shrink-0 p-0.5 cursor-pointer"
+                      >
+                        <SlidersHorizontal className="h-4 w-4 text-stone-800" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2x2 Grid of Service Cards */}
+                <section className="mt-2.5 sm:mt-3 flex-1 flex flex-col justify-between">
+                  {displayedServices.length === 0 ? (
+                    <div className="p-8 text-center bg-white rounded-2xl border border-[#EAE4D9] text-xs text-stone-500">
+                      No services found matching "{searchQuery}".
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 flex-1">
+                      {displayedServices.slice(0, 4).map((s) => (
+                        <Link
+                          key={s.id || s.name}
+                          to={s.to || "/services"}
+                          className="relative aspect-[16/10] sm:aspect-[16/9.5] lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
+                        >
+                          <img
+                            src={s.img}
+                            alt={s.name}
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent pointer-events-none" />
+                          <div className="relative z-10 p-2.5 sm:p-3 flex items-end justify-between pointer-events-none">
+                            <div className="min-w-0 pr-1">
+                              <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-1">
+                                {s.name}
+                              </div>
+                              <div className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
+                                {s.price}
+                              </div>
+                            </div>
+                            <span className="shrink-0 w-6 h-6 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                              <ArrowRight className="h-3 w-3 text-[#F4CF74]" />
+                            </span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+              </div>
+            </div>
+          </div>
+
+          {/* ------------------------------------------------------------- */}
+          {/* 3. VIEW ALL SERVICES SHOWCASE CARD (Right Col, Row 2 on Desktop)*/}
+          {/*    Directly below Book a Service 4 cards                      */}
+          {/* ------------------------------------------------------------- */}
+          <div className="order-3 lg:col-start-2 lg:row-start-2 flex flex-col container-x lg:px-0 lg:max-w-none">
+            <section className="lg:h-[420px] xl:h-[440px] flex flex-col">
+              <Link
+                to="/services"
+                aria-label="View All Services - Men's Grooming"
+                className="group relative block overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-md hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 active:scale-[0.99] cursor-pointer h-full flex flex-col"
+              >
+                <div className="relative w-full h-full aspect-[16/10] sm:aspect-[16/9.5] lg:aspect-auto flex-1 min-h-[240px] sm:min-h-[280px] lg:min-h-0 overflow-hidden">
+                  <img
+                    src="/mens-services-showcase.jpg"
+                    alt="G-Spirit Men's Salon Services - Haircuts, Beard Styling, Shaving & Hair Styling"
+                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    loading="lazy"
+                  />
+
+                  {/* Subtle bottom vignette to ensure perfect button legibility */}
+                  <div className="absolute inset-x-0 bottom-0 h-24 sm:h-28 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
+
+                  {/* Inner Vignette / Subtle Gold Trim Ring */}
+                  <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none z-10" />
+
+                  {/* View All Services → Button positioned over the dark lower section */}
+                  <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5 lg:bottom-5 lg:left-5 z-20 pointer-events-auto">
+                    <span className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-[#E5B558]/80 text-[#F5D580] hover:text-white font-cinzel font-bold text-xs sm:text-sm tracking-wider shadow-xl transition-all group-hover:scale-105 active:scale-95">
+                      <span>View All Services</span>
+                      <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#E5B558] transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </section>
+          </div>
+
+          {/* ------------------------------------------------------------- */}
+          {/* 4. BESTSELLERS IN STORE (2x2 CARDS) (Left Col, Row 2 on Desktop)*/}
+          {/*    Directly below Hero Section                                */}
+          {/* ------------------------------------------------------------- */}
+          <div className="order-4 lg:col-start-1 lg:row-start-2 flex flex-col container-x lg:px-0 lg:max-w-none">
+            <section className="rounded-2xl sm:rounded-3xl border border-[#ECE5D8] bg-white/95 backdrop-blur-xs p-3.5 sm:p-4 lg:p-4.5 shadow-md flex flex-col justify-between lg:h-[420px] xl:h-[440px] overflow-hidden">
+              <div className="flex items-center justify-between pb-2 border-b border-[#ECE5D8]/80 shrink-0">
+                <div>
+                  <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-stone-900">
+                    Bestsellers in Store
+                  </h2>
+                  <p className="text-[10px] sm:text-xs text-stone-500 mt-0.5">
+                    Salon-grade hair care, styling & skin essentials
+                  </p>
+                </div>
+                <Link
+                  to="/products"
+                  className="text-xs font-bold text-[#B38328] hover:text-[#916517] flex items-center gap-1 group"
+                >
+                  <span>View Store</span>
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+
+              {/* 2x2 Grid of Compact Product Cards */}
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mt-2 flex-1">
+                {displayProducts.slice(0, 4).map((p) => (
+                  <ProductCard key={p.id} p={p} variant="compact" />
+                ))}
+              </div>
+            </section>
+          </div>
+
         </div>
-      </section>
+      </div>
 
       {/* ============================================================ */}
-      {/* 4. LARGE CARD: VIEW ALL SERVICES                             */}
+      {/* 2. REMAINING HOMEPAGE SECTIONS (In full-width container-x)   */}
       {/* ============================================================ */}
-      <section className="mt-4">
-        <Link
-          to="/services"
-          className="group relative block overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-md hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 active:scale-[0.99] cursor-pointer"
-        >
-          {/* Background Image Container with generous height & 95% visibility */}
-          <div className="relative aspect-[16/10] sm:aspect-[21/9] min-h-[220px] sm:min-h-[260px] w-full overflow-hidden">
-            <img
-              src="/promo-experience.jpg"
-              alt="View all services"
-              className="absolute inset-0 h-full w-full object-cover object-center opacity-95 transition-transform duration-700 group-hover:scale-105"
-              loading="lazy"
-            />
+      <div className="container-x">
+        {/* ============================================================ */}
+        {/* 5. BENEFITS AND TRUST INDICATORS ROW                          */}
+        {/* ============================================================ */}
+        <section className="mt-8 lg:mt-12 rounded-2xl sm:rounded-3xl border border-[#EAE4D9] py-5 sm:py-7 lg:py-8 bg-[#FAF7F2]/80 shadow-2xs">
+          <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-[#E5DEC3] gap-y-4 md:gap-y-0">
+            {/* 1. Premium Products */}
+            <div className="flex flex-col items-center text-center px-3 sm:px-4">
+              <Gem className="h-6 w-6 sm:h-7 sm:w-7 text-[#A47622] mb-2 stroke-[1.6]" />
+              <span className="text-xs sm:text-sm font-semibold text-stone-800 leading-snug">
+                Premium Products
+              </span>
+              <span className="hidden sm:block text-[11px] text-stone-500 mt-0.5">
+                Authentic luxury brands & formulations
+              </span>
+            </div>
 
-            {/* Subtle bottom vignette to support button contrast while keeping 95% image clarity */}
-            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
+            {/* 2. Expert Stylists */}
+            <div className="flex flex-col items-center text-center px-3 sm:px-4">
+              <Users className="h-6 w-6 sm:h-7 sm:w-7 text-[#A47622] mb-2 stroke-[1.6]" />
+              <span className="text-xs sm:text-sm font-semibold text-stone-800 leading-snug">
+                Expert Stylists
+              </span>
+              <span className="hidden sm:block text-[11px] text-stone-500 mt-0.5">
+                Certified master artists & colourists
+              </span>
+            </div>
 
-            {/* Inner Vignette / Gold Trim Ring */}
-            <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none" />
+            {/* 3. Hygienic & Safe */}
+            <div className="flex flex-col items-center text-center px-3 sm:px-4 pt-4 md:pt-0">
+              <Flower2 className="h-6 w-6 sm:h-7 sm:w-7 text-[#A47622] mb-2 stroke-[1.6]" />
+              <span className="text-xs sm:text-sm font-semibold text-stone-800 leading-snug">
+                Hygienic & Safe
+              </span>
+              <span className="hidden sm:block text-[11px] text-stone-500 mt-0.5">
+                Single-use kits & sterilized tools
+              </span>
+            </div>
 
-            {/* Button positioned on bottom left corner with 50% transparency and stylish font */}
-            <div className="absolute bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 z-10">
-              <span className="inline-flex items-center gap-2 px-4.5 sm:px-5 py-2.5 sm:py-3 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/35 hover:border-[#E5B558] text-white hover:text-[#F5D580] font-cinzel font-bold text-xs sm:text-sm tracking-wider shadow-xl transition-all group-hover:scale-105 active:scale-95">
-                <span>View all services</span>
-                <ArrowRight className="h-4 w-4 text-[#E5B558] transition-transform group-hover:translate-x-1" />
+            {/* 4. Personalised Consultation */}
+            <div className="flex flex-col items-center text-center px-3 sm:px-4 pt-4 md:pt-0">
+              <Heart className="h-6 w-6 sm:h-7 sm:w-7 text-[#A47622] mb-2 stroke-[1.6]" />
+              <span className="text-xs sm:text-sm font-semibold text-stone-800 leading-snug">
+                Personalised Care
+              </span>
+              <span className="hidden sm:block text-[11px] text-stone-500 mt-0.5">
+                Bespoke pre-service consultations
               </span>
             </div>
           </div>
-        </Link>
-      </section>
+        </section>
 
-      {/* ============================================================ */}
-      {/* 5. BENEFITS AND TRUST INDICATORS ROW                          */}
-      {/* ============================================================ */}
-      <section className="mt-6 border-y border-[#EAE4D9] py-4 bg-[#FAF7F2]/60">
-        <div className="grid grid-cols-4 divide-x divide-[#E5DEC3]">
-          {/* 1. Premium Products */}
-          <div className="flex flex-col items-center text-center px-1">
-            <Gem className="h-5 w-5 sm:h-6 sm:w-6 text-[#A47622] mb-1.5 stroke-[1.6]" />
-            <span className="text-[10px] sm:text-xs font-semibold text-stone-800 leading-tight">
-              Premium<br />Products
-            </span>
-          </div>
-
-          {/* 2. Expert Stylists */}
-          <div className="flex flex-col items-center text-center px-1">
-            <Users className="h-5 w-5 sm:h-6 sm:w-6 text-[#A47622] mb-1.5 stroke-[1.6]" />
-            <span className="text-[10px] sm:text-xs font-semibold text-stone-800 leading-tight">
-              Expert<br />Stylists
-            </span>
-          </div>
-
-          {/* 3. Hygienic & Safe */}
-          <div className="flex flex-col items-center text-center px-1">
-            <Flower2 className="h-5 w-5 sm:h-6 sm:w-6 text-[#A47622] mb-1.5 stroke-[1.6]" />
-            <span className="text-[10px] sm:text-xs font-semibold text-stone-800 leading-tight">
-              Hygienic &<br />Safe Environment
-            </span>
-          </div>
-
-          {/* 4. Personalised Consultation */}
-          <div className="flex flex-col items-center text-center px-1">
-            <Heart className="h-5 w-5 sm:h-6 sm:w-6 text-[#A47622] mb-1.5 stroke-[1.6]" />
-            <span className="text-[10px] sm:text-xs font-semibold text-stone-800 leading-tight">
-              Personalised<br />Consultation
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 6. BESTSELLERS IN STORE                                       */}
-      {/* ============================================================ */}
-      <section className="mt-10">
-        <div className="flex items-center justify-between">
-          <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-            Bestsellers in Store
-          </h2>
-          <Link to="/products" className="text-xs font-bold text-[#B38328] hover:underline">
-            View Store →
-          </Link>
-        </div>
-        <div className="no-scrollbar mt-4 flex gap-3 sm:gap-4 overflow-x-auto pb-2">
-          {displayProducts.slice(0, 8).map((p) => (
-            <div key={p.id} className="w-[170px] sm:w-[220px] shrink-0">
-              <ProductCard p={p} badge />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 7. ABOUT DIRECTOR & LUXURY SALON SPACES                      */}
-      {/* ============================================================ */}
-      <section className="mt-12 relative">
+        {/* ============================================================ */}
+        {/* 7. ABOUT DIRECTOR & LUXURY SALON SPACES                      */}
+        {/* ============================================================ */}
+      <section className="mt-12 lg:mt-16 relative">
         {/* Founder & Director Luxury Light Card */}
-        <div className="relative overflow-hidden rounded-3xl border border-[#ECE5D8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF6F0] to-[#F5EFEB] p-5 sm:p-7 shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
+        <div className="relative overflow-hidden rounded-3xl border border-[#ECE5D8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF6F0] to-[#F5EFEB] p-6 sm:p-8 lg:p-10 shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
           {/* Subtle warm salon interior background watermark */}
           <img
             src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1600&q=80"
@@ -579,50 +664,125 @@ export function HomePage() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9]/95 via-[#FFFDF9]/85 to-transparent pointer-events-none" />
 
-          <div className="relative z-10">
-            {/* Header: Photo + Name & Badges */}
-            <div className="flex items-center sm:items-start gap-4 sm:gap-6">
-              {/* Profile Photo with Luxury Gold Ring */}
-              <div className="shrink-0 relative">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md">
-                  <img
-                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80"
-                    alt="Tejas K."
-                    className="h-full w-full rounded-full object-cover border-2 border-white"
-                  />
+          <div className="relative z-10 lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center">
+            {/* Left Column (lg:col-span-7): Director Header, Bio & Social */}
+            <div className="lg:col-span-7">
+              <div className="flex items-center sm:items-start gap-4 sm:gap-6">
+                {/* Profile Photo with Luxury Gold Ring */}
+                <div className="shrink-0 relative">
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md">
+                    <img
+                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80"
+                      alt="Tejas K."
+                      className="h-full w-full rounded-full object-cover border-2 border-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Title & Info */}
+                <div className="flex-1 min-w-0">
+                  <span className="inline-block rounded-md bg-[#FAF2DE] border border-[#E7D09C] px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#8C6219] uppercase tracking-wider">
+                    FOUNDER & DIRECTOR
+                  </span>
+                  <h3 className="mt-1 text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
+                    Tejas K.
+                  </h3>
+                  <p className="mt-0.5 text-xs sm:text-sm font-semibold text-[#A8792F] leading-snug">
+                    Salon Director & Creative Hair Specialist
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-600 font-medium">
+                    <Award className="h-3.5 w-3.5 text-[#B58536] shrink-0" />
+                    <span>12+ Years of Artistry</span>
+                  </div>
                 </div>
               </div>
 
-              {/* Title & Info */}
-              <div className="flex-1 min-w-0">
-                <span className="inline-block rounded-md bg-[#FAF2DE] border border-[#E7D09C] px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#8C6219] uppercase tracking-wider">
-                  FOUNDER & DIRECTOR
-                </span>
-                <h3 className="mt-1 text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
-                  Tejas K.
-                </h3>
-                <p className="mt-0.5 text-xs sm:text-sm font-semibold text-[#A8792F] leading-snug">
-                  Salon Director & Creative Hair Specialist
-                </p>
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-600 font-medium">
-                  <Award className="h-3.5 w-3.5 text-[#B58536] shrink-0" />
-                  <span>12+ Years of Artistry</span>
+              {/* Divider */}
+              <div className="my-4 lg:my-5 h-px bg-gradient-to-r from-amber-300/40 via-amber-200/20 to-transparent" />
+
+              {/* Bio Quote */}
+              <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
+                Guided by a decade-long devotion to luxury hair architecture, precision colour science, and personalized scalp
+                therapies, Tejas established G-Spirit Salon to deliver an unmatched standard of artistry and hospitality.
+              </p>
+
+              {/* Connect with our director Bar */}
+              <div className="mt-5 rounded-2xl bg-[#F8F5EE]/90 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-serif font-semibold text-stone-900 text-xs sm:text-sm">
+                    Connect with our director
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/contact")}
+                    aria-label="Connect with Director"
+                    className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#9B6E28] to-[#C9982E] flex items-center justify-center text-white shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+                  {/* Instagram */}
+                  <a
+                    href="https://instagram.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+                  >
+                    <svg className="w-4 h-4 rounded-md shrink-0" viewBox="0 0 24 24" fill="none">
+                      <defs>
+                        <linearGradient id="ig-grad-founder" x1="0%" y1="100%" x2="100%" y2="0%">
+                          <stop offset="0%" stopColor="#f09433" />
+                          <stop offset="25%" stopColor="#e6683c" />
+                          <stop offset="50%" stopColor="#dc2743" />
+                          <stop offset="75%" stopColor="#cc2366" />
+                          <stop offset="100%" stopColor="#bc1888" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="24" height="24" rx="6" fill="url(#ig-grad-founder)" />
+                      <rect x="5.5" y="5.5" width="13" height="13" rx="3.5" stroke="#fff" strokeWidth="1.5" />
+                      <circle cx="12" cy="12" r="3.2" stroke="#fff" strokeWidth="1.5" />
+                      <circle cx="15.8" cy="8.2" r="0.9" fill="#fff" />
+                    </svg>
+                    <span className="text-xs font-medium text-stone-800">Instagram</span>
+                  </a>
+
+                  <span className="h-3.5 w-px bg-stone-300" />
+
+                  {/* WhatsApp */}
+                  <a
+                    href="https://wa.me/919876543210"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+                  >
+                    <div className="w-4 h-4 rounded-full bg-[#25D366] flex items-center justify-center text-white shrink-0 shadow-xs">
+                      <MessageCircle className="w-2.5 h-2.5 fill-white text-[#25D366]" />
+                    </div>
+                    <span className="text-xs font-medium text-stone-800">WhatsApp</span>
+                  </a>
+
+                  <span className="h-3.5 w-px bg-stone-300" />
+
+                  {/* LinkedIn */}
+                  <a
+                    href="https://linkedin.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+                  >
+                    <div className="w-4 h-4 rounded-sm bg-[#0A66C2] flex items-center justify-center text-white shrink-0 shadow-xs">
+                      <span className="text-[8px] font-black leading-none font-sans">in</span>
+                    </div>
+                    <span className="text-xs font-medium text-stone-800">LinkedIn</span>
+                  </a>
                 </div>
               </div>
             </div>
 
-            {/* Divider */}
-            <div className="my-4 h-px bg-gradient-to-r from-amber-300/40 via-amber-200/20 to-transparent" />
-
-            {/* Bio Quote */}
-            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
-              Guided by a decade-long devotion to luxury hair architecture, precision colour science, and personalized scalp
-              therapies, Tejas established G-Spirit Salon to deliver an unmatched standard of artistry and hospitality.
-            </p>
-
-            {/* Metric Highlights (2x2 Grid) */}
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3.5">
-              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+            {/* Right Column (lg:col-span-5): Metric Highlights (2x2 Grid) */}
+            <div className="mt-5 lg:mt-0 grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
                   <Calendar className="h-5 w-5 text-[#A8792F]" />
                 </div>
@@ -632,7 +792,7 @@ export function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
                   <Star className="h-5 w-5 text-[#A8792F] fill-[#A8792F]" />
                 </div>
@@ -642,7 +802,7 @@ export function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
                   <MapPin className="h-5 w-5 text-[#A8792F]" />
                 </div>
@@ -652,7 +812,7 @@ export function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3 sm:p-3.5 shadow-xs flex items-center gap-3">
+              <div className="rounded-2xl bg-white/95 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#FAF5EB] border border-[#EFE5D3] flex items-center justify-center shrink-0">
                   <ShieldCheck className="h-5 w-5 text-[#A8792F]" />
                 </div>
@@ -662,91 +822,18 @@ export function HomePage() {
                 </div>
               </div>
             </div>
-
-            {/* Connect with our director Bar */}
-            <div className="mt-4 rounded-2xl bg-[#F8F5EE]/90 border border-[#ECE5D8] p-3.5 sm:p-4 shadow-xs">
-              <h4 className="font-serif font-semibold text-stone-900 text-sm sm:text-base mb-3">
-                Connect with our director
-              </h4>
-              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                {/* Instagram */}
-                <a
-                  href="https://instagram.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                >
-                  <svg className="w-5 h-5 rounded-md shrink-0" viewBox="0 0 24 24" fill="none">
-                    <defs>
-                      <linearGradient id="ig-grad-founder" x1="0%" y1="100%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#f09433" />
-                        <stop offset="25%" stopColor="#e6683c" />
-                        <stop offset="50%" stopColor="#dc2743" />
-                        <stop offset="75%" stopColor="#cc2366" />
-                        <stop offset="100%" stopColor="#bc1888" />
-                      </linearGradient>
-                    </defs>
-                    <rect width="24" height="24" rx="6" fill="url(#ig-grad-founder)" />
-                    <rect x="5.5" y="5.5" width="13" height="13" rx="3.5" stroke="#fff" strokeWidth="1.5" />
-                    <circle cx="12" cy="12" r="3.2" stroke="#fff" strokeWidth="1.5" />
-                    <circle cx="15.8" cy="8.2" r="0.9" fill="#fff" />
-                  </svg>
-                  <span className="text-xs sm:text-sm font-medium text-stone-800">Instagram</span>
-                </a>
-
-                <span className="h-4 w-px bg-stone-300" />
-
-                {/* WhatsApp */}
-                <a
-                  href="https://wa.me/919876543210"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                >
-                  <div className="w-5 h-5 rounded-full bg-[#25D366] flex items-center justify-center text-white shrink-0 shadow-xs">
-                    <MessageCircle className="w-3.5 h-3.5 fill-white text-[#25D366]" />
-                  </div>
-                  <span className="text-xs sm:text-sm font-medium text-stone-800">WhatsApp</span>
-                </a>
-
-                <span className="h-4 w-px bg-stone-300" />
-
-                {/* LinkedIn */}
-                <a
-                  href="https://linkedin.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                >
-                  <div className="w-5 h-5 rounded-md bg-[#0A66C2] flex items-center justify-center text-white shrink-0 shadow-xs">
-                    <span className="text-[10px] font-black leading-none font-sans">in</span>
-                  </div>
-                  <span className="text-xs sm:text-sm font-medium text-stone-800">LinkedIn</span>
-                </a>
-
-                {/* Action arrow button on right */}
-                <button
-                  type="button"
-                  onClick={() => navigate("/contact")}
-                  aria-label="Connect with Director"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-[#9B6E28] to-[#C99846] flex items-center justify-center text-white shadow-sm hover:scale-105 active:scale-95 transition-all shrink-0 ml-auto"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
           </div>
         </div>
 
         {/* Our Salon Spaces Section */}
-        <div className="mt-8">
-          <div className="flex items-end justify-between mb-3.5">
+        <div className="mt-10 lg:mt-14">
+          <div className="flex items-end justify-between mb-4">
             <div>
               <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
                 Our Salon Spaces
               </h3>
               <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-                Explore our signature experiences
+                Explore our signature salon and barber lounges
               </p>
             </div>
             <Link
@@ -758,21 +845,22 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          {/* 4 Spaces: 2 cols on mobile, 4 cols on md+ */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
             {SALON_SPACES.map((space) => {
               const SpaceIcon = space.icon;
               return (
                 <div
                   key={space.title}
                   onClick={() => setSelectedShopImg(space)}
-                  className="group rounded-2xl overflow-hidden border border-[#ECE5D8] bg-white shadow-xs hover:shadow-md transition-all cursor-pointer active:scale-[0.99]"
+                  className="group rounded-2xl overflow-hidden border border-[#ECE5D8] bg-white shadow-xs hover:shadow-lg transition-all cursor-pointer active:scale-[0.99]"
                 >
                   <div className="aspect-[16/10] w-full overflow-hidden bg-stone-100">
                     <img
                       src={space.img}
                       alt={space.title}
                       loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
                     />
                   </div>
                   <div className="px-3 py-2.5 sm:px-3.5 sm:py-3 flex items-center gap-2 bg-white">
@@ -788,8 +876,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* End container-x and overlapping sheet */}
-        </div>
+      {/* End container-x */}
       </div>
 
       {/* ============================================================ */}

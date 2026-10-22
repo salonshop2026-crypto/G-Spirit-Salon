@@ -26,10 +26,11 @@ export function ProductCard({
 }: { 
   p: ProductDisplayItem; 
   badge?: boolean;
-  variant?: "store" | "default";
+  variant?: "store" | "default" | "compact";
 }) {
   const location = useLocation();
   const { addToCart } = useCart();
+  const isCompact = variant === "compact";
   const isStore = variant === "store" || location.pathname === "/products" || location.pathname === "/shop";
   const isOutOfStock = (p.stock !== undefined && p.stock <= 0) || p.status === 'out_of_stock';
   const cashback = p.cashback !== undefined ? p.cashback : (p.price > 3000 ? 3000 : p.price);
@@ -137,6 +138,70 @@ export function ProductCard({
       cashback: cashback,
     });
   };
+
+  // Ultra-compact Product Card for 2x2 grid on HomePage
+  if (isCompact) {
+    return (
+      <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
+        <Link to={`/products/${p.id}`} className="block group/link">
+          {/* Product Image Container */}
+          <div className="relative h-[76px] sm:h-[82px] w-full overflow-hidden rounded-lg bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center p-1">
+            {/* Top Right: Like / Wishlist Button */}
+            <button
+              type="button"
+              onClick={handleToggleLike}
+              aria-label={isLiked ? "Remove from wishlist" : "Add to wishlist"}
+              className="absolute top-1 right-1 z-20 grid h-5.5 w-5.5 place-items-center rounded-full bg-white/95 backdrop-blur-xs border border-stone-200 shadow-2xs hover:scale-110 active:scale-90 transition-all cursor-pointer"
+            >
+              <Heart
+                className={`h-2.5 w-2.5 transition-colors ${
+                  isLiked 
+                    ? "fill-rose-500 text-rose-500 scale-110" 
+                    : "text-stone-500 hover:text-rose-500"
+                }`}
+              />
+            </button>
+
+            <img 
+              src={imgSrc} 
+              alt={p.name} 
+              loading="lazy" 
+              onError={handleImageError}
+              className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
+                isOutOfStock ? "grayscale-50 opacity-70" : ""
+              }`} 
+            />
+          </div>
+
+          {/* Product Name */}
+          <h3 
+            title={p.name}
+            className="mt-1 line-clamp-1 text-[11px] sm:text-xs font-bold text-stone-900 group-hover/link:text-[#B38328] transition-colors leading-tight"
+          >
+            {p.name}
+          </h3>
+        </Link>
+
+        {/* Bottom Action Row: Price & Add to Cart Button Inline */}
+        <div className="mt-1.5 pt-1 border-t border-stone-100 flex items-center justify-between gap-1">
+          <span className="text-[11px] sm:text-xs font-extrabold text-stone-950">
+            {inr(p.price)}
+          </span>
+
+          {isOutOfStock ? (
+            <span className="text-[10px] text-stone-400 font-semibold">Out of Stock</span>
+          ) : (
+            <button 
+              onClick={handleAdd}
+              className="px-2.5 py-0.5 sm:py-1 rounded-full border border-stone-900 bg-white text-stone-900 font-bold text-[10px] sm:text-[11px] hover:bg-stone-950 hover:text-white transition-all active:scale-95 shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              + Add
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   // Minimal, compact Product Card specifically for Public Store page
   if (isStore) {

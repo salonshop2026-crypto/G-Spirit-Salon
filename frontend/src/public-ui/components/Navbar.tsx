@@ -129,9 +129,9 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#EAE4D9] bg-[#FAF8F5]/95 backdrop-blur-md">
-        <div className="container-x flex h-[68px] items-center justify-between gap-2 px-2 sm:px-4">
-          {/* Top Left: Squircle Sidebar Menu Button */}
-          <div className="flex items-center shrink-0">
+        <div className="container-x flex h-[68px] sm:h-[74px] items-center justify-between gap-3 px-2 sm:px-4">
+          {/* Top Left: Squircle Sidebar Menu Button + Desktop Branding */}
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <button
               aria-label="Toggle Sidebar Menu"
               onClick={() => {
@@ -139,16 +139,13 @@ export function Navbar() {
                 setNotificationsOpen(false);
                 setSelectedNotification(null);
               }}
-              className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+              className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95 cursor-pointer"
             >
               <Menu className="h-5 w-5 text-stone-900" />
             </button>
-          </div>
 
-          {/* Center: Branding (G-SPIRIT SALON with Circular Emblem) */}
-          <div className="flex-1 text-center min-w-0 px-2 flex justify-center">
-            <Link to="/" className="inline-flex items-center justify-center gap-2.5 group">
-              {/* Luxury Gold Emblem with Stylized G & Crown */}
+            {/* Desktop Brand Logo & Typography (md+) */}
+            <Link to="/" className="hidden md:inline-flex items-center gap-2.5 group">
               <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
                 <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
                   <span className="font-serif font-black text-stone-950 text-xl sm:text-2xl tracking-tighter leading-none -mt-0.5">
@@ -158,7 +155,6 @@ export function Navbar() {
                 </div>
               </div>
 
-              {/* Serif Brand Typography */}
               <div className="flex flex-col text-left">
                 <span className="font-cinzel text-lg sm:text-xl font-bold tracking-widest text-stone-900 leading-none group-hover:text-[#B38328] transition-colors">
                   G-SPIRIT
@@ -170,16 +166,152 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* Top Right: Cart / Bag Icon & Notification Bell */}
-          <div className="flex items-center justify-end gap-2 shrink-0">
-            {/* Cart / Bag Icon (On left side of notification bell) */}
+          {/* Center: Mobile Branding (< md) OR Desktop Navigation Links (md+) */}
+          <div className="flex-1 min-w-0 px-2 flex justify-center">
+            {/* Mobile Branding (< md) */}
+            <Link to="/" className="inline-flex md:hidden items-center justify-center gap-2.5 group">
+              <div className="relative h-10 w-10 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
+                <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
+                  <span className="font-serif font-black text-stone-950 text-xl tracking-tighter leading-none -mt-0.5">
+                    G
+                  </span>
+                  <Crown className="h-2.5 w-2.5 text-stone-900 absolute top-1 right-2 fill-stone-900" />
+                </div>
+              </div>
+
+              <div className="flex flex-col text-left">
+                <span className="font-cinzel text-lg font-bold tracking-widest text-stone-900 leading-none">
+                  G-SPIRIT
+                </span>
+                <span className="text-[9px] tracking-[0.38em] font-medium text-stone-500 uppercase leading-tight mt-0.5">
+                  SALON
+                </span>
+              </div>
+            </Link>
+
+            {/* Desktop Navigation Menu (md+) */}
+            <nav className="hidden md:flex items-center gap-6 lg:gap-8">
+              <NavLink
+                to="/services"
+                className={({ isActive }) =>
+                  `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
+                    isActive
+                      ? "text-[#A8792F] font-bold"
+                      : "text-stone-700 hover:text-stone-950"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span>Services</span>
+                    {isActive && (
+                      <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
+                    )}
+                  </>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/products"
+                className={({ isActive }) =>
+                  `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
+                    isActive
+                      ? "text-[#A8792F] font-bold"
+                      : "text-stone-700 hover:text-stone-950"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span>Store</span>
+                    {isActive && (
+                      <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
+                    )}
+                  </>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/styles"
+                className={({ isActive }) =>
+                  `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
+                    isActive
+                      ? "text-[#A8792F] font-bold"
+                      : "text-stone-700 hover:text-stone-950"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span>Styles</span>
+                    {isActive && (
+                      <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
+                    )}
+                  </>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/stores"
+                className={({ isActive }) =>
+                  `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
+                    isActive
+                      ? "text-[#A8792F] font-bold"
+                      : "text-stone-700 hover:text-stone-950"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span>Salons</span>
+                    {isActive && (
+                      <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
+                    )}
+                  </>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/membership"
+                className={({ isActive }) =>
+                  `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
+                    isActive
+                      ? "text-[#A8792F] font-bold"
+                      : "text-stone-700 hover:text-stone-950"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span>Membership</span>
+                    {isActive && (
+                      <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
+                    )}
+                  </>
+                )}
+              </NavLink>
+            </nav>
+          </div>
+
+          {/* Top Right: Book Appointment CTA + Cart / Bag Icon & Notification Bell */}
+          <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
+            {/* Book Appointment CTA on Desktop */}
+            <Link
+              to="/services"
+              className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#C9982E] via-[#DDB04E] to-[#B38328] hover:from-[#B88722] hover:to-[#9F721E] text-stone-950 font-serif font-bold text-xs tracking-wider shadow-2xs hover:shadow-md transition-all active:scale-95"
+            >
+              <Calendar className="h-3.5 w-3.5 text-stone-950" />
+              <span>Book Appointment</span>
+            </Link>
+
+            {/* Cart / Bag Icon */}
             <button
               onClick={() => {
                 setIsCartOpen(true);
                 setNotificationsOpen(false);
                 setOpen(false);
               }}
-              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95 cursor-pointer"
               title="Shopping Bag"
               aria-label="Shopping Bag"
             >
@@ -198,7 +330,7 @@ export function Navbar() {
                 setOpen(false);
                 setIsCartOpen(false);
               }}
-              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95"
+              className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-white border border-[#EAE4D9] text-stone-900 shadow-2xs hover:bg-[#F4EFE6] transition-all active:scale-95 cursor-pointer"
               title="Notifications & Offers"
               aria-label="Notifications & Offers"
             >
