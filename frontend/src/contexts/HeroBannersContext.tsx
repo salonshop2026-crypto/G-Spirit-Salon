@@ -35,36 +35,44 @@ interface HeroBannersContextType {
 
 export const INITIAL_HERO_BANNERS: HeroBanner[] = [
   {
-    id: 'banner-colour',
-    src: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=1600&q=80',
+    id: 'banner-vip',
+    src: '/banners/hero-banner-3.jpg',
     durationType: 'permanent',
     order: 0,
     isActive: true,
+    tag: '',
+    headline: '',
+    subtitle: '',
+    ctaText: '',
+    to: '/membership',
   },
   {
-    id: 'banner-festival',
-    src: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1600&q=80',
+    id: 'banner-fire',
+    src: '/banners/hero-banner-2.jpg',
     durationType: 'permanent',
     order: 1,
     isActive: true,
+    tag: '',
+    headline: '',
+    subtitle: '',
+    ctaText: '',
+    to: '/services',
   },
   {
-    id: 'banner-cashback',
-    src: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=1600&q=80',
+    id: 'banner-stylist',
+    src: '/banners/hero-banner-1.jpg',
     durationType: 'permanent',
     order: 2,
     isActive: true,
-  },
-  {
-    id: 'banner-vip',
-    src: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1600&q=80',
-    durationType: 'permanent',
-    order: 3,
-    isActive: true,
+    tag: '',
+    headline: '',
+    subtitle: '',
+    ctaText: '',
+    to: '/services',
   },
 ];
 
-const LOCAL_STORAGE_KEY = 'saloniq_hero_banners_v2';
+const LOCAL_STORAGE_KEY = 'gspirit_hero_banners_v5';
 
 const HeroBannersContext = createContext<HeroBannersContextType | undefined>(undefined);
 

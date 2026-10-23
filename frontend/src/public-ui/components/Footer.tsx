@@ -41,7 +41,7 @@ export function Footer() {
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href="https://wa.me/919876543210"
+              href="https://wa.me/918408018194"
               target="_blank"
               rel="noreferrer"
               className="px-5 py-3 rounded-full bg-white hover:bg-stone-50 border border-[#DACFBD] text-stone-800 font-semibold text-xs sm:text-sm shadow-2xs hover:shadow-xs transition-all active:scale-95 flex items-center gap-2"
@@ -58,23 +58,12 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
           {/* Column 1: Brand & Bio */}
           <div className="space-y-4">
-            <Link to="/" className="inline-flex items-center gap-2.5 group">
-              <div className="relative h-11 w-11 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
-                <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
-                  <span className="font-serif font-black text-stone-950 text-2xl tracking-tighter leading-none -mt-0.5">
-                    G
-                  </span>
-                  <Crown className="h-2.5 w-2.5 text-stone-900 absolute top-1 right-2 fill-stone-900" />
-                </div>
-              </div>
-              <div className="flex flex-col text-left">
-                <span className="font-cinzel text-xl font-bold tracking-widest text-stone-900 leading-none group-hover:text-[#B38328] transition-colors">
-                  G-SPIRIT
-                </span>
-                <span className="text-[10px] tracking-[0.38em] font-medium text-stone-500 uppercase leading-tight mt-0.5">
-                  SALON & SPA
-                </span>
-              </div>
+            <Link to="/" className="inline-flex items-center group">
+              <img
+                src="/g-spirit-logo.png"
+                alt="G-Spirit Saloon"
+                className="h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
+              />
             </Link>
             <p className="text-xs text-stone-600 leading-relaxed font-normal">
               A premier luxury salon dedicated to precision haircuts, couture hair colouring, bespoke scalp rituals, and revitalizing skin treatments for men and women.
@@ -82,38 +71,42 @@ export function Footer() {
             {/* Social Links */}
             <div className="flex items-center gap-2.5 pt-1">
               <a
-                href="https://instagram.com"
+                href="https://wa.me/918408018194"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Connect with G-Spirit on WhatsApp"
+                title="WhatsApp: 8408018194"
+                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#25D366] hover:border-[#25D366] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
+              >
+                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+              </a>
+              <a
+                href="https://www.instagram.com/g_spirit_unisex_salon_?vrfl=YjlqYW9vZXc1dnA1"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Follow G-Spirit on Instagram"
+                title="Instagram: @g_spirit_unisex_salon_"
                 className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#C9982E] hover:border-[#C9982E] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
               >
                 <Instagram className="h-4 w-4" />
               </a>
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/share/1Dvy9FmXJs/"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Follow G-Spirit on Facebook"
-                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#C9982E] hover:border-[#C9982E] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
+                title="Facebook: G-Spirit Salon"
+                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#1877F2] hover:border-[#1877F2] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
               >
                 <Facebook className="h-4 w-4" />
               </a>
               <a
-                href="https://linkedin.com"
+                href="https://youtube.com/@gspiritunisexsalon1737?si=35YObzzTzMtbh4-0"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Connect on LinkedIn"
-                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#C9982E] hover:border-[#C9982E] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
-              >
-                <Linkedin className="h-4 w-4" />
-              </a>
-              <a
-                href="https://youtube.com"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Subscribe on YouTube"
-                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#C9982E] hover:border-[#C9982E] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
+                aria-label="Subscribe to G-Spirit on YouTube"
+                title="YouTube: @gspiritunisexsalon1737"
+                className="w-8 h-8 rounded-full bg-white border border-[#DACFBD] text-stone-700 hover:text-[#FF0000] hover:border-[#FF0000] flex items-center justify-center shadow-2xs transition-all hover:scale-105"
               >
                 <Youtube className="h-4 w-4" />
               </a>

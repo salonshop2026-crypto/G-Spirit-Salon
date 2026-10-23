@@ -12,10 +12,8 @@ if (typeof window !== 'undefined') {
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((error) => {
-      console.warn('SALONIQ service worker registration failed:', error);
-    });
+  navigator.serviceWorker.register('/sw.js').catch((error) => {
+    console.warn('SALONIQ service worker registration failed:', error);
   });
 }
 

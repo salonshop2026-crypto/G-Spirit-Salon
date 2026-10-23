@@ -1,15 +1,11 @@
 {
   "id": "/saloniq-customer-pwa",
-  "name": "Salon Customer",
-  "short_name": "Customer",
-  "description": "Book appointments and explore salon services and products.",
+  "name": "G-Spirit Saloon",
+  "short_name": "G-Spirit",
+  "description": "Book luxury hair and beauty appointments, rituals and salon products.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone"
-  ],
   "background_color": "#FAF8F5",
   "theme_color": "#FAF8F5",
   "orientation": "any",

@@ -331,8 +331,8 @@ export function ProductDetailPage() {
         {/* LEFT COLUMN: 3-4 Images Gallery with Like Button             */}
         {/* ============================================================ */}
         <div className="lg:col-span-6 space-y-3">
-          {/* Main Large Image Container (Landscape Consistent Ratio) */}
-          <div className="relative h-48 sm:h-64 md:h-72 w-full rounded-2xl sm:rounded-3xl bg-[#F6F8FA] dark:bg-zinc-900 border border-[#EDE7DC] dark:border-zinc-800 p-2 sm:p-4 flex items-center justify-center overflow-hidden shadow-xs group">
+          {/* Main Large Image Container (Square on mobile, 4:3 on tablet/desktop for optimal fitting) */}
+          <div className="relative aspect-square sm:aspect-[4/3] md:h-80 w-full rounded-2xl sm:rounded-3xl bg-[#F6F8FA] dark:bg-zinc-900 border border-[#EDE7DC] dark:border-zinc-800 p-2 sm:p-3 flex items-center justify-center overflow-hidden shadow-xs group">
             
             {/* Top Left: Bestseller / Authentic Badge */}
             <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 flex flex-col gap-1.5">
@@ -358,7 +358,7 @@ export function ProductDetailPage() {
               />
             </button>
 
-            {/* Main Product Image (Contained in Landscape Viewer) */}
+            {/* Main Product Image */}
             <img
               src={activeImage.url}
               alt={product.name}

@@ -1,15 +1,11 @@
 {
   "id": "/saloniq-admin-pwa",
-  "name": "Salon Admin",
+  "name": "G-Spirit Admin",
   "short_name": "Admin",
   "description": "Manage salon appointments, customers, staff, inventory and multi-shop operations.",
   "start_url": "/admin",
-  "scope": "/admin",
+  "scope": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone"
-  ],
   "background_color": "#071827",
   "theme_color": "#071827",
   "orientation": "any",

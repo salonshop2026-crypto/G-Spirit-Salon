@@ -144,17 +144,17 @@ export function ProductCard({
     return (
       <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
         <Link to={`/products/${p.id}`} className="block group/link">
-          {/* Product Image Container */}
-          <div className="relative h-[76px] sm:h-[82px] w-full overflow-hidden rounded-lg bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center p-1">
+          {/* Product Image Container: aspect-square on mobile for large, clear display */}
+          <div className="relative aspect-square lg:aspect-[4/3] xl:aspect-[4/3] w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center">
             {/* Top Right: Like / Wishlist Button */}
             <button
               type="button"
               onClick={handleToggleLike}
               aria-label={isLiked ? "Remove from wishlist" : "Add to wishlist"}
-              className="absolute top-1 right-1 z-20 grid h-5.5 w-5.5 place-items-center rounded-full bg-white/95 backdrop-blur-xs border border-stone-200 shadow-2xs hover:scale-110 active:scale-90 transition-all cursor-pointer"
+              className="absolute top-1.5 right-1.5 z-20 grid h-6 w-6 place-items-center rounded-full bg-white/95 backdrop-blur-xs border border-stone-200 shadow-2xs hover:scale-110 active:scale-90 transition-all cursor-pointer"
             >
               <Heart
-                className={`h-2.5 w-2.5 transition-colors ${
+                className={`h-3 w-3 transition-colors ${
                   isLiked 
                     ? "fill-rose-500 text-rose-500 scale-110" 
                     : "text-stone-500 hover:text-rose-500"
@@ -167,7 +167,7 @@ export function ProductCard({
               alt={p.name} 
               loading="lazy" 
               onError={handleImageError}
-              className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
+              className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
                 isOutOfStock ? "grayscale-50 opacity-70" : ""
               }`} 
             />
@@ -176,15 +176,15 @@ export function ProductCard({
           {/* Product Name */}
           <h3 
             title={p.name}
-            className="mt-1 line-clamp-1 text-[11px] sm:text-xs font-bold text-stone-900 group-hover/link:text-[#B38328] transition-colors leading-tight"
+            className="mt-1.5 line-clamp-1 text-xs sm:text-[13px] font-bold text-stone-900 group-hover/link:text-[#B38328] transition-colors leading-tight"
           >
             {p.name}
           </h3>
         </Link>
 
         {/* Bottom Action Row: Price & Add to Cart Button Inline */}
-        <div className="mt-1.5 pt-1 border-t border-stone-100 flex items-center justify-between gap-1">
-          <span className="text-[11px] sm:text-xs font-extrabold text-stone-950">
+        <div className="mt-2 pt-1.5 border-t border-stone-100 flex items-center justify-between gap-1">
+          <span className="text-xs sm:text-sm font-extrabold text-stone-950">
             {inr(p.price)}
           </span>
 
@@ -193,7 +193,7 @@ export function ProductCard({
           ) : (
             <button 
               onClick={handleAdd}
-              className="px-2.5 py-0.5 sm:py-1 rounded-full border border-stone-900 bg-white text-stone-900 font-bold text-[10px] sm:text-[11px] hover:bg-stone-950 hover:text-white transition-all active:scale-95 shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
+              className="px-2.5 sm:px-3 py-1 rounded-full border border-stone-900 bg-white text-stone-900 font-bold text-[10px] sm:text-xs hover:bg-stone-950 hover:text-white transition-all active:scale-95 shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
             >
               + Add
             </button>
@@ -209,7 +209,7 @@ export function ProductCard({
       <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
         <Link to={`/products/${p.id}`} className="block flex-1 group/link">
           {/* Product Image Container */}
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center p-1.5 sm:p-2">
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center">
             {/* Top Right: Like / Wishlist Button */}
             <button
               type="button"
@@ -231,7 +231,7 @@ export function ProductCard({
               alt={p.name} 
               loading="lazy" 
               onError={handleImageError}
-              className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
+              className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
                 isOutOfStock ? "grayscale-50 opacity-70" : ""
               }`} 
             />
@@ -240,7 +240,7 @@ export function ProductCard({
           {/* 1. Product Name (Up to 2 lines with proper truncation, fixed height for row alignment) */}
           <h3 
             title={p.name}
-            className="mt-1.5 line-clamp-2 text-xs sm:text-[13px] font-bold text-stone-900 group-hover/link:text-[#B38328] transition-colors leading-snug min-h-[2rem] sm:min-h-[2.1rem]"
+            className="mt-2 line-clamp-2 text-xs sm:text-[13px] font-bold text-stone-900 group-hover/link:text-[#B38328] transition-colors leading-snug min-h-[2rem] sm:min-h-[2.1rem]"
           >
             {p.name}
           </h3>
@@ -276,7 +276,7 @@ export function ProductCard({
     <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
       <Link to={`/products/${p.id}`} className="block flex-1 group/link">
         {/* Product Image Container */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center p-1 sm:p-1.5">
+        <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center">
           {/* Top Right: Like / Wishlist Button */}
           <button
             type="button"
@@ -315,7 +315,7 @@ export function ProductCard({
             alt={p.name} 
             loading="lazy" 
             onError={handleImageError}
-            className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
+            className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
               isOutOfStock ? "grayscale-50 opacity-70" : ""
             }`} 
           />

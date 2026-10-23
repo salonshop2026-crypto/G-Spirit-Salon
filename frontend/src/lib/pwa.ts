@@ -46,35 +46,35 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
 
 const config = {
   customer: {
-    name: 'Salon Customer',
+    name: 'G-Spirit Saloon',
     manifest: '/manifest-customer.webmanifest',
     icon: '/pwa-customer-192.png',
     appleIcon: '/pwa-customer-180.png',
-    themeColor: '#0f172a',
+    themeColor: '#FAF8F5',
   },
   public: {
-    name: 'Salon Customer',
-    manifest: '/manifest-customer.webmanifest',
-    icon: '/pwa-customer-192.png',
-    appleIcon: '/pwa-customer-180.png',
-    themeColor: '#0f172a',
+    name: 'G-Spirit Saloon',
+    manifest: '/manifest-public.webmanifest',
+    icon: '/pwa-public-192.png',
+    appleIcon: '/pwa-public-180.png',
+    themeColor: '#FAF8F5',
   },
   admin: {
-    name: 'Salon Admin',
+    name: 'G-Spirit Admin',
     manifest: '/manifest-admin.webmanifest',
     icon: '/pwa-admin-192.png',
     appleIcon: '/pwa-admin-180.png',
     themeColor: '#071827',
   },
   manager: {
-    name: 'Salon Manager',
+    name: 'G-Spirit Manager',
     manifest: '/manifest-manager.webmanifest',
     icon: '/pwa-manager-192.png',
     appleIcon: '/pwa-manager-180.png',
     themeColor: '#1e1b4b',
   },
   staff: {
-    name: 'Salon Staff',
+    name: 'G-Spirit Staff',
     manifest: '/manifest-staff.webmanifest',
     icon: '/pwa-staff-192.png',
     appleIcon: '/pwa-staff-180.png',
@@ -92,13 +92,23 @@ export function configurePwaIdentity(kind: PwaAppKind) {
   const appleIcon = document.querySelector<HTMLLinkElement>('#apple-touch-icon');
   const themeColor = document.querySelector<HTMLMetaElement>('#app-theme-color');
 
-  manifest?.setAttribute('href', selected.manifest);
-  favicon?.setAttribute('href', selected.icon);
-  appleIcon?.setAttribute('href', selected.appleIcon);
-  themeColor?.setAttribute('content', selected.themeColor);
-  document.documentElement.dataset.pwaKind = kind;
+  if (manifest && manifest.getAttribute('href') !== selected.manifest) {
+    manifest.setAttribute('href', selected.manifest);
+  }
+  if (favicon && favicon.getAttribute('href') !== selected.icon) {
+    favicon.setAttribute('href', selected.icon);
+  }
+  if (appleIcon && appleIcon.getAttribute('href') !== selected.appleIcon) {
+    appleIcon.setAttribute('href', selected.appleIcon);
+  }
+  if (themeColor && themeColor.getAttribute('content') !== selected.themeColor) {
+    themeColor.setAttribute('content', selected.themeColor);
+  }
+  if (document.documentElement.dataset.pwaKind !== kind) {
+    document.documentElement.dataset.pwaKind = kind;
+  }
   if (!document.title.includes(selected.name)) {
-    document.title = `${selected.name} - SALONIQ CRM`;
+    document.title = `${selected.name} - G-Spirit Luxury Saloon`;
   }
 }
 

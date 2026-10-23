@@ -144,49 +144,25 @@ export function Navbar() {
               <Menu className="h-5 w-5 text-stone-900" />
             </button>
 
-            {/* Desktop Brand Logo & Typography (md+) */}
-            <Link to="/" className="hidden md:inline-flex items-center gap-2.5 group">
-              <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
-                <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
-                  <span className="font-serif font-black text-stone-950 text-xl sm:text-2xl tracking-tighter leading-none -mt-0.5">
-                    G
-                  </span>
-                  <Crown className="h-2.5 w-2.5 text-stone-900 absolute top-1 right-2 fill-stone-900" />
-                </div>
-              </div>
-
-              <div className="flex flex-col text-left">
-                <span className="font-cinzel text-lg sm:text-xl font-bold tracking-widest text-stone-900 leading-none group-hover:text-[#B38328] transition-colors">
-                  G-SPIRIT
-                </span>
-                <span className="text-[9px] sm:text-[10px] tracking-[0.38em] font-medium text-stone-500 uppercase leading-tight mt-0.5">
-                  SALON
-                </span>
-              </div>
+            {/* Desktop Brand Logo (md+) */}
+            <Link to="/" className="hidden md:inline-flex items-center group">
+              <img
+                src="/g-spirit-logo.png"
+                alt="G-Spirit Saloon"
+                className="h-10 sm:h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
+              />
             </Link>
           </div>
 
           {/* Center: Mobile Branding (< md) OR Desktop Navigation Links (md+) */}
           <div className="flex-1 min-w-0 px-2 flex justify-center">
             {/* Mobile Branding (< md) */}
-            <Link to="/" className="inline-flex md:hidden items-center justify-center gap-2.5 group">
-              <div className="relative h-10 w-10 rounded-full bg-gradient-to-tr from-[#C9982E] via-[#F5D580] to-[#E5B558] p-[1.5px] shadow-xs shrink-0 flex items-center justify-center">
-                <div className="h-full w-full rounded-full bg-gradient-to-b from-[#FAF5EB] via-[#F4E3BD] to-[#E9CA7C] flex items-center justify-center relative overflow-hidden">
-                  <span className="font-serif font-black text-stone-950 text-xl tracking-tighter leading-none -mt-0.5">
-                    G
-                  </span>
-                  <Crown className="h-2.5 w-2.5 text-stone-900 absolute top-1 right-2 fill-stone-900" />
-                </div>
-              </div>
-
-              <div className="flex flex-col text-left">
-                <span className="font-cinzel text-lg font-bold tracking-widest text-stone-900 leading-none">
-                  G-SPIRIT
-                </span>
-                <span className="text-[9px] tracking-[0.38em] font-medium text-stone-500 uppercase leading-tight mt-0.5">
-                  SALON
-                </span>
-              </div>
+            <Link to="/" className="inline-flex md:hidden items-center justify-center group">
+              <img
+                src="/g-spirit-logo.png"
+                alt="G-Spirit Saloon"
+                className="h-9 sm:h-10 max-w-[170px] sm:max-w-[200px] w-auto object-contain transition-transform duration-200 group-hover:scale-102"
+              />
             </Link>
 
             {/* Desktop Navigation Menu (md+) */}
@@ -658,13 +634,11 @@ export function Navbar() {
           >
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 grid place-items-center text-slate-950 font-black text-sm shadow-xs">
-                  G
-                </div>
-                <div>
-                  <span className="font-extrabold text-2xl tracking-tight text-black dark:text-white">G-spirit</span>
-                  <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 -mt-1 tracking-wider uppercase">Luxury Salons</div>
-                </div>
+                <img
+                  src="/g-spirit-logo.png"
+                  alt="G-Spirit Saloon"
+                  className="h-9 w-auto object-contain"
+                />
               </div>
               <button
                 aria-label="Close"

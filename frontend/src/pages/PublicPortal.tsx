@@ -47,6 +47,7 @@ import {
   Instagram,
   Facebook,
   Linkedin,
+  Youtube,
   MessageCircle,
   Download,
   Award,
@@ -1642,79 +1643,67 @@ export default function PublicPortal() {
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-lg font-extrabold tracking-tight">Rohit Sharma</h2>
+                <h2 className="text-lg font-extrabold tracking-tight">Gaurav C. Shinde</h2>
                 <p className="text-xs font-semibold text-primary">Founder & Creative Director</p>
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full neu text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-2">
-                  <Award className="h-3.5 w-3.5" /> 12+ Years Hair & Beauty Excellence
+                  <Award className="h-3.5 w-3.5" /> 8+ Years Hair & Beauty Excellence
                 </div>
               </div>
 
               <div className="p-4 rounded-2xl neu-inset text-xs text-muted-foreground leading-relaxed text-left space-y-2">
                 <p className="font-semibold text-foreground">"Luxury styling is about enhancing your personal identity with confidence."</p>
                 <p>
-                  Rohit founded Lumière Salon with a vision to merge international precision styling with organic skin therapy.
-                  Trained at top European hair academies, he leads our team in crafting bespoke cuts, balayage coloring, and restorative spa treatments.
+                  Gaurav founded G-Spirit Salon with a vision to merge international precision styling with organic skin and hair therapy.
+                  Trained at top hair academies, he leads our team in crafting bespoke cuts, balayage coloring, and restorative treatments.
                 </p>
               </div>
 
               {/* Direct Social Media & Contact Links */}
               <div className="space-y-3 pt-2">
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Connect with Director</h3>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-4 gap-2.5">
                   <a
-                    href="https://instagram.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-rose-500 transition-all cursor-pointer text-xs font-semibold gap-1.5"
-                  >
-                    <Instagram className="h-5 w-5 text-rose-500" />
-                    <span>Instagram</span>
-                  </a>
-
-                  <a
-                    href="https://wa.me/919876543210"
+                    href="https://wa.me/918408018194"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-emerald-500 transition-all cursor-pointer text-xs font-semibold gap-1.5"
+                    title="WhatsApp: 8408018194"
                   >
                     <MessageCircle className="h-5 w-5 text-emerald-500" />
                     <span>WhatsApp</span>
                   </a>
 
                   <a
-                    href="https://facebook.com"
+                    href="https://www.instagram.com/g_spirit_unisex_salon_?vrfl=YjlqYW9vZXc1dnA1"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-rose-500 transition-all cursor-pointer text-xs font-semibold gap-1.5"
+                    title="Instagram"
+                  >
+                    <Instagram className="h-5 w-5 text-rose-500" />
+                    <span>Instagram</span>
+                  </a>
+
+                  <a
+                    href="https://www.facebook.com/share/1Dvy9FmXJs/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-blue-600 transition-all cursor-pointer text-xs font-semibold gap-1.5"
+                    title="Facebook"
                   >
                     <Facebook className="h-5 w-5 text-blue-600" />
                     <span>Facebook</span>
                   </a>
 
                   <a
-                    href="https://linkedin.com"
+                    href="https://youtube.com/@gspiritunisexsalon1737?si=35YObzzTzMtbh4-0"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-sky-600 transition-all cursor-pointer text-xs font-semibold gap-1.5"
+                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-red-600 transition-all cursor-pointer text-xs font-semibold gap-1.5"
+                    title="YouTube"
                   >
-                    <Linkedin className="h-5 w-5 text-sky-600" />
-                    <span>LinkedIn</span>
-                  </a>
-
-                  <a
-                    href="tel:+919876543210"
-                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-primary transition-all cursor-pointer text-xs font-semibold gap-1.5"
-                  >
-                    <Phone className="h-5 w-5 text-primary" />
-                    <span>Call</span>
-                  </a>
-
-                  <a
-                    href="mailto:director@lumieresalon.com"
-                    className="flex flex-col items-center justify-center p-3 rounded-2xl neu hover:text-indigo-500 transition-all cursor-pointer text-xs font-semibold gap-1.5"
-                  >
-                    <Mail className="h-5 w-5 text-indigo-500" />
-                    <span>Email</span>
+                    <Youtube className="h-5 w-5 text-red-600" />
+                    <span>YouTube</span>
                   </a>
                 </div>
               </div>

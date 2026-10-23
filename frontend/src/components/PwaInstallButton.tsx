@@ -25,14 +25,14 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const { install, installed, isIos } = usePwaInstall(resolvedKind);
 
   const appNames: Record<string, string> = {
-    customer: 'Salon Customer',
-    public: 'Salon Customer',
-    admin: 'Salon Admin',
-    manager: 'Salon Manager',
-    staff: 'Salon Staff',
+    customer: 'G-Spirit Saloon',
+    public: 'G-Spirit Saloon',
+    admin: 'G-Spirit Admin',
+    manager: 'G-Spirit Manager',
+    staff: 'G-Spirit Staff',
   };
 
-  const appName = appNames[resolvedKind] || 'SALONIQ';
+  const appName = appNames[resolvedKind] || 'G-Spirit';
 
   const handleInstall = async () => {
     if (installed) {
@@ -46,6 +46,8 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
       toast.success(`${appName} is being installed.`);
     } else if (result === 'dismissed') {
       toast.info('App installation was cancelled.');
+    } else if (result === 'installed') {
+      toast.success(`${appName} is already installed on this device.`);
     } else if (result === 'ios' || isIos) {
       toast.info('In Safari, tap Share (square with arrow) and choose "Add to Home Screen".', { duration: 6000 });
     } else if (result === 'unavailable') {

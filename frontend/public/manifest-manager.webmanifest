@@ -1,15 +1,11 @@
 {
   "id": "/saloniq-manager-pwa",
-  "name": "Salon Manager",
+  "name": "G-Spirit Manager",
   "short_name": "Manager",
   "description": "Branch operations, shop staff management, and daily salon bookings.",
   "start_url": "/manager",
-  "scope": "/manager",
+  "scope": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone"
-  ],
   "background_color": "#0f172a",
   "theme_color": "#1e1b4b",
   "orientation": "any",

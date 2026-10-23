@@ -1,4 +1,4 @@
-const CACHE_NAME = 'saloniq-shell-v5';
+const CACHE_NAME = 'gspirit-shell-v9';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,9 @@ const APP_SHELL = [
   '/pwa-customer-180.png',
   '/pwa-customer-192.png',
   '/pwa-customer-512.png',
+  '/pwa-public-180.png',
+  '/pwa-public-192.png',
+  '/pwa-public-512.png',
   '/pwa-admin-180.png',
   '/pwa-admin-192.png',
   '/pwa-admin-512.png',
@@ -18,7 +21,11 @@ const APP_SHELL = [
   '/pwa-manager-512.png',
   '/pwa-staff-180.png',
   '/pwa-staff-192.png',
-  '/pwa-staff-512.png'
+  '/pwa-staff-512.png',
+  '/spaces/styling-arena.jpg',
+  '/spaces/salon-floor.jpg',
+  '/spaces/salon-entrance.jpg',
+  '/spaces/salon-reception.jpg'
 ];
 
 self.addEventListener('install', (event) => {

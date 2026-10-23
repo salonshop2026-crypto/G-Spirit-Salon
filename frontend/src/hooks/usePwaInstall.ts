@@ -46,21 +46,24 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
     setEffectiveKind(targetKind);
     configurePwaIdentity(targetKind);
 
-    if (window.__saloniq_deferred_prompt && !installPrompt) {
-      setInstallPrompt(window.__saloniq_deferred_prompt);
-    }
+    const syncPrompt = () => {
+      if (window.__saloniq_deferred_prompt) {
+        setInstallPrompt(window.__saloniq_deferred_prompt);
+      }
+    };
+
+    syncPrompt();
 
     const capturePrompt = (event: Event) => {
       event.preventDefault();
       const promptEvent = event as BeforeInstallPromptEvent;
       window.__saloniq_deferred_prompt = promptEvent;
       setInstallPrompt(promptEvent);
+      console.log('[PWA] beforeinstallprompt captured for kind:', targetKind);
     };
 
     const handlePromptReady = () => {
-      if (window.__saloniq_deferred_prompt) {
-        setInstallPrompt(window.__saloniq_deferred_prompt);
-      }
+      syncPrompt();
     };
 
     const handleInstalled = () => {
@@ -69,18 +72,21 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
       }
       setInstallPrompt(null);
       setInstalled(true);
+      console.log('[PWA] appinstalled event received');
     };
 
     window.addEventListener('beforeinstallprompt', capturePrompt);
     window.addEventListener('saloniq:pwa-prompt-ready', handlePromptReady);
+    window.addEventListener('focus', syncPrompt);
     window.addEventListener('appinstalled', handleInstalled);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', capturePrompt);
       window.removeEventListener('saloniq:pwa-prompt-ready', handlePromptReady);
+      window.removeEventListener('focus', syncPrompt);
       window.removeEventListener('appinstalled', handleInstalled);
     };
-  }, [explicitKind, installPrompt]);
+  }, [explicitKind]);
 
   const install = useCallback(async (): Promise<PwaInstallResult> => {
     if (installed) return 'installed';
@@ -92,14 +98,17 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
     try {
       await promptToUse.prompt();
       const choice = await promptToUse.userChoice;
-      if (choice.outcome === 'accepted') {
-        if (typeof window !== 'undefined') {
-          window.__saloniq_deferred_prompt = null;
-        }
-        setInstallPrompt(null);
+      // The prompt event can only be called once, regardless of outcome
+      if (typeof window !== 'undefined') {
+        window.__saloniq_deferred_prompt = null;
       }
+      setInstallPrompt(null);
       return choice.outcome;
     } catch (err) {
+      if (typeof window !== 'undefined') {
+        window.__saloniq_deferred_prompt = null;
+      }
+      setInstallPrompt(null);
       console.warn('Install prompt execution failed:', err);
       return 'unavailable';
     }

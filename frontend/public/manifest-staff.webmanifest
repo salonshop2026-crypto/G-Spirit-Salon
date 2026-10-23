@@ -1,15 +1,11 @@
 {
   "id": "/saloniq-staff-pwa",
-  "name": "Salon Staff",
+  "name": "G-Spirit Staff",
   "short_name": "Staff",
   "description": "Staff appointments, daily client services schedule, and tasks.",
   "start_url": "/staff",
-  "scope": "/staff",
+  "scope": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone"
-  ],
   "background_color": "#0f172a",
   "theme_color": "#064e3b",
   "orientation": "any",

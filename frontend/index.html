@@ -11,9 +11,9 @@
 
     <!-- PWA identity is selected before React starts so the browser sees the
          correct installable app on the first pass. -->
-    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-customer-192.png" />
-    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-customer-180.png" />
-    <link id="app-manifest" rel="manifest" href="/manifest-customer.webmanifest" />
+    <link id="app-favicon" rel="icon" type="image/png" />
+    <link id="apple-touch-icon" rel="apple-touch-icon" />
+    <link id="app-manifest" rel="manifest" />
     <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
     <script>
       (function() {
@@ -74,18 +74,27 @@
           themeColor = '#FAF8F5';
         }
 
+        var targetManifest = '/manifest-' + pwaKind + '.webmanifest';
         var manifest = document.getElementById('app-manifest');
-        if (manifest) {
-          manifest.href = '/manifest-' + pwaKind + '.webmanifest';
+        if (manifest && manifest.getAttribute('href') !== targetManifest) {
+          manifest.setAttribute('href', targetManifest);
         }
 
         document.documentElement.dataset.pwaKind = pwaKind;
+        var targetFavicon = '/pwa-' + pwaKind + '-192.png';
         var favicon = document.getElementById('app-favicon');
-        if (favicon) favicon.href = '/pwa-' + pwaKind + '-192.png';
+        if (favicon && favicon.getAttribute('href') !== targetFavicon) {
+          favicon.setAttribute('href', targetFavicon);
+        }
+        var targetAppleIcon = '/pwa-' + pwaKind + '-180.png';
         var appleIcon = document.getElementById('apple-touch-icon');
-        if (appleIcon) appleIcon.href = '/pwa-' + pwaKind + '-180.png';
+        if (appleIcon && appleIcon.getAttribute('href') !== targetAppleIcon) {
+          appleIcon.setAttribute('href', targetAppleIcon);
+        }
         var themeMeta = document.getElementById('app-theme-color');
-        if (themeMeta) themeMeta.content = themeColor;
+        if (themeMeta && themeMeta.getAttribute('content') !== themeColor) {
+          themeMeta.setAttribute('content', themeColor);
+        }
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
