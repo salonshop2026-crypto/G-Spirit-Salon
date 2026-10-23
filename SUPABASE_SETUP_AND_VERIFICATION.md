@@ -129,8 +129,9 @@ select public.reconcile_demo_profiles(false);
    - Enable Email Provider: **ON**.
    - Confirm Email: **Recommended ON** for production.
 2. Navigate to **Authentication** -> **URL Configuration**.
-   - Site URL: `http://localhost:3000` (development) or your production domain (e.g. `https://saloniq.vercel.app`).
-   - Redirect URLs: Add `http://localhost:3000/**` and your production deployment URLs.
+   - Site URL: `https://www.gspiritsalon.com`.
+   - Redirect URLs: Add the exact production recovery URL `https://www.gspiritsalon.com/reset-password`.
+   - Keep `http://localhost:3000/reset-password` only for local development.
 
 ### Storage Settings
 Verify under **Storage** -> **Buckets**:

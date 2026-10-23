@@ -20,6 +20,7 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
     pathname === '/login' ||
     pathname === '/forgot-password' ||
     pathname === '/change-password' ||
+    pathname === '/reset-password' ||
     pathname === '/index' ||
     pathname.startsWith('/index/') ||
     pathname === '/booking' ||

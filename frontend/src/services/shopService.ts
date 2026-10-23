@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getPasswordResetRedirectUrl } from '@/config/passwordRecovery';
 
 export interface Shop {
   [key: string]: string; // Map of shopId to shopName
@@ -622,7 +623,9 @@ export const shopService = {
     // If Supabase is configured, trigger secure password update
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.auth.resetPasswordForEmail(shop.manager.email);
+        await supabase.auth.resetPasswordForEmail(shop.manager.email, {
+          redirectTo: getPasswordResetRedirectUrl(),
+        });
       } catch (e) {
         console.warn('Supabase password reset warning:', e);
       }
@@ -899,7 +902,9 @@ export const shopService = {
 
     if (isSupabaseConfigured && supabase && staff.email) {
       try {
-        await supabase.auth.resetPasswordForEmail(staff.email);
+        await supabase.auth.resetPasswordForEmail(staff.email, {
+          redirectTo: getPasswordResetRedirectUrl(),
+        });
       } catch (e) {
         console.warn('Supabase staff password reset warning:', e);
       }

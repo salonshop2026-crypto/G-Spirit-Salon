@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { getPasswordResetRedirectUrl } from '@/config/passwordRecovery';
 
 const schema = z.object({
   email: z
@@ -48,8 +49,9 @@ export default function ForgotPasswordPage() {
         return;
       }
 
-      // Supabase recovery redirect URL (must be allowed in Supabase Auth URL Configuration)
-      const redirectUrl = `${window.location.origin}/change-password`;
+      // This exact URL must be allowed in Supabase Auth URL Configuration.
+      // Production is canonical; local development keeps its current origin.
+      const redirectUrl = getPasswordResetRedirectUrl();
 
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
         redirectTo: redirectUrl,

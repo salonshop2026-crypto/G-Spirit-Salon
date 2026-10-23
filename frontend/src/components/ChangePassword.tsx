@@ -71,6 +71,7 @@ export const ChangePassword = () => {
   // Detect recovery session or URL hash parameters on mount
   useEffect(() => {
     let isMounted = true;
+    let unsubscribeAuthListener: (() => void) | undefined;
 
     async function checkRecoveryContext() {
       // 1. Check URL hash or query for errors from Supabase
@@ -105,6 +106,7 @@ export const ChangePassword = () => {
             setIsLoadingSession(false);
           }
         });
+        unsubscribeAuthListener = () => authListener.subscription.unsubscribe();
 
         // Also check existing session directly
         try {
@@ -125,10 +127,6 @@ export const ChangePassword = () => {
           console.error('[ChangePassword] session check error:', err);
         }
 
-        // Cleanup listener on unmount
-        return () => {
-          authListener?.subscription?.unsubscribe();
-        };
       }
 
       if (isMounted) {
@@ -142,6 +140,7 @@ export const ChangePassword = () => {
 
     return () => {
       isMounted = false;
+      unsubscribeAuthListener?.();
     };
   }, [user]);
 

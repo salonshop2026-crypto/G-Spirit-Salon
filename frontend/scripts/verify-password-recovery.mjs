@@ -40,8 +40,8 @@ function assert(condition, message) {
     'ForgotPasswordPage calls supabase.auth.resetPasswordForEmail'
   );
   assert(
-    forgotPasswordContent.includes('/change-password'),
-    'ForgotPasswordPage configures redirect to /change-password'
+    forgotPasswordContent.includes('getPasswordResetRedirectUrl'),
+    'ForgotPasswordPage uses the environment-aware recovery redirect helper'
   );
   assert(
     forgotPasswordContent.includes('setSubmittedEmail'),
@@ -53,7 +53,32 @@ function assert(condition, message) {
   );
 }
 
-// 3. Verify ChangePassword implementation
+// 3. Verify manager/staff recovery emails use the same canonical callback
+{
+  const shopServiceContent = readFileSync(join(rootDir, 'src/services/shopService.ts'), 'utf8');
+  const resetCalls = [...shopServiceContent.matchAll(/resetPasswordForEmail\([\s\S]*?\);/g)];
+  assert(
+    resetCalls.length === 2 && resetCalls.every(([call]) => call.includes('getPasswordResetRedirectUrl()')),
+    'Manager and staff password reset emails use the canonical recovery redirect'
+  );
+}
+
+// 4. Verify environment-aware redirect configuration
+{
+  const redirectConfigContent = readFileSync(join(rootDir, 'src/config/passwordRecovery.ts'), 'utf8');
+  assert(
+    redirectConfigContent.includes('https://www.gspiritsalon.com')
+      && redirectConfigContent.includes("'/reset-password'"),
+    'Production recovery URL is https://www.gspiritsalon.com/reset-password'
+  );
+  assert(
+    redirectConfigContent.includes('import.meta.env.PROD')
+      && redirectConfigContent.includes('window.location.origin'),
+    'Recovery redirect distinguishes production from local development'
+  );
+}
+
+// 5. Verify ChangePassword implementation
 {
   const changePasswordContent = readFileSync(join(rootDir, 'src/components/ChangePassword.tsx'), 'utf8');
   assert(
@@ -69,6 +94,10 @@ function assert(condition, message) {
     'ChangePassword signs out recovery session after successful update'
   );
   assert(
+    changePasswordContent.includes('unsubscribeAuthListener?.()'),
+    'ChangePassword cleans up the recovery auth listener on unmount'
+  );
+  assert(
     changePasswordContent.includes('newPassword') && changePasswordContent.includes('confirmPassword'),
     'ChangePassword validates newPassword and confirmPassword'
   );
@@ -78,7 +107,7 @@ function assert(condition, message) {
   );
 }
 
-// 4. Verify App.tsx routing
+// 6. Verify App.tsx routing
 {
   const appContent = readFileSync(join(rootDir, 'src/App.tsx'), 'utf8');
   assert(
@@ -95,7 +124,7 @@ function assert(condition, message) {
   );
 }
 
-// 5. Schema & Validation Logic Tests
+// 7. Schema & Validation Logic Tests
 {
   // Test password constraints: min 8, letters & numbers
   const passwordRegexLetters = /[A-Za-z]/;
