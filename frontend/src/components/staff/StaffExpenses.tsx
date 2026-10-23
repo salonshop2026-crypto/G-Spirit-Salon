@@ -68,7 +68,7 @@ export default function StaffExpenses() {
 
   // Shop Staff Members
   const branchStaff = useMemo(() => {
-    return employees.filter(e => Number((e as any).shopId || 1) === activeShopId);
+    return employees.filter(e => Number(e.shopId || 1) === activeShopId);
   }, [employees, activeShopId]);
 
   // Logged-in Staff Member (Locked & Auto-Selected to current user profile)
@@ -194,8 +194,8 @@ export default function StaffExpenses() {
       setAmount('');
       setNote('');
       loadExpenses();
-    } catch (err: any) {
-      toast.error('Failed to log expense: ' + (err.message || 'Unknown error'));
+    } catch (err: unknown) {
+      toast.error('Failed to log expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -210,8 +210,8 @@ export default function StaffExpenses() {
       await deleteStaffExpense(id);
       toast.success('Expense removed.');
       loadExpenses();
-    } catch (err: any) {
-      toast.error('Failed to delete expense: ' + (err.message || 'Unknown error'));
+    } catch (err: unknown) {
+      toast.error('Failed to delete expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     }
   };
 

@@ -31,4 +31,10 @@ class BackendApplicationTests {
 			.andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void cloudinaryUploadRejectsMissingBearerToken() throws Exception {
+		mockMvc.perform(post("/api/cloudinary/upload"))
+			.andExpect(status().isUnauthorized());
+	}
+
 }

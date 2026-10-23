@@ -34,6 +34,18 @@ export interface InUseRecord {
   notes?: string;
 }
 
+interface InventoryRow {
+  id: string; name: string; category?: string; brand?: string; sku?: string; unit?: string;
+  stock?: number | string; in_use_stock?: number | string; min_threshold?: number | string;
+  price?: number | string; cost?: number | string; image?: string; description?: string;
+  supplier?: string; updated_at?: string; shop_id?: string | number;
+}
+
+interface InventoryUsageRow {
+  id: string; item_id: string; inventory_items?: { name?: string; image?: string };
+  quantity?: number | string; assigned_station?: string; opened_date?: string; notes?: string;
+}
+
 export interface StockMovement {
   id: string;
   materialId: string;
@@ -87,7 +99,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 200,
     price: 450,
     cost: 0.45,
-    image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
     description: 'Sulfate-free professional cleansing shampoo for all hair types',
     supplier: 'SalonPro Supplies',
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -104,7 +116,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 100,
     price: 650,
     cost: 1.30,
-    image: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
     description: 'Deep conditioning keratin mask for dry and damaged hair',
     supplier: 'SalonPro Supplies',
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -121,7 +133,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 20,
     price: 1250,
     cost: 12.50,
-    image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
     description: 'Premium anti-aging serum with vitamin C, hyaluronic acid and retinol',
     supplier: 'BeautyLux Direct',
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -155,7 +167,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 50,
     price: 890,
     cost: 3.56,
-    image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754400/saloniq/public/general/gen_1556228720-195a.jpg',
     description: 'Gentle organic face wash suitable for sensitive skin',
     supplier: 'GlowNat Organics',
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -189,7 +201,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 80,
     price: 550,
     cost: 2.75,
-    image: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754454/saloniq/public/general/gen_1527799820374-d.jpg',
     description: 'Permanent ammonia-free salon hair color cream',
     supplier: "L'Oréal Professional",
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -206,7 +218,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 200,
     price: 300,
     cost: 0.30,
-    image: 'https://images.unsplash.com/photo-1560750588-73207b1ef5b8?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754456/saloniq/public/general/gen_1560750588-7320.jpg',
     description: 'Cream developer for lift and color deposit',
     supplier: "L'Oréal Professional",
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -223,7 +235,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 100,
     price: 750,
     cost: 1.50,
-    image: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754458/saloniq/public/general/gen_1585751119414-e.jpg',
     description: 'High performance dust-free salon lightening powder',
     supplier: 'Schwarzkopf Pro',
     lastUpdated: new Date().toISOString().split('T')[0]
@@ -240,7 +252,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 20,
     price: 25,
     cost: 12.00,
-    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754459/saloniq/public/general/gen_1584308666744-2.jpg',
     description: 'Hygienic single-use salon cape and absorbent towel combo',
     supplier: 'Elite Disposables',
     lastUpdated: new Date().toISOString().split('T')[0],
@@ -258,7 +270,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 50,
     price: 1200,
     cost: 450,
-    image: 'https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754461/saloniq/public/general/gen_1535585209827-a.jpg',
     description: '100% pure organic argan oil for deep nourishment',
     supplier: 'Bandra Salon Wholesale',
     lastUpdated: new Date().toISOString().split('T')[0],
@@ -276,7 +288,7 @@ export const initialInventoryData: InventoryItem[] = [
     minThreshold: 80,
     price: 850,
     cost: 320,
-    image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754463/saloniq/public/general/gen_1522337360788-8.jpg',
     description: 'Ayurvedic herbal treatment for scalp revitalisation',
     supplier: 'AyurCosmetics Mumbai',
     lastUpdated: new Date().toISOString().split('T')[0],
@@ -289,7 +301,7 @@ const initialInUseRecordsData: InUseRecord[] = [
     id: 'rec-1',
     itemId: '1',
     itemName: 'Professional Shampoo',
-    itemImage: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    itemImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
     quantity: 100,
     assignedStation: 'Wash Station 1 & 2',
     openedDate: new Date().toISOString().split('T')[0],
@@ -299,7 +311,7 @@ const initialInUseRecordsData: InUseRecord[] = [
     id: 'rec-2',
     itemId: '2',
     itemName: 'Hydrating Hair Mask',
-    itemImage: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
+    itemImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
     quantity: 50,
     assignedStation: 'Spa Section',
     openedDate: new Date().toISOString().split('T')[0],
@@ -375,7 +387,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
         if (!active) return;
 
         if (itemRows && itemRows.length > 0) {
-          const fetchedItems: InventoryItem[] = itemRows.map((row: any) => ({
+          const fetchedItems: InventoryItem[] = itemRows.map((row: InventoryRow) => ({
             id: row.id,
             name: row.name,
             category: row.category || 'Hair Care',
@@ -387,7 +399,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
             minThreshold: Number(row.min_threshold || 0),
             price: Number(row.price || 0),
             cost: Number(row.cost || row.price || 0),
-            image: row.image || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+            image: row.image || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
             description: row.description || '',
             supplier: row.supplier || '',
             lastUpdated: row.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
@@ -398,7 +410,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
 
         if (usageRows && usageRows.length > 0) {
-          const fetchedUsage: InUseRecord[] = usageRows.map((row: any) => ({
+          const fetchedUsage: InUseRecord[] = usageRows.map((row: InventoryUsageRow) => ({
             id: row.id,
             itemId: row.item_id,
             itemName: row.inventory_items?.name || '',
@@ -902,7 +914,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     return { success: true };
   };
 
-  const filteredItems = items.filter(item => Number((item as any).shopId || 1) === activeShopId);
+  const filteredItems = items.filter(item => Number(item.shopId || 1) === activeShopId);
 
   return (
     <InventoryContext.Provider 

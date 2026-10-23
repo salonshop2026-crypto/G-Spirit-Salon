@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
 
 export interface SalonService {
@@ -15,6 +16,13 @@ export interface SalonService {
   isFeatured?: boolean;
   displayOrder?: number;
   badge?: 'Popular' | 'Trending' | 'Essential' | 'Relax' | string;
+}
+
+interface ServiceRow {
+  id: string | number; service_name: string; duration_minutes?: number | string;
+  total_price?: number | string; category?: string; description?: string;
+  is_active?: boolean; photo_url?: string; gender_applicable?: string;
+  is_featured?: boolean; display_order?: number; badge?: string;
 }
 
 export const SALON_CATEGORIES = [
@@ -40,7 +48,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: true,
     badge: 'Popular',
-    imageUrl: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
     description: 'Signature consultation, precision cut, and blow dry finish by senior stylist.',
     displayOrder: 1,
     isActive: true,
@@ -54,7 +62,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: true,
     badge: 'Trending',
-    imageUrl: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754423/saloniq/public/general/gen_1519699047748-d.jpg',
     description: 'Ammonia-free rich gloss tint for radiant, multidimensional shine.',
     displayOrder: 2,
     isActive: true,
@@ -68,7 +76,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: true,
     badge: 'Essential',
-    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
     description: 'Invigorating scalp cleanse and nourishing botanical conditioner.',
     displayOrder: 3,
     isActive: true,
@@ -82,7 +90,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: true,
     badge: 'Relax',
-    imageUrl: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
     description: 'Aromatherapy acupressure scalp massage relieving tension and stress.',
     displayOrder: 4,
     isActive: true,
@@ -97,7 +105,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754465/saloniq/public/general/gen_1595476108010-b.jpg',
     description: 'Classic trim, ends reshaping, and clean perimeter edge.',
     displayOrder: 5,
     isActive: true,
@@ -110,7 +118,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754467/saloniq/public/general/gen_1580618672591-e.jpg',
     description: 'Feathered cascading layers that boost natural volume and movement.',
     displayOrder: 6,
     isActive: true,
@@ -123,7 +131,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754426/saloniq/public/general/gen_1522337360788-8.jpg',
     description: 'Soft curved U-silhouette enhancing thickness and silhouette.',
     displayOrder: 7,
     isActive: true,
@@ -136,7 +144,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754469/saloniq/public/general/gen_1534528741775-5.jpg',
     description: 'Face-framing curtain bangs or classic French wispy fringe.',
     displayOrder: 8,
     isActive: true,
@@ -151,7 +159,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Wash',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754471/saloniq/public/general/gen_1527799820374-d.jpg',
     description: 'Gentle lathering wash with pH-balanced salon care shampoo.',
     displayOrder: 9,
     isActive: true,
@@ -177,7 +185,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Wash',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
     description: 'Strengthening biotin and keratin-infused root fortifying wash.',
     displayOrder: 11,
     isActive: true,
@@ -190,7 +198,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Wash',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754473/saloniq/public/general/gen_1540555700478-4.jpg',
     description: 'Deep clarifying sea salt scrub that clears residue and sebum.',
     displayOrder: 12,
     isActive: true,
@@ -205,7 +213,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Colour',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
     description: 'All-over uniform high-definition shade with glossy mirror finish.',
     displayOrder: 13,
     isActive: true,
@@ -218,7 +226,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Colour',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754474/saloniq/public/general/gen_1562322140-8bae.jpg',
     description: 'Seamless regrowth grey coverage blended with existing tone.',
     displayOrder: 14,
     isActive: true,
@@ -231,7 +239,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Colour',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754426/saloniq/public/general/gen_1522337360788-8.jpg',
     description: 'Precision foil highlights giving radiant dimension and brightness.',
     displayOrder: 15,
     isActive: true,
@@ -244,7 +252,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Colour',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754423/saloniq/public/general/gen_1519699047748-d.jpg',
     description: 'Freehand hand-painted graduated caramel or blonde gradients.',
     displayOrder: 16,
     isActive: true,
@@ -273,7 +281,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Skin & Facial',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754476/saloniq/public/general/gen_1544005313-94dd.jpg',
     description: 'Lactic and fruit acid active pack for instant sun-tan clearing.',
     displayOrder: 18,
     isActive: true,
@@ -286,7 +294,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Skin & Facial',
     genderApplicable: 'Women',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754478/saloniq/public/general/gen_1570172619644-d.jpg',
     description: 'Vitamin C infused brightening treatment restoring natural glow.',
     displayOrder: 19,
     isActive: true,
@@ -300,7 +308,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: false,
     badge: 'Essential',
-    imageUrl: 'https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754479/saloniq/public/general/gen_1516975080664-e.jpg',
     description: '24K colloidal gold facial for tightening and opulent luminosity.',
     displayOrder: 20,
     isActive: true,
@@ -316,7 +324,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Men',
     isFeatured: true,
     badge: 'Popular',
-    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754413/saloniq/public/general/gen_1503951914875-4.jpg',
     description: 'Tailored masculine cut with taper, fade, and razor neckline.',
     displayOrder: 21,
     isActive: true,
@@ -330,7 +338,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Men',
     isFeatured: true,
     badge: 'Trending',
-    imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754428/saloniq/public/general/gen_1506794778202-c.jpg',
     description: 'Sharp straight-razor cheek line contour and moustache styling.',
     displayOrder: 22,
     isActive: true,
@@ -344,7 +352,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Men',
     isFeatured: true,
     badge: 'Essential',
-    imageUrl: 'https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
     description: 'Refreshing mint-tea tree cleanse with cooling conditioner.',
     displayOrder: 23,
     isActive: true,
@@ -358,7 +366,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Men',
     isFeatured: true,
     badge: 'Relax',
-    imageUrl: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
     description: 'Stress relief pressure point massage with almond therapy oil.',
     displayOrder: 24,
     isActive: true,
@@ -373,7 +381,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754482/saloniq/public/general/gen_1622286342621-4.jpg',
     description: 'Timeless gentleman scissor cut with side parting.',
     displayOrder: 25,
     isActive: true,
@@ -386,7 +394,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754413/saloniq/public/general/gen_1503951914875-4.jpg',
     description: 'Seamless skin to mid fade with textured crown volume.',
     displayOrder: 26,
     isActive: true,
@@ -399,7 +407,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1519085360753-a.jpg',
     description: 'Subtle temple and nape taper with blended length.',
     displayOrder: 27,
     isActive: true,
@@ -412,7 +420,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Hair Cut',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754432/saloniq/public/general/gen_1500648767791-0.jpg',
     description: 'Uniform clipper cut with razor boundary clean-up.',
     displayOrder: 28,
     isActive: true,
@@ -427,7 +435,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Beard & Shave',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754428/saloniq/public/general/gen_1506794778202-c.jpg',
     description: 'Quick length reduction and line maintenance.',
     displayOrder: 29,
     isActive: true,
@@ -440,7 +448,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Beard & Shave',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1519085360753-a.jpg',
     description: 'Pre-shave steam towel, rich lather, and straight razor shave.',
     displayOrder: 30,
     isActive: true,
@@ -453,7 +461,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Beard & Shave',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754432/saloniq/public/general/gen_1500648767791-0.jpg',
     description: 'Deep conditioning steam, softening balm, and beard comb out.',
     displayOrder: 31,
     isActive: true,
@@ -466,7 +474,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Beard & Shave',
     genderApplicable: 'Men',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754413/saloniq/public/general/gen_1503951914875-4.jpg',
     description: 'Natural semi-permanent tint camouflaging grey beard hairs.',
     displayOrder: 32,
     isActive: true,
@@ -481,7 +489,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     category: 'Manicure & Pedicure',
     genderApplicable: 'Unisex',
     isFeatured: false,
-    imageUrl: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
     description: 'Hand care, cuticle treatment, gentle scrub, and nail finish.',
     displayOrder: 33,
     isActive: true,
@@ -495,7 +503,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Unisex',
     isFeatured: false,
     badge: 'Relax',
-    imageUrl: 'https://images.unsplash.com/photo-1519415510236-718bdfcd89c8?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754485/saloniq/public/general/gen_1519415510236-7.jpg',
     description: 'Aromatic herbal foot soak, dead skin exfoliation, and relaxing foot massage.',
     displayOrder: 34,
     isActive: true,
@@ -511,7 +519,7 @@ export const INITIAL_SALON_SERVICES: SalonService[] = [
     genderApplicable: 'Women',
     isFeatured: false,
     badge: 'Popular',
-    imageUrl: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400&auto=format&fit=crop&q=80',
+    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754487/saloniq/public/general/gen_1487412720507-e.jpg',
     description: 'Luxury full bridal makeover with premium HD cosmetics, hair styling and draping.',
     displayOrder: 35,
     isActive: true,
@@ -542,51 +550,7 @@ function isRepairOrCorrupt(service: Partial<SalonService>): boolean {
 }
 
 export async function uploadServiceImage(file: File): Promise<string> {
-  if (!isSupabaseConfigured || !supabase) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
-
-  try {
-    const fileExt = file.name.split('.').pop() || 'jpg';
-    const fileName = `service_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
-    const filePath = `catalog/${fileName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('services')
-      .upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: true,
-      });
-
-    if (uploadError) {
-      console.warn('Supabase storage upload failed, falling back to data URL:', uploadError);
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    const { data: publicUrlData } = supabase.storage
-      .from('services')
-      .getPublicUrl(filePath);
-
-    return publicUrlData.publicUrl;
-  } catch (err) {
-    console.warn('Storage error, falling back to data URL:', err);
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
+  return uploadImageToCloudinary(file, 'saloniq/admin/services', 'service');
 }
 
 interface ServicesContextValue {
@@ -648,7 +612,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
         // Map and filter out any invalid/repair entries
         const fetched: SalonService[] = data
-          .map((row: any) => ({
+          .map((row: ServiceRow) => ({
             id: String(row.id),
             name: row.service_name,
             duration: Number(row.duration_minutes) || 30,

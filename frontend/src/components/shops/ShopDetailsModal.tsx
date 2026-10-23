@@ -141,8 +141,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
       setShop(updated);
       onShopUpdated();
       toast.success(`${shop.name} is now ${newStatus.toUpperCase()}`);
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to toggle status');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to toggle status');
     }
   };
 
@@ -160,8 +160,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
       setShop(updated);
       onShopUpdated();
       toast.success('Shop details saved successfully');
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to save shop info');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save shop info');
     } finally {
       setIsSavingInfo(false);
     }
@@ -189,8 +189,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
       const updated = await shopService.toggleManagerStatus(shop.id, shop.manager.id, newStatus);
       setShop(prev => prev ? { ...prev, manager: updated } : null);
       toast.success(`Manager is now ${newStatus ? 'ACTIVE' : 'INACTIVE'}`);
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to toggle manager status');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to toggle manager status');
     }
   };
 
@@ -243,8 +243,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
           actionType: 'reset',
         });
       }
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to update password');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to update password');
     }
   };
 
@@ -254,8 +254,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
       const updated = await shopService.toggleStaffStatus(shop.id, staff.id, nextActive);
       setStaffList(prev => prev.map(s => s.id === staff.id ? updated : s));
       toast.success(`Staff member ${staff.name} is now ${nextActive ? 'ACTIVE' : 'INACTIVE'}`);
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to toggle staff status');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed to toggle staff status');
     }
   };
 
@@ -325,19 +325,19 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
             {/* Top Navigation Tabs */}
             <div className="flex items-center space-x-1 mt-4 pt-3 border-t border-border overflow-x-auto scrollbar-none">
-              {[
+              {([
                 { id: 'overview', label: 'Overview', icon: Store },
                 { id: 'manager', label: 'Manager', count: shop.manager ? '1' : 'None', icon: UserCheck },
                 { id: 'staff', label: 'Staff Members', count: String(staffList.length), icon: Users },
                 { id: 'info', label: 'Shop Info', icon: Edit },
                 { id: 'accounts', label: 'Account Management', icon: ShieldCheck },
-              ].map(tab => {
+              ] as const).map(tab => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
+                    onClick={() => setActiveTab(tab.id)}
                     className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                       isActive
                         ? 'bg-amber-500 text-slate-950 shadow-sm font-bold'
@@ -346,7 +346,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{tab.label}</span>
-                    {tab.count !== undefined && (
+                    {'count' in tab && tab.count !== undefined && (
                       <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                         isActive ? 'bg-slate-950/20 text-slate-950' : 'bg-muted text-muted-foreground'
                       }`}>

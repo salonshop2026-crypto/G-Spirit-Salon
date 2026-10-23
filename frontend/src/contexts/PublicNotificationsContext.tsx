@@ -19,6 +19,15 @@ export interface PublicNotificationItem {
   audience?: string;
 }
 
+type PublicNotificationInput = Pick<PublicNotificationItem, 'title' | 'message'> &
+  Partial<Omit<PublicNotificationItem, 'id' | 'title' | 'message' | 'createdAt'>> &
+  Record<string, unknown>;
+
+interface PublicNotificationRow {
+  id: string; title?: string; message?: string; created_at: string;
+  status?: PublicNotificationItem['status']; read_count?: number;
+}
+
 export function isFlyerNotification(item: PublicNotificationItem): boolean {
   return false;
 }
@@ -42,7 +51,7 @@ interface PublicNotificationsContextType {
   unreadCount: number;
   isLoading: boolean;
   createNotification: (
-    data: { title: string; message: string; [key: string]: any }
+    data: PublicNotificationInput
   ) => Promise<PublicNotificationItem>;
   deleteNotification: (id: string) => Promise<void>;
   deleteNotificationGlobal: (id: string) => Promise<void>;
@@ -87,7 +96,7 @@ const PublicNotificationsContext = createContext<PublicNotificationsContextType 
 
 export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  const currentUserId = user ? String((user as any).id || user.adminId || user.staffId || user.userName) : null;
+  const currentUserId = user ? String(user.adminId || user.staffId || user.userName) : null;
   const clientDeviceId = useMemo(() => getClientDeviceId(), []);
 
   // All notifications list (for admin management)
@@ -100,7 +109,9 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
           return parsed;
         }
       }
-    } catch {}
+    } catch {
+      // Fall back to the initial notifications when browser storage is unavailable.
+    }
     return INITIAL_PUBLIC_NOTIFICATIONS;
   });
 
@@ -111,7 +122,9 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
       if (saved) {
         return new Set(JSON.parse(saved));
       }
-    } catch {}
+    } catch {
+      // Fall back to an empty read set when browser storage is unavailable.
+    }
     return new Set();
   });
 
@@ -122,7 +135,9 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
       if (saved) {
         return new Set(JSON.parse(saved));
       }
-    } catch {}
+    } catch {
+      // Fall back to an empty dismissal set when browser storage is unavailable.
+    }
     return new Set();
   });
 
@@ -174,8 +189,8 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
 
         if (active && notifsData && notifsData.length > 0) {
           const mapped: PublicNotificationItem[] = notifsData
-            .filter((row: any) => row.title && row.title.trim())
-            .map((row: any) => ({
+            .filter((row: PublicNotificationRow) => row.title && row.title.trim())
+            .map((row: PublicNotificationRow) => ({
               id: row.id,
               title: row.title,
               message: row.message || '',
@@ -206,7 +221,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
           if (active && readsData) {
             setReadIds((prev) => {
               const updated = new Set(prev);
-              readsData.forEach((r: any) => updated.add(r.notification_id));
+              readsData.forEach((r: { notification_id: string }) => updated.add(r.notification_id));
               return updated;
             });
           }
@@ -230,7 +245,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
           if (active && dismissData) {
             setDismissedIds((prev) => {
               const updated = new Set(prev);
-              dismissData.forEach((d: any) => updated.add(d.notification_id));
+              dismissData.forEach((d: { notification_id: string }) => updated.add(d.notification_id));
               return updated;
             });
           }
@@ -332,7 +347,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   // Admin creates notification (instantly available to all public users)
-  const createNotification = async (data: { title: string; message: string; [key: string]: any }) => {
+  const createNotification = async (data: PublicNotificationInput) => {
     const newId = createId();
     const newNotif: PublicNotificationItem = {
       id: newId,

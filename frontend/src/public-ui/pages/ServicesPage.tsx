@@ -34,7 +34,7 @@ export interface ServiceCategorySection {
   items: ServiceCardItem[];
 }
 
-const DEFAULT_SERVICE_IMAGE = "https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&auto=format&fit=crop&q=80";
+const DEFAULT_SERVICE_IMAGE = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg";
 
 export function ServicesPage() {
   const { services, isLoading } = useServices();

@@ -51,7 +51,7 @@ export interface HeroBanner {
 const DEFAULT_BANNERS: HeroBanner[] = [
   {
     id: "banner-vip",
-    src: "/banners/hero-banner-3.jpg",
+    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754272/saloniq/public/banners/hero-banner-3.jpg",
     alt: "G-Spirit Saloon - VIP Privilege & Premium Grooming",
     tag: "",
     headline: "",
@@ -61,7 +61,7 @@ const DEFAULT_BANNERS: HeroBanner[] = [
   },
   {
     id: "banner-fire",
-    src: "/banners/hero-banner-2.jpg",
+    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754270/saloniq/public/banners/hero-banner-2.jpg",
     alt: "G-Spirit Saloon - Fire Haircut Specialist",
     tag: "",
     headline: "",
@@ -71,7 +71,7 @@ const DEFAULT_BANNERS: HeroBanner[] = [
   },
   {
     id: "banner-stylist",
-    src: "/banners/hero-banner-1.jpg",
+    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754265/saloniq/public/banners/hero-banner-1.jpg",
     alt: "G-Spirit Saloon - Haircut & Styling by Gaurav Shinde",
     tag: "",
     headline: "",
@@ -103,7 +103,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     duration: "90 min",
     tag: "Popular",
     tagType: "popular",
-    img: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754512/saloniq/public/general/gen_1522337360788-8.jpg",
     to: "/services",
   },
   {
@@ -114,7 +114,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     duration: "45 min",
     tag: "Essential",
     tagType: "essential",
-    img: "https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754514/saloniq/public/general/gen_1562322140-8bae.jpg",
     to: "/services",
   },
   {
@@ -125,7 +125,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     duration: "60 min",
     tag: "Skin Glow",
     tagType: "skinglow",
-    img: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754516/saloniq/public/general/gen_1570172619644-d.jpg",
     to: "/services",
   },
   {
@@ -136,7 +136,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     duration: "30 min",
     tag: "Relax",
     tagType: "relax",
-    img: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
     to: "/services",
   },
 ];
@@ -151,7 +151,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     duration: "45 min",
     tag: "Popular",
     tagType: "popular",
-    img: "https://images.unsplash.com/photo-1622286342621-4bd786c2447c?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754518/saloniq/public/general/gen_1622286342621-4.jpg",
     to: "/services",
   },
   {
@@ -162,7 +162,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     duration: "25 min",
     tag: "Essential",
     tagType: "essential",
-    img: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754520/saloniq/public/general/gen_1621605815971-f.jpg",
     to: "/services",
   },
   {
@@ -173,7 +173,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     duration: "45 min",
     tag: "Skin Glow",
     tagType: "skinglow",
-    img: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754522/saloniq/public/general/gen_1540555700478-4.jpg",
     to: "/services",
   },
   {
@@ -184,7 +184,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     duration: "30 min",
     tag: "Relax",
     tagType: "relax",
-    img: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&w=800&q=80",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
     to: "/services",
   },
 ];
@@ -195,13 +195,13 @@ const WOMEN_CATALOG = [
   { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From ₹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services" },
   { id: "w-kerastase", name: "Kérastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From ₹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services" },
   { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From ₹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services" },
-  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754524/saloniq/public/general/gen_1570172619644-d.jpg", to: "/services" },
 ];
 
 const MEN_CATALOG = [
   ...FEATURED_MEN_SERVICES,
-  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=600&q=80", to: "/services" },
-  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754526/saloniq/public/general/gen_1503951914875-4.jpg", to: "/services" },
+  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754528/saloniq/public/general/gen_1582095133179-b.jpg", to: "/services" },
   { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services" },
 ];
 
@@ -210,25 +210,25 @@ const SALON_SPACES = [
   {
     title: "Styling Arena",
     subtitle: "Ergonomic hydraulic chairs, ambient vanity mirrors & daylight illumination",
-    img: "/spaces/styling-arena.jpg",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754364/saloniq/public/spaces/styling-arena.jpg",
     icon: Scissors,
   },
   {
     title: "Executive Floor",
     subtitle: "Spacious styling stations, professional styling trolleys & air-conditioned lounge",
-    img: "/spaces/salon-floor.jpg",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754360/saloniq/public/spaces/salon-floor.jpg",
     icon: Droplets,
   },
   {
     title: "Storefront & Entrance",
     subtitle: "Signature G-Spirit facade, glass entrance & welcoming reception lounge",
-    img: "/spaces/salon-entrance.jpg",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754359/saloniq/public/spaces/salon-entrance.jpg",
     icon: Crown,
   },
   {
     title: "Honors & Boutique",
     subtitle: "Prestigious industry awards, sacred blessing shrine & professional product showcase",
-    img: "/spaces/salon-reception.jpg",
+    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754362/saloniq/public/spaces/salon-reception.jpg",
     icon: Award,
   },
 ];
@@ -290,7 +290,7 @@ export function HomePage() {
   const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
   const bannerMeta = DEFAULT_BANNERS[activeBannerIndex % DEFAULT_BANNERS.length];
   const headline = currentBanner.headline !== undefined ? currentBanner.headline : (bannerMeta?.headline ?? "");
-  const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : ((currentBanner as any).subhead !== undefined ? (currentBanner as any).subhead : (bannerMeta?.subhead ?? ""));
+  const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : (currentBanner.subhead !== undefined ? currentBanner.subhead : (bannerMeta?.subhead ?? ""));
   const tag = currentBanner.tag !== undefined ? currentBanner.tag : (bannerMeta?.tag ?? "");
   const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
   const ctaTo = currentBanner.to || bannerMeta?.to || "/services";
@@ -526,7 +526,7 @@ export function HomePage() {
         >
           <div className="relative w-full h-full aspect-[16/7.5] sm:aspect-[16/8] lg:aspect-auto flex-1 min-h-[145px] sm:min-h-[175px] max-h-[185px] sm:max-h-none lg:max-h-none lg:min-h-0 overflow-hidden">
             <img
-              src="/mens-services-showcase.jpg"
+              src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754292/saloniq/public/showcase/mens-services-showcase.jpg"
               alt="G-Spirit Men's Salon Services - Haircuts, Beard Styling, Shaving & Hair Styling"
               className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               loading="lazy"
@@ -684,7 +684,7 @@ export function HomePage() {
         <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-[#ECE5D8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF6F0] to-[#F5EFEB] px-2.5 sm:px-6 lg:px-8 pt-4 sm:pt-7 pb-0 shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
           {/* Subtle warm salon interior background watermark */}
           <img
-            src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1600&q=80"
+            src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754532/saloniq/public/general/gen_1560066984-138d.jpg"
             alt="G-Spirit Salon Ambiance"
             className="absolute inset-0 h-full w-full object-cover object-right opacity-20 mix-blend-multiply pointer-events-none"
           />
@@ -698,7 +698,7 @@ export function HomePage() {
                 <div className="shrink-0 relative">
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md overflow-hidden flex items-center justify-center">
                     <img
-                      src="/director-profile.jpg"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754283/saloniq/public/static/director-profile.jpg"
                       alt="Founder & Director"
                       className="h-full w-full rounded-full object-cover scale-[1.06]"
                     />
@@ -883,7 +883,7 @@ export function HomePage() {
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/team-success.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754281/saloniq/public/director/team-success.png"
                       alt="G-Spirit Team - Teamwork is the Key to Success"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -891,7 +891,7 @@ export function HomePage() {
                   </div>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/5-generations.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754274/saloniq/public/director/5-generations.png"
                       alt="Since 1930 - Tradition of 5 Generations in Talegaon"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -899,7 +899,7 @@ export function HomePage() {
                   </div>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/products-stylist.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754278/saloniq/public/director/products-stylist.png"
                       alt="Your Personal Stylist - Professional Retail & Styling"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -911,7 +911,7 @@ export function HomePage() {
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/team-success.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754281/saloniq/public/director/team-success.png"
                       alt="G-Spirit Team - Teamwork is the Key to Success"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -919,7 +919,7 @@ export function HomePage() {
                   </div>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/5-generations.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754274/saloniq/public/director/5-generations.png"
                       alt="Since 1930 - Tradition of 5 Generations in Talegaon"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -927,7 +927,7 @@ export function HomePage() {
                   </div>
                   <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
                     <img
-                      src="/director/products-stylist.png"
+                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754278/saloniq/public/director/products-stylist.png"
                       alt="Your Personal Stylist - Professional Retail & Styling"
                       className="h-full w-full object-cover"
                       loading="lazy"
@@ -1007,7 +1007,7 @@ export function HomePage() {
           <div className="p-4 sm:p-6 space-y-4">
             <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-white/10 shadow-lg">
               <img
-                src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=80"
+                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754535/saloniq/public/general/gen_1560066984-138d.jpg"
                 alt="G-Spirit Interior Film"
                 className="w-full h-full object-cover"
               />

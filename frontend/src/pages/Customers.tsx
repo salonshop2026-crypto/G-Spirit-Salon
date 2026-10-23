@@ -219,14 +219,14 @@ export default function Customers() {
       }
       // Any appointment at the selected shop
       const hasShopAppointment = customerApts.some((apt) => {
-        const aptShopId = String(apt.shopId || (apt as any).shop_id || '1');
+        const aptShopId = String(apt.shopId || apt.shop_id || '1');
         return aptShopId === String(selectedShop);
       });
       if (hasShopAppointment) return true;
 
       // Any tally item at the selected shop
       const hasShopTally = customerTallies.some((item) => {
-        const tallyShopId = String((item as any).shopId || (item as any).shop_id || '1');
+        const tallyShopId = String(item.shopId || item.shop_id || '1');
         return tallyShopId === String(selectedShop);
       });
       if (hasShopTally) return true;
@@ -263,7 +263,7 @@ export default function Customers() {
     // Case 3: Combined Filter (Shop + Staff)
     // Must satisfy BOTH conditions for the SAME selected shop and staff member
     const hasCombinedAppointment = customerApts.some((apt) => {
-      const aptShopId = String(apt.shopId || (apt as any).shop_id || '1');
+      const aptShopId = String(apt.shopId || apt.shop_id || '1');
       const matchesShop = aptShopId === String(selectedShop);
       const matchesStaff =
         String(apt.employeeId) === String(selectedStaff) ||
@@ -274,7 +274,7 @@ export default function Customers() {
 
     if (targetStaff) {
       const hasCombinedTally = customerTallies.some((item) => {
-        const tallyShopId = String((item as any).shopId || (item as any).shop_id || '1');
+        const tallyShopId = String(item.shopId || item.shop_id || '1');
         const matchesShop = tallyShopId === String(selectedShop);
         const matchesStaff = Boolean(item.staffName && item.staffName.toLowerCase() === targetStaff.name.toLowerCase());
         return matchesShop && matchesStaff;
@@ -454,8 +454,8 @@ export default function Customers() {
                       </div>
                     </SelectItem>
                     {(isManager
-                      ? employees.filter(emp => String((emp as any).shopId || '1') === managerShopId)
-                      : (selectedShop !== 'all' ? employees.filter(emp => String((emp as any).shopId || '1') === selectedShop) : employees)
+                      ? employees.filter(emp => String(emp.shopId || '1') === managerShopId)
+                      : (selectedShop !== 'all' ? employees.filter(emp => String(emp.shopId || '1') === selectedShop) : employees)
                     ).map((emp) => (
                       <SelectItem key={emp.id} value={emp.id} className="text-xs">
                         <div className="flex items-center gap-2">
@@ -517,17 +517,17 @@ export default function Customers() {
               {/* Sorting Controls */}
               <div className="flex items-center gap-1 pl-1 border-l border-border/80">
                 <Filter className="h-3.5 w-3.5 text-muted-foreground hidden sm:block mr-0.5" />
-                {[
+                {([
                   { key: "name", label: "Name" },
                   { key: "visits", label: "Visits" },
                   { key: "spent", label: "Spent" },
                   { key: "lastVisit", label: "Recent" }
-                ].map((option) => (
+                ] as const).map((option) => (
                   <Button
                     key={option.key}
                     variant={sortBy === option.key ? "default" : "outline"}
                     size="sm"
-                    onClick={() => setSortBy(option.key as any)}
+                    onClick={() => setSortBy(option.key)}
                     className="h-9 text-xs px-2.5 font-semibold cursor-pointer"
                   >
                     {option.label}

@@ -51,7 +51,7 @@ export default function ProfilePage() {
   // Admin Form State
   const [adminData, setAdminData] = useState({
     name: user?.userName || 'Salon Owner',
-    email: (user as any)?.email || 'demo@example.com',
+    email: user?.email || 'demo@example.com',
     phone: '+91 98765 43210',
     role: user?.role || 'ADMIN',
     gender: 'Male'
@@ -78,7 +78,7 @@ export default function ProfilePage() {
       setAdminData(prev => ({
         ...prev,
         name: user.userName || prev.name,
-        email: (user as any)?.email || prev.email,
+        email: user.email || prev.email,
         role: user.role || prev.role
       }));
 
@@ -212,7 +212,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Settings Navigation Tabs */}
-      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
+      <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full space-y-6">
         <TabsList className="grid grid-cols-3 w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50">
           <TabsTrigger value="shop" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-500" />

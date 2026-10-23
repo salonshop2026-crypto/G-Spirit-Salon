@@ -28,6 +28,10 @@ export default [
         { allowConstantExport: true },
       ],
       "@typescript-eslint/no-unused-vars": "off",
+      // TypeScript resolves identifiers and declarations with type-aware rules.
+      // The base JavaScript rules misreport TS-only globals and merged symbols.
+      "no-undef": "off",
+      "no-redeclare": "off",
     },
   }
 ];

@@ -3,13 +3,19 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 
 // Type definitions
-interface ApiRequest extends Request {
-  body: any;
+interface ApiRequest {
+  method: string;
+  body: {
+    username: string;
+    email: string;
+    phone_number: string;
+    password: string;
+  };
 }
 
 interface ApiResponse {
   status(code: number): ApiResponse;
-  json(data: any): Promise<void>;
+  json(data: unknown): Promise<void>;
   setHeader(name: string, value: string): ApiResponse;
 }
 

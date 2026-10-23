@@ -40,6 +40,7 @@ import {
   Image as ImageIcon,
   Scissors
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationPopover } from "./NotificationPopover";
@@ -64,7 +65,7 @@ interface NavItemDef {
   name: string;
   href: string;
   managerHref?: string;
-  icon: any;
+  icon: LucideIcon;
   adminOnly?: boolean;
 }
 
@@ -229,7 +230,7 @@ export default function Layout({ children }: LayoutProps) {
       void (async () => {
         try {
           const { data, error } = await supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id');
-          let availableBranches = (data || []).map((shop: any) => ({ id: Number(shop.id), name: shop.shop_name }));
+          let availableBranches = (data || []).map((shop: { id: string | number; shop_name: string }) => ({ id: Number(shop.id), name: shop.shop_name }));
           if (availableBranches.length === 0) {
             availableBranches = fallbackBranches;
           }

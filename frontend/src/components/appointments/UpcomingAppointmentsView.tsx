@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Appointment, useAppointments } from '@/contexts/AppointmentsContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useStaff } from '@/contexts/StaffContext';
-import { useServices } from '@/contexts/ServicesContext';
+import { type SalonService, useServices } from '@/contexts/ServicesContext';
 import { useTally } from '@/contexts/TallyContext';
 import { getAppointmentPaymentInfo } from '@/utils/staffAvailability';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
@@ -40,16 +40,16 @@ const WhatsAppIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => 
   </svg>
 );
 
-function safePrice(val: any): string {
+function safePrice(val: unknown): string {
   const num = Number(val);
   if (isNaN(num)) return '0';
   return num.toLocaleString('en-IN');
 }
 
-function safeFormat(dateInput: any, formatPattern: string, fallback = ''): string {
+function safeFormat(dateInput: unknown, formatPattern: string, fallback = ''): string {
   try {
     if (!dateInput) return fallback;
-    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    const d = dateInput instanceof Date ? dateInput : new Date(String(dateInput));
     if (isNaN(d.getTime())) return fallback || String(dateInput || '');
     return format(d, formatPattern);
   } catch {
@@ -58,7 +58,7 @@ function safeFormat(dateInput: any, formatPattern: string, fallback = ''): strin
 }
 
 function normalizePhoneForCalling(phone: string): string {
-  const cleaned = phone.replace(/[\s\-\(\)\.]/g, '');
+  const cleaned = phone.replace(/[\s().-]/g, '');
   if (!cleaned.startsWith('+') && cleaned.length === 10) {
     return `+91${cleaned}`;
   }
@@ -331,19 +331,19 @@ export function UpcomingAppointmentsView({
               { id: 'week', label: 'Next 7 Days' },
               { id: 'month', label: 'Next 30 Days' },
               { id: 'include_today', label: 'Include Today' },
-            ] : [
+            ] as const : [
               { id: 'all', label: 'All Future' },
               { id: 'today', label: 'Today' },
               { id: 'tomorrow', label: 'Tomorrow' },
               { id: 'week', label: 'Next 7 Days' },
               { id: 'month', label: 'Next 30 Days' },
-            ]).map((f) => {
+            ] as const).map((f) => {
               const isActive = dateFilter === f.id;
               return (
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setDateFilter(f.id as any)}
+                  onClick={() => setDateFilter(f.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
                     isActive
                       ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
@@ -382,7 +382,7 @@ export function UpcomingAppointmentsView({
             )}
 
             {/* Payment Filter */}
-            <Select value={paymentFilter} onValueChange={(val: any) => setPaymentFilter(val)}>
+            <Select value={paymentFilter} onValueChange={(val: typeof paymentFilter) => setPaymentFilter(val)}>
               <SelectTrigger className="w-[140px] h-8 text-xs border-slate-300 dark:border-slate-700 bg-background">
                 <SelectValue placeholder="All Payments" />
               </SelectTrigger>
@@ -438,7 +438,7 @@ export function UpcomingAppointmentsView({
                   const employee = employees.find((e) => e.id === apt.employeeId);
                   const bookedServices = (apt.serviceIds || [])
                     .map((id) => services.find((s) => s.id === id))
-                    .filter((s): s is any => Boolean(s));
+                    .filter((s): s is SalonService => Boolean(s));
 
                   const customerName =
                     customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Walk-in Customer';
@@ -527,7 +527,7 @@ export function UpcomingAppointmentsView({
                           {bookedServices.length > 0 ? (
                             <div className="space-y-1">
                               <div className="flex flex-wrap gap-1">
-                                {bookedServices.slice(0, 2).map((srv: any) => (
+                                {bookedServices.slice(0, 2).map((srv) => (
                                   <Badge
                                     key={srv.id}
                                     variant="outline"

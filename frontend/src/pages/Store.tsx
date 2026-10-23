@@ -39,6 +39,7 @@ import { format } from 'date-fns';
 import { useStore, StoreProduct, StoreOrder } from '@/contexts/StoreContext';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 
 export default function Store() {
   const { 
@@ -88,20 +89,20 @@ export default function Store() {
   const categoriesForFilter = ['All', ...availableCategories];
 
   // Handle Photo Upload
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         toast.error('Image file size must be less than 5MB.');
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const res = reader.result as string;
-        setImagePreview(res);
-        setFormData(prev => ({ ...prev, image: res }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const result = await uploadImageToCloudinary(file, 'saloniq/admin/products', 'product');
+        setImagePreview(result);
+        setFormData(prev => ({ ...prev, image: result }));
+      } catch (error: unknown) {
+        toast.error(error instanceof Error ? error.message : 'Image upload failed.');
+      }
     }
   };
 
@@ -375,7 +376,7 @@ export default function Store() {
       </div>
 
       {/* Main Tabs */}
-      <Tabs defaultValue="products" value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4">
+      <Tabs defaultValue="products" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
           <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700">
             <TabsTrigger value="products" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">
@@ -419,7 +420,7 @@ export default function Store() {
           )}
 
           {activeTab === 'orders' && (
-            <Select value={orderStatusFilter} onValueChange={(val: any) => setOrderStatusFilter(val)}>
+            <Select value={orderStatusFilter} onValueChange={(val: typeof orderStatusFilter) => setOrderStatusFilter(val)}>
               <SelectTrigger className="h-8 text-xs w-[150px]">
                 <SelectValue placeholder="Filter by Status" />
               </SelectTrigger>
@@ -544,7 +545,7 @@ export default function Store() {
                         {/* Order Status Update Dropdown */}
                         <Select 
                           value={order.orderStatus} 
-                          onValueChange={(val: any) => {
+                          onValueChange={(val: StoreOrder['orderStatus']) => {
                             updateOrderStatus(order.id, val);
                             toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`);
                           }}
@@ -711,7 +712,7 @@ export default function Store() {
 
               <div>
                 <Label className="text-xs font-bold">Status</Label>
-                <Select value={formData.status} onValueChange={(val: any) => setFormData({ ...formData, status: val })}>
+                <Select value={formData.status} onValueChange={(val: typeof formData.status) => setFormData({ ...formData, status: val })}>
                   <SelectTrigger className="text-xs mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Active (Live)</SelectItem>
@@ -877,7 +878,7 @@ export default function Store() {
 
               <div>
                 <Label className="text-xs font-bold">Status</Label>
-                <Select value={formData.status} onValueChange={(val: any) => setFormData({ ...formData, status: val })}>
+                <Select value={formData.status} onValueChange={(val: typeof formData.status) => setFormData({ ...formData, status: val })}>
                   <SelectTrigger className="text-xs mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="active">Active (Live)</SelectItem>

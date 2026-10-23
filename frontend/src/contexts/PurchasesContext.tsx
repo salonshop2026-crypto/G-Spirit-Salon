@@ -40,6 +40,14 @@ export interface Purchase {
   updatedAt: string;
 }
 
+interface PurchaseRow {
+  id: string; invoice_number: string; supplier_name: string; supplier_phone?: string;
+  supplier_email?: string; supplier_address?: string; purchase_date: string;
+  items?: PurchaseItem[]; total_amount?: number | string; paid_amount?: number | string;
+  balance_amount?: number | string; payment_status?: PaymentStatus; payment_mode?: string;
+  payment_history?: PurchasePayment[]; notes?: string; created_at?: string; updated_at?: string;
+}
+
 export interface PurchasesContextType {
   purchases: Purchase[];
   addPurchase: (data: Omit<Purchase, 'id' | 'createdAt' | 'updatedAt' | 'balanceAmount' | 'paymentStatus'>) => Promise<Purchase>;
@@ -211,7 +219,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
         if (error) throw error;
         if (!active || !data || data.length === 0) return;
 
-        const mapped: Purchase[] = data.map((row: any) => ({
+        const mapped: Purchase[] = data.map((row: PurchaseRow) => ({
           id: row.id,
           invoiceNumber: row.invoice_number,
           supplierName: row.supplier_name,

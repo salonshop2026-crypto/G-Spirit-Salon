@@ -64,7 +64,23 @@ export interface Appointment {
   paymentMethod?: string;
   bookingMode?: BookingMode;
   shopId?: string;
+  shop_id?: string | number;
+  employeeName?: string;
+  customerName?: string;
+  customer?: string;
+  phone?: string;
+  serviceName?: string;
+  service?: string;
 }
+
+interface AppointmentRow {
+  id: string; customer_id?: string; staff_member_id?: string; employee_id?: string;
+  employee_name?: string; service_ids?: Array<string | number>; appointment_date: string;
+  appointment_time: string; status: Appointment['status'] | 'in_progress'; total?: number | string;
+  notes?: string; booking_mode?: BookingMode; shop_id?: string | number;
+}
+
+interface ServiceNameRow { id: string | number; service_name: string }
 
 interface AppointmentsContextType {
   appointments: Appointment[];
@@ -655,7 +671,9 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
       if (addedAny) {
         try {
           localStorage.setItem('saloniq_appointments', JSON.stringify(merged));
-        } catch {}
+        } catch {
+          // Continue with the in-memory appointment state when storage is unavailable.
+        }
       }
       return merged;
     } catch {
@@ -694,9 +712,9 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         const { data, error } = await query;
         if (error) throw error;
         if (!active) return;
-        const localSaved = JSON.parse(localStorage.getItem('saloniq_appointments') || '[]');
-        const fetched = (data || []).map((row: any) => {
-          const existing = localSaved.find((a: any) => a.id === row.id);
+        const localSaved: Appointment[] = JSON.parse(localStorage.getItem('saloniq_appointments') || '[]');
+        const fetched = (data || []).map((row: AppointmentRow) => {
+          const existing = localSaved.find((a) => a.id === row.id);
           return {
             id: row.id,
             customerId: row.customer_id || '',
@@ -711,7 +729,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
             paymentStatus: existing?.paymentStatus || (row.status === 'completed' ? 'completed' : 'pending'),
             paidAmount: existing?.paidAmount !== undefined ? existing.paidAmount : (row.status === 'completed' ? Number(row.total || 0) : 0),
             paymentMethod: existing?.paymentMethod,
-            bookingMode: existing?.bookingMode || (row as any).booking_mode || getAppointmentBookingMode(existing || { notes: row.notes }),
+            bookingMode: existing?.bookingMode || row.booking_mode || getAppointmentBookingMode(existing || { notes: row.notes }),
             shopId: row.shop_id ? String(row.shop_id) : (existing?.shopId || String(activeShopId)),
           };
         });
@@ -736,15 +754,15 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
       try {
         const storedCustomers = typeof window !== 'undefined' ? localStorage.getItem('saloniq_customers') : null;
         if (storedCustomers) {
-          const parsed = JSON.parse(storedCustomers);
-          const matchedCust = parsed.find((c: any) => c.id === newAppointment.customerId);
+          const parsed: Array<{ id: string; shopId?: string }> = JSON.parse(storedCustomers);
+          const matchedCust = parsed.find((c) => c.id === newAppointment.customerId);
           if (matchedCust && matchedCust.shopId && String(matchedCust.shopId) !== String(targetShopId)) {
             console.error('[Security Violation] Cannot link customer from shop', matchedCust.shopId, 'to appointment in shop', targetShopId);
             throw new Error(`Unauthorized: Customer does not belong to shop ${targetShopId}`);
           }
         }
-      } catch (err: any) {
-        if (err?.message && err.message.includes('Unauthorized')) {
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message.includes('Unauthorized')) {
           throw err;
         }
       }
@@ -785,7 +803,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
           : null;
 
         const serviceNames = appointment.serviceIds.map(id =>
-          dbServices?.find((item: any) => String(item.id) === id)?.service_name || id
+          dbServices?.find((item: ServiceNameRow) => String(item.id) === id)?.service_name || id
         );
         const notesName = appointment.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim();
         const notesPhone = appointment.notes?.match(/\(([^)]+)\)/)?.[1]?.trim();
@@ -852,7 +870,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
               .select('id, service_name')
               .in('id', numericIds);
             const serviceNames = updates.serviceIds.map(id =>
-              dbServices?.find((s: any) => String(s.id) === id)?.service_name || id
+              dbServices?.find((s: ServiceNameRow) => String(s.id) === id)?.service_name || id
             );
             dbUpdates.service_names = serviceNames;
           }
@@ -891,7 +909,9 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
           }
         }
       }
-    } catch (e) {}
+    } catch {
+      // Missing or invalid cached user data is handled by the existing fallback.
+    }
   }
 
   const shopIsolatedAppointments = appointments.filter(a => {

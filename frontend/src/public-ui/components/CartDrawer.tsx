@@ -127,11 +127,11 @@ export function CartDrawer() {
                     {/* Item Image Container with Strict Responsive Sizing */}
                     <div className="w-20 h-20 sm:w-[84px] sm:h-[84px] rounded-xl bg-[#F6F8FA] dark:bg-zinc-800/80 border border-[#EAE4D9] dark:border-zinc-700/80 p-1.5 shrink-0 overflow-hidden flex items-center justify-center">
                       <img
-                        src={item.image || "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=200&h=200&fit=crop"}
+                        src={item.image || "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg"}
                         alt={item.name}
                         className="max-h-full max-w-full object-contain"
                         onError={(e) => {
-                          e.currentTarget.src = "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=200&h=200&fit=crop";
+                          e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg";
                         }}
                       />
                     </div>

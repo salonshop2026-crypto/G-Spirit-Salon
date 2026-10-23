@@ -65,9 +65,9 @@ export const ReassignStaffModal: React.FC<ReassignStaffModalProps> = ({
       );
       onSuccess(updated);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Reassign error:', err);
-      toast.error(err.message || 'Failed to reassign staff member');
+      toast.error(err instanceof Error ? err.message : 'Failed to reassign staff member');
     } finally {
       setIsSubmitting(false);
     }

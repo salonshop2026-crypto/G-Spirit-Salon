@@ -807,7 +807,7 @@ const Dashboard = () => {
                       </Select>
 
                       {/* Booking Mode Filter Dropdown */}
-                      <Select value={todayModeFilter} onValueChange={(val: any) => setTodayModeFilter(val)}>
+                      <Select value={todayModeFilter} onValueChange={setTodayModeFilter}>
                         <SelectTrigger 
                           className={cn(
                             "h-8 text-xs font-semibold rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-background hover:bg-muted/60 transition-all w-[115px] sm:w-[130px]",
@@ -1057,7 +1057,7 @@ const Dashboard = () => {
                       </Select>
 
                       {/* Booking Mode Filter */}
-                      <Select value={upcomingModeFilter} onValueChange={(val: any) => setUpcomingModeFilter(val)}>
+                      <Select value={upcomingModeFilter} onValueChange={setUpcomingModeFilter}>
                         <SelectTrigger className="h-8 text-xs w-[115px] border-2 border-slate-300 dark:border-slate-700 bg-background font-medium">
                           <div className="flex items-center gap-1.5 truncate">
                             <Layers className="w-3 h-3 text-indigo-500 shrink-0" />

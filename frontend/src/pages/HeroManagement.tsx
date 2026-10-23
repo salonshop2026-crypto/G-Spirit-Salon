@@ -23,6 +23,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useHeroBanners, HeroBanner } from '@/contexts/HeroBannersContext';
 import { toast } from 'sonner';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 
 export default function HeroManagement() {
   const { 
@@ -69,7 +70,7 @@ export default function HeroManagement() {
     setIsFormOpen(true);
   };
 
-  const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -83,14 +84,13 @@ export default function HeroManagement() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-        toast.success('Promotional image loaded');
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const uploadedUrl = await uploadImageToCloudinary(file, 'saloniq/public/banners', 'banner');
+      setImageUrl(uploadedUrl);
+      toast.success('Promotional image uploaded');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Image upload failed.');
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {

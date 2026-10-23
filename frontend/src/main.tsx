@@ -3,10 +3,21 @@ import { ThemeProvider } from '@/components/theme-provider'
 import App from './App.tsx'
 import './index.css'
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+declare global {
+  interface Window {
+    __saloniq_deferred_prompt?: BeforeInstallPromptEvent;
+  }
+}
+
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (e) => {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
-    (window as any).__saloniq_deferred_prompt = e;
+    window.__saloniq_deferred_prompt = e as BeforeInstallPromptEvent;
     window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready'));
   });
 }

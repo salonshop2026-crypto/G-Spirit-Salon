@@ -175,9 +175,9 @@ export async function verifyToken(token: string): Promise<TokenPayload> {
 }
 
 // Extract token from request headers
-export function getTokenFromHeaders(headers: any): string | null {
+export function getTokenFromHeaders(headers: Record<string, string | string[] | undefined>): string | null {
   const authHeader = headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
     return null;
   }
   return authHeader.split(' ')[1];

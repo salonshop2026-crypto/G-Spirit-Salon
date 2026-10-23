@@ -193,12 +193,12 @@ export default function Purchases() {
     setPurchaseItems(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleItemChange = (index: number, field: 'productName' | 'quantity' | 'rate', value: any) => {
+  const handleItemChange = (index: number, field: 'productName' | 'quantity' | 'rate', value: string | number) => {
     setPurchaseItems(prev => {
       const updated = [...prev];
       const item = { ...updated[index] };
       if (field === 'productName') {
-        item.productName = value;
+        item.productName = String(value);
       } else if (field === 'quantity') {
         item.quantity = Math.max(1, Number(value) || 1);
         item.amount = item.quantity * item.rate;
@@ -270,12 +270,12 @@ export default function Purchases() {
     setIsEditModalOpen(true);
   };
 
-  const handleEditItemChange = (index: number, field: 'productName' | 'quantity' | 'rate', value: any) => {
+  const handleEditItemChange = (index: number, field: 'productName' | 'quantity' | 'rate', value: string | number) => {
     setEditItems(prev => {
       const updated = [...prev];
       const item = { ...updated[index] };
       if (field === 'productName') {
-        item.productName = value;
+        item.productName = String(value);
       } else if (field === 'quantity') {
         item.quantity = Math.max(1, Number(value) || 1);
         item.amount = item.quantity * item.rate;

@@ -87,7 +87,7 @@ const WhatsAppIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
 
 // Phone normalization for calling (tel:)
 function normalizePhoneForCalling(phone: string): string {
-  const cleaned = phone.replace(/[\s\-\(\)\.]/g, '');
+  const cleaned = phone.replace(/[\s().-]/g, '');
   if (!cleaned.startsWith('+') && cleaned.length === 10) {
     return `+91${cleaned}`;
   }
@@ -118,14 +118,14 @@ function normalizePhoneForWhatsApp(phone: string): { isValid: boolean; normalize
 }
 
 // Safe number/price formatting helper (never crashes on undefined/null/NaN)
-function safePrice(val: any): string {
+function safePrice(val: unknown): string {
   const num = Number(val);
   if (isNaN(num)) return '0';
   return num.toLocaleString('en-IN');
 }
 
 // Safe Date parser that never returns an Invalid Date
-function safeParseDate(input: any): Date {
+function safeParseDate(input: unknown): Date {
   if (!input) return new Date();
   if (input instanceof Date) {
     return isNaN(input.getTime()) ? new Date() : input;
@@ -150,7 +150,7 @@ function safeParseDate(input: any): Date {
 }
 
 // Safe date formatter that never throws RangeError: Invalid time value
-function safeFormat(dateInput: any, formatPattern: string, fallback = ''): string {
+function safeFormat(dateInput: unknown, formatPattern: string, fallback = ''): string {
   try {
     if (!dateInput) return fallback;
     const d = dateInput instanceof Date ? dateInput : safeParseDate(dateInput);
@@ -351,43 +351,39 @@ export function AppointmentDetailsModal({
       )
   );
 
-  const paymentInfo = useMemo(() => {
-    return getAppointmentPaymentInfo(activeAppointment, tallyItems);
-  }, [activeAppointment, tallyItems]);
+  const paymentInfo = getAppointmentPaymentInfo(activeAppointment, tallyItems);
 
   // Dynamically resolved edited services while in editing mode
-  const currentEditableServices: SalonService[] = useMemo(() => {
-    return editableServiceIds
-      .map((id) => services.find((s) => s && s.id === id))
-      .filter((s): s is SalonService => Boolean(s));
-  }, [editableServiceIds, services]);
+  const currentEditableServices: SalonService[] = editableServiceIds
+    .map((id) => services.find((s) => s && s.id === id))
+    .filter((s): s is SalonService => Boolean(s));
 
   // Recalculated dynamic price and duration for edited services
-  const editedTotalPrice = useMemo(() => {
-    return currentEditableServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
-  }, [currentEditableServices]);
+  const editedTotalPrice = currentEditableServices.reduce(
+    (sum, s) => sum + Number(s.price || 0),
+    0,
+  );
 
-  const editedTotalDuration = useMemo(() => {
-    return currentEditableServices.reduce((sum, s) => sum + Number(s.duration || 0), 0);
-  }, [currentEditableServices]);
+  const editedTotalDuration = currentEditableServices.reduce(
+    (sum, s) => sum + Number(s.duration || 0),
+    0,
+  );
 
   // Price & duration differences
   const priceDiff = editedTotalPrice - (activeAppointment.total || 0);
   const durationDiff = editedTotalDuration - totalDurationMinutes;
 
   // Filtered available services in catalog
-  const availableCatalogServices = useMemo(() => {
-    return services.filter((s) => {
-      if (s.isActive === false) return false;
-      const matchesSearch =
-        serviceCatalogSearch.trim() === '' ||
-        s.name.toLowerCase().includes(serviceCatalogSearch.toLowerCase()) ||
-        s.category.toLowerCase().includes(serviceCatalogSearch.toLowerCase());
-      const matchesCategory =
-        selectedServiceCategory === 'All' || s.category === selectedServiceCategory;
-      return matchesSearch && matchesCategory;
-    });
-  }, [services, serviceCatalogSearch, selectedServiceCategory]);
+  const availableCatalogServices = services.filter((s) => {
+    if (s.isActive === false) return false;
+    const matchesSearch =
+      serviceCatalogSearch.trim() === '' ||
+      s.name.toLowerCase().includes(serviceCatalogSearch.toLowerCase()) ||
+      s.category.toLowerCase().includes(serviceCatalogSearch.toLowerCase());
+    const matchesCategory =
+      selectedServiceCategory === 'All' || s.category === selectedServiceCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   const handleStartEditServices = () => {
     const initialIds = Array.isArray(activeAppointment.serviceIds) && activeAppointment.serviceIds.length > 0
@@ -502,18 +498,17 @@ export function AppointmentDetailsModal({
   };
 
   // Selected services data for Book Next Visit
-  const nextSelectedServices = useMemo(() => {
-    return services.filter((s) => s && nextServiceIds.includes(s.id));
-  }, [services, nextServiceIds]);
+  const nextSelectedServices = services.filter((s) => s && nextServiceIds.includes(s.id));
 
-  const nextTotalEstPrice = useMemo(() => {
-    if (nextSelectedServices.length === 0) return 0;
-    return nextSelectedServices.reduce((sum, s) => sum + (Number(s?.price) || 0), 0);
-  }, [nextSelectedServices]);
+  const nextTotalEstPrice = nextSelectedServices.reduce(
+    (sum, s) => sum + (Number(s?.price) || 0),
+    0,
+  );
 
-  const nextTotalEstDuration = useMemo(() => {
-    return nextSelectedServices.reduce((sum, s) => sum + (Number(s?.duration) || 0), 0);
-  }, [nextSelectedServices]);
+  const nextTotalEstDuration = nextSelectedServices.reduce(
+    (sum, s) => sum + (Number(s?.duration) || 0),
+    0,
+  );
 
   // Calculate previous appointments for this customer (Last 4 Visits)
   const previousAppointments = (appointments || [])

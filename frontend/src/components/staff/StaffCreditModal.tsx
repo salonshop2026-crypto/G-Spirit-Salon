@@ -257,7 +257,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
 
         {/* Tab Selection */}
         <div className="p-6">
-          <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
+          <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full">
             <TabsList className="grid grid-cols-4 w-full h-11 bg-muted/70 p-1 mb-5">
               <TabsTrigger value="add" className="text-xs font-medium flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                 <PlusCircle className="h-3.5 w-3.5 text-amber-500" />
@@ -350,7 +350,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold">Disbursal Mode</Label>
-                    <Select value={addMode} onValueChange={(val: any) => setAddMode(val)}>
+                    <Select value={addMode} onValueChange={(val: NonNullable<StaffCreditTransaction['paymentMode']>) => setAddMode(val)}>
                       <SelectTrigger className="w-full text-xs">
                         <SelectValue placeholder="Select mode" />
                       </SelectTrigger>
@@ -492,7 +492,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <Label className="text-xs font-semibold">Repayment Mode</Label>
-                        <Select value={settleMode} onValueChange={(val: any) => setSettleMode(val)}>
+                        <Select value={settleMode} onValueChange={(val: NonNullable<StaffCreditTransaction['paymentMode']>) => setSettleMode(val)}>
                           <SelectTrigger className="w-full text-xs">
                             <SelectValue placeholder="Select mode" />
                           </SelectTrigger>

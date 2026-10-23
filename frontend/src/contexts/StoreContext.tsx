@@ -40,6 +40,25 @@ export interface StoreOrder {
   notes?: string;
 }
 
+interface StoreProductRow {
+  id: string | number; name: string; category?: string; brand?: string;
+  price?: number | string; stock?: number | string; image?: string; description?: string;
+  status?: StoreProduct['status']; created_at?: string;
+}
+
+interface StoreOrderItemRow {
+  product_id?: string; product_name: string; product_image?: string;
+  price?: number | string; quantity: number;
+}
+
+interface StoreOrderRow {
+  id: string | number; order_number: string; customer_name: string; customer_phone: string;
+  delivery_type: StoreOrder['deliveryType']; address?: string; store_order_items?: StoreOrderItemRow[];
+  total_amount?: number | string; payment_method: StoreOrder['paymentMethod'];
+  payment_status: StoreOrder['paymentStatus']; order_status: StoreOrder['orderStatus'];
+  created_at: string; notes?: string;
+}
+
 interface StoreContextType {
   products: StoreProduct[];
   orders: StoreOrder[];
@@ -63,7 +82,7 @@ export const initialStoreProducts: StoreProduct[] = [
     brand: 'SalonPro',
     price: 850,
     stock: 20,
-    image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
     description: 'Sulfate-free professional shampoo and repair serum set for glossy hair.',
     status: 'active',
     createdDate: new Date().toISOString().split('T')[0],
@@ -76,7 +95,7 @@ export const initialStoreProducts: StoreProduct[] = [
     brand: 'SalonPro',
     price: 1200,
     stock: 15,
-    image: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
     description: 'Deep nourishing conditioning hair mask for damaged hair treatment.',
     status: 'active',
     createdDate: new Date().toISOString().split('T')[0],
@@ -89,7 +108,7 @@ export const initialStoreProducts: StoreProduct[] = [
     brand: 'BeautyLux',
     price: 1850,
     stock: 10,
-    image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
     description: 'Premium anti-aging antioxidant face serum for glowing skin.',
     status: 'active',
     createdDate: new Date().toISOString().split('T')[0],
@@ -115,7 +134,7 @@ export const initialStoreProducts: StoreProduct[] = [
     brand: 'GlowNat',
     price: 950,
     stock: 8,
-    image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754400/saloniq/public/general/gen_1556228720-195a.jpg',
     description: 'Natural organic cleanser for gentle facial exfoliation.',
     status: 'active',
     createdDate: new Date().toISOString().split('T')[0],
@@ -330,14 +349,14 @@ const initialOrdersData: StoreOrder[] = [
       {
         productId: '11111111-1111-4111-8111-111111111101',
         productName: 'Professional Shampoo & Haircare Kit',
-        productImage: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
         price: 850,
         quantity: 1
       },
       {
         productId: '11111111-1111-4111-8111-111111111103',
         productName: 'Vitamin C Radiance Glow Serum',
-        productImage: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300&h=300&fit=crop',
+        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
         price: 1850,
         quantity: 1
       }
@@ -359,7 +378,7 @@ const initialOrdersData: StoreOrder[] = [
       {
         productId: '11111111-1111-4111-8111-111111111102',
         productName: 'Hydrating Keratin Hair Mask',
-        productImage: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
+        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
         price: 1200,
         quantity: 1
       }
@@ -382,7 +401,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (Array.isArray(parsed) && parsed.length > 0) {
           // If previous storage only had old 5 items, merge default catalog
           if (parsed.length <= 5) {
-            const existingNames = new Set(parsed.map((p: any) => p.name?.toLowerCase()));
+            const existingNames = new Set((parsed as StoreProduct[]).map((p) => p.name?.toLowerCase()));
             const missing = initialStoreProducts.filter(p => !existingNames.has(p.name?.toLowerCase()));
             const merged = [...parsed, ...missing];
             localStorage.setItem('saloniq_products', JSON.stringify(merged));
@@ -423,7 +442,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (orderError) throw orderError;
 
       if (productRows && productRows.length > 0) {
-        const fetchedProducts: StoreProduct[] = productRows.map((row: any) => ({
+        const fetchedProducts: StoreProduct[] = productRows.map((row: StoreProductRow) => ({
           id: String(row.id),
           name: row.name,
           category: row.category || 'Hair Care',
@@ -441,14 +460,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
 
       if (orderRows && orderRows.length > 0) {
-        const fetchedOrders: StoreOrder[] = orderRows.map((row: any) => ({
+        const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
           id: String(row.id),
           orderNumber: row.order_number,
           customerName: row.customer_name,
           customerPhone: row.customer_phone,
           deliveryType: row.delivery_type,
           address: row.address || undefined,
-          items: (row.store_order_items || []).map((item: any) => ({
+          items: (row.store_order_items || []).map((item: StoreOrderItemRow) => ({
             productId: item.product_id || '',
             productName: item.product_name,
             productImage: item.product_image || '',

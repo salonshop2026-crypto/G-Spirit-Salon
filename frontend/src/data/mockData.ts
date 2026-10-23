@@ -110,6 +110,8 @@ export interface TallyItem {
   paymentStatus: PaymentStatus;
   paymentDate: string;
   upiTransactionId?: string;
+  shopId?: string;
+  shop_id?: string | number;
 }
 
 export const mockTallyItems: TallyItem[] = [
@@ -223,7 +225,7 @@ export const mockCustomers: Customer[] = [
     id: '1',
     name: 'Rahul Deshpande',
     phone: '+91 98765 43210',
-    photo: 'public/profile images for customer/1.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754297/saloniq/admin/customers/customer_1.jpg',
     email: 'rahul.d@example.com',
     gender: 'male',
     visitCount: 12,
@@ -236,7 +238,7 @@ export const mockCustomers: Customer[] = [
     id: '2',
     name: 'Priya Patel',
     phone: '+91 98765 43211',
-    photo: 'public/profile images for customer/2.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754317/saloniq/admin/customers/customer_2.jpg',
     email: 'priya.j@example.com',
     gender: 'female',
     visitCount: 8,
@@ -249,7 +251,7 @@ export const mockCustomers: Customer[] = [
     id: '3',
     name: 'Aarav Sharma',
     phone: '+91 98765 43212',
-    photo: 'public/profile images for customer/3.png',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754329/saloniq/admin/customers/customer_3.png',
     email: 'aarav.s@example.com',
     gender: 'male',
     visitCount: 5,
@@ -262,7 +264,7 @@ export const mockCustomers: Customer[] = [
     id: '4',
     name: 'Ishaan Patel',
     phone: '+91 88776 65544',
-    photo: 'public/profile images for customer/4.png',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754332/saloniq/admin/customers/customer_4.png',
     email: 'ishaan.p@example.com',
     gender: 'male',
     visitCount: 3,
@@ -275,7 +277,7 @@ export const mockCustomers: Customer[] = [
     id: '5',
     name: 'Ananya Gupta',
     phone: '+91 99887 76655',
-    photo: 'public/profile images for customer/5.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754333/saloniq/admin/customers/customer_5.jpg',
     email: 'ananya.g@example.com',
     gender: 'female',
     visitCount: 10,
@@ -288,7 +290,7 @@ export const mockCustomers: Customer[] = [
     id: '6',
     name: 'Vihaan Kumar',
     phone: '+91 98765 43211',
-    photo: 'public/profile images for customer/6.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754335/saloniq/admin/customers/customer_6.jpg',
     email: 'vihaan.k@example.com',
     gender: 'male',
     visitCount: 7,
@@ -301,7 +303,7 @@ export const mockCustomers: Customer[] = [
     id: '7',
     name: 'Aditi Nair',
     phone: '+91 88776 65545',
-    photo: 'public/profile images for customer/7.png',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754338/saloniq/admin/customers/customer_7.png',
     email: 'aditi.n@example.com',
     gender: 'female',
     visitCount: 2,
@@ -314,7 +316,7 @@ export const mockCustomers: Customer[] = [
     id: '8',
     name: 'Arjun Singh',
     phone: '+91 99887 76656',
-    photo: 'public/profile images for customer/8.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754340/saloniq/admin/customers/customer_8.jpg',
     email: 'arjun.s@example.com',
     gender: 'male',
     visitCount: 15,
@@ -327,7 +329,7 @@ export const mockCustomers: Customer[] = [
     id: '9',
     name: 'Saanvi Iyer',
     phone: '+91 98765 43218',
-    photo: 'public/profile images for customer/9.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754342/saloniq/admin/customers/customer_9.jpg',
     email: 'saanvi.i@example.com',
     gender: 'female',
     visitCount: 4,
@@ -340,7 +342,7 @@ export const mockCustomers: Customer[] = [
     id: '10',
     name: 'Vivaan Joshi',
     phone: '+91 88776 65546',
-    photo: 'public/profile images for customer/10.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754299/saloniq/admin/customers/customer_10.jpg',
     email: 'vivaan.j@example.com',
     gender: 'male',
     visitCount: 1,
@@ -353,7 +355,7 @@ export const mockCustomers: Customer[] = [
     id: '11',
     name: 'Anika Reddy',
     phone: '+91 99887 76657',
-    photo: 'public/profile images for customer/11.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754300/saloniq/admin/customers/customer_11.jpg',
     email: 'anika.r@example.com',
     gender: 'female',
     visitCount: 9,
@@ -366,7 +368,7 @@ export const mockCustomers: Customer[] = [
     id: '12',
     name: 'Reyansh Malhotra',
     phone: '+91 98765 43213',
-    photo: 'public/profile images for customer/12.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754302/saloniq/admin/customers/customer_12.jpg',
     email: 'reyansh.m@example.com',
     gender: 'male',
     visitCount: 6,
@@ -379,7 +381,7 @@ export const mockCustomers: Customer[] = [
     id: '13',
     name: 'Sara Khan',
     phone: '+91 88776 65547',
-    photo: 'public/profile images for customer/13.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754304/saloniq/admin/customers/customer_13.jpg',
     email: 'sara.k@example.com',
     gender: 'female',
     visitCount: 3,
@@ -392,7 +394,7 @@ export const mockCustomers: Customer[] = [
     id: '14',
     name: 'Ayaan Kapoor',
     phone: '+91 99887 76658',
-    photo: 'public/profile images for customer/14.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754305/saloniq/admin/customers/customer_14.jpg',
     email: 'ayaan.k@example.com',
     gender: 'male',
     visitCount: 11,
@@ -405,7 +407,7 @@ export const mockCustomers: Customer[] = [
     id: '15',
     name: 'Kavya Nair',
     phone: '+91 98765 43214',
-    photo: 'public/profile images for customer/15.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754307/saloniq/admin/customers/customer_15.jpg',
     email: 'kavya.n@example.com',
     gender: 'female',
     visitCount: 2,
@@ -418,7 +420,7 @@ export const mockCustomers: Customer[] = [
     id: '16',
     name: 'Advait Desai',
     phone: '+91 88776 65548',
-    photo: 'public/profile images for customer/16.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754309/saloniq/admin/customers/customer_16.jpg',
     email: 'advait.d@example.com',
     gender: 'male',
     visitCount: 8,
@@ -431,7 +433,7 @@ export const mockCustomers: Customer[] = [
     id: '17',
     name: 'Anvi Choudhary',
     phone: '+91 99887 76659',
-    photo: 'public/profile images for customer/17.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754311/saloniq/admin/customers/customer_17.jpg',
     email: 'anvi.c@example.com',
     gender: 'female',
     visitCount: 5,
@@ -444,7 +446,7 @@ export const mockCustomers: Customer[] = [
     id: '18',
     name: 'Dhruv Mehta',
     phone: '+91 98765 43215',
-    photo: 'public/profile images for customer/18.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754312/saloniq/admin/customers/customer_18.jpg',
     email: 'dhruv.m@example.com',
     gender: 'male',
     visitCount: 12,
@@ -464,7 +466,7 @@ export const mockCustomers: Customer[] = [
     totalSpent: 1500,
     preferredServices: ['Haircut', 'Blow Dry'],
     notes: 'New customer, walk-in',
-    photo: 'public/profile images for customer/19.jpeg'
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754314/saloniq/admin/customers/customer_19.jpg'
   },
   {
     id: '20',
@@ -477,7 +479,7 @@ export const mockCustomers: Customer[] = [
     totalSpent: 5200,
     preferredServices: ['Hair Color', 'Haircut'],
     notes: 'Regular customer, prefers specific stylist',
-    photo: 'public/profile images for customer/20.png'
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754319/saloniq/admin/customers/customer_20.png'
   },
   {
     id: '21',
@@ -490,7 +492,7 @@ export const mockCustomers: Customer[] = [
     totalSpent: 2900,
     preferredServices: ['Facial', 'Threading'],
     notes: 'Interested in monthly packages',
-    photo: 'public/profile images for customer/21.jpeg'
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754321/saloniq/admin/customers/customer_21.jpg'
   },
   {
     id: '22',
@@ -503,7 +505,7 @@ export const mockCustomers: Customer[] = [
     totalSpent: 10800,
     preferredServices: ['Hair Treatment', 'Beard Styling'],
     notes: 'Regular customer, refers friends',
-    photo: 'public/profile images for customer/22.jpeg'
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754323/saloniq/admin/customers/customer_22.jpg'
   },
   {
     id: '23',
@@ -516,7 +518,7 @@ export const mockCustomers: Customer[] = [
     totalSpent: 3400,
     preferredServices: ['Bridal Makeup', 'Hair Styling'],
     notes: 'Books for special occasions',
-    photo: 'public/profile images for customer/23.jpeg'
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754325/saloniq/admin/customers/customer_23.jpg'
   }
 ];
 
@@ -528,7 +530,7 @@ export const mockEmployees: Employee[] = [
     role: 'Senior Stylist',
     specialties: ['Hair Coloring', 'Balayage', 'Ombre'],
     rating: 4.9,
-    photo: '/Profile images for staff/1a.png',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754345/saloniq/admin/staff/staff_1a.png',
     available: true,
     nextAvailable: '2024-07-05T14:30:00',
     workingHours: {
@@ -542,7 +544,7 @@ export const mockEmployees: Employee[] = [
     role: 'Master Barber',
     specialties: ['Beard Trim', 'Classic Cuts', 'Hot Towel Shave'],
     rating: 4.8,
-    photo: '/Profile images for staff/2a.png',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754350/saloniq/admin/staff/staff_2a.png',
     available: true,
     nextAvailable: '2024-07-04T11:00:00',
     workingHours: {
@@ -556,7 +558,7 @@ export const mockEmployees: Employee[] = [
     role: 'Spa Therapist',
     specialties: ['Deep Tissue Massage', 'Facials', 'Waxing'],
     rating: 4.7,
-    photo: '/Profile images for staff/3a.jpeg',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754351/saloniq/admin/staff/staff_3a.jpg',
     available: false,
     nextAvailable: '2024-07-06T10:00:00',
     workingHours: {
@@ -616,7 +618,7 @@ export const mockProducts: Product[] = [
     id: '1',
     name: 'Professional Shampoo',
     price: 450,
-    image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
     category: 'Hair Care',
     stock: 25,
     description: 'Sulfate-free professional shampoo for all hair types',
@@ -626,7 +628,7 @@ export const mockProducts: Product[] = [
     id: '2',
     name: 'Hydrating Hair Mask',
     price: 650,
-    image: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
     category: 'Hair Care',
     stock: 18,
     description: 'Deep conditioning mask for dry and damaged hair',
@@ -636,7 +638,7 @@ export const mockProducts: Product[] = [
     id: '3',
     name: 'Anti-Aging Serum',
     price: 1250,
-    image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300&h=300&fit=crop',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
     category: 'Skincare',
     stock: 12,
     description: 'Premium anti-aging serum with vitamin C and retinol',

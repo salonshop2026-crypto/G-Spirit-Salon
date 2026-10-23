@@ -30,7 +30,9 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         if (localStorage.getItem("theme") === "dark" || localStorage.getItem("theme") === "system") {
           localStorage.setItem("theme", "light");
         }
-      } catch (e) {}
+      } catch {
+        // Theme normalization is best-effort when browser storage is unavailable.
+      }
     };
 
     enforceLightMode();

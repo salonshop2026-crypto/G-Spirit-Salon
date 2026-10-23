@@ -67,7 +67,7 @@ class ApiClient {
 
   public async post<T>(
     endpoint: string,
-    data: any = {},
+    data: unknown = {},
     requiresAuth: boolean = true
   ): Promise<T> {
     try {
@@ -91,7 +91,7 @@ class ApiClient {
 
   public async put<T>(
     endpoint: string,
-    data: any = {},
+    data: unknown = {},
     requiresAuth: boolean = true
   ): Promise<T> {
     try {

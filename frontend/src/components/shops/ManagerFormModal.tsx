@@ -199,9 +199,9 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
         });
         onClose();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Manager submit error:', err);
-      toast.error(err.message || 'Failed to save manager details');
+      toast.error(err instanceof Error ? err.message : 'Failed to save manager details');
     } finally {
       setIsSubmitting(false);
     }

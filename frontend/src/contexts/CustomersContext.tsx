@@ -19,6 +19,13 @@ export interface Customer {
   shopId?: string;
 }
 
+interface CustomerRow {
+  id: string; name: string; phone: string; email?: string; gender?: Customer['gender'];
+  visit_count?: number; total_spent?: number | string; pending_amount?: number | string;
+  last_visit?: string; created_at: string; preferred_services?: string[];
+  notes?: string; photo?: string; shop_id?: string | number;
+}
+
 interface CustomersContextType {
   customers: Customer[];
   addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => Customer;
@@ -44,7 +51,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Haircut & Style', 'Facial Glow'],
         notes: 'VIP Client - Shop 1',
-        photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
         shopId: '1'
       },
       {
@@ -59,7 +66,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Premium Haircut', 'Beard Trim'],
         notes: 'Bandra West Regular Client - Shop 2',
-        photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754408/saloniq/public/general/gen_1507003211169-0.jpg',
         shopId: '2'
       },
       {
@@ -74,7 +81,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Haircut', 'Hair Spa'],
         notes: 'Indiranagar Regular Client - Shop 3',
-        photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754417/saloniq/public/general/gen_1500648767791-0.jpg',
         shopId: '3'
       },
       {
@@ -89,7 +96,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Bridal Makeup', 'Manicure'],
         notes: 'Jubilee Hills VIP Client - Shop 4',
-        photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754450/saloniq/public/general/gen_1494790108377-b.jpg',
         shopId: '4'
       },
       {
@@ -104,7 +111,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Basic Facial', 'Waxing'],
         notes: 'Connaught Place Regular Client - Shop 5',
-        photo: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754419/saloniq/public/general/gen_1544005313-94dd.jpg',
         shopId: '5'
       },
       {
@@ -119,7 +126,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Beard Styling', 'Haircut'],
         notes: 'Salt Lake Regular Client - Shop 6',
-        photo: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754421/saloniq/public/general/gen_1506794778202-c.jpg',
         shopId: '6'
       },
       {
@@ -134,7 +141,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         lastVisit: new Date().toISOString(),
         preferredServices: ['Saree Draping', 'Bridal Makeup', 'Pedicure'],
         notes: 'Anna Nagar VIP Client - Shop 7',
-        photo: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop',
+        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754452/saloniq/public/general/gen_1517841905240-4.jpg',
         shopId: '7'
       }
     ];
@@ -180,7 +187,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         const { data, error } = await query.order('created_at', { ascending: false });
         if (error) throw error;
         if (!active) return;
-        const fetched = (data || []).map((row: any) => ({
+        const fetched = (data || []).map((row: CustomerRow) => ({
           id: row.id, name: row.name, phone: row.phone, email: row.email || '', gender: row.gender || 'female',
           visitCount: row.visit_count || 0, totalSpent: Number(row.total_spent || 0), pendingAmount: Number(row.pending_amount || 0),
           lastVisit: row.last_visit || row.created_at, preferredServices: row.preferred_services || [], notes: row.notes || '', photo: row.photo || '',
@@ -242,7 +249,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           lastVisit: new Date().toISOString(),
           preferredServices: customerData.preferredServices || [],
           notes: customerData.notes || '',
-          photo: customerData.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+          photo: customerData.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
           shopId: effectiveShopId
         };
         resultCustomer = newCustomer;

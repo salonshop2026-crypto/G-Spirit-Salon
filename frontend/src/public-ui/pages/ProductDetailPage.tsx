@@ -88,18 +88,18 @@ export function ProductDetailPage() {
     const primary = product.image || productImg(product.id);
     const cat = (product.category || "").toLowerCase();
 
-    let sec1 = "https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?w=800&auto=format&fit=crop&q=80";
-    let sec2 = "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&auto=format&fit=crop&q=80";
+    let sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754537/saloniq/public/general/gen_1535585209827-a.jpg";
+    let sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754449/saloniq/public/general/gen_1522337360788-8.jpg";
     let sec3 = "https://images.unsplash.com/photo-1608248597359-4e782a5c2f30?w=800&auto=format&fit=crop&q=80";
 
     if (cat.includes("skin") || cat.includes("facial")) {
-      sec1 = "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&auto=format&fit=crop&q=80";
-      sec2 = "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=800&auto=format&fit=crop&q=80";
-      sec3 = "https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=800&auto=format&fit=crop&q=80";
+      sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754540/saloniq/public/general/gen_1556228720-195a.jpg";
+      sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754542/saloniq/public/general/gen_1570172619644-d.jpg";
+      sec3 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754544/saloniq/public/general/gen_1598440947619-2.jpg";
     } else if (cat.includes("styling") || cat.includes("oil")) {
-      sec1 = "https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=800&auto=format&fit=crop&q=80";
-      sec2 = "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&auto=format&fit=crop&q=80";
-      sec3 = "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&auto=format&fit=crop&q=80";
+      sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754546/saloniq/public/general/gen_1527799820374-d.jpg";
+      sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754548/saloniq/public/general/gen_1560066984-138d.jpg";
+      sec3 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754449/saloniq/public/general/gen_1522337360788-8.jpg";
     }
 
     return [
@@ -364,7 +364,7 @@ export function ProductDetailPage() {
               alt={product.name}
               className="max-h-full max-w-full object-contain transition-all duration-300 group-hover:scale-105"
               onError={(e) => {
-                e.currentTarget.src = "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=500&h=500&fit=crop";
+                e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754550/saloniq/public/general/gen_1556228578-0d85.jpg";
               }}
             />
           </div>
@@ -389,7 +389,7 @@ export function ProductDetailPage() {
                     alt={img.label}
                     className="h-full w-full object-cover rounded-lg"
                     onError={(e) => {
-                      e.currentTarget.src = "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=200&h=200&fit=crop";
+                      e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg";
                     }}
                   />
                   {isSelected && (

@@ -57,6 +57,9 @@ public class RegisterServiceInfoService implements RegistrationService<RegisterS
 	@Autowired
 	private ShopInfoRepo shopInfoRepo;
 
+	@Autowired
+	private PhotoUtil photoUtil;
+
 	@Override
 	@Transactional(rollbackOn = Exception.class)
 	public ResponseEntity<ApiResponse<String>> register(RegisterServiceDto dto) {
@@ -67,7 +70,7 @@ public class RegisterServiceInfoService implements RegistrationService<RegisterS
 		String photoUrl = null;
 		MultipartFile file = dto.getPhotoFile();
 		
-		photoUrl= PhotoUtil.savePhoto(file, Constants.PREFIX_URL_SERVICE_IMG, baseUploadDir, dto.getServiceName(), messageService);
+		photoUrl = photoUtil.savePhoto(file, Constants.PREFIX_URL_SERVICE_IMG, baseUploadDir, dto.getServiceName(), messageService);
 		
 		CustomUserDetails userDetails = (CustomUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 		String email = userDetails.getUsername();

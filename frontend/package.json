@@ -9,6 +9,7 @@
     "seed:demo": "node --loader ts-node/esm scripts/seed-demo-data.ts",
     "build": "tsc && vite build",
     "test:production-safety": "node scripts/verify-production-safety.mjs",
+    "test:proxy-config": "node scripts/verify-proxy-config.mjs",
     "test:recovery": "node scripts/verify-password-recovery.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",

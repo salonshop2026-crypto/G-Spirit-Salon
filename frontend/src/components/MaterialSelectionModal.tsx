@@ -181,8 +181,8 @@ export function MaterialSelectionModal({
         `Recorded ${result.materialsUsed.length} material(s) used for appointment #${appointmentId.slice(0, 8)}.`
       );
       onOpenChange(false);
-    } catch (err: any) {
-      toast.error(err?.message || 'Error saving material usage.');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error saving material usage.');
     } finally {
       setIsSaving(false);
     }
@@ -236,7 +236,7 @@ export function MaterialSelectionModal({
       minThreshold: Number(newMaterialData.minThreshold) || 10,
       price: Number(newMaterialData.price) || 0,
       cost: Number(newMaterialData.cost) || 0,
-      image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+      image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
       description: newMaterialData.description.trim() || undefined,
       supplier: newMaterialData.supplier.trim() || undefined,
     });

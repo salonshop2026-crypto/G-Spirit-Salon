@@ -14,6 +14,12 @@ export interface StaffDailyExpense {
   updatedAt?: string;
 }
 
+interface StaffExpenseRow {
+  id: string; shop_id: string | number; staff_id: string | number; staff_name?: string;
+  expense_date: string; amount: string | number; category?: string; note?: string;
+  created_at: string; updated_at?: string;
+}
+
 const STORAGE_KEY = 'saloniq_staff_expenses';
 
 // Helper to get formatted current month YYYY-MM
@@ -99,7 +105,9 @@ export function getStoredStaffExpenses(): StaffDailyExpense[] {
   if (!stored) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultSeedExpenses));
-    } catch {}
+    } catch {
+      // Continue with the in-memory seed expenses when storage is unavailable.
+    }
     return defaultSeedExpenses;
   }
   try {
@@ -146,7 +154,7 @@ export async function fetchStaffExpenses(
 
       const { data, error } = await query;
       if (!error && data && data.length > 0) {
-        const fetched: StaffDailyExpense[] = data.map((row: any) => ({
+        const fetched: StaffDailyExpense[] = data.map((row: StaffExpenseRow) => ({
           id: row.id,
           shopId: Number(row.shop_id),
           staffId: String(row.staff_id),

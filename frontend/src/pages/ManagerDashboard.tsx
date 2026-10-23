@@ -53,8 +53,8 @@ export default function ManagerDashboard() {
       } else {
         toast.error(res.error || res.message || "Invalid manager credentials");
       }
-    } catch (err: any) {
-      toast.error(err.message || "An unexpected error occurred during login");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An unexpected error occurred during login");
     } finally {
       setIsSubmitting(false);
     }

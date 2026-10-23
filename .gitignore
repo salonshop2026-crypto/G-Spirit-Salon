@@ -1,0 +1,27 @@
+# Local secrets
+.env
+.env.*
+!.env.backend.example
+!.env.vercel.example
+!frontend/.env.vercel.example
+
+# Local Cloudinary migration artifacts
+image_migration_backup/
+cloudinary_migration_mapping.json
+discovered_image_references.json
+image_audit_manifest.json
+rollback_database_images.sql
+update_database_images_cloudinary.sql
+scripts/migrate_all_images_to_cloudinary.cjs
+scripts/apply_cloudinary_urls.cjs
+
+# Superseded/duplicate local SQL drafts (canonical secure files live in frontend/)
+/frontend/supabase_consolidated_migration.sql
+/frontend/supabase_consolidated_migration_FINAL.sql
+/frontend/supabase_demo_seed.sql
+/frontend/supabase_demo_seed_FINAL.sql
+/frontend/supabase_remove_superadmin_and_convert_admin.sql
+/supabase_consolidated_migration_FINAL.sql
+/supabase_consolidated_migration_SECURE.sql
+/supabase_demo_seed_FINAL.sql
+/supabase_demo_seed_SECURE.sql

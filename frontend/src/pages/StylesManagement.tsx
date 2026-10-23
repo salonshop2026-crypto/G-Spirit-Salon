@@ -121,8 +121,8 @@ export default function StylesManagement() {
         ...(imageMode === 'single' ? { beforeImage: publicUrl, afterImage: publicUrl } : {})
       }));
       toast.success('Photo uploaded to storage!');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to upload photo.');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload photo.');
     } finally {
       setUploadingField(null);
     }

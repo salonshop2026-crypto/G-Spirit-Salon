@@ -53,7 +53,7 @@ export function ProductCard({
     if (imgSrc !== fallback) {
       setImgSrc(fallback);
     } else {
-      setImgSrc("https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop");
+      setImgSrc("https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg");
     }
   };
 

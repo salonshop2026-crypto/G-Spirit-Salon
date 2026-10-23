@@ -170,8 +170,8 @@ VALUES
     3499,
     '2',
     'before_after',
-    'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754370/saloniq/public/general/gen_1580618672591-e.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754373/saloniq/public/general/gen_1560869713-7d0a.jpg',
     true
   ),
   (
@@ -183,8 +183,8 @@ VALUES
     599,
     '1',
     'before_after',
-    'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754374/saloniq/public/general/gen_1503951914875-4.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
     true
   ),
   (
@@ -196,8 +196,8 @@ VALUES
     4999,
     '5',
     'before_after',
-    'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754434/saloniq/public/general/gen_1522337360788-8.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754436/saloniq/public/general/gen_1527799820374-d.jpg',
     true
   ),
   (
@@ -209,8 +209,8 @@ VALUES
     1499,
     '4',
     'single',
-    'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
     true
   ),
   (
@@ -222,7 +222,7 @@ VALUES
     2999,
     '3',
     'before_after',
-    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754439/saloniq/public/general/gen_1544005313-94dd.jpg',
     'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=900&auto=format&fit=crop&q=85',
     true
   ),
@@ -235,8 +235,8 @@ VALUES
     1299,
     '1',
     'single',
-    'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
     true
   ),
   (
@@ -248,8 +248,8 @@ VALUES
     799,
     '6',
     'before_after',
-    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754442/saloniq/public/general/gen_1506794778202-c.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
     true
   )
 ON CONFLICT (id) DO UPDATE SET

@@ -5,6 +5,14 @@ import { createId, getActiveShopId, getActiveShopIdSync, subscribeToActiveShop, 
 
 export type PaymentMethod = 'cash' | 'card' | 'upi';
 
+interface TallyRow {
+  id: string; entry_date: string; entry_time: string; customer_name: string;
+  customer_phone?: string; staff_name?: string; services?: TallyItem['services'];
+  total_cost?: number | string; payment_method: TallyItem['paymentMethod'];
+  payment_status: TallyItem['paymentStatus']; payment_date?: string;
+  upi_transaction_id?: string; shop_id?: string | number;
+}
+
 interface TallyContextType {
   tallyItems: TallyItem[];
   addTallyItem: (item: Omit<TallyItem, 'id' | 'paymentDate'>) => TallyItem;
@@ -13,7 +21,7 @@ interface TallyContextType {
 
 const TallyContext = createContext<TallyContextType | undefined>(undefined);
 
-const initialTallyItems: (TallyItem & { shopId?: string })[] = [
+const initialTallyItems: TallyItem[] = [
   {
     id: 'tally-demo-1',
     date: new Date().toISOString().split('T')[0],
@@ -45,7 +53,7 @@ const initialTallyItems: (TallyItem & { shopId?: string })[] = [
 ];
 
 export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [tallyItems, setTallyItems] = useState<(TallyItem & { shopId?: string })[]>(() => {
+  const [tallyItems, setTallyItems] = useState<TallyItem[]>(() => {
     const saved = localStorage.getItem('saloniq_tally');
     return saved ? JSON.parse(saved) : initialTallyItems;
   });
@@ -65,7 +73,7 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const { data, error } = await supabase.from('tally_items').select('*').eq('shop_id', activeShopId).order('created_at', { ascending: false });
         if (error) throw error;
         if (!active) return;
-        const fetched = (data || []).map((row: any) => ({
+        const fetched = (data || []).map((row: TallyRow) => ({
           id: row.id, date: row.entry_date, time: toDisplayTime(row.entry_time), customerName: row.customer_name,
           customerPhone: row.customer_phone || '', staffName: row.staff_name || '', services: row.services || [],
           totalCost: Number(row.total_cost || 0), paymentMethod: row.payment_method, paymentStatus: row.payment_status,
@@ -82,7 +90,7 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [activeShopId]);
 
   const addTallyItem = (item: Omit<TallyItem, 'id' | 'paymentDate'>): TallyItem => {
-    const newItem: TallyItem & { shopId?: string } = {
+    const newItem: TallyItem = {
       id: createId(),
       paymentDate: new Date().toISOString(),
       shopId: String(activeShopId),
@@ -129,7 +137,7 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const filteredTallyItems = tallyItems.filter(item => Number((item as any).shopId || 1) === activeShopId);
+  const filteredTallyItems = tallyItems.filter(item => Number(item.shopId || 1) === activeShopId);
 
   return (
     <TallyContext.Provider value={{ tallyItems: filteredTallyItems, addTallyItem, updatePaymentStatus }}>

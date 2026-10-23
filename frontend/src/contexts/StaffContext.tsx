@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { createId, getActiveShopId, getActiveShopIdSync, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 
 export interface StaffCreditTransaction {
@@ -39,6 +40,14 @@ export interface Employee {
   profileUserId?: string;
 }
 
+interface StaffRow {
+  id: string; name: string; role: string; photo?: string; available: boolean;
+  specialties?: string[]; rating?: number | string; next_available?: string;
+  working_start?: string; working_end?: string; shop_id?: string | number;
+  email?: string; phone_number?: string; user_name?: string; credits?: number | string;
+  credit_history?: StaffCreditTransaction[]; staff_type?: StaffType;
+}
+
 interface StaffContextType {
   employees: Employee[];
   availableStaffCount: number;
@@ -46,17 +55,17 @@ interface StaffContextType {
   removeEmployee: (id: string) => void;
   addEmployee: (employee: Omit<Employee, 'id'>) => void;
   addStaffCredit: (
-    staffId: string, 
-    amount: number, 
+    staffId: string,
+    amount: number,
     details?: { notes?: string; paymentMode?: StaffCreditTransaction['paymentMode']; date?: string; recordedBy?: string }
   ) => void;
   settleStaffCredit: (
-    staffId: string, 
-    amount: number, 
+    staffId: string,
+    amount: number,
     details?: { notes?: string; paymentMode?: StaffCreditTransaction['paymentMode']; date?: string; recordedBy?: string }
   ) => void;
   removeStaffCredit: (
-    staffId: string, 
+    staffId: string,
     details?: { reason?: string; recordedBy?: string }
   ) => void;
 }
@@ -65,18 +74,18 @@ const StaffContext = createContext<StaffContextType | undefined>(undefined);
 
 const initialStaffMembers: Employee[] = [
   // 1. ADMIN_STAFF: Authenticated Admin's staff profile (Shop 1)
-  { 
-    id: 'staff-admin-1', 
-    name: 'Tejas Sasane', 
-    role: 'Senior Stylist & Salon Owner', 
-    photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 5.0, 
-    specialties: ['Master Haircut', 'VIP Styling', 'Color Specialist'], 
-    shopId: '1', 
-    email: 'admin@saloniq.com', 
-    phone: '+91 98765 00000', 
-    userName: 'tejas@2000', 
+  {
+    id: 'staff-admin-1',
+    name: 'Tejas Sasane',
+    role: 'Senior Stylist & Salon Owner',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+    available: true,
+    rating: 5.0,
+    specialties: ['Master Haircut', 'VIP Styling', 'Color Specialist'],
+    shopId: '1',
+    email: 'admin@saloniq.com',
+    phone: '+91 98765 00000',
+    userName: 'tejas@2000',
     password: 'admin@123',
     credits: 300,
     staffType: 'ADMIN_STAFF',
@@ -94,36 +103,36 @@ const initialStaffMembers: Employee[] = [
     ]
   },
   // 2. MANAGER_STAFF: Shop 1 Assigned Branch Manager (Rajesh Khanna)
-  { 
-    id: 'mgr-1-staff', 
-    name: 'Rajesh Khanna', 
-    role: 'Branch Manager & Master Stylist', 
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Precision Haircut', 'Beard Styling', 'Hair Treatment'], 
-    shopId: '1', 
-    email: 'rajesh.manager@saloniq.com', 
-    phone: '+91 98765 00001', 
-    userName: 'rajesh_mgr', 
+  {
+    id: 'mgr-1-staff',
+    name: 'Rajesh Khanna',
+    role: 'Branch Manager & Master Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754408/saloniq/public/general/gen_1507003211169-0.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Precision Haircut', 'Beard Styling', 'Hair Treatment'],
+    shopId: '1',
+    email: 'rajesh.manager@saloniq.com',
+    phone: '+91 98765 00001',
+    userName: 'rajesh_mgr',
     password: 'rajesh@123',
     credits: 0,
     staffType: 'MANAGER_STAFF',
     creditHistory: []
   },
   // 3. Regular Stylists - Shop 1
-  { 
-    id: '1', 
-    name: 'Priyanka Patil', 
-    role: 'Master Barber & Stylist', 
-    photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Haircut', 'Styling'], 
-    shopId: '1', 
-    email: 'priyanka@salon.com', 
-    phone: '+91 98765 43210', 
-    userName: 'priyanka_stylist', 
+  {
+    id: '1',
+    name: 'Priyanka Patil',
+    role: 'Master Barber & Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754488/saloniq/public/general/gen_1573496359142-b.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Haircut', 'Styling'],
+    shopId: '1',
+    email: 'priyanka@salon.com',
+    phone: '+91 98765 43210',
+    userName: 'priyanka_stylist',
     password: 'priyanka@123',
     credits: 5000,
     staffType: 'REGULAR_STAFF',
@@ -140,18 +149,18 @@ const initialStaffMembers: Employee[] = [
       }
     ]
   },
-  { 
-    id: '2', 
-    name: 'Rahul Sharma', 
-    role: 'Senior Stylist', 
-    photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.8, 
-    specialties: ['Coloring', 'Beard Grooming'], 
-    shopId: '1', 
-    email: 'rahul@salon.com', 
-    phone: '+91 98765 43211', 
-    userName: 'rahul_stylist', 
+  {
+    id: '2',
+    name: 'Rahul Sharma',
+    role: 'Senior Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754417/saloniq/public/general/gen_1500648767791-0.jpg',
+    available: true,
+    rating: 4.8,
+    specialties: ['Coloring', 'Beard Grooming'],
+    shopId: '1',
+    email: 'rahul@salon.com',
+    phone: '+91 98765 43211',
+    userName: 'rahul_stylist',
     password: 'rahul@123',
     credits: 2000,
     staffType: 'REGULAR_STAFF',
@@ -178,35 +187,35 @@ const initialStaffMembers: Employee[] = [
       }
     ]
   },
-  { 
-    id: '3', 
-    name: 'Sneha Kapur', 
-    role: 'Skin & Spa Specialist', 
-    photo: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Facials', 'Head Massage'], 
-    shopId: '1', 
-    email: 'sneha@salon.com', 
-    phone: '+91 98765 43212', 
-    userName: 'sneha_spa', 
+  {
+    id: '3',
+    name: 'Sneha Kapur',
+    role: 'Skin & Spa Specialist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754490/saloniq/public/general/gen_1580489944761-1.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Facials', 'Head Massage'],
+    shopId: '1',
+    email: 'sneha@salon.com',
+    phone: '+91 98765 43212',
+    userName: 'sneha_spa',
     password: 'sneha@123',
     credits: 0,
     staffType: 'REGULAR_STAFF',
     creditHistory: []
   },
-  { 
-    id: '6', 
-    name: 'Amit Trivedi', 
-    role: 'Senior Hair Stylist', 
-    photo: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.8, 
-    specialties: ['Haircut', 'Hair Spa', 'Keratin'], 
-    shopId: '1', 
-    email: 'amit.trivedi@salon.com', 
-    phone: '+91 98765 43215', 
-    userName: 'amit_stylist', 
+  {
+    id: '6',
+    name: 'Amit Trivedi',
+    role: 'Senior Hair Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754421/saloniq/public/general/gen_1506794778202-c.jpg',
+    available: true,
+    rating: 4.8,
+    specialties: ['Haircut', 'Hair Spa', 'Keratin'],
+    shopId: '1',
+    email: 'amit.trivedi@salon.com',
+    phone: '+91 98765 43215',
+    userName: 'amit_stylist',
     password: 'amit@123',
     credits: 1500,
     staffType: 'REGULAR_STAFF',
@@ -223,54 +232,54 @@ const initialStaffMembers: Employee[] = [
       }
     ]
   },
-  { 
-    id: '7', 
-    name: 'Ritu Nair', 
-    role: 'Makeup & Color Artist', 
-    photo: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Bridal Makeup', 'Hair Color', 'Party Styling'], 
-    shopId: '1', 
-    email: 'ritu.nair@salon.com', 
-    phone: '+91 98765 43216', 
-    userName: 'ritu_artist', 
+  {
+    id: '7',
+    name: 'Ritu Nair',
+    role: 'Makeup & Color Artist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754419/saloniq/public/general/gen_1544005313-94dd.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Bridal Makeup', 'Hair Color', 'Party Styling'],
+    shopId: '1',
+    email: 'ritu.nair@salon.com',
+    phone: '+91 98765 43216',
+    userName: 'ritu_artist',
     password: 'ritu@123',
     credits: 0,
     staffType: 'REGULAR_STAFF',
     creditHistory: []
   },
   // 4. MANAGER_STAFF: Shop 2 Assigned Branch Manager (Amit Patel)
-  { 
-    id: 'mgr-2-staff', 
-    name: 'Amit Patel', 
-    role: 'Branch Manager & Master Stylist', 
-    photo: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Hair Styling', 'Beard Trim'], 
-    shopId: '2', 
-    email: 'amit.manager@saloniq.com', 
-    phone: '+91 98765 00002', 
-    userName: 'amit_mgr', 
+  {
+    id: 'mgr-2-staff',
+    name: 'Amit Patel',
+    role: 'Branch Manager & Master Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754491/saloniq/public/general/gen_1472099645785-5.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Hair Styling', 'Beard Trim'],
+    shopId: '2',
+    email: 'amit.manager@saloniq.com',
+    phone: '+91 98765 00002',
+    userName: 'amit_mgr',
     password: 'amit@123',
     credits: 0,
     staffType: 'MANAGER_STAFF',
     creditHistory: []
   },
   // 5. Regular Stylists - Shop 2
-  { 
-    id: '4', 
-    name: 'Deepak Verma', 
-    role: 'Senior Stylist', 
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.8, 
-    specialties: ['Haircut', 'Beard Trim'], 
-    shopId: '2', 
-    email: 'deepak@salon.com', 
-    phone: '+91 98765 43213', 
-    userName: 'deepak_stylist', 
+  {
+    id: '4',
+    name: 'Deepak Verma',
+    role: 'Senior Stylist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754408/saloniq/public/general/gen_1507003211169-0.jpg',
+    available: true,
+    rating: 4.8,
+    specialties: ['Haircut', 'Beard Trim'],
+    shopId: '2',
+    email: 'deepak@salon.com',
+    phone: '+91 98765 43213',
+    userName: 'deepak_stylist',
     password: 'deepak@123',
     credits: 3000,
     staffType: 'REGULAR_STAFF',
@@ -287,18 +296,18 @@ const initialStaffMembers: Employee[] = [
       }
     ]
   },
-  { 
-    id: '5', 
-    name: 'Kavita Sen', 
-    role: 'Skin & Color Specialist', 
-    photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop', 
-    available: true, 
-    rating: 4.9, 
-    specialties: ['Coloring', 'Facials'], 
-    shopId: '2', 
-    email: 'kavita@salon.com', 
-    phone: '+91 98765 43214', 
-    userName: 'kavita_stylist', 
+  {
+    id: '5',
+    name: 'Kavita Sen',
+    role: 'Skin & Color Specialist',
+    photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+    available: true,
+    rating: 4.9,
+    specialties: ['Coloring', 'Facials'],
+    shopId: '2',
+    email: 'kavita@salon.com',
+    phone: '+91 98765 43214',
+    userName: 'kavita_stylist',
     password: 'kavita@123',
     credits: 0,
     staffType: 'REGULAR_STAFF',
@@ -312,19 +321,21 @@ export function StaffProvider({ children }: { children: ReactNode }) {
     if (!saved) {
       try {
         localStorage.setItem('saloniq_staff', JSON.stringify(initialStaffMembers));
-      } catch {}
+      } catch {
+        // Continue with the in-memory seed data when storage is unavailable.
+      }
       return initialStaffMembers;
     }
     try {
-      const parsed = JSON.parse(saved);
+      const parsed: Employee[] = JSON.parse(saved);
       if (!Array.isArray(parsed) || parsed.length === 0) {
         return initialStaffMembers;
       }
 
       // Check existing IDs, usernames, and names to prevent duplicate special staff profiles
-      const existingIds = new Set(parsed.map((e: any) => String(e.id)));
-      const existingUserNames = new Set(parsed.map((e: any) => String(e.userName || '').toLowerCase()).filter(Boolean));
-      const existingNames = new Set(parsed.map((e: any) => String(e.name || '').toLowerCase()).filter(Boolean));
+      const existingIds = new Set(parsed.map((e) => String(e.id)));
+      const existingUserNames = new Set(parsed.map((e) => String(e.userName || '').toLowerCase()).filter(Boolean));
+      const existingNames = new Set(parsed.map((e) => String(e.name || '').toLowerCase()).filter(Boolean));
 
       // Append only seeds that do NOT already exist in storage
       const missingSeeds = initialStaffMembers.filter(s => {
@@ -337,9 +348,9 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       const allStaff = [...parsed, ...missingSeeds];
 
       // Ensure all staff have userName, password, credits, creditHistory, and staffType
-      const migrated = allStaff.map((e: any) => {
-        const seed = initialStaffMembers.find(s => 
-          s.id === e.id || 
+      const migrated = allStaff.map((e: Employee) => {
+        const seed = initialStaffMembers.find(s =>
+          s.id === e.id ||
           (s.userName && e.userName && s.userName.toLowerCase() === e.userName.toLowerCase()) ||
           (s.name && e.name && s.name.toLowerCase() === e.name.toLowerCase())
         );
@@ -374,7 +385,9 @@ export function StaffProvider({ children }: { children: ReactNode }) {
 
       try {
         localStorage.setItem('saloniq_staff', JSON.stringify(migrated));
-      } catch {}
+      } catch {
+        // Continue with the migrated in-memory data when storage is unavailable.
+      }
 
       return migrated;
     } catch {
@@ -388,7 +401,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       setActiveShopIdState(newId);
     });
   }, []);
-  
+
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
@@ -397,7 +410,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.from('staff_members').select('*').eq('shop_id', activeShopId).order('created_at');
         if (error) throw error;
         if (!active) return;
-        const fetched = (data || []).map((row: any) => ({
+        const fetched = (data || []).map((row: StaffRow) => ({
           id: row.id, name: row.name, role: row.role, photo: row.photo || '', available: row.available,
           specialties: row.specialties || [], rating: Number(row.rating || 0), nextAvailable: row.next_available || undefined,
           workingHours: { start: (row.working_start || '09:00').slice(0, 5), end: (row.working_end || '18:00').slice(0, 5) },
@@ -411,7 +424,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
           staffType: (row.staff_type as StaffType) || (row.role?.toLowerCase().includes('manager') ? 'MANAGER_STAFF' : 'REGULAR_STAFF')
         }));
         setEmployees(prev => {
-          const otherShops = prev.filter(e => Number((e as any).shopId || 1) !== activeShopId);
+          const otherShops = prev.filter(e => Number(e.shopId || 1) !== activeShopId);
           const combined = [...otherShops, ...fetched];
           try {
             localStorage.setItem('saloniq_staff', JSON.stringify(combined));
@@ -426,9 +439,9 @@ export function StaffProvider({ children }: { children: ReactNode }) {
     })();
     return () => { active = false; };
   }, [activeShopId]);
-  
+
   const availableStaffCount = employees.filter(emp => emp.available).length;
-  
+
   // Log when employees or available count changes
   useEffect(() => {
     console.log('Available staff count updated:', availableStaffCount, 'out of', employees.length);
@@ -445,10 +458,12 @@ export function StaffProvider({ children }: { children: ReactNode }) {
           delete sanitizedUpdates.staffType;
         }
       }
-    } catch {}
+    } catch {
+      // Missing or invalid cached user data leaves the existing shop resolution intact.
+    }
 
     setEmployees(prev => {
-      const next = prev.map(emp => 
+      const next = prev.map(emp =>
         emp.id === id ? { ...emp, ...sanitizedUpdates } : emp
       );
       try {
@@ -472,7 +487,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
         payload.working_start = sanitizedUpdates.workingHours.start;
         payload.working_end = sanitizedUpdates.workingHours.end;
       }
-      void supabase.from('staff_members').update(payload).eq('id', id).then(({ error }: any) => {
+      void supabase.from('staff_members').update(payload).eq('id', id).then(({ error }: { error: PostgrestError | null }) => {
         if (error) reportPersistenceError('staff.update', error);
       });
     }
@@ -489,7 +504,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       return next;
     });
     if (isSupabaseConfigured && supabase) {
-      void supabase.from('staff_members').delete().eq('id', id).then(({ error }: any) => {
+      void supabase.from('staff_members').delete().eq('id', id).then(({ error }: { error: PostgrestError | null }) => {
         if (error) reportPersistenceError('staff.delete', error);
       });
     }
@@ -505,7 +520,9 @@ export function StaffProvider({ children }: { children: ReactNode }) {
           resolvedType = 'REGULAR_STAFF';
         }
       }
-    } catch {}
+    } catch {
+      // Missing or invalid cached user data leaves the existing staff type intact.
+    }
 
     const newEmployee: Employee = {
       id: createId(),
@@ -528,16 +545,16 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       void (async () => {
         try {
           const { error } = await supabase.from('staff_members').insert({
-            id: newEmployee.id, 
-            shop_id: Number(newEmployee.shopId || activeShopId), 
-            name: newEmployee.name, 
+            id: newEmployee.id,
+            shop_id: Number(newEmployee.shopId || activeShopId),
+            name: newEmployee.name,
             role: newEmployee.role,
-            photo: newEmployee.photo || null, 
-            available: newEmployee.available, 
+            photo: newEmployee.photo || null,
+            available: newEmployee.available,
             specialties: newEmployee.specialties || [],
-            rating: newEmployee.rating || 0, 
+            rating: newEmployee.rating || 0,
             next_available: newEmployee.nextAvailable || null,
-            working_start: newEmployee.workingHours?.start || '09:00', 
+            working_start: newEmployee.workingHours?.start || '09:00',
             working_end: newEmployee.workingHours?.end || '18:00',
             email: newEmployee.email || null,
             phone_number: newEmployee.phone || null,
@@ -556,8 +573,8 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   };
 
   const addStaffCredit = (
-    staffId: string, 
-    amount: number, 
+    staffId: string,
+    amount: number,
     details?: { notes?: string; paymentMode?: StaffCreditTransaction['paymentMode']; date?: string; recordedBy?: string }
   ) => {
     if (amount <= 0) return;
@@ -583,7 +600,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
             credits: newBalance,
             credit_history: updatedHistory,
             updated_at: new Date().toISOString()
-          }).eq('id', staffId).then(({ error }: any) => {
+          }).eq('id', staffId).then(({ error }: { error: PostgrestError | null }) => {
             if (error) reportPersistenceError('staff.addCredit', error);
           });
         }
@@ -605,8 +622,8 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   };
 
   const settleStaffCredit = (
-    staffId: string, 
-    amount: number, 
+    staffId: string,
+    amount: number,
     details?: { notes?: string; paymentMode?: StaffCreditTransaction['paymentMode']; date?: string; recordedBy?: string }
   ) => {
     if (amount <= 0) return;
@@ -633,7 +650,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
             credits: newBalance,
             credit_history: updatedHistory,
             updated_at: new Date().toISOString()
-          }).eq('id', staffId).then(({ error }: any) => {
+          }).eq('id', staffId).then(({ error }: { error: PostgrestError | null }) => {
             if (error) reportPersistenceError('staff.settleCredit', error);
           });
         }
@@ -655,7 +672,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   };
 
   const removeStaffCredit = (
-    staffId: string, 
+    staffId: string,
     details?: { reason?: string; recordedBy?: string }
   ) => {
     setEmployees(prev => {
@@ -680,7 +697,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
             credits: 0,
             credit_history: updatedHistory,
             updated_at: new Date().toISOString()
-          }).eq('id', staffId).then(({ error }: any) => {
+          }).eq('id', staffId).then(({ error }: { error: PostgrestError | null }) => {
             if (error) reportPersistenceError('staff.removeCredit', error);
           });
         }
@@ -701,11 +718,11 @@ export function StaffProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const shopIsolatedEmployees = employees.filter(e => Number((e as any).shopId || 1) === activeShopId);
+  const shopIsolatedEmployees = employees.filter(e => Number(e.shopId || 1) === activeShopId);
   const shopIsolatedAvailableCount = shopIsolatedEmployees.filter(e => e.available).length;
 
   return (
-    <StaffContext.Provider 
+    <StaffContext.Provider
       value={{
         employees: shopIsolatedEmployees,
         availableStaffCount: shopIsolatedAvailableCount,

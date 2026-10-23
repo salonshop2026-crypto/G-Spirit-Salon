@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useStaff, Employee } from '@/contexts/StaffContext';
+import { useStaff, type Employee, type StaffType } from '@/contexts/StaffContext';
 import { useAppointments, Appointment } from '@/contexts/AppointmentsContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useServices } from '@/contexts/ServicesContext';
@@ -105,7 +105,7 @@ export default function PaymentsTally() {
 
   // Filter staff by active shop
   const shopStaff = useMemo(() => {
-    return employees.filter(e => Number((e as any).shopId || 1) === activeShopId);
+    return employees.filter(e => Number(e.shopId || 1) === activeShopId);
   }, [employees, activeShopId]);
 
   // Selected staff state (default to first staff member)
@@ -187,7 +187,19 @@ export default function PaymentsTally() {
   // Settlement Confirmation Dialog
   const [isSettleModalOpen, setIsSettleModalOpen] = useState<boolean>(false);
   const [settleLoanDeduction, setSettleLoanDeduction] = useState<boolean>(true);
-  const [settlementSuccessReceipt, setSettlementSuccessReceipt] = useState<any | null>(null);
+  const [settlementSuccessReceipt, setSettlementSuccessReceipt] = useState<{
+    staffName: string;
+    staffType: StaffType;
+    month: string;
+    totalEarnings: number;
+    adminShare: number;
+    staffGrossCommission: number;
+    deductedExpenses: number;
+    recoveredLoan: number;
+    finalStaffPayment: number;
+    finalAdminCommission: number;
+    settledAt: string;
+  } | null>(null);
 
   // Staff Credit Modal trigger
   const [creditModalStaff, setCreditModalStaff] = useState<Employee | null>(null);
@@ -246,8 +258,8 @@ export default function PaymentsTally() {
       setExpenseAmount('');
       setExpenseNote('');
       loadExpenses();
-    } catch (err: any) {
-      toast.error('Failed to save expense: ' + (err.message || 'Unknown error'));
+    } catch (err: unknown) {
+      toast.error('Failed to save expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setIsSubmittingExpense(false);
     }
@@ -281,8 +293,8 @@ export default function PaymentsTally() {
       toast.success('Expense updated successfully.');
       setEditingExpense(null);
       loadExpenses();
-    } catch (err: any) {
-      toast.error('Failed to update expense: ' + (err.message || 'Unknown error'));
+    } catch (err: unknown) {
+      toast.error('Failed to update expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     }
   };
 
@@ -295,8 +307,8 @@ export default function PaymentsTally() {
       await deleteStaffExpense(id);
       toast.success('Expense deleted.');
       loadExpenses();
-    } catch (err: any) {
-      toast.error('Failed to delete expense: ' + (err.message || 'Unknown error'));
+    } catch (err: unknown) {
+      toast.error('Failed to delete expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     }
   };
 
@@ -322,7 +334,7 @@ export default function PaymentsTally() {
         const idMatch = String(apt.employeeId || '') === String(selectedStaff.id);
         const nameMatch = selectedStaff.name && (
           String(apt.employeeId || '').toLowerCase() === selectedStaff.name.toLowerCase() ||
-          String((apt as any).employeeName || '').toLowerCase() === selectedStaff.name.toLowerCase()
+          String(apt.employeeName || '').toLowerCase() === selectedStaff.name.toLowerCase()
         );
         const userMatch = selectedStaff.userName && String(apt.employeeId || '').toLowerCase() === selectedStaff.userName.toLowerCase();
         return idMatch || nameMatch || userMatch;
@@ -1103,8 +1115,8 @@ export default function PaymentsTally() {
                                     <tbody className="divide-y divide-border/40 font-medium">
                                       {displayApts.map((apt) => {
                                         const customer = customers.find(c => c.id === apt.customerId);
-                                        const customerName = customer?.name || (apt as any).customerName || (apt as any).customer || 'Walk-in Customer';
-                                        const customerPhone = customer?.phone || (apt as any).phone || '';
+                                        const customerName = customer?.name || apt.customerName || apt.customer || 'Walk-in Customer';
+                                        const customerPhone = customer?.phone || apt.phone || '';
 
                                         const serviceNames = (apt.serviceIds || []).map(sid => {
                                           const s = services.find(srv => srv.id === sid);
@@ -1112,7 +1124,7 @@ export default function PaymentsTally() {
                                         });
                                         const servicesDisplay = serviceNames.length > 0 
                                           ? serviceNames.join(', ') 
-                                          : ((apt as any).serviceName || (apt as any).service || 'Salon Service');
+                                          : (apt.serviceName || apt.service || 'Salon Service');
 
                                         const cost = (typeof apt.paidAmount === 'number' && apt.paidAmount > 0) 
                                           ? apt.paidAmount 

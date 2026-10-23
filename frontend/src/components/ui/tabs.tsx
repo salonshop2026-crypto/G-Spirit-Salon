@@ -2,6 +2,11 @@ import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 import { cn } from "@/lib/utils"
 
+interface TabChildProps {
+  'data-state'?: string;
+  ref?: React.Ref<HTMLButtonElement>;
+}
+
 const Tabs = TabsPrimitive.Root
 
 const TabsList = React.forwardRef<
@@ -57,8 +62,8 @@ const TabsList = React.forwardRef<
 
   // Clone children to add ref to active tab
   const childrenWithRef = React.Children.map(children, (child) => {
-    if (React.isValidElement(child) && child.props['data-state'] === 'active') {
-      return React.cloneElement(child, { ref: activeTabRef } as any);
+    if (React.isValidElement<TabChildProps>(child) && child.props['data-state'] === 'active') {
+      return React.cloneElement(child, { ref: activeTabRef });
     }
     return child;
   });

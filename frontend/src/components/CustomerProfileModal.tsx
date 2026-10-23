@@ -158,7 +158,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
         </div>
 
         {/* Modal Tabs */}
-        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full">
+        <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full">
           <TabsList className="grid grid-cols-3 w-full">
             <TabsTrigger value="pending" className="text-xs font-bold flex items-center justify-center gap-1.5">
               <AlertCircle className="h-3.5 w-3.5 text-rose-500" />

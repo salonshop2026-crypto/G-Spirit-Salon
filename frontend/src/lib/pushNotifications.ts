@@ -115,7 +115,7 @@ export async function showLocalNotification(
   try {
     const registration = await navigator.serviceWorker.ready;
     if (registration && registration.showNotification) {
-      await registration.showNotification(title, {
+      const notificationOptions: NotificationOptions & { vibrate: number[]; image?: string } = {
         body: options?.body || 'New notification from G-Spirit Salon',
         icon: options?.icon || '/pwa-customer-192.png',
         badge: options?.badge || '/pwa-customer-192.png',
@@ -124,7 +124,8 @@ export async function showLocalNotification(
           url: options?.url || '/'
         },
         vibrate: [100, 50, 100]
-      } as any);
+      };
+      await registration.showNotification(title, notificationOptions);
       return true;
     }
   } catch (error) {
@@ -182,7 +183,9 @@ export async function savePushSubscription(subscription: PushSubscription): Prom
     // Always keep a local copy
     try {
       localStorage.setItem('saloniq_push_subscription', JSON.stringify({ endpoint, p256dh, auth }));
-    } catch {}
+    } catch {
+      // The remote subscription remains valid when the local cache is unavailable.
+    }
 
     return true;
   } catch (err) {
@@ -230,9 +233,9 @@ export async function subscribeToWebPush(vapidPublicKey?: string): Promise<PushS
     }
 
     return { success: true, permission, subscription };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('PushManager subscription failed:', err);
-    return { success: false, permission, error: err?.message || 'Failed to subscribe to Web Push' };
+    return { success: false, permission, error: err instanceof Error ? err.message : 'Failed to subscribe to Web Push' };
   }
 }
 

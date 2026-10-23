@@ -124,8 +124,8 @@ export default function Shops() {
       toast.success(`${editName} updated successfully`);
       setQuickEditShop(null);
       fetchShops();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to update shop');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update shop');
     } finally {
       setIsSavingQuickEdit(false);
     }
@@ -138,8 +138,8 @@ export default function Shops() {
       await shopService.updateShop(shop.id, { status: newStatus });
       toast.success(`${shop.name} is now ${newStatus.toUpperCase()}`);
       fetchShops();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to toggle status');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to toggle status');
     }
   };
 
@@ -287,7 +287,7 @@ export default function Shops() {
             {/* Filters & View Toggle */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-[140px] sm:w-[155px]">
-                <Select value={statusFilter} onValueChange={(val: any) => setStatusFilter(val)}>
+                <Select value={statusFilter} onValueChange={(val: typeof statusFilter) => setStatusFilter(val)}>
                   <SelectTrigger className="h-9 text-xs font-semibold bg-background border-slate-300 dark:border-slate-700">
                     <SelectValue placeholder="All Branches" />
                   </SelectTrigger>

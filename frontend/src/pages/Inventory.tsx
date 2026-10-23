@@ -33,6 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useInventory, InventoryItem, InUseRecord } from '@/contexts/InventoryContext';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 
 export default function Inventory() {
   const { 
@@ -84,21 +85,20 @@ export default function Inventory() {
   // Preset categories
   const categories = ['All', 'Hair Care', 'Skin Care', 'Nails', 'Color & Chemical', 'Consumables & Tools'];
 
-  // Handle Image File Upload (Convert to Base64 preview)
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         toast.error('File size too large. Please select an image smaller than 5MB.');
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
+      try {
+        const result = await uploadImageToCloudinary(file, 'saloniq/admin/inventory', 'inventory');
         setImagePreview(result);
         setFormData(prev => ({ ...prev, image: result }));
-      };
-      reader.readAsDataURL(file);
+      } catch (error: unknown) {
+        toast.error(error instanceof Error ? error.message : 'Image upload failed.');
+      }
     }
   };
 
@@ -323,7 +323,7 @@ export default function Inventory() {
       </div>
 
       {/* Main Tabs Navigation */}
-      <Tabs defaultValue="all" value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4">
+      <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
           <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700">
             <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">

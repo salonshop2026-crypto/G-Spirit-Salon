@@ -58,7 +58,9 @@ try {
       if (parsed.shopId) activeShopIdState = Number(parsed.shopId);
     }
   }
-} catch (e) {}
+} catch {
+  // Seed initialization is best-effort when browser storage is unavailable.
+}
 
 const activeShopListeners = new Set<(shopId: number) => void>();
 

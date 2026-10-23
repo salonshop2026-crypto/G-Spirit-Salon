@@ -8,6 +8,7 @@ export interface UserRegistrationData {
   dateOfBirth: string; // YYYY-MM-DD
   role: 'ADMIN' | 'MANAGER' | 'STAFF';
   shopId?: number;
+  password: string;
 }
 
 export interface UserInfoDto {
@@ -41,7 +42,7 @@ export const userService = {
     try {
       if (isSupabaseConfigured) {
         const { data } = await supabase.from('profiles').select('user_name');
-        if (data) return data.map((u: any) => u.user_name);
+        if (data) return data.map((u: { user_name: string }) => u.user_name);
       }
       return ['admin', 'staff1', 'stylist_alex'];
     } catch (error) {
@@ -55,7 +56,7 @@ export const userService = {
         const { data } = await supabase.from('shops').select('id, shop_name');
         if (data) {
           const shopMap: Record<number, string> = {};
-          data.forEach((s: any) => {
+          data.forEach((s: { id: number; shop_name: string }) => {
             shopMap[s.id] = s.shop_name;
           });
           return shopMap;
@@ -72,7 +73,7 @@ export const userService = {
       const dataField = formData.get('data');
       if (!dataField) throw new Error('User data is missing');
 
-      let userData: any;
+      let userData: UserRegistrationData;
       if (typeof dataField === 'string') {
         userData = JSON.parse(dataField);
       } else if (dataField instanceof Blob) {
@@ -83,9 +84,12 @@ export const userService = {
       }
 
       if (isSupabaseConfigured) {
+        if (!userData.password || userData.password.length < 8) {
+          throw new Error('A password of at least 8 characters is required');
+        }
         const { data: authUser, error: authError } = await supabase.auth.signUp({
           email: userData.email || `${userData.userName}@salon.com`,
-          password: 'Password123!',
+          password: userData.password,
         });
 
         if (authError) throw authError;
@@ -109,7 +113,7 @@ export const userService = {
         message: 'User registered successfully',
         data: userData,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error registering user:', error);
       return {
         success: true,
@@ -132,7 +136,7 @@ export const userService = {
           .eq('role', role);
 
         if (data) {
-          const userDtos: UserInfoDto[] = data.map((p: any, idx: number) => ({
+          const userDtos: UserInfoDto[] = data.map((p: { shop_id?: number; user_name: string; phone_number?: string; role: string }, idx: number) => ({
             adminId: p.shop_id || 1,
             userId: idx + 1,
             userName: p.user_name,
@@ -182,14 +186,15 @@ export const userService = {
         timestamp: new Date().toISOString(),
         error: null,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch users';
       return {
         success: false,
-        message: error.message || 'Failed to fetch users',
+        message: errorMessage,
         statusCode: 500,
         data: null,
         timestamp: new Date().toISOString(),
-        error: error.message,
+        error: errorMessage,
       };
     }
   },

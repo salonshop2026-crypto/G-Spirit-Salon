@@ -1,5 +1,6 @@
 import React, { createContext, ReactNode, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
 
 export interface StyleItem {
@@ -24,6 +25,12 @@ export interface StyleItem {
   tag?: string;
 }
 
+interface StyleRow {
+  id: string; title: string; category: string; price?: number | string; service_id?: string;
+  image_mode?: StyleItem['imageMode']; before_image?: string; after_image?: string;
+  description?: string; is_published?: boolean; created_at?: string; shop_id?: number;
+}
+
 interface StylesContextValue {
   styles: StyleItem[];
   loading: boolean;
@@ -45,8 +52,8 @@ export const initialStyles: StyleItem[] = [
     price: 3499,
     serviceId: '2',
     imageMode: 'before_after',
-    beforeImage: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754370/saloniq/public/general/gen_1580618672591-e.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754373/saloniq/public/general/gen_1560869713-7d0a.jpg',
     description: 'Seamless hand-painted warm caramel highlights with dimensional root shadow.',
     is_published: true
   },
@@ -57,8 +64,8 @@ export const initialStyles: StyleItem[] = [
     price: 599,
     serviceId: '1',
     imageMode: 'before_after',
-    beforeImage: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754374/saloniq/public/general/gen_1503951914875-4.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
     description: 'Crisp blurry mid fade with messy matte texture on crown and razor-sharp edge up.',
     is_published: true
   },
@@ -69,8 +76,8 @@ export const initialStyles: StyleItem[] = [
     price: 4999,
     serviceId: '5',
     imageMode: 'before_after',
-    beforeImage: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754434/saloniq/public/general/gen_1522337360788-8.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754436/saloniq/public/general/gen_1527799820374-d.jpg',
     description: 'Intense anti-frizz smoothing ritual delivering mirror-shine hydration for 4 months.',
     is_published: true
   },
@@ -81,8 +88,8 @@ export const initialStyles: StyleItem[] = [
     price: 1499,
     serviceId: '4',
     imageMode: 'single',
-    beforeImage: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
     description: 'Bouncy, sun-drenched dimensional curls finished with high-gloss Moroccan argan serum.',
     is_published: true
   },
@@ -93,7 +100,7 @@ export const initialStyles: StyleItem[] = [
     price: 2999,
     serviceId: '3',
     imageMode: 'before_after',
-    beforeImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754439/saloniq/public/general/gen_1544005313-94dd.jpg',
     afterImage: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=900&auto=format&fit=crop&q=85',
     description: 'Vortex deep pore extraction, lactic exfoliation, and multi-peptide antioxidant infusion.',
     is_published: true
@@ -105,8 +112,8 @@ export const initialStyles: StyleItem[] = [
     price: 1299,
     serviceId: '1',
     imageMode: 'single',
-    beforeImage: 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
     description: 'Effortless Parisian blunt bob sculpted right at the jawline with wispy cheekbone curtain bangs.',
     is_published: true
   },
@@ -117,8 +124,8 @@ export const initialStyles: StyleItem[] = [
     price: 799,
     serviceId: '6',
     imageMode: 'before_after',
-    beforeImage: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=900&auto=format&fit=crop&q=85',
-    afterImage: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=900&auto=format&fit=crop&q=85',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754442/saloniq/public/general/gen_1506794778202-c.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
     description: 'Hot towel straight razor beard shaping matched with voluminous matte pompadour.',
     is_published: true
   }
@@ -135,7 +142,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       const v2 = localStorage.getItem('saloniq_styles_showcase_v2');
       if (v2) {
         const parsed = JSON.parse(v2);
-        return parsed.map((item: any, idx: number) => ({
+        return (parsed as StyleItem[]).map((item, idx) => ({
           ...item,
           is_published: item.is_published !== undefined ? item.is_published : true,
           id: initialStyles[idx]?.id || item.id || createId()
@@ -184,7 +191,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       }
 
       if (data && data.length > 0) {
-        const mappedStyles: StyleItem[] = data.map((row: any) => ({
+        const mappedStyles: StyleItem[] = data.map((row: StyleRow) => ({
           id: row.id,
           title: row.title,
           category: row.category,
@@ -231,7 +238,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         });
 
         if (!error && Array.isArray(data)) {
-          const ids = data.map((item: any) => String(item.style_id));
+          const ids = data.map((item: { style_id: string | number }) => String(item.style_id));
           setSavedStyleIds(ids);
           localStorage.setItem(`saloniq_saved_styles_${phone}`, JSON.stringify(ids));
           return;
@@ -260,14 +267,14 @@ export function StylesProvider({ children }: { children: ReactNode }) {
     refetchSavedStyles();
 
     // Listen to customer auth changes
-    const handleAuthEvent = (e: any) => {
-      const phone = e.detail?.phone;
+    const handleAuthEvent = (e: Event) => {
+      const phone = e instanceof CustomEvent ? e.detail?.phone : undefined;
       refetchSavedStyles(phone);
     };
     window.addEventListener('saloniq_customer_auth', handleAuthEvent);
 
     // Supabase Realtime Channel
-    let channel: any = null;
+    let channel: RealtimeChannel | null = null;
     if (isSupabaseConfigured && supabase) {
       channel = supabase
         .channel('public_styles_showcase_changes')
@@ -329,7 +336,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
     if (isSupabaseConfigured && supabase && isUuid(id)) {
       try {
-        const dbUpdates: any = {
+        const dbUpdates: Record<string, unknown> = {
           updated_at: new Date().toISOString()
         };
         if (updates.title !== undefined) dbUpdates.title = updates.title;

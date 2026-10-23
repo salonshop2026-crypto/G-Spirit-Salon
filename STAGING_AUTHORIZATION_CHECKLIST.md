@@ -1,12 +1,28 @@
-# SALONIQ staging authentication and authorization checklist
+# SALONIQ authentication and authorization checklist
 
-Run this only against an isolated staging Supabase project. Do not use service-role
-credentials in the browser or in this checklist. Never paste tokens into logs or
-commit test credentials.
+The current target is the intended main Supabase project and must be treated as
+non-disposable. During development verification, run login and SELECT checks only.
+Do not use service-role credentials in the browser or in this checklist. Never
+paste tokens into logs or commit test credentials.
+
+## Verified development routing preflight
+
+- Vite serves development traffic at `http://localhost:3000` and Spring Boot at
+  `http://localhost:8080`.
+- `VITE_API_URL=/api` selects same-origin browser requests.
+- The Vite proxy preserves the `/api` prefix, so `/api/auth/me` is forwarded to
+  Spring as `/api/auth/me`. `npm run test:proxy-config` protects this contract.
+- `APP_CORS_ALLOWED_ORIGINS` is absent locally, so Spring uses
+  `http://localhost:3000`. This is sufficient only for that exact direct browser
+  origin. LAN-host development and any deployed origin require their exact origin
+  to be configured explicitly.
+- The frontend currently performs Supabase login and authoritative profile/link
+  checks directly. It stores the access token but does not call `/api/auth/me` in
+  the active UI flow.
 
 ## Fixtures
 
-Create approved, disposable staging fixtures for two shops (`A` and `B`) and these
+Identify existing authorized records for two shops (`A` and `B`) and these
 Supabase Auth users with matching `public.profiles` UUIDs:
 
 - active `ADMIN` (a nullable shop is allowed);
@@ -14,11 +30,46 @@ Supabase Auth users with matching `public.profiles` UUIDs:
 - active `STAFF_A` with `profiles.shop_id=A` and a matching
   `staff_members(profile_user_id, shop_id)` row;
 - equivalent manager/staff users for shop B;
-- inactive user; shopless manager; manager with a mismatched `shops.manager_id`;
-- staff user with a missing or cross-shop `staff_members` link.
+- if already available, an inactive user, shopless manager, manager with a
+  mismatched `shops.manager_id`, and staff user with a missing or cross-shop
+  `staff_members` link.
 
-Record fixture UUIDs and row IDs in a secure test vault. Apply and remove fixtures
-only through a separately approved staging seed/cleanup process.
+Record account labels and row IDs in a secure local test manifest. Do not create or
+alter fixtures during this read-only phase.
+
+Before execution, obtain these inputs without committing them:
+
+- confirmation that the intended main project ref is `poplkfmtyfwtabjkohnu`;
+- the development backend URL configured to validate tokens from that same project;
+- passwords for each fixture account above, supplied through an approved secret
+  channel rather than a test file or command-line argument;
+- shop A/B UUIDs and one owned row ID per tested table for each shop;
+- separate future approval and genuinely disposable records before any write-policy
+  test. Until then, INSERT/UPDATE/DELETE isolation remains unverified.
+
+## Required development/test environment
+
+Configure these values through the local environment or deployment secret manager,
+never in Git:
+
+- frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`;
+- frontend production-mode guard: `VITE_ENABLE_DEMO_AUTH=false` (or unset);
+- backend database: `SUPABASE_DB_URL`, `SUPABASE_DB_USER`,
+  `SUPABASE_DB_PASSWORD`, and `SUPABASE_DB_DRIVER=org.postgresql.Driver`;
+- backend token validation: `SUPABASE_JWKS_URL` and `SUPABASE_JWT_ISSUER`;
+- backend browser access: `APP_CORS_ALLOWED_ORIGINS` containing only the exact
+  authorized frontend origin(s).
+
+Before testing, extract the project ref from `VITE_SUPABASE_URL`,
+`SUPABASE_JWKS_URL`, and `SUPABASE_JWT_ISSUER`; all three must match. The database
+pooler username must also end in that project ref. Verify `VITE_API_URL` resolves
+to the staging backend and that the backend CORS allowlist contains the frontend
+origin. Presence of variables alone is not proof that the environment is staging.
+
+Required accounts are separate active `ADMIN`, `MANAGER_A`, `MANAGER_B`,
+`STAFF_A`, and `STAFF_B` Supabase Auth users plus the negative fixtures listed
+above. Each Auth UUID must match exactly one authoritative `public.profiles` row.
+Passwords must be delivered through the approved secret channel.
 
 ## Real login and backend token tests
 
@@ -37,7 +88,12 @@ For ADMIN, MANAGER_A, and STAFF_A:
 7. Try inactive, shopless manager/staff, and mismatched relationship fixtures;
    expect rejection. ADMIN may be shopless by design.
 
-## RLS isolation tests
+Record one result row per role and case: timestamp, role, auth result, `/api/auth/me`
+status, resolved profile UUID/role/shop (IDs may be redacted), and pass/fail. Do not
+record passwords, bearer tokens, refresh tokens, or complete personally identifying
+fixture data.
+
+## Read-only RLS isolation tests
 
 Use the public anon key plus each user's access token against Supabase REST. Test
 every shop-owned table used by the CRM, including appointments, customers,
@@ -47,13 +103,24 @@ For MANAGER_A and STAFF_A:
 
 - own-shop SELECT returns only authorized rows;
 - an explicit shop-B filter returns no rows (or 403, per policy);
-- INSERT/UPDATE/DELETE targeting shop B is rejected and changes zero rows;
-- attempts to change a row's `shop_id` from A to B are rejected;
-- equivalent shop-B accounts cannot read or mutate shop-A fixtures.
+- equivalent shop-B accounts cannot read shop-A fixtures.
 
-For ADMIN, verify the deliberately approved cross-shop scope. Capture HTTP status,
-row count, and post-test readback. Use disposable staging rows only and verify the
-cleanup separately. A UI-hidden control is not proof of RLS enforcement.
+Before evaluating ADMIN, obtain an explicit decision on whether ADMIN is intended
+to read all shops or only an assigned shop. Capture HTTP status and row count. A
+UI-hidden control is not proof of RLS enforcement.
+
+Execute the same matrix for every shop-owned table:
+
+| Principal | Target | Expected SELECT |
+| --- | --- | --- |
+| MANAGER_A | shop A | assigned-shop rows only |
+| MANAGER_A | shop B | empty result or 403 |
+| STAFF_A | shop A | policy-defined assigned-shop scope |
+| STAFF_A | shop B | empty result or 403 |
+| ADMIN | shops A/B | pending explicit business-rule confirmation |
+
+INSERT/UPDATE/DELETE and `shop_id` reassignment tests are outside this phase. They
+require separate approval and disposable records.
 
 ## Demo-auth production rejection
 

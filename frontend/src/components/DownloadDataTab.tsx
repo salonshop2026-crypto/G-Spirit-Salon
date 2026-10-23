@@ -533,7 +533,7 @@ export function DownloadDataTab() {
   const generatePDF = () => {
     try {
       const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList } = filteredData;
-      const doc = new jsPDF();
+      const doc: jsPDF & { lastAutoTable?: { finalY: number } } = new jsPDF();
       let yPos = 20;
 
       // Header Title
@@ -580,7 +580,7 @@ export function DownloadDataTab() {
         }
       });
 
-      yPos = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 12 : yPos + 40;
+      yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 40;
 
       // Section 2: Expenses Breakdown Table
       if (yPos > 230) { doc.addPage(); yPos = 20; }
@@ -612,7 +612,7 @@ export function DownloadDataTab() {
         }
       });
 
-      yPos = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 12 : yPos + 35;
+      yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 35;
 
       // Section 3: Schedule & Appointments
       if (yPos > 230) { doc.addPage(); yPos = 20; }
@@ -650,7 +650,7 @@ export function DownloadDataTab() {
             4: { cellWidth: 20 }
           }
         });
-        yPos = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 12 : yPos + 30;
+        yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 30;
       } else {
         doc.setFontSize(9);
         doc.setTextColor(100);
@@ -693,7 +693,7 @@ export function DownloadDataTab() {
             6: { cellWidth: 20 }
           }
         });
-        yPos = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 12 : yPos + 30;
+        yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 30;
       } else {
         doc.setFontSize(9);
         doc.setTextColor(100);

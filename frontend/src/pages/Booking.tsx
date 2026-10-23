@@ -31,7 +31,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { StaffAndTimeSelector } from "@/components/StaffAndTimeSelector";
 import { useAppointments, Appointment } from "@/contexts/AppointmentsContext";
-import { useCustomers } from "@/contexts/CustomersContext";
+import { type Customer, useCustomers } from "@/contexts/CustomersContext";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { useStaff } from '@/contexts/StaffContext';
 import { useServices, SALON_CATEGORIES, SalonService } from '@/contexts/ServicesContext';
@@ -188,7 +188,7 @@ export default function Booking() {
     }
     return new Date();
   });
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     selectedCustomerId ? customers.find(c => c.id === selectedCustomerId) || null : null
   );
   const [customerSearch, setCustomerSearch] = useState("");

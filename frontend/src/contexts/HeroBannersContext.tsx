@@ -15,10 +15,18 @@ export interface HeroBanner {
   title?: string;
   headline?: string;
   subtitle?: string;
+  subhead?: string;
   tag?: string;
   ctaText?: string;
   to?: string;
   mobileSrc?: string;
+}
+
+interface HeroBannerRow {
+  id: string; image_url: string; duration_type?: HeroBanner['durationType']; end_date?: string;
+  display_order?: number; is_active?: boolean; created_at?: string; title?: string;
+  headline?: string; subtitle?: string; badge?: string; cta_text?: string;
+  cta_url?: string; mobile_image_url?: string;
 }
 
 interface HeroBannersContextType {
@@ -36,7 +44,7 @@ interface HeroBannersContextType {
 export const INITIAL_HERO_BANNERS: HeroBanner[] = [
   {
     id: 'banner-vip',
-    src: '/banners/hero-banner-3.jpg',
+    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754272/saloniq/public/banners/hero-banner-3.jpg',
     durationType: 'permanent',
     order: 0,
     isActive: true,
@@ -48,7 +56,7 @@ export const INITIAL_HERO_BANNERS: HeroBanner[] = [
   },
   {
     id: 'banner-fire',
-    src: '/banners/hero-banner-2.jpg',
+    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754270/saloniq/public/banners/hero-banner-2.jpg',
     durationType: 'permanent',
     order: 1,
     isActive: true,
@@ -60,7 +68,7 @@ export const INITIAL_HERO_BANNERS: HeroBanner[] = [
   },
   {
     id: 'banner-stylist',
-    src: '/banners/hero-banner-1.jpg',
+    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754265/saloniq/public/banners/hero-banner-1.jpg',
     durationType: 'permanent',
     order: 2,
     isActive: true,
@@ -119,7 +127,7 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
         if (error) throw error;
 
         if (active && data && data.length > 0) {
-          const mapped: HeroBanner[] = data.map((row: any) => ({
+          const mapped: HeroBanner[] = data.map((row: HeroBannerRow) => ({
             id: row.id,
             src: row.image_url,
             durationType: row.duration_type || (row.end_date ? 'specific_date' : 'permanent'),
@@ -209,7 +217,7 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const payload: Record<string, any> = {};
+        const payload: Record<string, unknown> = {};
         if (updates.src !== undefined) payload.image_url = updates.src;
         if (updates.durationType !== undefined) payload.duration_type = updates.durationType;
         if (updates.endDate !== undefined) payload.end_date = updates.endDate || null;

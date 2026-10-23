@@ -214,7 +214,7 @@ export function AnalyticsTab() {
 
         <div className="flex items-center gap-3">
           {/* Time Range Selector */}
-          <Select value={timeRange} onValueChange={(val: any) => setTimeRange(val)}>
+          <Select value={timeRange} onValueChange={(val: typeof timeRange) => setTimeRange(val)}>
             <SelectTrigger className="w-[110px] h-9 text-xs font-semibold border-2 border-slate-300 dark:border-slate-700">
               <SelectValue placeholder="Select range" />
             </SelectTrigger>

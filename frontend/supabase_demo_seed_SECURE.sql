@@ -329,7 +329,7 @@ insert into public.store_products (
     '00000000-0000-4000-8000-000000000401', 1, 'Absolut Repair Professional Hair Mask',
     'Hair Care', 'L''OrÃ©al Professionnel', 890.00, 24,
     'Instant resurfacing golden mask for damaged hair infused with gold quinoa + protein.',
-    'active', 'https://images.unsplash.com/photo-1526947425960-945c6e72858f?w=600&auto=format&fit=crop&q=80'
+    'active', 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754382/saloniq/public/general/gen_1526947425960-9.jpg'
   ),
   (
     '00000000-0000-4000-8000-000000000402', 1, 'Moroccanoil Original Treatment Oil',
@@ -347,13 +347,13 @@ insert into public.store_products (
     '00000000-0000-4000-8000-000000000404', 1, 'Osis+ Mess Up Matte Gum Wax',
     'Styling', 'Schwarzkopf', 750.00, 30,
     'Ultimate matte finish paste for rough, textured male and unisex hair styles with dry texture effect.',
-    'active', 'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=600&auto=format&fit=crop&q=80'
+    'active', 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754386/saloniq/public/general/gen_1598440947619-2.jpg'
   ),
   (
     '00000000-0000-4000-8000-000000000405', 1, 'Soundarya Radiance Cream with 24K Gold',
     'Skin Care', 'Forest Essentials', 4200.00, 10,
     'Ayurvedic miracle cream with pure gold bhasma to illuminate and nourish facial skin.',
-    'active', 'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600&auto=format&fit=crop&q=80'
+    'active', 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754388/saloniq/public/general/gen_1556228720-195a.jpg'
   )
 on conflict (id) do nothing;
 
@@ -414,8 +414,8 @@ insert into public.hero_banners (
     'Festive Luxury Makeover Festival',
     'Reinvent Your Signature Glow',
     'Experience world-class hair coloring, radiant hydra-facials, and couture styling.',
-    'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=1600&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=800&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754391/saloniq/public/general/gen_1560869713-7d0a.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754394/saloniq/public/general/gen_1560869713-7d0a.jpg',
     'Book Your Transformation', '/services', 'G-SPIRIT EXCLUSIVE', 1, true
   ),
   (
@@ -423,8 +423,8 @@ insert into public.hero_banners (
     'Gentlemen''s Executive Grooming',
     'Precision Barbering & Beard Sculpting',
     'Hot towel straight razor rituals, master fades, and hair revitalization.',
-    'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=1600&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754396/saloniq/public/general/gen_1503951914875-4.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754399/saloniq/public/general/gen_1503951914875-4.jpg',
     'Explore Men''s Menu', '/services', 'SIGNATURE CUTS', 2, true
   )
 on conflict (id) do nothing;
@@ -437,8 +437,8 @@ insert into public.styles_showcase (
     'Caramel Balayage Transformation', 'Hair Transformation',
     'Seamless hand-painted warm caramel highlights with dimensional root shadow.',
     3499.00, '2', 'before_after',
-    'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754370/saloniq/public/general/gen_1580618672591-e.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754373/saloniq/public/general/gen_1560869713-7d0a.jpg',
     true
   ),
   (
@@ -446,8 +446,8 @@ insert into public.styles_showcase (
     'Textured Mid Fade & Beard Lineup', 'Men''s Grooming',
     'Crisp blurry mid fade with messy matte texture on crown and razor-sharp edge up.',
     599.00, '1', 'before_after',
-    'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=900&auto=format&fit=crop&q=85',
-    'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=900&auto=format&fit=crop&q=85',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754374/saloniq/public/general/gen_1503951914875-4.jpg',
+    'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
     true
   )
 on conflict (id) do nothing;

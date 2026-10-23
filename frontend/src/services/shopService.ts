@@ -4,7 +4,7 @@ export interface Shop {
   [key: string]: string; // Map of shopId to shopName
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
   message: string;
   statusCode: number;
@@ -222,7 +222,12 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
 const LOCAL_STORAGE_KEY = 'saloniq_shops_records';
 const LOCAL_STAFF_KEY = 'saloniq_staff';
 
-function getLocalStaff(): any[] {
+type LocalStaffRecord = ShopStaff & {
+  staffType?: string;
+  profileUserId?: string;
+};
+
+function getLocalStaff(): LocalStaffRecord[] {
   try {
     const raw = localStorage.getItem(LOCAL_STAFF_KEY);
     return raw ? JSON.parse(raw) : [];
@@ -254,7 +259,9 @@ export const shopService = {
           const { data: dbShops, error } = await supabase.from('shops').select('*').order('id');
           if (!error && dbShops && dbShops.length > 0) {
             // Build map of existing db shops
-            const dbMap = new Map<string, any>(dbShops.map((s: any) => [String(s.id), s]));
+            const dbMap = new Map<string, { id: string | number }>(
+              dbShops.map((s: { id: string | number }) => [String(s.id), s]),
+            );
 
             // If fewer than 7 shops exist in DB, insert the missing predefined shops
             for (const predefined of PREDEFINED_7_SHOPS) {
@@ -978,7 +985,7 @@ export const shopService = {
         status: newStatus ? 'active' : 'inactive',
       });
       return { isAvailable: newStatus, shopId };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error toggling shop status:', error);
       return { isAvailable: true, shopId };
     }
@@ -1010,9 +1017,9 @@ export const shopService = {
         message: 'Shop registered successfully (Mock Mode)',
         data: { id: Date.now(), ...shopData },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error registering shop:', error);
-      throw new Error(error.message || 'Failed to register shop');
+      throw new Error(error instanceof Error ? error.message : 'Failed to register shop');
     }
   },
 };

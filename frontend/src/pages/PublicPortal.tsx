@@ -99,8 +99,8 @@ const STYLES_SHOWCASE = [
     price: 399,
     likes: 245,
     serviceId: '1',
-    beforeImage: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&h=400&fit=crop',
-    afterImage: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=400&h=400&fit=crop',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754494/saloniq/public/general/gen_1503951914875-4.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754496/saloniq/public/general/gen_1622286342621-4.jpg',
     description: 'Clean mid fade with textured volume on top and crisp outline.'
   },
   {
@@ -111,8 +111,8 @@ const STYLES_SHOWCASE = [
     price: 1299,
     likes: 389,
     serviceId: '2',
-    beforeImage: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=400&h=400&fit=crop',
-    afterImage: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&h=400&fit=crop',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754498/saloniq/public/general/gen_1580618672591-e.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754500/saloniq/public/general/gen_1560869713-7d0a.jpg',
     description: 'Seamless hand-painted caramel highlights for natural sun-kissed dimension.'
   },
   {
@@ -123,8 +123,8 @@ const STYLES_SHOWCASE = [
     price: 648,
     likes: 156,
     serviceId: '6',
-    beforeImage: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&h=400&fit=crop',
-    afterImage: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400&h=400&fit=crop',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754502/saloniq/public/general/gen_1506794778202-c.jpg',
+    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754503/saloniq/public/general/gen_1519085360753-a.jpg',
     description: 'Sharp razor edge beard sculpt paired with a classic slick pompadour.'
   },
   {
@@ -135,7 +135,7 @@ const STYLES_SHOWCASE = [
     price: 899,
     likes: 412,
     serviceId: '3',
-    beforeImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&h=400&fit=crop',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754505/saloniq/public/general/gen_1544005313-94dd.jpg',
     afterImage: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=400&h=400&fit=crop',
     description: 'Deep pore cleansing and serum infusion for instant glass-skin radiance.'
   }
@@ -297,7 +297,7 @@ export default function PublicPortal() {
       gender: 'Female',
       preferredServices: '',
       notes: '',
-      photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+      photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
     };
 
     setCustomerProfile(newProfile);
@@ -362,7 +362,7 @@ export default function PublicPortal() {
       gender: updatedProfile.gender === 'Female' ? 'female' : 'male',
       preferredServices: updatedProfile.preferredServices ? updatedProfile.preferredServices.split(',').map(s => s.trim()) : [],
       notes: updatedProfile.notes ? `Registered via Lumière Portal | Notes: ${updatedProfile.notes}` : 'Registered via Lumière Portal',
-      photo: updatedProfile.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop',
+      photo: updatedProfile.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
       visitCount: 0,
       totalSpent: 0
     });
@@ -494,7 +494,7 @@ export default function PublicPortal() {
       visitCount: 1,
       preferredServices: [],
       notes: `Store Order #${createdOrder.orderNumber}` + (checkoutData.notes.trim() ? `: ${checkoutData.notes.trim()}` : ''),
-      photo: customerProfile?.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+      photo: customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
     });
 
     toast.success(`Order #${createdOrder.orderNumber} placed successfully!`);
@@ -548,7 +548,7 @@ export default function PublicPortal() {
       visitCount: 1,
       preferredServices: selectedServicesData.map(s => s.name),
       notes: `Public Appointment: ${bookingDate} at ${selectedTimeSlot}`,
-      photo: customerProfile?.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+      photo: customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
     });
 
     addAppointment({
@@ -1085,7 +1085,7 @@ export default function PublicPortal() {
 
             {/* Step 3: Customer Details & Confirm */}
             {bookingStep === 3 && (
-              Boolean(customerProfile?.name && customerProfile?.phone) ? (
+              customerProfile?.name && customerProfile?.phone ? (
                 /* Logged-In State: Details are LOCKED & non-editable */
                 <form onSubmit={handleBookingSubmit} className="space-y-4">
                   <div className="rounded-[24px] p-4 neu space-y-3">
@@ -1579,7 +1579,7 @@ export default function PublicPortal() {
           <div className="space-y-5">
             <section className="rounded-[28px] p-5 neu flex items-center gap-4">
               <Avatar className="h-16 w-16 border-2 border-primary/20">
-                <AvatarImage src={customerProfile?.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'} />
+                <AvatarImage src={customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'} />
                 <AvatarFallback className="bg-primary/10 text-primary font-bold text-lg">
                   {customerProfile?.name ? customerProfile.name.charAt(0) : 'U'}
                 </AvatarFallback>
@@ -1636,7 +1636,7 @@ export default function PublicPortal() {
               {/* Director Photo Portrait */}
               <div className="relative mx-auto w-28 h-28 rounded-full overflow-hidden neu-sm border-2 border-primary/20 shadow-md">
                 <img
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&h=400&fit=crop"
+                  src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754509/saloniq/public/general/gen_1534528741775-5.jpg"
                   alt="Salon Director"
                   className="w-full h-full object-cover"
                 />

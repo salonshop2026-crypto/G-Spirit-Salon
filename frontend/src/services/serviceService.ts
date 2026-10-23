@@ -10,7 +10,7 @@ export interface RegisterServiceRequest {
   genderApplicable?: 'MALE' | 'FEMALE' | 'UNISEX';
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
   message: string;
   statusCode: number;
@@ -65,9 +65,9 @@ export const serviceService = {
         message: 'Service registered successfully (Mock Mode)',
         data: { id: Date.now(), ...serviceData },
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error registering service:', error);
-      throw new Error(error.message || 'Failed to register service');
+      throw new Error(error instanceof Error ? error.message : 'Failed to register service');
     }
   },
 
@@ -77,7 +77,7 @@ export const serviceService = {
         const { data, error } = await supabase.from('shops').select('id, shop_name');
         if (!error && data) {
           const shopMap: Record<number, string> = {};
-          data.forEach((s: any) => {
+          data.forEach((s: { id: number; shop_name: string }) => {
             shopMap[s.id] = s.shop_name;
           });
           return shopMap;

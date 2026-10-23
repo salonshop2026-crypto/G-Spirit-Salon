@@ -240,9 +240,9 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         });
         onClose();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Staff form submit error:', err);
-      toast.error(err.message || 'Failed to save staff member');
+      toast.error(err instanceof Error ? err.message : 'Failed to save staff member');
     } finally {
       setIsSubmitting(false);
     }

@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { setTrustedUserShop } from '@/services/salonDataService';
-import { shopService } from '@/services/shopService';
+import { shopService, type ShopRecord } from '@/services/shopService';
+import type { Employee } from '@/contexts/StaffContext';
 import { demoAdminPassword, demoModeEnabled, demoStaffPasswords, demoTokenSignature } from '@/config/runtime';
 
 // Helper to construct mock JWT token if offline
@@ -50,6 +51,7 @@ const isSupabaseAccessToken = (token: string): boolean => {
 
 interface UserState {
   userName: string;
+  email?: string;
   role: 'ADMIN' | 'MANAGER' | 'STAFF';
   adminId: number;
   shopId?: number;
@@ -227,7 +229,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               delete parsed.staffName;
               updateAuthState(localStorage.getItem('authToken'), parsed);
             }
-          } catch (e) {}
+          } catch {
+            // Ignore malformed legacy cache data and keep the resolved auth state.
+          }
         }
       }
     };
@@ -405,15 +409,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               timestamp: new Date().toISOString(),
             };
           }
-        } catch (sbErr: any) {
+        } catch (sbErr: unknown) {
           console.warn('[SupabaseAuth] signIn error, falling back to local credentials:', sbErr);
           if (!isKnownDemoAccount) {
+            const connectionError = sbErr instanceof Error ? sbErr.message : null;
             return {
               success: false,
-              message: sbErr?.message || 'Unable to connect to Supabase Auth. Please check your network and project configuration.',
+              message: connectionError || 'Unable to connect to Supabase Auth. Please check your network and project configuration.',
               statusCode: 500,
               timestamp: new Date().toISOString(),
-              error: sbErr?.message || 'Connection Error',
+              error: connectionError || 'Connection Error',
             };
           }
         }
@@ -445,7 +450,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           };
         }
 
-        const role: 'ADMIN' = 'ADMIN';
+        const role = 'ADMIN' as const;
         const mockToken = createMockToken(role, 'admin@gmail.com');
         const userData: UserState = {
           userName: 'admin@gmail.com',
@@ -479,7 +484,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           };
         }
 
-        const role: 'ADMIN' = 'ADMIN';
+        const role = 'ADMIN' as const;
         const mockToken = createMockToken(role, cleanUser);
         const userData: UserState = {
           userName: cleanUser,
@@ -509,8 +514,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           storedShops = JSON.stringify(seeded);
         }
         if (storedShops) {
-          const shops = JSON.parse(storedShops);
-          const matchedShop = shops.find((s: any) =>
+          const shops: ShopRecord[] = JSON.parse(storedShops);
+          const matchedShop = shops.find((s) =>
             s.manager && (
               s.manager.userName?.toLowerCase() === cleanUser.toLowerCase() ||
               s.manager.email?.toLowerCase() === cleanUser.toLowerCase()
@@ -560,8 +565,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         const storedStaff = localStorage.getItem('saloniq_staff');
         if (storedStaff) {
-          const staffMembers = JSON.parse(storedStaff);
-          const matchedStaff = staffMembers.find((s: any) =>
+          const staffMembers: Employee[] = JSON.parse(storedStaff);
+          const matchedStaff = staffMembers.find((s) =>
             (s.userName && s.userName.toLowerCase() === cleanUser.toLowerCase()) ||
             (s.name && s.name.toLowerCase() === cleanUser.toLowerCase()) ||
             (s.name && s.name.toLowerCase().replace(/[^a-z0-9]/g, '_') === cleanUser.toLowerCase()) ||
@@ -677,11 +682,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         timestamp: new Date().toISOString(),
         error: 'Authentication Error',
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Login error:', error);
       return {
         success: false,
-        message: error?.message || 'Login failed',
+        message: error instanceof Error ? error.message : 'Login failed',
         statusCode: 500,
         timestamp: new Date().toISOString(),
         error: 'Authentication Error',
@@ -711,10 +716,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         statusCode: 200,
         timestamp: new Date().toISOString(),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         success: false,
-        message: error?.message || 'Failed to update password',
+        message: error instanceof Error ? error.message : 'Failed to update password',
         statusCode: 500,
         timestamp: new Date().toISOString(),
         error: 'Password Change Error',

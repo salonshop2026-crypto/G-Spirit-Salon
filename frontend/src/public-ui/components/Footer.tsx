@@ -60,7 +60,7 @@ export function Footer() {
           <div className="space-y-4">
             <Link to="/" className="inline-flex items-center group">
               <img
-                src="/g-spirit-logo.png"
+                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754285/saloniq/public/branding/g-spirit-logo.png"
                 alt="G-Spirit Saloon"
                 className="h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
               />

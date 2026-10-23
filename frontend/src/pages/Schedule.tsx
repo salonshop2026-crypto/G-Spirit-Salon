@@ -103,7 +103,7 @@ export default function Schedule() {
   });
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [showAddStaff, setShowAddStaff] = useState(false);
-  const [editingStaff, setEditingStaff] = useState<any>(null);
+  const [editingStaff, setEditingStaff] = useState<Employee | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
   // Staff Credit & Loan states
@@ -259,7 +259,7 @@ export default function Schedule() {
     setShowAddStaff(false);
   };
 
-  const handleEditStaff = (staff: any) => {
+  const handleEditStaff = (staff: Employee) => {
     setEditingStaff(staff);
     const suggestedUsername = staff.userName || staff.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
     setStaffForm({

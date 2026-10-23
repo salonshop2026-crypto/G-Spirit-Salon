@@ -147,7 +147,7 @@ export function Navbar() {
             {/* Desktop Brand Logo (md+) */}
             <Link to="/" className="hidden md:inline-flex items-center group">
               <img
-                src="/g-spirit-logo.png"
+                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754285/saloniq/public/branding/g-spirit-logo.png"
                 alt="G-Spirit Saloon"
                 className="h-10 sm:h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
               />
@@ -159,7 +159,7 @@ export function Navbar() {
             {/* Mobile Branding (< md) */}
             <Link to="/" className="inline-flex md:hidden items-center justify-center group">
               <img
-                src="/g-spirit-logo.png"
+                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754285/saloniq/public/branding/g-spirit-logo.png"
                 alt="G-Spirit Saloon"
                 className="h-9 sm:h-10 max-w-[170px] sm:max-w-[200px] w-auto object-contain transition-transform duration-200 group-hover:scale-102"
               />
@@ -635,7 +635,7 @@ export function Navbar() {
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <img
-                  src="/g-spirit-logo.png"
+                  src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754285/saloniq/public/branding/g-spirit-logo.png"
                   alt="G-Spirit Saloon"
                   className="h-9 w-auto object-contain"
                 />

@@ -65,10 +65,12 @@ commit; post-commit verification queries are read-only and cannot undo a commit.
 - Backend compilation and full suite: PASS, 10 tests, 0 failures/errors. This includes
   the live Spring/PostgreSQL context, missing-token/legacy-login rejection, CORS, and
   six authoritative role/shop resolver tests.
-- Frontend lint: FAIL, 280 errors and 52 warnings across the pre-existing codebase.
-  Important findings include conditional React hooks and many baseline typing/global
-  configuration violations. This is a release-quality blocker even though TypeScript
-  compilation passes.
+- Frontend lint: FAIL, 4 errors and 52 warnings. Conditional-hook violations are
+  zero. The dynamic Supabase mock/client bridge is now fully typed. The four
+  remaining errors are generic demo API fallbacks whose current implementation
+  promises arbitrary `T` while returning a fixed demo response; removing them
+  safely requires an explicit fallback response contract. Warnings comprise 33
+  Fast Refresh export findings and 19 hook dependency findings.
 - Real Supabase Auth login for ADMIN/MANAGER/STAFF: NOT RUN; no authorized staging
   credentials were available. Cross-shop write rejection is likewise not claimed.
 
@@ -98,13 +100,56 @@ sessions, but any still-deployed legacy-token consumer would reject its sessions
 Inventory those consumers first; use a dual-verification grace release if continuity
 is required, otherwise schedule the cutover and communicate re-login.
 
+## Development authorization preflight
+
+- The frontend URL, backend issuer/JWKS defaults, project-qualified pooler user, and
+  database connection all consistently target `poplkfmtyfwtabjkohnu`.
+- Development origins are Vite `http://localhost:3000` and Spring Boot
+  `http://localhost:8080`. The active CORS environment variable is absent, so the
+  backend permits only its default `http://localhost:3000` origin.
+- `VITE_API_URL=/api`, and the Vite proxy now preserves `/api` when forwarding.
+  Spring exposes `/api/auth/me`; `npm run test:proxy-config` verifies this mapping.
+- The active frontend login flow authenticates with Supabase and reads
+  `public.profiles` directly. It treats `profiles.role` as authoritative, rejects
+  inactive profiles, requires non-admin shop assignment, validates managers through
+  `shops.manager_id`, and validates staff through
+  `staff_members(profile_user_id, shop_id)`.
+- The frontend stores the Supabase bearer token, but no active frontend caller uses
+  the backend `/api/auth/me`; UI-to-backend bearer-token integration is therefore
+  not yet verified.
+- Production demo authentication remains disabled by the combined `DEV` and
+  `VITE_ENABLE_DEMO_AUTH` check. Local development currently enables the explicit
+  demo path.
+
 ## Remaining blockers
 
-- Resolve the frontend lint baseline, prioritizing conditional-hook violations.
-- Obtain dedicated staging accounts/fixtures and complete every item in the staging
-  authorization checklist.
+- Resolve the four remaining lint errors and 52 warnings without weakening types.
+- Exercise the corrected Vite `/api` proxy with a real authorized Supabase session
+  before claiming authenticated frontend/backend API connectivity.
+- Identify existing authorized ADMIN, MANAGER_A/B, and STAFF_A/B accounts plus known
+  shop-owned records, then complete the read-only authorization checklist. Negative
+  cases can be tested only where suitable existing accounts already exist.
 - Set explicit production CORS, issuer, and JWKS configuration in the deployment
   secret manager.
 - Review and approve each migration separately in the order above.
+
+## Cloudinary integration verification
+
+- Cloudinary credentials authenticate successfully through a read-only Admin API
+  request; no asset was created or deleted during verification.
+- Authenticated ADMIN/MANAGER image uploads now use the Spring endpoint
+  `/api/cloudinary/upload`, which validates size/type/folder, uploads through the
+  server-side SDK, and returns a persistent HTTPS Cloudinary URL.
+- Service, style showcase, inventory, store-product, and hero-banner upload flows
+  use the backend endpoint. Existing public Cloudinary references were checked with
+  read-only requests (128/128 reachable).
+- Vercel hosts only the Vite frontend. Production must set `VITE_API_URL` to the
+  absolute separately hosted Spring API URL unless an explicit Vercel reverse
+  proxy is configured. The current `vercel.json` contains only the SPA fallback.
+- Local `backend/.env` currently has an incomplete database URL and its configured
+  database password was rejected when the verified Sydney session-pooler URL was
+  supplied for the test process. Compilation and isolated backend tests pass, but
+  the live Spring context test remains blocked until local database credentials are
+  corrected. No credential was changed by this work.
 - Align consolidated schema files and later remove dead legacy RLS/function role
   branches without broadening access.

@@ -68,6 +68,9 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 	@Autowired
 	private MessageService messageService;
 
+	@Autowired
+	private PhotoUtil photoUtil;
+
 
 	@Override
 	@Transactional(rollbackOn = Exception.class)
@@ -83,7 +86,7 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 		MultipartFile file = dto.getPhotoFile();
 
 
-		photoUrl= PhotoUtil.savePhoto(file, Constants.PREFIX_URL_SHP_USR, baseUploadDir, dto.getUserName(), messageService);
+		photoUrl = photoUtil.savePhoto(file, Constants.PREFIX_URL_SHP_USR, baseUploadDir, dto.getUserName(), messageService);
 
 
 		// create initial password
