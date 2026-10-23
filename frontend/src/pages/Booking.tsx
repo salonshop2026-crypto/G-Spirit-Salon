@@ -782,9 +782,20 @@ export default function Booking() {
                             <Clock className="h-3.5 w-3.5 mr-1 text-amber-500" />
                             {formatDuration(service.duration)}
                           </div>
-                          <span className="font-extrabold text-base text-amber-500">
-                            {formatPrice(service.price)}
-                          </span>
+                          <div className="flex flex-col items-end">
+                            <span className="font-extrabold text-base text-amber-500">
+                              {service.priceType === 'range' && service.priceMax
+                                ? `${formatPrice(service.price)} – ${formatPrice(service.priceMax)}`
+                                : service.priceType === 'starting'
+                                  ? `From ${formatPrice(service.price)}`
+                                  : formatPrice(service.price)}
+                            </span>
+                            {service.priceNotes && (
+                              <span className="text-[10px] text-muted-foreground italic">
+                                {service.priceNotes}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );

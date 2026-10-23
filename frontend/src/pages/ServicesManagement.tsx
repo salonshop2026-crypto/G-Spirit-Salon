@@ -79,6 +79,9 @@ export default function ServicesManagement() {
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [formPrice, setFormPrice] = useState<number | string>(500);
+  const [formPriceMax, setFormPriceMax] = useState<number | string>('');
+  const [formPriceType, setFormPriceType] = useState<'fixed' | 'range' | 'starting' | 'tiered'>('fixed');
+  const [formPriceNotes, setFormPriceNotes] = useState('');
   const [formDuration, setFormDuration] = useState<number | string>(30);
   const [formGender, setFormGender] = useState<'Women' | 'Men' | 'Unisex'>('Unisex');
   const [formIsFeatured, setFormIsFeatured] = useState(false);
@@ -164,6 +167,9 @@ export default function ServicesManagement() {
     setIsCustomCategory(false);
     setCustomCategoryName('');
     setFormPrice(500);
+    setFormPriceMax('');
+    setFormPriceType('fixed');
+    setFormPriceNotes('');
     setFormDuration(30);
     setFormGender('Unisex');
     setFormIsFeatured(false);
@@ -191,6 +197,9 @@ export default function ServicesManagement() {
     }
 
     setFormPrice(service.price);
+    setFormPriceMax(service.priceMax !== undefined ? service.priceMax : '');
+    setFormPriceType(service.priceType || (service.priceMax ? 'range' : 'fixed'));
+    setFormPriceNotes(service.priceNotes || '');
     setFormDuration(service.duration);
     setFormGender(service.genderApplicable || 'Unisex');
     setFormIsFeatured(service.isFeatured ?? false);
@@ -255,6 +264,7 @@ export default function ServicesManagement() {
 
     const finalBadge = formBadge === 'none' ? undefined : formBadge;
     const finalDisplayOrder = Number(formDisplayOrder) || 0;
+    const priceMaxNum = formPriceMax !== '' ? Number(formPriceMax) : undefined;
 
     setIsSaving(true);
     try {
@@ -263,6 +273,9 @@ export default function ServicesManagement() {
           name,
           category: finalCategory,
           price: priceNum,
+          priceMax: priceMaxNum,
+          priceType: formPriceType,
+          priceNotes: formPriceNotes.trim() || undefined,
           duration: durationNum,
           genderApplicable: formGender,
           isFeatured: formIsFeatured,
@@ -278,6 +291,9 @@ export default function ServicesManagement() {
           name,
           category: finalCategory,
           price: priceNum,
+          priceMax: priceMaxNum,
+          priceType: formPriceType,
+          priceNotes: formPriceNotes.trim() || undefined,
           duration: durationNum,
           genderApplicable: formGender,
           isFeatured: formIsFeatured,
@@ -680,10 +696,25 @@ export default function ServicesManagement() {
 
                   {/* 3. Price & Duration Row */}
                   <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between">
-                    <div className="flex items-center text-sm font-bold text-foreground">
-                      <span>₹{service.price.toLocaleString('en-IN')}</span>
+                    <div className="flex flex-col">
+                      <div className="flex items-center text-sm font-bold text-foreground">
+                        <span>
+                          {service.priceType === 'range' && service.priceMax
+                            ? `₹${service.price.toLocaleString('en-IN')} – ₹${service.priceMax.toLocaleString('en-IN')}`
+                            : service.priceType === 'starting'
+                              ? `From ₹${service.price.toLocaleString('en-IN')}`
+                              : service.priceType === 'tiered' && service.priceMax
+                                ? `₹${service.price} – ₹${service.priceMax}`
+                                : `₹${service.price.toLocaleString('en-IN')}`}
+                        </span>
+                      </div>
+                      {service.priceNotes && (
+                        <span className="text-[10px] text-muted-foreground line-clamp-1 italic">
+                          {service.priceNotes}
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium">
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium shrink-0 ml-2">
                       <Clock className="h-3 w-3" />
                       <span>{service.duration}m</span>
                     </div>
@@ -831,11 +862,31 @@ export default function ServicesManagement() {
               </div>
             </div>
 
-            {/* Price & Duration */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {/* Price, Pricing Model & Duration */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="srv-price-type" className="text-xs font-semibold">
+                  Pricing Model
+                </Label>
+                <Select
+                  value={formPriceType}
+                  onValueChange={(val: 'fixed' | 'range' | 'starting' | 'tiered') => setFormPriceType(val)}
+                >
+                  <SelectTrigger id="srv-price-type" className="text-xs h-9 rounded-lg">
+                    <SelectValue placeholder="Pricing Model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fixed">Fixed Price</SelectItem>
+                    <SelectItem value="range">Variable Range</SelectItem>
+                    <SelectItem value="starting">Starting Price</SelectItem>
+                    <SelectItem value="tiered">Tiered Variants</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="space-y-1">
                 <Label htmlFor="srv-price" className="text-xs font-semibold">
-                  Price (₹ INR) <span className="text-destructive">*</span>
+                  {formPriceType === 'starting' ? 'Starting (₹)' : formPriceType === 'range' ? 'Min Price (₹)' : 'Price (₹)'} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="srv-price"
@@ -848,6 +899,23 @@ export default function ServicesManagement() {
                   className="text-xs h-9 rounded-lg"
                 />
               </div>
+
+              {formPriceType !== 'fixed' && (
+                <div className="space-y-1">
+                  <Label htmlFor="srv-price-max" className="text-xs font-semibold">
+                    Max Price (₹)
+                  </Label>
+                  <Input
+                    id="srv-price-max"
+                    type="number"
+                    min="0"
+                    placeholder="e.g., 5000"
+                    value={formPriceMax}
+                    onChange={(e) => setFormPriceMax(e.target.value)}
+                    className="text-xs h-9 rounded-lg"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <Label htmlFor="srv-dur" className="text-xs font-semibold">
@@ -880,6 +948,21 @@ export default function ServicesManagement() {
                 />
               </div>
             </div>
+
+            {formPriceType !== 'fixed' && (
+              <div className="space-y-1">
+                <Label htmlFor="srv-price-notes" className="text-xs font-semibold">
+                  Pricing Range Notes / Condition
+                </Label>
+                <Input
+                  id="srv-price-notes"
+                  placeholder="e.g., Depends on hair length & product brand"
+                  value={formPriceNotes}
+                  onChange={(e) => setFormPriceNotes(e.target.value)}
+                  className="text-xs h-9 rounded-lg"
+                />
+              </div>
+            )}
 
             {/* Badges & Featured */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

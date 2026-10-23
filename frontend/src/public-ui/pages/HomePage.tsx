@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners } from "@/contexts/HeroBannersContext";
+import { useServices } from "@/contexts/ServicesContext";
 import {
   ChevronRight,
   ChevronLeft,
@@ -249,6 +250,53 @@ export function HomePage() {
     return published.length > 0 ? published : products;
   }, [storeProducts]);
 
+  // Live salon services from ServicesContext (reconciled against Tanmay Surse Hair.pdf)
+  const { services: liveServices, catalogError } = useServices();
+
+  const dynamicGenderCatalog = useMemo<FeaturedServiceItem[]>(() => {
+    const active = liveServices.filter(s => s.isActive !== false);
+    const forGender = active.filter(s => {
+      const gen = s.genderApplicable || 'Unisex';
+      return gen === g || gen === 'Unisex';
+    });
+
+    const sorted = [...forGender].sort((a, b) => {
+      const orderA = a.displayOrder ?? 0;
+      const orderB = b.displayOrder ?? 0;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.name.localeCompare(b.name);
+    });
+
+    return sorted.map(s => {
+      let priceFormatted = `₹${s.price.toLocaleString('en-IN')}`;
+      if (s.priceType === 'range' && s.priceMax) {
+        priceFormatted = `₹${s.price.toLocaleString('en-IN')} – ₹${s.priceMax.toLocaleString('en-IN')}`;
+      } else if (s.priceType === 'starting') {
+        priceFormatted = `From ₹${s.price.toLocaleString('en-IN')}`;
+      } else if (s.priceType === 'tiered' && s.priceMax) {
+        priceFormatted = `₹${s.price} – ₹${s.priceMax}`;
+      }
+
+      const tagType: 'popular' | 'essential' | 'skinglow' | 'relax' =
+        s.badge?.toLowerCase() === 'popular' ? 'popular' :
+        s.badge?.toLowerCase() === 'trending' ? 'popular' :
+        s.badge?.toLowerCase() === 'essential' ? 'essential' :
+        s.badge?.toLowerCase() === 'relax' ? 'relax' : 'popular';
+
+      return {
+        id: s.id,
+        name: s.name,
+        subtitle: s.description || s.category,
+        price: priceFormatted,
+        duration: `${s.duration} min`,
+        tag: s.badge || (s.isFeatured ? 'Featured' : s.category),
+        tagType,
+        img: s.imageUrl || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
+        to: `/services?selected=${s.id}`,
+      };
+    });
+  }, [liveServices, g]);
+
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
 
   // Modal states
@@ -295,12 +343,14 @@ export function HomePage() {
   const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
   const ctaTo = currentBanner.to || bannerMeta?.to || "/services";
 
-  // Services filtering
-  const baseFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
-  const fullCatalog = g === "Men" ? MEN_CATALOG : WOMEN_CATALOG;
+  // Services filtering from verified catalog
+  const fallbackFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
+  const baseFeatured = dynamicGenderCatalog.length >= 4
+    ? dynamicGenderCatalog.slice(0, 4)
+    : (dynamicGenderCatalog.length > 0 ? dynamicGenderCatalog : fallbackFeatured);
 
   const displayedServices = searchQuery.trim()
-    ? fullCatalog.filter((s) =>
+    ? dynamicGenderCatalog.filter((s) =>
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.tag.toLowerCase().includes(searchQuery.toLowerCase())
@@ -416,33 +466,40 @@ export function HomePage() {
             </div>
 
             {/* Segmented Gender Switcher Pill */}
-            <div className="flex rounded-full bg-[#EFECE6] p-1 border border-[#E5DEC3]/60 shadow-inner w-full sm:w-auto shrink-0">
+            <div className="flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner w-full sm:w-auto shrink-0">
               <button
+                type="button"
                 onClick={() => setG("Men")}
-                className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-300 cursor-pointer ${
                   g === "Men"
-                    ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
-                    : "text-stone-600 hover:text-stone-900 font-semibold"
+                    ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
+                    : "text-stone-400 hover:text-stone-700 font-semibold"
                 }`}
               >
-                <span className="text-sm leading-none">♂</span>
+                <span className={`text-sm leading-none ${g === "Men" ? "text-white" : "text-stone-400"}`}>♂</span>
                 <span>Men</span>
               </button>
               <button
+                type="button"
                 onClick={() => setG("Women")}
-                className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-300 cursor-pointer ${
                   g === "Women"
-                    ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
-                    : "text-stone-600 hover:text-stone-900 font-semibold"
+                    ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
+                    : "text-stone-400 hover:text-stone-700 font-semibold"
                 }`}
               >
-                <span className="text-sm leading-none">♀</span>
+                <span className={`text-sm leading-none ${g === "Women" ? "text-white" : "text-stone-400"}`}>♀</span>
                 <span>Women</span>
               </button>
             </div>
           </div>
 
           {/* Compact Search Bar */}
+          {catalogError && (
+            <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              {catalogError} Public booking is temporarily unavailable.
+            </div>
+          )}
           <div className="relative mt-2.5 sm:mt-3">
             <div className="flex items-center gap-2.5 w-full bg-white lg:bg-[#FAF8F5] rounded-full border border-[#EAE4D9] px-3.5 py-2 shadow-2xs focus-within:border-[#D4A33B] focus-within:ring-2 focus-within:ring-[#D4A33B]/20 transition-all">
               <Search className="h-4 w-4 text-stone-400 shrink-0" />

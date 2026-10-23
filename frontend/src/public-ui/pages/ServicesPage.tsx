@@ -21,6 +21,9 @@ export interface ServiceCardItem {
   id: string;
   name: string;
   price: number;
+  priceMax?: number;
+  priceType?: 'fixed' | 'range' | 'starting' | 'tiered';
+  priceNotes?: string;
   duration: string;
   img: string;
   badge?: "Popular" | "Trending" | "Essential" | "Relax" | string;
@@ -37,7 +40,7 @@ export interface ServiceCategorySection {
 const DEFAULT_SERVICE_IMAGE = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg";
 
 export function ServicesPage() {
-  const { services, isLoading } = useServices();
+  const { services, isLoading, catalogError } = useServices();
   const [gender, setGender] = useState<"Men" | "Women">("Men");
   const [selectedServices, setSelectedServices] = useState<ServiceCardItem[]>([]);
   const [viewAllSection, setViewAllSection] = useState<ServiceCategorySection | null>(null);
@@ -69,6 +72,9 @@ export function ServicesPage() {
       id: s.id,
       name: s.name,
       price: s.price,
+      priceMax: s.priceMax,
+      priceType: s.priceType,
+      priceNotes: s.priceNotes,
       duration: `${s.duration} min`,
       img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
       badge: s.badge as ServiceCardItem["badge"],
@@ -89,27 +95,32 @@ export function ServicesPage() {
       });
     }
 
-    // 5. Group remaining by category
+    // 5. Group remaining by category (aligned strictly with Tanmay Surse Hair.pdf)
     const categoryOrder = gender === "Men"
       ? [
           "Hair Cut",
           "Beard & Shave",
           "Hair Wash",
           "Head Massage",
-          "Skin & Facial",
           "Colour",
-          "Manicure & Pedicure",
-          "Bridal & Makeup",
+          "Hair Spa",
+          "Hair Treatment",
+          "Hair Textures",
+          "Bleach",
+          "Skin & Facial",
         ]
       : [
           "Hair Cut",
           "Hair Wash",
+          "Hair Styling",
           "Colour",
+          "Hair Spa",
           "Head Massage",
+          "Hair Textures",
+          "Hair Treatment",
           "Skin & Facial",
+          "Bleach",
           "Beard & Shave",
-          "Manicure & Pedicure",
-          "Bridal & Makeup",
         ];
 
     // Find all distinct categories present in this gender's services
@@ -156,6 +167,11 @@ export function ServicesPage() {
   const isSelected = (id: string) => selectedServices.some((s) => s.id === id);
 
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
+
+  const preparePublicBooking = () => {
+    const payload = selectedServices.map(({ id }) => id);
+    sessionStorage.setItem('saloniq_public_booking_service_ids', JSON.stringify(payload));
+  };
 
   // Badge icon and styling helper
   const renderBadge = (badge?: string) => {
@@ -212,33 +228,40 @@ export function ServicesPage() {
         </div>
 
         {/* Gender Toggle Pill: Men on left (default), Women on right */}
-        <div className="inline-flex rounded-full bg-[#EFE9DF] p-1 shadow-inner">
+        <div className="inline-flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner">
           <button
             type="button"
             onClick={() => setGender("Men")}
-            className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all cursor-pointer ${
+            className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all duration-300 cursor-pointer flex items-center gap-1.5 ${
               gender === "Men"
-                ? "bg-white text-stone-950 shadow-xs"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
+                : "text-stone-400 hover:text-stone-700 font-semibold"
             }`}
           >
+            <span className={`text-xs leading-none ${gender === "Men" ? "text-white" : "text-stone-400"}`}>♂</span>
             Men
           </button>
           <button
             type="button"
             onClick={() => setGender("Women")}
-            className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all cursor-pointer ${
+            className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all duration-300 cursor-pointer flex items-center gap-1.5 ${
               gender === "Women"
-                ? "bg-white text-stone-950 shadow-xs"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
+                : "text-stone-400 hover:text-stone-700 font-semibold"
             }`}
           >
+            <span className={`text-xs leading-none ${gender === "Women" ? "text-white" : "text-stone-400"}`}>♀</span>
             Women
           </button>
         </div>
       </div>
 
       {/* Empty State */}
+      {catalogError && (
+        <div role="alert" className="mx-auto mt-8 max-w-lg rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm font-semibold text-red-700">
+          {catalogError} Booking is disabled until the salon configuration is corrected.
+        </div>
+      )}
       {currentSections.length === 0 && (
         <div className="py-20 text-center max-w-md mx-auto px-4">
           <div className="h-12 w-12 rounded-full bg-[#EDE7DC] flex items-center justify-center mx-auto text-stone-500 mb-3">
@@ -318,9 +341,15 @@ export function ServicesPage() {
                           {item.name}
                         </h3>
 
-                        {/* Price */}
+                        {/* Price & Range Tag */}
                         <div className="font-black text-[10px] sm:text-[11.5px] text-stone-950 leading-tight">
-                          ₹{item.price.toLocaleString("en-IN")}
+                          {item.priceType === 'range' && item.priceMax
+                            ? `₹${item.price.toLocaleString("en-IN")} – ₹${item.priceMax.toLocaleString("en-IN")}`
+                            : item.priceType === 'starting'
+                              ? `From ₹${item.price.toLocaleString("en-IN")}`
+                              : item.priceType === 'tiered' && item.priceMax
+                                ? `₹${item.price} – ₹${item.priceMax}`
+                                : `₹${item.price.toLocaleString("en-IN")}`}
                         </div>
                       </div>
 
@@ -376,7 +405,8 @@ export function ServicesPage() {
             </div>
 
             <Link
-              to="/account"
+              to="/account?tab=appointments&booking=1"
+              onClick={preparePublicBooking}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9982E] to-[#E5B558] text-stone-950 text-xs font-black hover:opacity-95 shadow-md active:scale-95 transition-all"
             >
               <Calendar className="h-3.5 w-3.5" />
@@ -435,7 +465,11 @@ export function ServicesPage() {
                           {it.badge && renderBadge(it.badge)}
                         </div>
                         <div className="text-[11px] text-muted-foreground mt-0.5">
-                          ₹{it.price.toLocaleString("en-IN")} · {it.duration}
+                          {it.priceType === 'range' && it.priceMax
+                            ? `₹${it.price.toLocaleString("en-IN")} – ₹${it.priceMax.toLocaleString("en-IN")}`
+                            : it.priceType === 'starting'
+                              ? `From ₹${it.price.toLocaleString("en-IN")}`
+                              : `₹${it.price.toLocaleString("en-IN")}`} · {it.duration}
                         </div>
                       </div>
                     </div>

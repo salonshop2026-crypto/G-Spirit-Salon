@@ -29,6 +29,8 @@ import { useStore } from "@/contexts/StoreContext";
 import { ProductCard } from "../components/ProductCard";
 import { products as staticProducts, productImg } from "../data";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { useServices } from "@/contexts/ServicesContext";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
 
@@ -38,6 +40,63 @@ export function AccountPage() {
 
   const { styles, savedStyleIds, toggleSaveStyle } = useStyles();
   const { products: storeProducts } = useStore();
+  const { services, catalogError } = useServices();
+  const [bookingName, setBookingName] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingTime, setBookingTime] = useState('');
+  const [bookingNotes, setBookingNotes] = useState('');
+  const [isBooking, setIsBooking] = useState(false);
+  const [selectedBookingIds, setSelectedBookingIds] = useState<string[]>(() => {
+    try {
+      const parsed: unknown = JSON.parse(sessionStorage.getItem('saloniq_public_booking_service_ids') || '[]');
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const selectedBookingServices = useMemo(
+    () => services.filter(service => service.isActive !== false && selectedBookingIds.includes(service.id)),
+    [selectedBookingIds, services],
+  );
+
+  const submitPublicBooking = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (catalogError || selectedBookingServices.length !== selectedBookingIds.length) {
+      toast.error('The selected services are no longer valid for this salon.');
+      return;
+    }
+    if (!isSupabaseConfigured || !bookingName.trim() || !bookingDate || !bookingTime) {
+      toast.error('Please complete the booking details.');
+      return;
+    }
+    setIsBooking(true);
+    try {
+      const numericIds = selectedBookingIds.map(Number);
+      if (numericIds.some(id => !Number.isInteger(id) || id <= 0)) {
+        throw new Error('Selected services have not been published yet.');
+      }
+      const { error } = await supabase.rpc('create_public_appointment', {
+        p_service_ids: numericIds,
+        p_customer_name: bookingName.trim(),
+        p_customer_phone: customerPhone,
+        p_appointment_date: bookingDate,
+        p_appointment_time: bookingTime,
+        p_notes: bookingNotes.trim() || null,
+      });
+      if (error) throw error;
+      sessionStorage.removeItem('saloniq_public_booking_service_ids');
+      setSelectedBookingIds([]);
+      toast.success('Appointment requested successfully.');
+      setBookingName('');
+      setBookingDate('');
+      setBookingTime('');
+      setBookingNotes('');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Unable to create the appointment.');
+    } finally {
+      setIsBooking(false);
+    }
+  };
 
   const [likedProductIds, setLikedProductIds] = useState<string[]>(() => {
     try {
@@ -334,6 +393,26 @@ export function AccountPage() {
         {/* ============================================================== */}
         {activeTab === "appointments" && (
           <div className="mt-6 space-y-5 animate-in fade-in duration-200">
+            {selectedBookingIds.length > 0 && (
+              <form onSubmit={submitPublicBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3">
+                <div>
+                  <h2 className="font-black text-foreground">Complete your appointment request</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedBookingServices.map(service => service.name).join(', ') || 'Validating selected services…'}
+                  </p>
+                </div>
+                {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                  <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                  <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                </div>
+                <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
+                  {isBooking ? 'Requesting…' : 'Confirm Appointment'}
+                </button>
+              </form>
+            )}
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-foreground">

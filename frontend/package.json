@@ -11,6 +11,7 @@
     "test:production-safety": "node scripts/verify-production-safety.mjs",
     "test:proxy-config": "node scripts/verify-proxy-config.mjs",
     "test:recovery": "node scripts/verify-password-recovery.mjs",
+    "test:catalog": "node scripts/verify-catalog-reconciliation.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "preview": "vite preview"

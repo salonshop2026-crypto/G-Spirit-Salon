@@ -21,7 +21,7 @@ export function MobileTabBar() {
               className={({ isActive }) =>
                 `relative flex flex-col items-center justify-center transition-all duration-300 group active:scale-95 ${
                   isActive
-                    ? "tab-box-selector px-3.5 py-1 rounded-2xl"
+                    ? "tab-box-selector px-4 py-1.5 rounded-2xl"
                     : "px-2 py-1 bg-transparent"
                 }`
               }
@@ -42,7 +42,7 @@ export function MobileTabBar() {
                       className={`h-[19px] w-[19px] transition-all duration-300 ${
                         isActive
                           ? "pink-glow-icon-active scale-105"
-                          : "pink-glow-icon-subtle group-hover:text-[#BE123C]"
+                          : "pink-glow-icon-subtle group-hover:text-stone-900"
                       }`}
                     />
                   </div>
@@ -53,7 +53,7 @@ export function MobileTabBar() {
                       className={`text-[10px] leading-tight transition-all duration-300 ${
                         isActive
                           ? "pink-glow-text-active"
-                          : "pink-glow-text-subtle group-hover:text-[#BE123C]"
+                          : "pink-glow-text-subtle group-hover:text-stone-900"
                       }`}
                     >
                       {label}
