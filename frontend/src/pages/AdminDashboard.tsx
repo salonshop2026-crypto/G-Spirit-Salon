@@ -45,8 +45,8 @@ export default function AdminDashboard() {
       } else {
         toast.error(res.error || res.message || "Invalid admin credentials");
       }
-    } catch (err: any) {
-      toast.error(err.message || "An unexpected error occurred during login");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An unexpected error occurred during login");
     } finally {
       setIsSubmitting(false);
     }
@@ -155,6 +155,15 @@ export default function AdminDashboard() {
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-500">
                     <Lock className="h-4 w-4" />
                   </div>
+                </div>
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/forgot-password")}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 transition-colors cursor-pointer font-medium"
+                  >
+                    Forgot Password?
+                  </button>
                 </div>
               </div>
 

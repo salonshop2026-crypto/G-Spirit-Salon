@@ -265,11 +265,8 @@ const App = () => {
                             <Route path="/admin/register" element={
                               <Navigate to="/admin" replace />
                             } />
-                            <Route path="/change-password" element={
-                              <ProtectedRoute>
-                                <ChangePassword />
-                              </ProtectedRoute>
-                            } />
+                            <Route path="/change-password" element={<ChangePassword />} />
+                            <Route path="/reset-password" element={<ChangePassword />} />
                             {/* Super Admin Legacy Redirects to Canonical Admin Views */}
                             <Route path="/admin/dashboard" element={
                               <Navigate to="/admin" replace />
