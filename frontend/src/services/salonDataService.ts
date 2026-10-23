@@ -15,7 +15,7 @@ try {
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
     const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index' || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
 
-    if (isAdminRoute || parsed.role === 'ADMIN' || parsed.role === 'SUPER_ADMIN') {
+    if (isAdminRoute || parsed.role === 'ADMIN') {
       isShopLockedToManager = false;
       isStaffLocked = false;
       trustedStaffIdState = null;
@@ -27,7 +27,7 @@ try {
       parsed.userName.toLowerCase().includes('staff') ||
       parsed.userName.toLowerCase().includes('stylist')
     ))) {
-      if (parsed.role !== 'SUPER_ADMIN' && parsed.role !== 'ADMIN' && parsed.role !== 'MANAGER') {
+      if (parsed.role !== 'ADMIN' && parsed.role !== 'MANAGER') {
         isStaffLocked = true;
         isShopLockedToManager = true;
         let sid = parsed.staffId ? String(parsed.staffId) : null;
@@ -76,7 +76,7 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index';
 
-  if (isAdminRoute || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
+  if (isAdminRoute || user?.role === 'ADMIN') {
     isShopLockedToManager = false;
     isStaffLocked = false;
     trustedStaffIdState = null;
@@ -95,7 +95,7 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
     user.userName.toLowerCase().includes('deepak') ||
     user.userName.toLowerCase().includes('staff') ||
     user.userName.toLowerCase().includes('stylist')
-  ))) && user?.role !== 'SUPER_ADMIN' && user?.role !== 'ADMIN' && user?.role !== 'MANAGER';
+  ))) && user?.role !== 'ADMIN' && user?.role !== 'MANAGER';
 
   if (isStaffSession) {
     let sid = user?.staffId ? String(user.staffId) : null;

@@ -4,11 +4,11 @@ import { useState, useEffect, useRef, type ChangeEvent } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { 
-  Calendar, 
-  Store, 
-  LayoutDashboard, 
-  Users, 
+import {
+  Calendar,
+  Store,
+  LayoutDashboard,
+  Users,
   Clock,
   Menu,
   X,
@@ -45,7 +45,6 @@ import { ThemeToggle } from "./theme-toggle";
 import { NotificationPopover } from "./NotificationPopover";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { useAdminTheme } from "@/contexts/AdminThemeContext";
-import { usePlans } from "@/contexts/PlansContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,7 +57,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useSalonLogo } from "@/hooks/useSalonLogo";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
-import { supabase } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopIdSync, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
 
 interface NavItemDef {
@@ -208,7 +207,6 @@ export default function Layout({ children }: LayoutProps) {
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
-  const { currentPlan, daysLeft } = usePlans();
   const [mounted, setMounted] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -221,21 +219,41 @@ export default function Layout({ children }: LayoutProps) {
   }, []);
 
   useEffect(() => {
-    void supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id').then(({ data, error }) => {
-      let availableBranches = (data || []).map((shop: any) => ({ id: Number(shop.id), name: shop.shop_name }));
-      if (availableBranches.length === 0) {
-        availableBranches = [
-          { id: 1, name: 'Glow & Style Salon' },
-          { id: 2, name: 'Bandra West Branch' },
-          { id: 3, name: 'Andheri East Branch' }
-        ];
-      }
-      setBranches(availableBranches);
+    const fallbackBranches = [
+      { id: 1, name: 'Glow & Style Salon' },
+      { id: 2, name: 'Bandra West Branch' },
+      { id: 3, name: 'Andheri East Branch' }
+    ];
+
+    if (isSupabaseConfigured && supabase) {
+      void (async () => {
+        try {
+          const { data, error } = await supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id');
+          let availableBranches = (data || []).map((shop: any) => ({ id: Number(shop.id), name: shop.shop_name }));
+          if (availableBranches.length === 0) {
+            availableBranches = fallbackBranches;
+          }
+          setBranches(availableBranches);
+          const activeId = getActiveShopIdSync();
+          const current = availableBranches.find(b => b.id === activeId);
+          if (current) setSelectedBranch(current.name);
+          else if (availableBranches[0]) setSelectedBranch(availableBranches[0].name);
+        } catch (err) {
+          console.warn('Failed to load branches from Supabase, using defaults:', err);
+          setBranches(fallbackBranches);
+          const activeId = getActiveShopIdSync();
+          const current = fallbackBranches.find(b => b.id === activeId);
+          if (current) setSelectedBranch(current.name);
+          else if (fallbackBranches[0]) setSelectedBranch(fallbackBranches[0].name);
+        }
+      })();
+    } else {
+      setBranches(fallbackBranches);
       const activeId = getActiveShopIdSync();
-      const current = availableBranches.find(b => b.id === activeId);
+      const current = fallbackBranches.find(b => b.id === activeId);
       if (current) setSelectedBranch(current.name);
-      else if (availableBranches[0]) setSelectedBranch(availableBranches[0].name);
-    });
+      else if (fallbackBranches[0]) setSelectedBranch(fallbackBranches[0].name);
+    }
   }, []);
 
   useEffect(() => {
@@ -341,7 +359,7 @@ export default function Layout({ children }: LayoutProps) {
                     SALONIQ
                   </h2>
                   <p className="text-[9px] uppercase tracking-widest text-amber-400/70 font-semibold">
-                    {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage • Grow • Succeed'}
+                    {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage â€¢ Grow â€¢ Succeed'}
                   </p>
                 </div>
               </div>
@@ -357,18 +375,18 @@ export default function Layout({ children }: LayoutProps) {
 
             {/* Navigation Links */}
             <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-180px)] scrollbar-thin scrollbar-thumb-gray-800">
-              {(isStaff 
-                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses') 
-                : isManager 
-                  ? allNavigation.filter(item => !item.adminOnly && item.name !== 'Add Expenses') 
+              {(isStaff
+                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses')
+                : isManager
+                  ? allNavigation.filter(item => !item.adminOnly && item.name !== 'Add Expenses')
                   : allNavigation.filter(item => item.name !== 'Add Expenses')
               ).map((item) => {
                 const itemHref = isStaff && item.name === 'Appointments'
                   ? '/staff'
                   : isStaff && item.name === 'Add Expenses'
                     ? '/staff/expenses'
-                    : isManager && item.managerHref 
-                      ? item.managerHref 
+                    : isManager && item.managerHref
+                      ? item.managerHref
                       : item.href;
                 const isActive = location.pathname === itemHref ||
                   (itemHref !== '/admin' && itemHref !== '/manager' && itemHref !== '/staff' && location.pathname.startsWith(itemHref + '/')) ||
@@ -376,8 +394,8 @@ export default function Layout({ children }: LayoutProps) {
                   (itemHref === '/manager' && location.pathname === '/manager') ||
                   (isStaff && (
                     (item.name === 'Appointments' && (
-                      (location.pathname === '/staff' && !location.search.includes('tab=expenses')) || 
-                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses') || 
+                      (location.pathname === '/staff' && !location.search.includes('tab=expenses')) ||
+                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses') ||
                       location.pathname === '/booking'
                     )) ||
                     (item.name === 'Add Expenses' && (
@@ -442,32 +460,11 @@ export default function Layout({ children }: LayoutProps) {
             </nav>
           </div>
 
-          {/* Footer - Plan & Subscription Badge */}
+          {/* Footer */}
           <div className="p-3 border-t border-gray-800/80 bg-gray-950/60">
             <PwaInstallButton kind={isStaff ? 'staff' : isManager ? 'manager' : 'admin'} compact className={cn("mb-2.5", isCollapsed && "lg:hidden")} />
-            <button
-              type="button"
-              onClick={() => navigate('/plans')}
-              className={cn(
-                "w-full text-left p-2.5 rounded-xl bg-gray-900/90 border border-amber-500/20 flex items-center justify-between hover:border-amber-500/50 hover:bg-gray-800/80 transition-all duration-200 group cursor-pointer",
-                isCollapsed && "lg:p-2 lg:justify-center"
-              )}
-              title="View & Manage Subscription Plans"
-            >
-              <div className="flex items-center space-x-2 truncate">
-                <Crown className="h-4 w-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
-                <div className={cn("truncate", isCollapsed && "lg:hidden")}>
-                  <p className="text-[11px] font-bold text-gray-200 truncate">Your Plan</p>
-                  <p className="text-[9px] text-amber-400/80 font-medium truncate">{currentPlan.name} • {daysLeft}d left</p>
-                </div>
-              </div>
-              <div className={cn("flex items-center gap-1.5 shrink-0", isCollapsed && "lg:hidden")}>
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[9px] text-emerald-400 font-semibold">Active</span>
-              </div>
-            </button>
-            <div className={cn("mt-2 text-center text-[10px] text-gray-500 font-medium", isCollapsed && "lg:hidden")}>
-              SalonPro v1.0
+            <div className={cn("text-center text-[10px] text-gray-500 font-medium py-1", isCollapsed && "lg:hidden")}>
+              SALONIQ CRM â€¢ Central
             </div>
           </div>
         </div>
@@ -564,8 +561,8 @@ export default function Layout({ children }: LayoutProps) {
                 onClick={toggleAdminTheme}
                 className={cn(
                   "h-9 w-9 rounded-full transition-colors cursor-pointer",
-                  adminTheme === 'classic-gold' 
-                    ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10" 
+                  adminTheme === 'classic-gold'
+                    ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
                     : "text-indigo-500 hover:text-indigo-400 hover:bg-indigo-500/10"
                 )}
                 title={adminTheme === 'classic-gold' ? "Switch to HR Modern Theme" : "Switch to Classic Gold Theme"}

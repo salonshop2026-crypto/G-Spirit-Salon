@@ -28,8 +28,6 @@ import { Loader2 } from "lucide-react";
 import StaffDashboard from "./pages/StaffDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
-import SuperAdminDashboard from "./pages/admin/SuperAdminDashboard";
-import InventoryManagementSuper from "./pages/admin/InventoryManagementSuper";
 import { InventoryProvider } from "./contexts/InventoryContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { StoreProvider } from "./contexts/StoreContext";
@@ -51,8 +49,6 @@ import { ServicesProvider } from "./contexts/ServicesContext";
 import { AdminThemeProvider } from "./contexts/AdminThemeContext";
 import StylesManagement from "./pages/StylesManagement";
 import { StylesProvider } from "./contexts/StylesContext";
-import { PlansProvider } from "./contexts/PlansContext";
-import PlansPage from "./pages/PlansPage";
 import HeroManagement from "./pages/HeroManagement";
 import PushNotificationsManagement from "./pages/PushNotificationsManagement";
 import ServicesManagement from "./pages/ServicesManagement";
@@ -86,7 +82,7 @@ const PwaIdentitySync = () => {
 // Protected route component with role-based access control
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: ('SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'STAFF')[];
+  allowedRoles?: ('ADMIN' | 'MANAGER' | 'STAFF')[];
 }
 
 const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
@@ -110,10 +106,8 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
       return <Navigate to="/staff" replace />;
     } else if (user.role === 'MANAGER') {
       return <Navigate to="/manager" replace />;
-    } else if (user.role === 'ADMIN') {
+    } else if (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') {
       return <Navigate to="/admin" replace />;
-    } else if (user.role === 'SUPER_ADMIN') {
-      return <Navigate to="/admin/dashboard" replace />;
     }
     return <Navigate to="/admin" replace />;
   }
@@ -135,8 +129,6 @@ const PublicOnlyRoute = ({ children }: { children: React.ReactNode }) => {
 
   if (isAuthenticated && user) {
     switch (user.role) {
-      case 'SUPER_ADMIN':
-        return <Navigate to="/admin/dashboard" replace />;
       case 'STAFF':
         return <Navigate to="/staff" replace />;
       case 'MANAGER':
@@ -171,7 +163,6 @@ const App = () => {
                           <StylesProvider>
                             <HeroBannersProvider>
                             <PublicNotificationsProvider>
-                            <PlansProvider>
                             <AdminThemeProvider>
                             <CartProvider>
                             <Routes>
@@ -193,47 +184,47 @@ const App = () => {
                             {/* Manager PWA Routes */}
                             <Route path="/manager" element={<ManagerDashboard />} />
                             <Route path="/manager/booking" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Booking /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/customers" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Customers /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/tally" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Tally /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/payments-tally" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><PaymentsTally /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/inventory" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Inventory /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/reports" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Reports /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/expenses" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Expenses /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/schedule" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Schedule /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/services" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><ServicesManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -242,7 +233,7 @@ const App = () => {
                             {/* Staff PWA Routes */}
                             <Route path="/staff" element={<StaffDashboard />} />
                             <Route path="/staff/booking" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'STAFF']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'STAFF']}>
                                 <Layout><Booking /></Layout>
                               </ProtectedRoute>
                             } />
@@ -272,28 +263,22 @@ const App = () => {
                               </PublicOnlyRoute>
                             } />
                             <Route path="/admin/register" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-                                <SuperAdminDashboard />
-                              </ProtectedRoute>
+                              <Navigate to="/admin" replace />
                             } />
                             <Route path="/change-password" element={
                               <ProtectedRoute>
                                 <ChangePassword />
                               </ProtectedRoute>
                             } />
-                            {/* Super Admin Routes */}
+                            {/* Super Admin Legacy Redirects to Canonical Admin Views */}
                             <Route path="/admin/dashboard" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-                                <SuperAdminDashboard />
-                              </ProtectedRoute>
+                              <Navigate to="/admin" replace />
                             } />
                             <Route path="/admin/inventory" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-                                <InventoryManagementSuper />
-                              </ProtectedRoute>
+                              <Navigate to="/inventory" replace />
                             } />
                             <Route path="/booking" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
                                 <Layout><Booking /></Layout>
                               </ProtectedRoute>
                             } />
@@ -301,7 +286,7 @@ const App = () => {
                               <Navigate to="/booking" replace />
                             } />
                             <Route path="/inventory" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Inventory /></Layout>
                               </ProtectedRoute>
                             } />
@@ -309,7 +294,7 @@ const App = () => {
                               <Navigate to="/inventory" replace />
                             } />
                             <Route path="/purchases" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Purchases /></Layout>
                               </ProtectedRoute>
                             } />
@@ -317,7 +302,7 @@ const App = () => {
                               <Navigate to="/purchases" replace />
                             } />
                             <Route path="/store" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Store /></Layout>
                               </ProtectedRoute>
                             } />
@@ -325,7 +310,7 @@ const App = () => {
                               <Navigate to="/store" replace />
                             } />
                             <Route path="/customers" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Customers /></Layout>
                               </ProtectedRoute>
                             } />
@@ -333,7 +318,7 @@ const App = () => {
                               <Navigate to="/customers" replace />
                             } />
                             <Route path="/shops" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Shops /></Layout>
                               </ProtectedRoute>
                             } />
@@ -341,12 +326,12 @@ const App = () => {
                               <Navigate to="/shops" replace />
                             } />
                             <Route path="/shops/:shopId" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Shops /></Layout>
                               </ProtectedRoute>
-                            } />               
+                            } />
                             <Route path="/schedule" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Schedule /></Layout>
                               </ProtectedRoute>
                             } />
@@ -354,7 +339,7 @@ const App = () => {
                               <Navigate to="/schedule" replace />
                             } />
                             <Route path="/tally" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Tally /></Layout>
                               </ProtectedRoute>
                             } />
@@ -362,7 +347,7 @@ const App = () => {
                               <Navigate to="/tally" replace />
                             } />
                             <Route path="/payments-tally" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><PaymentsTally /></Layout>
                               </ProtectedRoute>
                             } />
@@ -370,7 +355,7 @@ const App = () => {
                               <Navigate to="/payments-tally" replace />
                             } />
                             <Route path="/reports" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Reports /></Layout>
                               </ProtectedRoute>
                             } />
@@ -378,7 +363,7 @@ const App = () => {
                               <Navigate to="/reports" replace />
                             } />
                             <Route path="/expenses" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Expenses /></Layout>
                               </ProtectedRoute>
                             } />
@@ -386,15 +371,13 @@ const App = () => {
                               <Navigate to="/expenses" replace />
                             } />
                             <Route path="/plans" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
-                                <Layout><PlansPage /></Layout>
-                              </ProtectedRoute>
+                              <Navigate to="/admin" replace />
                             } />
                             <Route path="/index/plans" element={
-                              <Navigate to="/plans" replace />
+                              <Navigate to="/admin" replace />
                             } />
                             <Route path="/settings" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Profile /></Layout>
                               </ProtectedRoute>
                             } />
@@ -402,7 +385,7 @@ const App = () => {
                               <Navigate to="/settings" replace />
                             } />
                              <Route path="/admin/styles" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><StylesManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -410,7 +393,7 @@ const App = () => {
                               <Navigate to="/admin/styles" replace />
                             } />
                             <Route path="/admin/hero" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><HeroManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -418,7 +401,7 @@ const App = () => {
                               <Navigate to="/admin/hero" replace />
                             } />
                             <Route path="/admin/notifications" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><PushNotificationsManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -426,7 +409,7 @@ const App = () => {
                               <Navigate to="/admin/notifications" replace />
                             } />
                             <Route path="/admin/services" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><ServicesManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -434,7 +417,7 @@ const App = () => {
                               <Navigate to="/admin/services" replace />
                             } />
                             <Route path="/profile" element={
-                              <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
                                 <Layout><Profile /></Layout>
                               </ProtectedRoute>
                             } />
@@ -442,7 +425,6 @@ const App = () => {
                           </Routes>
                           </CartProvider>
                         </AdminThemeProvider>
-                        </PlansProvider>
                         </PublicNotificationsProvider>
                         </HeroBannersProvider>
                       </StylesProvider>

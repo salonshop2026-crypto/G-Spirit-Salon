@@ -6,7 +6,7 @@ export interface UserRegistrationData {
   email: string;
   phoneNumber: string;
   dateOfBirth: string; // YYYY-MM-DD
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'STAFF';
+  role: 'ADMIN' | 'MANAGER' | 'STAFF';
   shopId?: number;
 }
 

@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  KeyRound, 
-  Loader2, 
-  ShieldCheck, 
+import {
+  KeyRound,
+  Loader2,
+  ShieldCheck,
   Sparkles,
   Eye,
   EyeOff,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { demoAdminPassword, demoModeEnabled } from "@/config/runtime";
 
 export default function AdminDashboard() {
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();
@@ -64,8 +65,8 @@ export default function AdminDashboard() {
     );
   }
 
-  // If user is authenticated as Admin or Super Admin, render the actual Admin Dashboard UI wrapped in Layout
-  if (isAuthenticated && user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN')) {
+  // If user is authenticated as Admin, render the actual Admin Dashboard UI wrapped in Layout
+  if (isAuthenticated && user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN')) {
     return (
       <Layout>
         <Dashboard />
@@ -175,13 +176,13 @@ export default function AdminDashboard() {
             </form>
 
             {/* Quick Demo Credentials helper */}
-            <div className="pt-3 border-t border-gray-800 space-y-2">
+            {demoModeEnabled && demoAdminPassword && <div className="pt-3 border-t border-gray-800 space-y-2">
               <p className="text-[11px] text-gray-400 text-center font-medium">
                 Admin Master Credentials:
               </p>
               <button
                 type="button"
-                onClick={() => handleFillDemo("admin@gmail.com", "Gspirit@2026")}
+                onClick={() => handleFillDemo("admin@gmail.com", demoAdminPassword)}
                 className="w-full p-2.5 rounded-lg bg-gray-900/90 border border-amber-500/30 hover:border-amber-400 hover:bg-gray-800/80 text-left transition-colors cursor-pointer flex items-center justify-between"
               >
                 <div>
@@ -190,12 +191,12 @@ export default function AdminDashboard() {
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-mono">
-                    Gspirit@2026
+                    Development demo
                   </span>
                   <p className="text-[9px] text-gray-500 mt-0.5">Click to auto-fill</p>
                 </div>
               </button>
-            </div>
+            </div>}
 
             {/* PWA Installation Button for Admin App */}
             <div className="pt-2">
@@ -212,14 +213,14 @@ export default function AdminDashboard() {
                 onClick={() => navigate("/manager")}
                 className="hover:text-amber-400 transition-colors cursor-pointer"
               >
-                Manager Portal →
+                Manager Portal â†’
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/staff")}
                 className="hover:text-amber-400 transition-colors cursor-pointer"
               >
-                Staff Portal →
+                Staff Portal â†’
               </button>
             </div>
           </CardContent>

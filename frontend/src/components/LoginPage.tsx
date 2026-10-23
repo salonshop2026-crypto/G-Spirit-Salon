@@ -22,7 +22,7 @@ const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  
+
   const form = useForm<LoginFormData>({
     defaultValues: {
       userName: '',
@@ -32,17 +32,17 @@ const LoginPage = () => {
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
-    
+
     try {
       const response = await login(data.userName, data.password);
-      
+
       if (response && response.success && response.data) {
         // Show success toast
         toast({
           title: "Login Successful",
           description: response.message,
         });
-        
+
         // Redirect based on role and firstLogin flag
         if (response.data.firstLogin) {
           toast({
@@ -53,14 +53,12 @@ const LoginPage = () => {
           navigate('/change-password');
         } else {
           // Route based on user role
-          if (response.data.role === 'ADMIN') {
+          if (response.data.role === 'ADMIN' || (response.data.role as string) === 'SUPER_ADMIN') {
             navigate('/admin');
           } else if (response.data.role === 'MANAGER') {
             navigate('/manager');
           } else if (response.data.role === 'STAFF') {
             navigate('/staff');
-          } else if (response.data.role === 'SUPER_ADMIN') {
-            navigate('/admin/dashboard');
           } else {
             // Fallback for any other roles
             navigate('/admin');
@@ -182,9 +180,9 @@ const LoginPage = () => {
                 )}
               </Button>
             </form>
-            
+
             <div className="mt-4 text-center">
-              <NavLink to="/forgot-password" className={({ isActive }) => 
+              <NavLink to="/forgot-password" className={({ isActive }) =>
                 `text-sm text-muted-foreground hover:text-primary ${isActive ? 'text-primary' : ''}`
               }>
                 Forgot Password?

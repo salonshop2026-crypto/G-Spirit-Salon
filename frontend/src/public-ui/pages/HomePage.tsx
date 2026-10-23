@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners } from "@/contexts/HeroBannersContext";
-import { 
-  ChevronRight, 
+import {
+  ChevronRight,
   ChevronLeft,
   Crown,
   Gem,
@@ -15,12 +15,12 @@ import {
   SlidersHorizontal,
   ArrowRight,
   Play,
-  CheckCircle2, 
-  Instagram, 
-  Facebook, 
-  Linkedin, 
-  Youtube, 
-  MessageCircle, 
+  CheckCircle2,
+  Instagram,
+  Facebook,
+  Linkedin,
+  Youtube,
+  MessageCircle,
   Award,
   X,
   Calendar,
@@ -66,7 +66,7 @@ const DEFAULT_BANNERS: HeroBanner[] = [
     src: "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1600&q=80",
     alt: "Beauty & Bling Festival",
     tag: "FESTIVAL SPECIAL",
-    headline: "Beauty & Bling — Gifts Worth ₹3 Lakhs",
+    headline: "Beauty & Bling â€” Gifts Worth â‚¹3 Lakhs",
     subhead: "Spin the wheel & win assured luxury hampers on salon services & hair rituals",
     ctaText: "Explore Offers",
     to: "/services",
@@ -77,7 +77,7 @@ const DEFAULT_BANNERS: HeroBanner[] = [
     alt: "100% Product Cashback",
     tag: "100% CASHBACK PROMO",
     headline: "100% Cashback on Retail Products",
-    subhead: "Shop Kérastase, L'Oréal & Redken and get full bill cashback on your salon visit",
+    subhead: "Shop KÃ©rastase, L'OrÃ©al & Redken and get full bill cashback on your salon visit",
     ctaText: "Shop Products",
     to: "/products",
   },
@@ -111,7 +111,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     id: "w-colour",
     name: "Hair Colour & Balayage",
     subtitle: "Trendy shades, expert application",
-    price: "From ₹1,200",
+    price: "From â‚¹1,200",
     duration: "90 min",
     tag: "Popular",
     tagType: "popular",
@@ -122,7 +122,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     id: "w-cut",
     name: "Haircut & Styling",
     subtitle: "Precision cut, perfect style",
-    price: "From ₹400",
+    price: "From â‚¹400",
     duration: "45 min",
     tag: "Essential",
     tagType: "essential",
@@ -133,7 +133,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     id: "w-facial",
     name: "Facial & Skin Care",
     subtitle: "Healthy, glowing skin",
-    price: "From ₹800",
+    price: "From â‚¹800",
     duration: "60 min",
     tag: "Skin Glow",
     tagType: "skinglow",
@@ -144,7 +144,7 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     id: "w-massage",
     name: "Head Massage & Spa",
     subtitle: "Deep relaxation, stress relief",
-    price: "From ₹500",
+    price: "From â‚¹500",
     duration: "30 min",
     tag: "Relax",
     tagType: "relax",
@@ -159,7 +159,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     id: "m-cut",
     name: "Haircut & Styling",
     subtitle: "Precision cut, perfect style",
-    price: "From ₹400",
+    price: "From â‚¹400",
     duration: "45 min",
     tag: "Popular",
     tagType: "popular",
@@ -170,7 +170,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     id: "m-beard",
     name: "Beard Sculpt & Trim",
     subtitle: "Razor-sharp lines & hot towel",
-    price: "From ₹300",
+    price: "From â‚¹300",
     duration: "25 min",
     tag: "Essential",
     tagType: "essential",
@@ -181,7 +181,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     id: "m-facial",
     name: "Men's Detan Facial",
     subtitle: "Deep pore cleanse & detox",
-    price: "From ₹750",
+    price: "From â‚¹750",
     duration: "45 min",
     tag: "Skin Glow",
     tagType: "skinglow",
@@ -192,7 +192,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     id: "m-spa",
     name: "Head Massage & Spa",
     subtitle: "Deep relaxation, stress relief",
-    price: "From ₹500",
+    price: "From â‚¹500",
     duration: "30 min",
     tag: "Relax",
     tagType: "relax",
@@ -204,17 +204,17 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
 // Complete Catalog for Live Search Fallback
 const WOMEN_CATALOG = [
   ...FEATURED_WOMEN_SERVICES,
-  { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From ₹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services" },
-  { id: "w-kerastase", name: "Kérastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From ₹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services" },
-  { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From ₹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services" },
-  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From â‚¹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services" },
+  { id: "w-kerastase", name: "KÃ©rastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From â‚¹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services" },
+  { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From â‚¹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services" },
+  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From â‚¹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=600&q=80", to: "/services" },
 ];
 
 const MEN_CATALOG = [
   ...FEATURED_MEN_SERVICES,
-  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=600&q=80", to: "/services" },
-  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?auto=format&fit=crop&w=600&q=80", to: "/services" },
-  { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From â‚¹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From â‚¹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://images.unsplash.com/photo-1582095133179-bfd08e2fc6b3?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From â‚¹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services" },
 ];
 
 // High-resolution Salon Spaces
@@ -239,7 +239,7 @@ const SALON_SPACES = [
   },
   {
     title: "Reception & Boutique",
-    subtitle: "Full retail showcase of Kérastase, L'Oréal Professionnel & Redken beauty collections",
+    subtitle: "Full retail showcase of KÃ©rastase, L'OrÃ©al Professionnel & Redken beauty collections",
     img: "https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=1200&q=80",
     icon: ShoppingBag,
   },
@@ -291,7 +291,7 @@ export function HomePage() {
   // Services filtering
   const baseFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
   const fullCatalog = g === "Men" ? MEN_CATALOG : WOMEN_CATALOG;
-  
+
   const displayedServices = searchQuery.trim()
     ? fullCatalog.filter((s) =>
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -308,7 +308,7 @@ export function HomePage() {
       {/* ========================================================================= */}
       <div className="lg:container-x lg:pt-6 xl:pt-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-7 xl:gap-8 items-stretch">
-          
+
           {/* ------------------------------------------------------------- */}
           {/* 1. HERO CAMPAIGN CAROUSEL (Left Col, Row 1 on Desktop)         */}
           {/* ------------------------------------------------------------- */}
@@ -398,7 +398,7 @@ export function HomePage() {
           <div className="order-2 lg:col-start-2 lg:row-start-1 flex flex-col">
             <div className="relative z-20 -mt-8 sm:-mt-12 lg:mt-0 rounded-t-[36px] sm:rounded-t-[48px] lg:rounded-3xl bg-[#FAF8F5] lg:bg-white/95 lg:backdrop-blur-xs pt-5 sm:pt-8 lg:p-5 xl:p-6 pb-4 sm:pb-6 lg:pb-5 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] lg:shadow-md border-t border-[#EAE4D9]/80 lg:border lg:border-[#ECE5D8] flex flex-col justify-between lg:h-[520px] xl:h-[540px]">
               <div className="container-x lg:px-0 lg:max-w-none flex flex-col h-full justify-between">
-                
+
                 {/* Header Row: Title & Subtext on Left, Men/Women Pill on Right */}
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#ECE5D8]/80">
@@ -424,24 +424,24 @@ export function HomePage() {
                     <div className="flex rounded-full bg-[#EFECE6] p-1 border border-[#E5DEC3]/60 shadow-inner w-full sm:w-auto shrink-0">
                       <button
                         onClick={() => setG("Men")}
-                        className={`rounded-full px-4 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                        className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
                           g === "Men"
                             ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
                             : "text-stone-600 hover:text-stone-900 font-semibold"
                         }`}
                       >
-                        <span className="text-sm leading-none">♂</span>
+                        <span className="text-sm leading-none">â™‚</span>
                         <span>Men</span>
                       </button>
                       <button
                         onClick={() => setG("Women")}
-                        className={`rounded-full px-4 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                        className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
                           g === "Women"
                             ? "bg-gradient-to-r from-[#DFB260] to-[#E5BE72] text-[#2C1802] shadow-sm"
                             : "text-stone-600 hover:text-stone-900 font-semibold"
                         }`}
                       >
-                        <span className="text-sm leading-none">♀</span>
+                        <span className="text-sm leading-none">â™€</span>
                         <span>Women</span>
                       </button>
                     </div>
@@ -467,7 +467,7 @@ export function HomePage() {
                           <X className="h-3.5 w-3.5" />
                         </button>
                       ) : null}
-                      <button 
+                      <button
                         onClick={() => navigate("/services")}
                         aria-label="Filter Services"
                         className="text-stone-800 hover:text-stone-950 shrink-0 p-0.5 cursor-pointer"
@@ -490,7 +490,7 @@ export function HomePage() {
                         <Link
                           key={s.id || s.name}
                           to={s.to || "/services"}
-                          className="relative aspect-[16/10] sm:aspect-[16/9.5] lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
+                          className="relative h-[142px] sm:h-[155px] lg:h-auto lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
                         >
                           <img
                             src={s.img}
@@ -498,10 +498,10 @@ export function HomePage() {
                             loading="lazy"
                             className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent pointer-events-none" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
                           <div className="relative z-10 p-2.5 sm:p-3 flex items-end justify-between pointer-events-none">
                             <div className="min-w-0 pr-1">
-                              <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-1">
+                              <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-2">
                                 {s.name}
                               </div>
                               <div className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
@@ -547,7 +547,7 @@ export function HomePage() {
                   {/* Inner Vignette / Subtle Gold Trim Ring */}
                   <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none z-10" />
 
-                  {/* View All Services → Button positioned over the dark lower section */}
+                  {/* View All Services â†’ Button positioned over the dark lower section */}
                   <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5 lg:bottom-5 lg:left-5 z-20 pointer-events-auto">
                     <span className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-black/75 hover:bg-black/95 backdrop-blur-md border border-[#E5B558]/80 text-[#F5D580] hover:text-white font-cinzel font-bold text-xs sm:text-sm tracking-wider shadow-xl transition-all group-hover:scale-105 active:scale-95">
                       <span>View All Services</span>
@@ -797,7 +797,7 @@ export function HomePage() {
                   <Star className="h-5 w-5 text-[#A8792F] fill-[#A8792F]" />
                 </div>
                 <div>
-                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">4.9 ★</div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">4.9 â˜…</div>
                   <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Client rating</div>
                 </div>
               </div>
@@ -904,7 +904,7 @@ export function HomePage() {
               </div>
             </div>
             <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
-              Step inside G-Spirit Salon: where master European precision cutting meets bespoke Kérastase scalp elixirs,
+              Step inside G-Spirit Salon: where master European precision cutting meets bespoke KÃ©rastase scalp elixirs,
               crafted uniquely for your individual texture and lifestyle.
             </p>
             <div className="pt-2 flex justify-end">

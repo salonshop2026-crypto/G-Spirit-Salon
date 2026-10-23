@@ -89,7 +89,7 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ...item,
       paymentStatus: item.paymentStatus || 'pending',
     };
-    
+
     setTallyItems(prev => [...prev, newItem]);
     void (async () => {
       try {
@@ -111,20 +111,22 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updatePaymentStatus = (id: string, status: PaymentStatus, upiTransactionId?: string) => {
-    setTallyItems(prev => 
-      prev.map(item => 
-        item.id === id 
+    setTallyItems(prev =>
+      prev.map(item =>
+        item.id === id
           ? { ...item, paymentStatus: status, upiTransactionId: upiTransactionId || item.upiTransactionId }
           : item
       )
     );
-    void supabase.from('tally_items').update({
-      payment_status: status, upi_transaction_id: upiTransactionId || null,
-      payment_date: status === 'completed' ? new Date().toISOString().split('T')[0] : null,
-      updated_at: new Date().toISOString(),
-    }).eq('id', id).then(({ error }) => {
-      if (error) reportPersistenceError('tally.update', error);
-    });
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('tally_items').update({
+        payment_status: status, upi_transaction_id: upiTransactionId || null,
+        payment_date: status === 'completed' ? new Date().toISOString().split('T')[0] : null,
+        updated_at: new Date().toISOString(),
+      }).eq('id', id).then(({ error }) => {
+        if (error) reportPersistenceError('tally.update', error);
+      });
+    }
   };
 
   const filteredTallyItems = tallyItems.filter(item => Number((item as any).shopId || 1) === activeShopId);

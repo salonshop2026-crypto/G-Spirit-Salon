@@ -478,7 +478,6 @@ export default function StaffExpenses() {
                           -₹{exp.amount.toLocaleString('en-IN')}
                         </span>
                         {(user?.role === 'ADMIN' ||
-                          user?.role === 'SUPER_ADMIN' ||
                           exp.staffId === String(loggedInStaff.id) ||
                           (exp.staffName && exp.staffName.toLowerCase() === loggedInStaff.name.toLowerCase())) && (
                           <Button

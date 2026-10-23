@@ -290,16 +290,20 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       ['preferredServices', 'preferred_services'], ['notes', 'notes'], ['photo', 'photo'],
     ];
     fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
-    void supabase.from('customers').update(payload).eq('id', id).then(({ error }) => {
-      if (error) reportPersistenceError('customers.update', error);
-    });
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('customers').update(payload).eq('id', id).then(({ error }) => {
+        if (error) reportPersistenceError('customers.update', error);
+      });
+    }
   };
 
   const deleteCustomer = (id: string) => {
     setCustomers(prev => prev.filter(customer => customer.id !== id));
-    void supabase.from('customers').delete().eq('id', id).then(({ error }) => {
-      if (error) reportPersistenceError('customers.delete', error);
-    });
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('customers').delete().eq('id', id).then(({ error }) => {
+        if (error) reportPersistenceError('customers.delete', error);
+      });
+    }
   };
 
   const addPendingAmount = (idOrPhone: string, amount: number) => {
@@ -313,7 +317,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       })
     );
     const customer = customers.find(item => item.id === idOrPhone || item.phone === idOrPhone);
-    if (customer) {
+    if (customer && isSupabaseConfigured && supabase) {
       void supabase.from('customers').update({ pending_amount: (customer.pendingAmount || 0) + amount, updated_at: new Date().toISOString() }).eq('id', customer.id).then(({ error }) => {
         if (error) reportPersistenceError('customers.pending', error);
       });

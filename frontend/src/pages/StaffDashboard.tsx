@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  Scissors, 
-  KeyRound, 
-  Loader2, 
-  ShieldCheck, 
+import {
+  Scissors,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
   Sparkles,
   MapPin
 } from "lucide-react";
@@ -82,7 +82,7 @@ export default function StaffDashboard() {
   }
 
   // If not authenticated as Staff (or Admin testing), show dedicated Staff Portal Login
-  const isAuthorized = isAuthenticated && user && (user.role === "STAFF" || user.role === "ADMIN" || user.role === "SUPER_ADMIN");
+  const isAuthorized = isAuthenticated && user && (user.role === "STAFF" || user.role === "ADMIN");
 
   if (!isAuthorized) {
     return (

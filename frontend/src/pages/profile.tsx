@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
-import { usePlans } from '@/contexts/PlansContext';
 import { useSalonLogo } from '@/hooks/useSalonLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,40 +9,35 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  User as UserIcon, 
-  Phone, 
-  Mail, 
-  Building2, 
-  MapPin, 
-  Crown, 
-  Lock, 
-  KeyRound, 
-  Upload, 
-  CheckCircle2, 
-  Clock, 
-  ShieldCheck, 
+import {
+  User as UserIcon,
+  Phone,
+  Mail,
+  Building2,
+  MapPin,
+  Lock,
+  KeyRound,
+  Upload,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
   Loader2,
   Sparkles,
   Pencil
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading } = useAuth();
-  const { activeSub, availablePlans } = usePlans();
   const { logo, saveLogo } = useSalonLogo();
   const navigate = useNavigate();
 
   const logoInputRef = useRef<HTMLInputElement>(null);
 
-  // Tab State: 'plan' | 'shop' | 'admin' | 'password'
-  const [activeTab, setActiveTab] = useState<'plan' | 'shop' | 'admin' | 'password'>('plan');
-
-  // Active Plan Info
-  const currentPlan = availablePlans.find(p => p.id === activeSub.planType) || availablePlans[0];
+  // Tab State: 'shop' | 'admin' | 'password'
+  const [activeTab, setActiveTab] = useState<'shop' | 'admin' | 'password'>('shop');
 
   // Shop Form State
   const [shopData, setShopData] = useState({
@@ -143,13 +137,15 @@ export default function ProfilePage() {
     setSavingShop(true);
     try {
       const shopId = await getActiveShopId();
-      const { error } = await supabase.from('shops').update({
-        shop_name: shopData.shopName,
-        phone_number: shopData.phone,
-        address: shopData.address,
-        updated_at: new Date().toISOString(),
-      }).eq('id', shopId);
-      if (error) throw error;
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('shops').update({
+          shop_name: shopData.shopName,
+          phone_number: shopData.phone,
+          address: shopData.address,
+          updated_at: new Date().toISOString(),
+        }).eq('id', shopId);
+        if (error) throw error;
+      }
       toast.success('Shop details saved successfully!');
     } catch (error) {
       console.error('Error saving shop details:', error);
@@ -165,12 +161,14 @@ export default function ProfilePage() {
     setSavingAdmin(true);
     try {
       const shopId = await getActiveShopId();
-      const { error } = await supabase.from('shops').update({
-        owner_name: adminData.name,
-        phone_number: adminData.phone,
-        updated_at: new Date().toISOString(),
-      }).eq('id', shopId);
-      if (error) throw error;
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('shops').update({
+          owner_name: adminData.name,
+          phone_number: adminData.phone,
+          updated_at: new Date().toISOString(),
+        }).eq('id', shopId);
+        if (error) throw error;
+      }
       toast.success('Admin profile details updated!');
     } catch (error) {
       toast.success('Admin profile details updated!');
@@ -209,17 +207,13 @@ export default function ProfilePage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Salon Settings & Profile</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Manage your subscription plan, shop profile, admin credentials, and security settings.
+          Manage your shop profile, admin credentials, and security settings.
         </p>
       </div>
 
       {/* Settings Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
-        <TabsList className="grid grid-cols-4 w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50">
-          <TabsTrigger value="plan" className="rounded-xl text-xs font-bold flex items-center gap-2">
-            <Crown className="h-4 w-4 text-amber-500" />
-            Plan Details
-          </TabsTrigger>
+        <TabsList className="grid grid-cols-3 w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50">
           <TabsTrigger value="shop" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-500" />
             Shop Details
@@ -233,74 +227,6 @@ export default function ProfilePage() {
             Change Password
           </TabsTrigger>
         </TabsList>
-
-        {/* TAB 1: PLAN DETAILS */}
-        <TabsContent value="plan">
-          <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-xl font-bold flex items-center gap-2">
-                    <Crown className="h-5 w-5 text-amber-500" />
-                    Subscription Plan Details
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Your current active subscription status and feature perks.
-                  </CardDescription>
-                </div>
-
-                <Button 
-                  onClick={() => navigate('/plans')}
-                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-sm"
-                >
-                  Manage / Switch Plans →
-                </Button>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              {/* Active Plan Banner */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-amber-500/30">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-extrabold text-white">{currentPlan.name}</h3>
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 font-bold text-[10px]">
-                      ● Active
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-gray-300">
-                    Price: <strong className="text-amber-400">₹{currentPlan.price.toLocaleString('en-IN')}</strong> / {currentPlan.billingCycle}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-4 text-xs">
-                  <div className="px-3.5 py-2 rounded-xl bg-white/10 text-center">
-                    <p className="text-[10px] text-gray-400">Duration Count Left</p>
-                    <p className="text-sm font-extrabold text-amber-300">{activeSub.daysRemaining} Days Left</p>
-                  </div>
-
-                  <div className="px-3.5 py-2 rounded-xl bg-white/10 text-center">
-                    <p className="text-[10px] text-gray-400">Next Renewal</p>
-                    <p className="text-sm font-bold text-white">{activeSub.expiresAt}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Perks List */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Plan Features & Perks:</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {currentPlan.features.map((feature, idx) => (
-                    <div key={idx} className="flex items-center space-x-2 text-xs p-2.5 rounded-xl bg-accent/40 border border-border/40">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <span className="font-medium text-foreground">{feature}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* TAB 2: SHOP DETAILS */}
         <TabsContent value="shop">
@@ -525,7 +451,7 @@ export default function ProfilePage() {
                     <Input
                       id="oldPassword"
                       type="password"
-                      placeholder="••••••••"
+                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                       value={passwordData.oldPassword}
                       onChange={(e) => setPasswordData({ ...passwordData, oldPassword: e.target.value })}
                       className="pl-9"

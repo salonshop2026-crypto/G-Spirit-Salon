@@ -43,14 +43,14 @@ import jakarta.transaction.Transactional;
 
 @Service
 public class RegisterAdminSatffService implements RegistrationService<RegisterDto> {
-	
+
 	private static final Logger logger = LoggerFactory.getLogger(RegisterAdminSatffService.class);
-	
+
 	private static final String PASSWORDGENSTRING = "!@#$%^&*()_+-=[]{}";
 
 	@Value("${file.upload-dir}")
     private String baseUploadDir;
-	
+
 	@Autowired
 	private AdminRepo adminRepo;
 	@Autowired
@@ -58,21 +58,21 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
-	
+
 	@Autowired
 	private ShopInfoRepo shopInfoRepo;
 
 	@Autowired
 	private EmailService emailService;
-	
+
 	@Autowired
 	private MessageService messageService;
-	
+
 
 	@Override
 	@Transactional(rollbackOn = Exception.class)
 	public ResponseEntity<ApiResponse<String>> register(RegisterDto dto) {
-		
+
 		logger.info("Received registration request for role: {}, email: {}", dto.getRole(), dto.getEmail());
 
 		UserAuth userAuth = new UserAuth();
@@ -81,16 +81,16 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 		validateUser(dto);
 		String photoUrl = null;
 		MultipartFile file = dto.getPhotoFile();
-		
+
 
 		photoUrl= PhotoUtil.savePhoto(file, Constants.PREFIX_URL_SHP_USR, baseUploadDir, dto.getUserName(), messageService);
-		
+
 
 		// create initial password
 		String password = generatePassword(Constants.PASSWORD_LENGTH);
 		logger.debug("Generated password for new user: {}", password);
 		try {
-			if (role.equals(Constants.ROLE_ADMIN) || role.equals(Constants.ROLE_STAFF) || role.equals(Constants.ROLE_SUPER_ADMIN)) {
+			if (role.equals(Constants.ROLE_ADMIN) || role.equals(Constants.ROLE_MANAGER) || role.equals(Constants.ROLE_STAFF)) {
 				logger.debug("Creating userAuth and admin/staff for role: {}", role);
 				// Create UserAuth
 				userAuth = createUserAuth(dto, password, role);
@@ -104,7 +104,7 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 		}
 		sendEmail(admin, userAuth, password);
 		logger.info("Registration successful for user: {}", admin.getUserName());
-		
+
 		ApiResponse<String> apiResponse = new ApiResponse<>(true,
 				 messageService.getMessage("MSG006_REGISTRATION_SUCCESS", new Object[] { dto.getRole() }),
 				HttpStatus.OK.value(), null, LocalDateTime.now());
@@ -113,7 +113,7 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 
 	private boolean validateUser(RegisterDto dto) {
 		logger.info("Validating user for email: {} and username: {}", dto.getEmail(), dto.getUserName());
-		if (!List.of(Constants.ROLE_ADMIN, Constants.ROLE_STAFF, Constants.ROLE_SUPER_ADMIN).contains(dto.getRole().toUpperCase())) {
+		if (!List.of(Constants.ROLE_ADMIN, Constants.ROLE_MANAGER, Constants.ROLE_STAFF).contains(dto.getRole().toUpperCase())) {
 			logger.warn("Invalid role attempted: {}", dto.getRole());
 			throw new BusinessException(messageService.getMessage("MSG007_INVALID_ROLE"), HttpStatus.BAD_REQUEST);
 		}
@@ -161,7 +161,7 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 		return userAuthRepo.save(userAuth);
 	}
 
-	private ShopUser createAdmin(RegisterDto dto, UserAuth userAuth, String photoUrlUpdate) {	
+	private ShopUser createAdmin(RegisterDto dto, UserAuth userAuth, String photoUrlUpdate) {
 		ShopUser admin = ShopUser.builder().photoUrl(photoUrlUpdate).userName(dto.getUserName()).fullName(dto.getFullName())
 				.phoneNumber(dto.getPhoneNumber()).dateOfBirth(dto.getDateOfBirth()).userAuth(userAuth).build();
 		if(Constants.ROLE_STAFF.equals(dto.getRole()) || Constants.ROLE_ADMIN.equals(dto.getRole())) {
@@ -170,11 +170,11 @@ public class RegisterAdminSatffService implements RegistrationService<RegisterDt
 			}
 			ShopInfo shop = shopInfoRepo.findById(dto.getShopId())
 			        .orElseThrow(() -> new BusinessException(messageService.getMessage("MSG010_SHOP_NOT_FOUND", new Object[] { dto.getShopId() }), HttpStatus.NOT_FOUND));
-			    
+
 			    // Set shop object to user
 			    admin.setShop(shop);
 		}
-		
+
 		logger.debug("Saving ShopUser with username: {}", admin.getUserName());
 		return adminRepo.save(admin);
 	}

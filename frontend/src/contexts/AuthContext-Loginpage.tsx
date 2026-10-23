@@ -2,9 +2,10 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { setTrustedUserShop } from '@/services/salonDataService';
 import { shopService } from '@/services/shopService';
+import { demoAdminPassword, demoModeEnabled, demoStaffPasswords, demoTokenSignature } from '@/config/runtime';
 
 // Helper to construct mock JWT token if offline
-const createMockToken = (role: 'ADMIN' | 'STAFF' | 'SUPER_ADMIN' | 'MANAGER', userName: string) => {
+const createMockToken = (role: 'ADMIN' | 'STAFF' | 'MANAGER', userName: string) => {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = btoa(
     JSON.stringify({
@@ -13,7 +14,8 @@ const createMockToken = (role: 'ADMIN' | 'STAFF' | 'SUPER_ADMIN' | 'MANAGER', us
       exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60, // 7 days
     })
   );
-  return `${header}.${payload}.mockSignature`;
+  if (!demoModeEnabled || !demoTokenSignature) throw new Error('Demo token configuration is missing');
+  return `${header}.${payload}.${demoTokenSignature}`;
 };
 
 // JWT token utility functions
@@ -37,9 +39,18 @@ const getTokenExpiration = (token: string): Date | null => {
   }
 };
 
+const isSupabaseAccessToken = (token: string): boolean => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload.iss === `${import.meta.env.VITE_SUPABASE_URL}/auth/v1` && typeof payload.sub === 'string';
+  } catch {
+    return false;
+  }
+};
+
 interface UserState {
   userName: string;
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'STAFF';
+  role: 'ADMIN' | 'MANAGER' | 'STAFF';
   adminId: number;
   shopId?: number;
   staffId?: string;
@@ -61,7 +72,7 @@ interface AuthContextType {
     statusCode: number;
     data?: {
       userName: string;
-      role: 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'STAFF';
+      role: 'ADMIN' | 'MANAGER' | 'STAFF';
       adminId: number;
       firstLogin: boolean;
       token: string;
@@ -134,6 +145,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (storedToken && storedUser) {
         try {
+          if (!demoModeEnabled && !isSupabaseAccessToken(storedToken)) {
+            updateAuthState(null, null);
+            setIsLoading(false);
+            return;
+          }
           const parsedUser = JSON.parse(storedUser) as UserStateType;
           if (isTokenExpired(storedToken)) {
             updateAuthState(null, null);
@@ -150,18 +166,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               )
             );
 
-            if (isExplicitAdminUser || parsedUser.role === 'ADMIN' || parsedUser.role === 'SUPER_ADMIN') {
-              parsedUser.role = parsedUser.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN';
+            if (demoModeEnabled && (isExplicitAdminUser || (parsedUser.role as string) === 'ADMIN' || (parsedUser.role as string) === 'SUPER_ADMIN')) {
+              parsedUser.role = 'ADMIN';
               delete parsedUser.staffId;
               delete parsedUser.staffName;
               localStorage.setItem('user', JSON.stringify(parsedUser));
-            } else if (parsedUser.role === 'STAFF' || (parsedUser.userName && (
+            } else if (demoModeEnabled && (parsedUser.role === 'STAFF' || (parsedUser.userName && (
               parsedUser.userName.toLowerCase().includes('priyanka') ||
               parsedUser.userName.toLowerCase().includes('rahul') ||
               parsedUser.userName.toLowerCase().includes('deepak') ||
               parsedUser.userName.toLowerCase().includes('staff') ||
               parsedUser.userName.toLowerCase().includes('stylist')
-            ))) {
+            )))) {
               if (parsedUser.role !== 'MANAGER') {
                 parsedUser.role = 'STAFF';
                 if (!parsedUser.staffId) {
@@ -198,6 +214,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const handleAdminRouteSync = () => {
+      if (!demoModeEnabled) return;
       const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
       if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index') {
         const storedUser = localStorage.getItem('user');
@@ -205,7 +222,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           try {
             const parsed = JSON.parse(storedUser);
             if (parsed.userName === 'Admin User' || parsed.userName?.toLowerCase().includes('admin') || parsed.role === 'ADMIN' || parsed.role === 'SUPER_ADMIN') {
-              parsed.role = parsed.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN';
+              parsed.role = 'ADMIN';
               delete parsed.staffId;
               delete parsed.staffName;
               updateAuthState(localStorage.getItem('authToken'), parsed);
@@ -224,6 +241,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setIsLoading(true);
     try {
       const cleanUser = userName.trim();
+      const isKnownDemoAccount = demoModeEnabled && [
+        'admin@gmail.com',
+        'admin',
+        'superadmin',
+        'owner',
+        'priyanka_stylist',
+        'rahul_stylist',
+        'deepak_stylist'
+      ].includes(cleanUser.toLowerCase());
 
       // 1. If Supabase is configured, try Supabase Auth first
       if (isSupabaseConfigured && supabase) {
@@ -233,54 +259,131 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             password,
           });
 
-          if (!authError && authData?.user) {
+          if (authError) {
+            // If it's a known demo account, allow falling through to dev demo logins
+            if (isKnownDemoAccount) {
+              console.warn('[SupabaseAuth] Demo account fallback:', authError.message);
+            } else {
+              // Real user: return the actual Supabase Auth error directly
+              return {
+                success: false,
+                message: authError.message || 'Invalid credentials',
+                statusCode: 401,
+                timestamp: new Date().toISOString(),
+                error: authError.message,
+              };
+            }
+          } else if (authData?.user) {
             // Fetch user profile from public.profiles
-            const { data: profile } = await supabase
+            const { data: profile, error: profileError } = await supabase
               .from('profiles')
               .select('*')
               .eq('id', authData.user.id)
-              .single();
+              .maybeSingle();
 
-            let role = (profile?.role || 'ADMIN') as 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'STAFF';
-            let shopId = profile?.shop_id ? Number(profile.shop_id) : 1;
+            if (profileError || !profile) {
+              return {
+                success: false,
+                message: 'Profile not found for this authenticated user. Please verify database setup or contact administrator.',
+                statusCode: 404,
+                timestamp: new Date().toISOString(),
+                error: 'Profile Not Found',
+              };
+            }
+
+            if (profile.is_active === false) {
+              return {
+                success: false,
+                message: 'Your account has been deactivated. Please contact your salon administrator.',
+                statusCode: 403,
+                timestamp: new Date().toISOString(),
+                error: 'Account Inactive',
+              };
+            }
+
+            // The profile is authoritative. Relationship checks validate its role;
+            // they must never promote or override it in the browser.
+            const profileRole = String(profile.role || '').toUpperCase();
+            const role: 'ADMIN' | 'MANAGER' | 'STAFF' = profileRole === 'SUPER_ADMIN'
+              ? 'ADMIN'
+              : profileRole as 'ADMIN' | 'MANAGER' | 'STAFF';
+            if (!['ADMIN', 'MANAGER', 'STAFF'].includes(role)) {
+              await supabase.auth.signOut();
+              return {
+                success: false,
+                message: 'This account role cannot access the CRM.',
+                statusCode: 403,
+                timestamp: new Date().toISOString(),
+                error: 'Unsupported Role',
+              };
+            }
+
+            let shopId: number | undefined = profile.shop_id ? Number(profile.shop_id) : undefined;
             let staffId: string | undefined = undefined;
             let staffName: string | undefined = undefined;
 
-            // Verify if user is an assigned manager in shops table
-            try {
-              const { data: managedShop } = await supabase
+            if (role !== 'ADMIN' && !shopId) {
+              await supabase.auth.signOut();
+              return {
+                success: false,
+                message: 'Your profile is not assigned to a shop.',
+                statusCode: 403,
+                timestamp: new Date().toISOString(),
+                error: 'Shop Assignment Missing',
+              };
+            }
+
+            if (role === 'MANAGER') {
+              const { data: managedShop, error: managerError } = await supabase
                 .from('shops')
-                .select('id, shop_name')
+                .select('id')
+                .eq('id', shopId as number)
                 .eq('manager_id', authData.user.id)
                 .maybeSingle();
-
-              if (managedShop) {
-                role = 'MANAGER';
-                shopId = Number(managedShop.id);
+              if (managerError || !managedShop) {
+                await supabase.auth.signOut();
+                return {
+                  success: false,
+                  message: 'Manager assignment does not match the authoritative profile.',
+                  statusCode: 403,
+                  timestamp: new Date().toISOString(),
+                  error: 'Manager Assignment Invalid',
+                };
               }
-            } catch (mgrErr) {
-              console.warn('[Supabase:verifyManager]', mgrErr);
             }
 
-            // Verify if user is a staff member in staff_members table
-            try {
-              const { data: staffRecord } = await supabase
+            if (role === 'STAFF') {
+              const { data: staffRecord, error: staffError } = await supabase
                 .from('staff_members')
                 .select('id, name, shop_id')
-                .or(`user_name.eq.${profile?.user_name || cleanUser},profile_user_id.eq.${authData.user.id}`)
+                .eq('profile_user_id', authData.user.id)
+                .eq('shop_id', shopId as number)
                 .maybeSingle();
-
-              if (staffRecord) {
-                role = 'STAFF';
-                shopId = Number(staffRecord.shop_id || shopId);
-                staffId = String(staffRecord.id);
-                staffName = staffRecord.name;
+              if (staffError || !staffRecord) {
+                await supabase.auth.signOut();
+                return {
+                  success: false,
+                  message: 'Staff assignment does not match the authoritative profile.',
+                  statusCode: 403,
+                  timestamp: new Date().toISOString(),
+                  error: 'Staff Assignment Invalid',
+                };
               }
-            } catch (stErr) {
-              console.warn('[Supabase:verifyStaff]', stErr);
+              staffId = String(staffRecord.id);
+              staffName = staffRecord.name;
             }
 
-            const token = authData.session?.access_token || createMockToken(role, cleanUser);
+            const token = authData.session?.access_token;
+            if (!token) {
+              await supabase.auth.signOut();
+              return {
+                success: false,
+                message: 'Supabase did not issue an authenticated session.',
+                statusCode: 401,
+                timestamp: new Date().toISOString(),
+                error: 'Session Missing',
+              };
+            }
             const userData: UserState = {
               userName: profile?.user_name || cleanUser,
               role,
@@ -302,18 +405,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               timestamp: new Date().toISOString(),
             };
           }
-        } catch (sbErr) {
+        } catch (sbErr: any) {
           console.warn('[SupabaseAuth] signIn error, falling back to local credentials:', sbErr);
+          if (!isKnownDemoAccount) {
+            return {
+              success: false,
+              message: sbErr?.message || 'Unable to connect to Supabase Auth. Please check your network and project configuration.',
+              statusCode: 500,
+              timestamp: new Date().toISOString(),
+              error: sbErr?.message || 'Connection Error',
+            };
+          }
         }
       }
 
-      // 2. Explicit Admin credentials check: admin@gmail.com / Gspirit@2026 (or username admin)
-      const isExplicitAdminLogin = 
+      if (!demoModeEnabled) {
+        return {
+          success: false,
+          message: 'Invalid credentials',
+          statusCode: 401,
+          timestamp: new Date().toISOString(),
+          error: 'Authentication Error',
+        };
+      }
+
+      // 2. Explicit development-only Admin credentials check.
+      const isExplicitAdminLogin =
         cleanUser.toLowerCase() === 'admin@gmail.com' ||
         cleanUser.toLowerCase() === 'admin';
 
       if (isExplicitAdminLogin) {
-        if (password !== 'Gspirit@2026') {
+        if (!demoAdminPassword || password !== demoAdminPassword) {
           return {
             success: false,
             message: 'Invalid admin credentials. Please verify your password.',
@@ -338,16 +460,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         return {
           success: true,
-          message: 'Welcome back, Admin!',
+          message: 'Welcome back, Admin (Demo Mode)!',
           statusCode: 200,
           data: userData,
           timestamp: new Date().toISOString(),
         };
       }
 
-      // 3. SuperAdmin / Owner login
+      // 3. SuperAdmin / Owner demo login (Preserved for dev testing, grants normal ADMIN access)
       if (cleanUser.toLowerCase() === 'superadmin' || cleanUser.toLowerCase() === 'owner') {
-        if (password !== 'Gspirit@2026') {
+        if (!demoAdminPassword || password !== demoAdminPassword) {
           return {
             success: false,
             message: 'Invalid credentials. Please verify your password.',
@@ -357,7 +479,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           };
         }
 
-        const role: 'SUPER_ADMIN' = 'SUPER_ADMIN';
+        const role: 'ADMIN' = 'ADMIN';
         const mockToken = createMockToken(role, cleanUser);
         const userData: UserState = {
           userName: cleanUser,
@@ -372,7 +494,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         return {
           success: true,
-          message: 'Welcome back, Super Admin!',
+          message: 'Welcome back, Admin (Demo Testing)!',
           statusCode: 200,
           data: userData,
           timestamp: new Date().toISOString(),
@@ -497,17 +619,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         let staffName = 'Priyanka Patil';
         let shopId = 1;
         if (cleanUser.toLowerCase() === 'deepak_stylist') {
-          expectedPass = 'deepak@123';
+          expectedPass = demoStaffPasswords.deepak;
           staffId = '4';
           staffName = 'Deepak Verma';
           shopId = 2;
         } else if (cleanUser.toLowerCase() === 'rahul_stylist') {
-          expectedPass = 'rahul@123';
+          expectedPass = demoStaffPasswords.rahul;
           staffId = '2';
           staffName = 'Rahul Sharma';
           shopId = 1;
         } else {
-          expectedPass = 'priyanka@123';
+          expectedPass = demoStaffPasswords.priyanka;
           staffId = '1';
           staffName = 'Priyanka Patil';
           shopId = 1;

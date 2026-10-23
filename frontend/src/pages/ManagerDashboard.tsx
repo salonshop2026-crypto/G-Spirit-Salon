@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  KeyRound, 
-  Loader2, 
-  ShieldCheck, 
+import {
+  KeyRound,
+  Loader2,
+  ShieldCheck,
   Sparkles,
   Eye,
   EyeOff,
@@ -74,7 +74,7 @@ export default function ManagerDashboard() {
   }
 
   // If user is authenticated as Manager or Admin, render the actual Admin Dashboard UI wrapped in Layout
-  if (isAuthenticated && user && (user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN')) {
+  if (isAuthenticated && user && (user.role === 'MANAGER' || user.role === 'ADMIN')) {
     return (
       <Layout>
         <Dashboard />
@@ -255,7 +255,7 @@ export default function ManagerDashboard() {
                 onClick={() => navigate("/admin")}
                 className="hover:text-amber-400 transition-colors cursor-pointer"
               >
-                Admin Portal →
+                Admin Portal â†’
               </button>
             </div>
           </CardContent>

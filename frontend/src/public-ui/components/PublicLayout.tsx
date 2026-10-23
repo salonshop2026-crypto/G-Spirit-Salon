@@ -20,7 +20,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
       }
       document.documentElement.style.colorScheme = "light";
       document.body.style.colorScheme = "light";
-      
+
       const themeColorMeta = document.getElementById("app-theme-color");
       if (themeColorMeta) {
         themeColorMeta.setAttribute("content", "#FAF8F5");
@@ -73,10 +73,10 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   return (
     <div className="public-theme-root min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
       <Navbar />
-      <div className="flex-1 pb-12 md:pb-0">
+      <div className="flex-1 pb-20 md:pb-0">
         {children}
       </div>
-      <div className="pb-16 md:pb-0">
+      <div className="hidden md:block">
         <Footer />
       </div>
       <MobileTabBar />

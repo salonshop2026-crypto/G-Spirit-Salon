@@ -8,7 +8,7 @@
     <title>SalonPro - Salon Management System</title>
     <meta name="description" content="Complete salon management system for appointments, customers, staff, and inventory" />
     <meta name="author" content="SalonPro" />
-    
+
     <!-- PWA identity is selected before React starts so the browser sees the
          correct installable app on the first pass. -->
     <link id="app-favicon" rel="icon" type="image/png" href="/pwa-customer-192.png" />
@@ -17,18 +17,19 @@
     <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
     <script>
       (function() {
+        var path = window.location.pathname;
+
         // Enforce light theme color-scheme on root immediately for public app
         try {
-          var p = location.pathname;
           var isAdmin = (
-            p === '/admin' || p.startsWith('/admin/') ||
-            p === '/admiin' || p.startsWith('/admiin/') ||
-            p === '/login' || p === '/forgot-password' || p === '/change-password' ||
-            p === '/index' || p.startsWith('/index/') ||
-            p === '/booking' || p === '/inventory' || p === '/purchases' || p === '/store' ||
-            p === '/customers' || p === '/shops' || p.startsWith('/shops/') ||
-            p === '/schedule' || p === '/tally' || p === '/payments-tally' || p.startsWith('/payments-tally/') || p === '/reports' || p === '/expenses' ||
-            p === '/plans' || p === '/settings' || p === '/profile'
+            path === '/admin' || path.startsWith('/admin/') ||
+            path === '/admiin' || path.startsWith('/admiin/') ||
+            path === '/login' || path === '/forgot-password' || path === '/change-password' ||
+            path === '/index' || path.startsWith('/index/') ||
+            path === '/booking' || path === '/inventory' || path === '/purchases' || path === '/store' ||
+            path === '/customers' || path === '/shops' || path.startsWith('/shops/') ||
+            path === '/schedule' || path === '/tally' || path === '/payments-tally' || path.startsWith('/payments-tally/') || path === '/reports' || path === '/expenses' ||
+            path === '/plans' || path === '/settings' || path === '/profile'
           );
 
           if (!isAdmin) {
@@ -47,25 +48,24 @@
           window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready'));
         });
 
-        const p = location.pathname;
-        let pwaKind = 'customer';
-        let themeColor = '#FAF8F5';
+        var pwaKind = 'customer';
+        var themeColor = '#FAF8F5';
 
-        if (p === '/manager' || p.startsWith('/manager/')) {
+        if (path === '/manager' || path.startsWith('/manager/')) {
           pwaKind = 'manager';
           themeColor = '#1e1b4b';
-        } else if (p === '/staff' || p.startsWith('/staff/') || p === '/staff-dashboard' || p.startsWith('/staff-dashboard/')) {
+        } else if (path === '/staff' || path.startsWith('/staff/') || path === '/staff-dashboard' || path.startsWith('/staff-dashboard/')) {
           pwaKind = 'staff';
           themeColor = '#064e3b';
         } else if (
-          p === '/admin' || p.startsWith('/admin/') ||
-          p === '/admiin' || p.startsWith('/admiin/') ||
-          p === '/login' || p === '/forgot-password' || p === '/change-password' ||
-          p === '/index' || p.startsWith('/index/') ||
-          p === '/booking' || p === '/inventory' || p === '/purchases' || p === '/store' ||
-          p === '/customers' || p === '/shops' || p.startsWith('/shops/') ||
-          p === '/schedule' || p === '/tally' || p === '/payments-tally' || p.startsWith('/payments-tally/') || p === '/reports' || p === '/expenses' ||
-          p === '/plans' || p === '/settings' || p === '/profile'
+          path === '/admin' || path.startsWith('/admin/') ||
+          path === '/admiin' || path.startsWith('/admiin/') ||
+          path === '/login' || path === '/forgot-password' || path === '/change-password' ||
+          path === '/index' || path.startsWith('/index/') ||
+          path === '/booking' || path === '/inventory' || path === '/purchases' || path === '/store' ||
+          path === '/customers' || path === '/shops' || path.startsWith('/shops/') ||
+          path === '/schedule' || path === '/tally' || path === '/payments-tally' || path.startsWith('/payments-tally/') || path === '/reports' || path === '/expenses' ||
+          path === '/plans' || path === '/settings' || path === '/profile'
         ) {
           pwaKind = 'admin';
           themeColor = '#071827';
@@ -74,17 +74,17 @@
           themeColor = '#FAF8F5';
         }
 
-        const manifest = document.getElementById('app-manifest');
+        var manifest = document.getElementById('app-manifest');
         if (manifest) {
           manifest.href = '/manifest-' + pwaKind + '.webmanifest';
         }
 
         document.documentElement.dataset.pwaKind = pwaKind;
-        const favicon = document.getElementById('app-favicon');
+        var favicon = document.getElementById('app-favicon');
         if (favicon) favicon.href = '/pwa-' + pwaKind + '-192.png';
-        const appleIcon = document.getElementById('apple-touch-icon');
+        var appleIcon = document.getElementById('apple-touch-icon');
         if (appleIcon) appleIcon.href = '/pwa-' + pwaKind + '-180.png';
-        const themeMeta = document.getElementById('app-theme-color');
+        var themeMeta = document.getElementById('app-theme-color');
         if (themeMeta) themeMeta.content = themeColor;
       })();
     </script>

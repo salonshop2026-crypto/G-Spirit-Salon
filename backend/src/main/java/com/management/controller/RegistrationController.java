@@ -31,26 +31,26 @@ public class RegistrationController {
 	@Autowired
 	private RegisterServiceInfoService registerServiceInfoService;
 
-	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN) or hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
+	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
 	@PostMapping("/staff")
 	public ResponseEntity<ApiResponse<String>> registerStaff(@RequestPart("data") RegisterDto dto,
 		    @RequestPart(value = "photoFile", required = false) MultipartFile photoFile) {
-		
+
 		dto.setPhotoFile(photoFile);
 		return registerService.register(dto);
 	}
 
-	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
 	@PostMapping("/admin")
 	public ResponseEntity<ApiResponse<String>> registerAdmin(@RequestPart("data") RegisterDto dto,
 		    @RequestPart(value = "photoFile", required = false) MultipartFile photoFile) {
-		
+
 		dto.setPhotoFile(photoFile);
 		return registerService.register(dto);
 
 	}
 
-	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
 	@PostMapping("/shop")
 	public ResponseEntity<ApiResponse<String>> registerShop(
 			@RequestBody RegisterShopRequestDto registerShopRequestDto) {
@@ -59,7 +59,7 @@ public class RegistrationController {
 
 	}
 
-	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
 	@PostMapping("/serviceinfo")
 	public ResponseEntity<ApiResponse<String>> registerService(
 			@RequestPart("data") RegisterServiceDto registerServiceDto,
@@ -69,15 +69,4 @@ public class RegistrationController {
 		return registerServiceInfoService.register(registerServiceDto);
 
 	}
-
-	@PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
-	@PostMapping("/super-admin")
-	public ResponseEntity<ApiResponse<String>> registerSuperAdmin(@RequestPart("data") RegisterDto dto,
-		    @RequestPart(value = "photoFile", required = false) MultipartFile photoFile) {
-		
-		dto.setPhotoFile(photoFile);
-		return registerService.register(dto);
-
-	}
-
 }

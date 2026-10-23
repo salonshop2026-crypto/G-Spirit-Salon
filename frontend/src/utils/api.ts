@@ -1,10 +1,11 @@
 import { useAuth } from '../contexts/AuthContext-Loginpage';
 import { useEffect } from 'react';
+import { apiBaseUrl, demoModeEnabled } from '../config/runtime';
 
 class ApiClient {
   private static instance: ApiClient;
   private authToken: string | null = null;
-  private baseUrl: string = 'http://localhost:8080';
+  private baseUrl: string = apiBaseUrl;
   private onUnauthenticated: (() => void) | null = null;
 
   private constructor() {}
@@ -59,8 +60,8 @@ class ApiClient {
 
       return await this.handleResponse<T>(response);
     } catch (error) {
-      console.warn(`API GET ${endpoint} unavailable, returning mock response.`);
-      return { success: true, data: [] } as any;
+      if (demoModeEnabled) return { success: true, data: [] } as any;
+      throw error;
     }
   }
 
@@ -83,8 +84,8 @@ class ApiClient {
 
       return await this.handleResponse<T>(response);
     } catch (error) {
-      console.warn(`API POST ${endpoint} unavailable, returning mock response.`);
-      return { success: true, message: 'Action completed (Offline/Mock)', data } as any;
+      if (demoModeEnabled) return { success: true, message: 'Action completed (Demo)', data } as any;
+      throw error;
     }
   }
 
@@ -107,8 +108,8 @@ class ApiClient {
 
       return await this.handleResponse<T>(response);
     } catch (error) {
-      console.warn(`API PUT ${endpoint} unavailable, returning mock response.`);
-      return { success: true, message: 'Updated (Offline/Mock)', data } as any;
+      if (demoModeEnabled) return { success: true, message: 'Updated (Demo)', data } as any;
+      throw error;
     }
   }
 
@@ -129,8 +130,8 @@ class ApiClient {
 
       return await this.handleResponse<T>(response);
     } catch (error) {
-      console.warn(`API DELETE ${endpoint} unavailable, returning mock response.`);
-      return { success: true, message: 'Deleted (Offline/Mock)' } as any;
+      if (demoModeEnabled) return { success: true, message: 'Deleted (Demo)' } as any;
+      throw error;
     }
   }
 

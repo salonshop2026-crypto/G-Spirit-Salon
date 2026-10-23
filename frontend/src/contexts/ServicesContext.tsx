@@ -528,7 +528,7 @@ function isRepairOrCorrupt(service: Partial<SalonService>): boolean {
   if (!service.name) return true;
   const lowerName = service.name.toLowerCase();
   const lowerDesc = (service.description || '').toLowerCase();
-  
+
   if (REPAIR_KEYWORDS.some(k => lowerName.includes(k) || lowerDesc.includes(k))) {
     return true;
   }
@@ -611,7 +611,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         const parsed: SalonService[] = JSON.parse(saved);
         const hasRepairItems = parsed.some(isRepairOrCorrupt);
         const hasMinimalSalonServices = parsed.length >= 10;
-        
+
         if (!hasRepairItems && hasMinimalSalonServices) {
           return parsed;
         }
@@ -619,7 +619,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     } catch {
       console.warn('Error reading cached services, falling back to default catalog');
     }
-    
+
     localStorage.setItem('saloniq_services_v2', JSON.stringify(INITIAL_SALON_SERVICES));
     return INITIAL_SALON_SERVICES;
   });
@@ -657,11 +657,11 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
             description: row.description || '',
             isActive: row.is_active ?? true,
             imageUrl: row.photo_url || '',
-            genderApplicable: (row.gender_applicable === 'FEMALE' || row.gender_applicable === 'Women') 
-              ? 'Women' 
-              : (row.gender_applicable === 'MALE' || row.gender_applicable === 'Men') 
-                ? 'Men' 
-                : 'Unisex',
+            genderApplicable: ((row.gender_applicable === 'FEMALE' || row.gender_applicable === 'Women')
+              ? 'Women'
+              : (row.gender_applicable === 'MALE' || row.gender_applicable === 'Men')
+                ? 'Men'
+                : 'Unisex') as 'Women' | 'Men' | 'Unisex',
             isFeatured: row.is_featured ?? false,
             displayOrder: typeof row.display_order === 'number' ? row.display_order : 0,
             badge: row.badge || undefined,

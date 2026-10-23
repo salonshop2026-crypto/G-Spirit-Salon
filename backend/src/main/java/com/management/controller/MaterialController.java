@@ -23,24 +23,24 @@ public class MaterialController {
     private final MaterialServiceImpl materialService;
 
     @PostMapping("register/material")
-    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
     public ResponseEntity<ApiResponse<String>> registerMaterial(
             @Valid @RequestBody MaterialRequestDto materialRequestDto) {
         return materialService.registerMaterial(materialRequestDto);
     }
-    
+
     @PostMapping("material/transactions")
-    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
     public ResponseEntity<ApiResponse<String>> recordTransaction(
             @Valid @RequestBody MaterialTransactionRequestDto transactionRequest) {
         return materialService.recordMaterialTransaction(transactionRequest);
     }
-    
-    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_SUPER_ADMIN)")
+
+    @PreAuthorize("hasRole(T(com.management.constant.Constants).ROLE_ADMIN)")
 	@GetMapping("/getmateriallist")
     public ResponseEntity<ApiResponse<Map<Integer, String>>> getMaterial() {
-		
+
 		 return materialService.getMateialList();
-        
+
     }
 }

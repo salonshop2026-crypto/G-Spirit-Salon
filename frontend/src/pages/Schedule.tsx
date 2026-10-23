@@ -15,9 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { 
-  Calendar, 
-  Clock, 
+import {
+  Calendar,
+  Clock,
   User,
   ChevronLeft,
   ChevronRight,
@@ -87,30 +87,30 @@ const formatPrice = (price: number) => {
 
 export default function Schedule() {
   const { user } = useAuth();
-  const isAdminUser = !user || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
+  const isAdminUser = !user || user.role === 'ADMIN';
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<"day" | "week">("day");
   const [editStaffMode, setEditStaffMode] = useState(false);
   const [editServicesMode, setEditServicesMode] = useState(false);
   const { services, addService, updateService, deleteService } = useServices();
   const { customers } = useCustomers();
-  const [newService, setNewService] = useState<Omit<Service, 'id'>>({ 
-    name: '', 
-    duration: 30, 
-    price: 0, 
-    category: 'hair', 
-    description: '' 
+  const [newService, setNewService] = useState<Omit<Service, 'id'>>({
+    name: '',
+    duration: 30,
+    price: 0,
+    category: 'hair',
+    description: ''
   });
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [editingStaff, setEditingStaff] = useState<any>(null);
   const [showPassword, setShowPassword] = useState(false);
-  
+
   // Staff Credit & Loan states
   const [selectedStaffForCredits, setSelectedStaffForCredits] = useState<Employee | null>(null);
   const [activeScheduleTab, setActiveScheduleTab] = useState<'schedule' | 'staff_credits'>('schedule');
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
-  
+
   // Staff form state
   const [staffForm, setStaffForm] = useState({
     name: '',
@@ -125,14 +125,14 @@ export default function Schedule() {
     password: '',
     staffType: 'REGULAR_STAFF' as StaffType
   });
-  
+
   // Use the staff context
   const { employees, removeEmployee, updateEmployee, addEmployee } = useStaff();
   // Use appointments context
   const { appointments } = useAppointments();
 
   // Active selected staff in sync with context
-  const activeSelectedStaff = selectedStaffForCredits 
+  const activeSelectedStaff = selectedStaffForCredits
     ? (employees.find(e => e.id === selectedStaffForCredits.id) || selectedStaffForCredits)
     : null;
 
@@ -240,7 +240,7 @@ export default function Schedule() {
     } else {
       addEmployee(staffPayload);
     }
-    
+
     // Reset form
     setStaffForm({
       name: '',
@@ -287,11 +287,11 @@ export default function Schedule() {
   };
 
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-US', { 
-      weekday: 'long', 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
+    return date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
     });
   };
 
@@ -324,7 +324,7 @@ export default function Schedule() {
             Manage appointments, salon staff members, and employee credit & loan advances.
           </p>
         </div>
-        
+
         {/* View Switcher: Schedule vs Staff Credits */}
         <div className="inline-flex p-1 bg-muted/80 rounded-xl border border-border/60 shadow-inner">
           <button
@@ -352,7 +352,7 @@ export default function Schedule() {
             <span>Staff Credits & Loans</span>
             {totalLoansOutstanding > 0 && (
               <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold">
-                ₹{totalLoansOutstanding.toLocaleString('en-IN')}
+                â‚¹{totalLoansOutstanding.toLocaleString('en-IN')}
               </span>
             )}
           </button>
@@ -396,7 +396,7 @@ export default function Schedule() {
             <div>
               <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Active Loans Due</p>
               <p className="text-2xl font-black mt-1 text-amber-600 dark:text-amber-400 font-mono">
-                ₹{totalLoansOutstanding.toLocaleString('en-IN')}
+                â‚¹{totalLoansOutstanding.toLocaleString('en-IN')}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Total advance balance</p>
             </div>
@@ -411,7 +411,7 @@ export default function Schedule() {
             <div>
               <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Repayments Settled</p>
               <p className="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400 font-mono">
-                ₹{totalSettledAmount.toLocaleString('en-IN')}
+                â‚¹{totalSettledAmount.toLocaleString('en-IN')}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Salary & cash settlements</p>
             </div>
@@ -444,7 +444,7 @@ export default function Schedule() {
                     onChange={(e) => setStaffSearchQuery(e.target.value)}
                     className="w-[240px] text-xs"
                   />
-                  <Button 
+                  <Button
                     size="sm"
                     className="text-xs gap-1.5"
                     onClick={() => {
@@ -488,8 +488,8 @@ export default function Schedule() {
                   </thead>
                   <tbody className="divide-y divide-border/60 text-xs">
                     {employees
-                      .filter(emp => 
-                        !staffSearchQuery || 
+                      .filter(emp =>
+                        !staffSearchQuery ||
                         emp.name.toLowerCase().includes(staffSearchQuery.toLowerCase()) ||
                         emp.role.toLowerCase().includes(staffSearchQuery.toLowerCase()) ||
                         (emp.userName && emp.userName.toLowerCase().includes(staffSearchQuery.toLowerCase()))
@@ -566,7 +566,7 @@ export default function Schedule() {
                               {loanBalance > 0 ? (
                                 <div className="inline-flex flex-col items-end">
                                   <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
-                                    ₹{loanBalance.toLocaleString('en-IN')}
+                                    â‚¹{loanBalance.toLocaleString('en-IN')}
                                   </span>
                                   <span className="text-[10px] font-medium text-amber-700/80 dark:text-amber-400/80">
                                     Advance Due
@@ -575,7 +575,7 @@ export default function Schedule() {
                               ) : (
                                 <div className="inline-flex flex-col items-end">
                                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                                    ₹0
+                                    â‚¹0
                                   </span>
                                   <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80">
                                     Clear
@@ -587,7 +587,7 @@ export default function Schedule() {
                             {/* Repaid to date */}
                             <td className="py-3 px-4 text-right">
                               <span className="font-mono text-xs text-muted-foreground">
-                                {staffRepaid > 0 ? `₹${staffRepaid.toLocaleString('en-IN')}` : '₹0'}
+                                {staffRepaid > 0 ? `â‚¹${staffRepaid.toLocaleString('en-IN')}` : 'â‚¹0'}
                               </span>
                             </td>
 
@@ -638,14 +638,14 @@ export default function Schedule() {
             <Button variant="outline" size="icon" onClick={() => navigateDate('prev')}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            
+
             <div className="text-center">
               <h2 className="text-xl font-bold">{formatDate(currentDate)}</h2>
               <p className="text-sm text-muted-foreground">
                 {viewMode === "week" ? "Week View" : "Day View"}
               </p>
             </div>
-            
+
             <Button variant="outline" size="icon" onClick={() => navigateDate('next')}>
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -713,14 +713,14 @@ export default function Schedule() {
                               </div>
                               <div className="text-xs text-muted-foreground">{employee.role}</div>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                <Badge 
-                                  variant={employee.available ? "default" : "secondary"} 
+                                <Badge
+                                  variant={employee.available ? "default" : "secondary"}
                                   className="text-[10px] py-0 px-1.5"
                                 >
                                   {employee.available ? 'Available' : 'Busy'}
                                 </Badge>
                                 {employee.credits && employee.credits > 0 ? (
-                                  <button 
+                                  <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -730,10 +730,10 @@ export default function Schedule() {
                                     title="Manage Staff Credits & Loans"
                                   >
                                     <Coins className="h-2.5 w-2.5 text-amber-500" />
-                                    ₹{employee.credits.toLocaleString('en-IN')}
+                                    â‚¹{employee.credits.toLocaleString('en-IN')}
                                   </button>
                                 ) : (
-                                  <button 
+                                  <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -755,7 +755,7 @@ export default function Schedule() {
                             {timeSlots.map((slot, slotIndex) => {
                               const appointment = getAppointmentForSlot(employee.id, slot.start);
                               const slotKey = `slot-${employee.id}-${slot.start.replace(/[\s:]/g, '')}-${slotIndex}`;
-                              
+
                               return (
                                 <div key={slotKey} className="border-l border-border/50 p-1 relative group">
                                   {appointment ? (
@@ -781,11 +781,11 @@ export default function Schedule() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <div 
+                                    <div
                                       onClick={() => toggleSlotAvailability(employee.id, slot.start)}
                                       className={`h-full w-full rounded cursor-pointer transition-colors flex flex-col items-center justify-center p-1 ${
-                                        isSlotAvailable(employee.id, slot.start) 
-                                          ? 'bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/30 border border-green-200 dark:border-green-800/50' 
+                                        isSlotAvailable(employee.id, slot.start)
+                                          ? 'bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/30 border border-green-200 dark:border-green-800/50'
                                           : 'bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 border border-red-200 dark:border-red-800/50'
                                       }`}
                                     >
@@ -799,8 +799,8 @@ export default function Schedule() {
                                         </span>
                                         <div className="flex items-center">
                                           <span className={`text-[9px] ${
-                                            isSlotAvailable(employee.id, slot.start) 
-                                              ? 'text-green-600 dark:text-green-400' 
+                                            isSlotAvailable(employee.id, slot.start)
+                                              ? 'text-green-600 dark:text-green-400'
                                               : 'text-red-600 dark:text-red-400'
                                           }`}>
                                             {isSlotAvailable(employee.id, slot.start) ? 'Available' : 'Booked'}
@@ -833,8 +833,8 @@ export default function Schedule() {
             <CardHeader className="pb-3">
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Available Staff</CardTitle>
-                <Button 
-                  variant={editStaffMode ? "default" : "ghost"} 
+                <Button
+                  variant={editStaffMode ? "default" : "ghost"}
                   size="sm"
                   onClick={() => setEditStaffMode(!editStaffMode)}
                 >
@@ -849,8 +849,8 @@ export default function Schedule() {
             </CardHeader>
             <CardContent className="space-y-4">
               {employees.map((employee) => (
-                <div 
-                  key={employee.id} 
+                <div
+                  key={employee.id}
                   className="group flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                 >
                   <div className="flex items-center space-x-3">
@@ -933,12 +933,12 @@ export default function Schedule() {
                     ) : (
                       <div className="flex items-center space-x-2">
                         {employee.credits && employee.credits > 0 ? (
-                          <Badge 
-                            variant="outline" 
+                          <Badge
+                            variant="outline"
                             className="text-[11px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 font-mono font-medium px-2 py-0.5"
                           >
                             <Coins className="h-3 w-3 mr-1 text-amber-500" />
-                            ₹{employee.credits.toLocaleString('en-IN')}
+                            â‚¹{employee.credits.toLocaleString('en-IN')}
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-[11px] text-muted-foreground border-border/60 px-2 py-0.5">
@@ -958,7 +958,7 @@ export default function Schedule() {
                           <HandCoins className="h-3.5 w-3.5 mr-1" />
                           Credits
                         </Button>
-                        <Badge 
+                        <Badge
                           key={`status-${employee.id}`}
                           variant={employee.available ? "default" : "secondary"}
                         >
@@ -969,8 +969,8 @@ export default function Schedule() {
                   </div>
                 </div>
               ))}
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 className="w-full mt-2"
                 onClick={() => {
                   setEditingStaff(null);
@@ -998,8 +998,8 @@ export default function Schedule() {
           </Card>
 
           {/* Add / Edit Staff Pop-up Modal */}
-          <Dialog 
-            open={showAddStaff} 
+          <Dialog
+            open={showAddStaff}
             onOpenChange={(open) => {
               setShowAddStaff(open);
               if (!open) {
@@ -1028,8 +1028,8 @@ export default function Schedule() {
                   {editingStaff ? 'Edit Staff Member' : 'Add New Staff Member'}
                 </DialogTitle>
                 <DialogDescription>
-                  {editingStaff 
-                    ? 'Update staff member details, schedule hours, and specialties.' 
+                  {editingStaff
+                    ? 'Update staff member details, schedule hours, and specialties.'
                     : 'Fill in the information to register a new staff member.'}
                 </DialogDescription>
               </DialogHeader>
@@ -1053,7 +1053,7 @@ export default function Schedule() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="staffRole">Role</Label>
-                    <Select 
+                    <Select
                       value={staffForm.role}
                       onValueChange={(value) => setStaffForm({...staffForm, role: value})}
                     >
@@ -1086,7 +1086,7 @@ export default function Schedule() {
                         Commission Control
                       </Badge>
                     </div>
-                    <Select 
+                    <Select
                       value={staffForm.staffType || 'REGULAR_STAFF'}
                       onValueChange={(value: StaffType) => setStaffForm({...staffForm, staffType: value})}
                     >
@@ -1110,7 +1110,7 @@ export default function Schedule() {
                     </p>
                   </div>
                 )}
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="staffEmail">Email</Label>
@@ -1144,7 +1144,7 @@ export default function Schedule() {
                     </div>
                   </div>
                 </div>
-                
+
                 {/* Staff Login Credentials (Username & Password) */}
                 <div className="p-3.5 bg-muted/40 rounded-lg border border-border/60 space-y-3">
                   <div className="flex items-center justify-between">
@@ -1235,7 +1235,7 @@ export default function Schedule() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label>Specialties</Label>
                   <div className="flex flex-wrap gap-2">
@@ -1261,15 +1261,15 @@ export default function Schedule() {
                     ))}
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label>Staff Photo</Label>
                   <div className="flex items-center space-x-4">
                     <div className="relative h-20 w-20 rounded-full border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden">
                       {staffForm.photo ? (
-                        <img 
-                          src={staffForm.photo} 
-                          alt="Staff preview" 
+                        <img
+                          src={staffForm.photo}
+                          alt="Staff preview"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -1324,10 +1324,10 @@ export default function Schedule() {
                     </div>
                   </div>
                 </div>
-                
+
                 <DialogFooter className="flex justify-end space-x-2 pt-4 border-t">
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    variant="outline"
                     type="button"
                     onClick={() => {
                       setShowAddStaff(false);
@@ -1356,8 +1356,8 @@ export default function Schedule() {
                       Manage Catalogue
                     </Link>
                   </Button>
-                  <Button 
-                    variant={editServicesMode ? "default" : "ghost"} 
+                  <Button
+                    variant={editServicesMode ? "default" : "ghost"}
                     size="sm"
                     className="h-8"
                     onClick={() => setEditServicesMode(!editServicesMode)}
@@ -1384,7 +1384,7 @@ export default function Schedule() {
                       <Input
                         id="serviceName"
                         value={editingService?.name || newService.name}
-                        onChange={(e) => 
+                        onChange={(e) =>
                           editingService
                             ? setEditingService({...editingService, name: e.target.value})
                             : setNewService({...newService, name: e.target.value})
@@ -1408,7 +1408,7 @@ export default function Schedule() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="price">Price (₹)</Label>
+                        <Label htmlFor="price">Price (â‚¹)</Label>
                         <Input
                           id="price"
                           type="number"
@@ -1423,7 +1423,7 @@ export default function Schedule() {
                       </div>
                     </div>
                     <div className="flex space-x-2 pt-2">
-                      <Button 
+                      <Button
                         onClick={() => {
                           if (editingService) {
                             updateService(editingService.id, editingService);
@@ -1435,12 +1435,12 @@ export default function Schedule() {
                               category: 'hair' // Default category
                             };
                             addService(newServiceObj);
-                            setNewService({ 
-                              name: '', 
-                              duration: 30, 
-                              price: 0, 
-                              category: 'hair', 
-                              description: '' 
+                            setNewService({
+                              name: '',
+                              duration: 30,
+                              price: 0,
+                              category: 'hair',
+                              description: ''
                             });
                           }
                         }}
@@ -1450,8 +1450,8 @@ export default function Schedule() {
                         {editingService ? 'Update' : 'Add'}
                       </Button>
                       {editingService && (
-                        <Button 
-                          variant="outline" 
+                        <Button
+                          variant="outline"
                           onClick={() => setEditingService(null)}
                         >
                           <X className="h-4 w-4 mr-1" />
@@ -1464,8 +1464,8 @@ export default function Schedule() {
               )}
               <div className="space-y-2">
                 {services.map((service) => (
-                  <div 
-                    key={service.id} 
+                  <div
+                    key={service.id}
                     className="group flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                   >
                     <div>
@@ -1478,13 +1478,13 @@ export default function Schedule() {
                         )}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {service.duration} min • {formatPrice(service.price)}
+                        {service.duration} min â€¢ {formatPrice(service.price)}
                       </p>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Badge 
+                      <Badge
                         key={`category-${service.id}`}
-                        variant="outline" 
+                        variant="outline"
                         className="capitalize"
                       >
                         {service.category}
@@ -1521,8 +1521,8 @@ export default function Schedule() {
                 ))}
               </div>
               {!editServicesMode && (
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="w-full mt-2"
                   onClick={() => setEditServicesMode(true)}
                 >
