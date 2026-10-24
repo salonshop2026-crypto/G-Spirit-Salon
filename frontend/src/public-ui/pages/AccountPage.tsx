@@ -161,6 +161,8 @@ export function AccountPage() {
 
   const isLoggedIn = customerAuth.isCustomer;
   const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
+  const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
+  const customerInitial = customerName.charAt(0).toLocaleUpperCase();
 
   // Sync with searchParams
   useEffect(() => {
@@ -202,7 +204,7 @@ export function AccountPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3.5">
               <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 p-0.5 shadow-md flex items-center justify-center font-black text-slate-950 text-lg sm:text-xl">
-                G
+                {customerInitial}
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -214,10 +216,10 @@ export function AccountPage() {
                   </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground mt-0.5">
-                  +91 {customerPhone}
+                  {customerName}
                 </h1>
                 <p className="text-[11px] sm:text-xs text-muted-foreground">
-                  Valid across all 7 Flagship Salons · Expiry Oct 2027
+                  +91 {customerPhone} · Valid across all 7 Flagship Salons · Expiry Oct 2027
                 </p>
               </div>
             </div>

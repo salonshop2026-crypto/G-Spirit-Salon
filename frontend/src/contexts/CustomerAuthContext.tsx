@@ -94,6 +94,13 @@ function friendlyAuthMessage(message: string): string {
   return message;
 }
 
+function normalizePastDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
+  return value < new Date().toISOString().slice(0, 10) ? value : null;
+}
+
 export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
@@ -135,15 +142,18 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     const metadata = user.user_metadata as Record<string, unknown>;
     const name = typeof metadata.full_name === 'string' ? metadata.full_name : '';
     const phone = typeof metadata.phone === 'string' ? metadata.phone : '';
+    const normalizedPhone = phone.replace(/\D/g, '').slice(-10);
     const gender = typeof metadata.gender === 'string' ? metadata.gender : '';
-    const dob = typeof metadata.dob === 'string' ? metadata.dob : '';
-    if (!name || !phone || !['male', 'female', 'other'].includes(gender)) return loadCustomerProfile();
+    const dob = normalizePastDate(metadata.dob);
+    if (!name || !/^[6-9]\d{9}$/.test(normalizedPhone) || !['male', 'female', 'other'].includes(gender)) {
+      return loadCustomerProfile();
+    }
 
     const { error } = await supabase.rpc('upsert_current_customer_profile', {
       p_name: name,
-      p_phone: phone,
+      p_phone: normalizedPhone,
       p_gender: gender,
-      p_dob: dob || null,
+      p_dob: dob,
     });
     if (error) throw error;
     return loadCustomerProfile();
@@ -160,6 +170,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       try {
         return await ensureProfile(activeSession.user);
       } catch {
+        console.error('[CustomerAuth] Customer profile synchronization failed.');
         return null;
       }
     }
@@ -218,6 +229,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       await ensureProfile(data.user);
       return { success: true, message: 'Your email is verified and your customer account is ready.' };
     } catch {
+      console.error('[CustomerAuth] Customer profile creation failed after OTP verification.');
       return { success: false, message: 'Email verified, but the customer profile could not be prepared. Please contact support before continuing.' };
     }
   }, [ensureProfile]);

@@ -16,12 +16,15 @@ import {
   Trash2,
   Clock,
   ArrowLeft,
-  Heart
+  Heart,
+  LogOut
 } from "lucide-react";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { usePublicNotifications, PublicNotificationItem } from "@/contexts/PublicNotificationsContext";
 import { useCart } from "@/contexts/CartContext";
 import { CartDrawer } from "./CartDrawer";
+import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { toast } from "sonner";
 
 const links = [
   { to: "/services", label: "Services" },
@@ -36,8 +39,16 @@ export function Navbar() {
   const [selectedNotification, setSelectedNotification] = useState<PublicNotificationItem | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const customerAuth = useCustomerAuth();
 
   const { totalItemsCount, isCartOpen, setIsCartOpen } = useCart();
+
+  const handleCustomerSignOut = async () => {
+    await customerAuth.signOut();
+    setOpen(false);
+    navigate('/account');
+    toast.info('Signed out of your customer account.');
+  };
 
   const [likedCount, setLikedCount] = useState<number>(() => {
     try {
@@ -814,6 +825,17 @@ export function Navbar() {
                 <User className="h-4.5 w-4.5 text-slate-700 dark:text-slate-300 shrink-0" />
                 <span>My Profile & Wallet</span>
               </NavLink>
+
+              {customerAuth.isCustomer && (
+                <button
+                  type="button"
+                  onClick={handleCustomerSignOut}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                >
+                  <LogOut className="h-4.5 w-4.5 shrink-0" />
+                  <span>Sign out</span>
+                </button>
+              )}
             </div>
 
             {/* Bottom Actions */}

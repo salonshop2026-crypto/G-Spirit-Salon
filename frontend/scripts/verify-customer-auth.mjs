@@ -20,6 +20,8 @@ const checks = [
   ['hardcoded demo OTP is absent from customer auth UI', !panel.includes('123456') && !account.includes('OTP: 123456')],
   ['internal profiles are rejected from customer access', context.includes('Team accounts must sign in through')],
   ['profile RPC derives identity from auth.uid', migration.includes('current_user_id uuid := auth.uid()')],
+  ['customer phone is normalized to ten digits before profile RPC', context.includes("phone.replace(/\\D/g, '').slice(-10)") && context.includes('p_phone: normalizedPhone')],
+  ['invalid or future DOB metadata cannot block profile recovery', context.includes('function normalizePastDate') && context.includes('p_dob: dob')],
   ['profile RPC derives shop server-side', migration.includes('resolve_public_catalog_shop_id()')],
   ['authenticated clients cannot use anonymous customer insert policy', /for insert\s+to anon\s+with check/s.test(migration)],
   ['customer own-profile RLS is auth scoped', migration.includes('auth_user_id = auth.uid()')],
