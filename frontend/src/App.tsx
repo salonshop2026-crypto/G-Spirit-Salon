@@ -8,6 +8,8 @@ import { AppointmentsProvider } from "./contexts/AppointmentsContext";
 import { TallyProvider } from "./contexts/TallyContext";
 import { CustomersProvider } from "./contexts/CustomersContext";
 import { StaffProvider } from "./contexts/StaffContext";
+import { AttendanceProvider } from "./contexts/AttendanceContext";
+import AttendanceManagement from "./pages/AttendanceManagement";
 import { AuthProvider, useAuth } from "./contexts/AuthContext-Loginpage";
 import ForgotPasswordPage from "@/components/ForgotPasswordPage";
 import { ChangePassword } from "@/components/ChangePassword";
@@ -156,7 +158,8 @@ const App = () => {
               <AppointmentsProvider>
                 <TallyProvider>
                   <StaffProvider>
-                    <InventoryProvider>
+                    <AttendanceProvider>
+                      <InventoryProvider>
                       <PurchasesProvider>
                         <NotificationsProvider>
                         <StoreProvider>
@@ -228,6 +231,11 @@ const App = () => {
                                 <Layout><ServicesManagement /></Layout>
                               </ProtectedRoute>
                             } />
+                            <Route path="/manager/attendance" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><AttendanceManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/manager/*" element={<ManagerDashboard />} />
 
                             {/* Staff PWA Routes */}
@@ -238,6 +246,7 @@ const App = () => {
                               </ProtectedRoute>
                             } />
                             <Route path="/staff/expenses" element={<StaffDashboard />} />
+                            <Route path="/staff/attendance" element={<StaffDashboard />} />
                             <Route path="/staff/*" element={<StaffDashboard />} />
                             <Route path="/staff-dashboard" element={<Navigate to="/staff" replace />} />
 
@@ -335,6 +344,19 @@ const App = () => {
                             <Route path="/index/schedule" element={
                               <Navigate to="/schedule" replace />
                             } />
+                            <Route path="/attendance" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><AttendanceManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/admin/attendance" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><AttendanceManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/attendance" element={
+                              <Navigate to="/admin/attendance" replace />
+                            } />
                             <Route path="/tally" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Tally /></Layout>
@@ -429,6 +451,7 @@ const App = () => {
                       </NotificationsProvider>
                       </PurchasesProvider>
                     </InventoryProvider>
+                    </AttendanceProvider>
                   </StaffProvider>
                 </TallyProvider>
               </AppointmentsProvider>

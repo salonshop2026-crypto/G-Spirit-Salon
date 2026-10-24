@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import Layout from "@/components/Layout";
 import Booking from "@/pages/Booking";
 import StaffExpenses from "@/components/staff/StaffExpenses";
+import StaffAttendance from "@/components/staff/StaffAttendance";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 
 export default function StaffDashboard() {
@@ -30,6 +31,7 @@ export default function StaffDashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isExpensesTab = location.pathname === '/staff/expenses' || searchParams.get('tab') === 'expenses';
+  const isAttendanceTab = location.pathname === '/staff/attendance' || searchParams.get('tab') === 'attendance';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,7 +212,13 @@ export default function StaffDashboard() {
   // Authenticated Staff Workspace: Reuses official SALONIQ CRM Layout
   return (
     <Layout>
-      {isExpensesTab ? <StaffExpenses /> : <Booking />}
+      {isAttendanceTab ? (
+        <StaffAttendance />
+      ) : isExpensesTab ? (
+        <StaffExpenses />
+      ) : (
+        <Booking />
+      )}
     </Layout>
   );
 }

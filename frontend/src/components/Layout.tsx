@@ -38,7 +38,8 @@ import {
   Palette,
   Coins,
   Image as ImageIcon,
-  Scissors
+  Scissors,
+  CalendarCheck
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,12 @@ const allNavigation: NavItemDef[] = [
     href: "/schedule",
     managerHref: "/manager/schedule",
     icon: UserCheck,
+  },
+  {
+    name: "Attendance",
+    href: "/admin/attendance",
+    managerHref: "/manager/attendance",
+    icon: CalendarCheck,
   },
   {
     name: "Store",
@@ -377,7 +384,7 @@ export default function Layout({ children }: LayoutProps) {
             {/* Navigation Links */}
             <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-180px)] scrollbar-thin scrollbar-thumb-gray-800">
               {(isStaff
-                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses')
+                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses' || item.name === 'Attendance')
                 : isManager
                   ? allNavigation.filter(item => !item.adminOnly && item.name !== 'Add Expenses')
                   : allNavigation.filter(item => item.name !== 'Add Expenses')
@@ -386,22 +393,28 @@ export default function Layout({ children }: LayoutProps) {
                   ? '/staff'
                   : isStaff && item.name === 'Add Expenses'
                     ? '/staff/expenses'
-                    : isManager && item.managerHref
-                      ? item.managerHref
-                      : item.href;
+                    : isStaff && item.name === 'Attendance'
+                      ? '/staff/attendance'
+                      : isManager && item.managerHref
+                        ? item.managerHref
+                        : item.href;
                 const isActive = location.pathname === itemHref ||
                   (itemHref !== '/admin' && itemHref !== '/manager' && itemHref !== '/staff' && location.pathname.startsWith(itemHref + '/')) ||
                   (itemHref === '/admin' && (location.pathname === '/admin' || location.pathname === '/index')) ||
                   (itemHref === '/manager' && location.pathname === '/manager') ||
                   (isStaff && (
                     (item.name === 'Appointments' && (
-                      (location.pathname === '/staff' && !location.search.includes('tab=expenses')) ||
-                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses') ||
+                      (location.pathname === '/staff' && !location.search.includes('tab=expenses') && !location.search.includes('tab=attendance')) ||
+                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses' && location.pathname !== '/staff/attendance') ||
                       location.pathname === '/booking'
                     )) ||
                     (item.name === 'Add Expenses' && (
                       location.pathname === '/staff/expenses' ||
                       (location.pathname === '/staff' && location.search.includes('tab=expenses'))
+                    )) ||
+                    (item.name === 'Attendance' && (
+                      location.pathname === '/staff/attendance' ||
+                      (location.pathname === '/staff' && location.search.includes('tab=attendance'))
                     ))
                   )) ||
                   (isManager && (
@@ -412,7 +425,8 @@ export default function Layout({ children }: LayoutProps) {
                     (item.name === 'Inventory' && (location.pathname === '/manager/inventory' || location.pathname === '/inventory')) ||
                     (item.name === 'Reports' && (location.pathname === '/manager/reports' || location.pathname === '/reports')) ||
                     (item.name === 'Expenses' && (location.pathname === '/manager/expenses' || location.pathname === '/expenses')) ||
-                    (item.name === 'Staff' && (location.pathname === '/manager/schedule' || location.pathname === '/schedule'))
+                    (item.name === 'Staff' && (location.pathname === '/manager/schedule' || location.pathname === '/schedule')) ||
+                    (item.name === 'Attendance' && (location.pathname === '/manager/attendance' || location.pathname === '/attendance'))
                   ));
                 const Icon = item.icon;
                 return (
