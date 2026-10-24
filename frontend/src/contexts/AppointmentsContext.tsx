@@ -74,8 +74,9 @@ export interface Appointment {
 }
 
 interface AppointmentRow {
-  id: string; customer_id?: string; staff_member_id?: string; employee_id?: string;
-  employee_name?: string; service_ids?: Array<string | number>; appointment_date: string;
+  id: string; customer_id?: string; customer_name?: string; customer_phone?: string;
+  staff_member_id?: string; employee_id?: string; employee_name?: string;
+  service_ids?: Array<string | number>; appointment_date: string;
   appointment_time: string; status: Appointment['status'] | 'in_progress'; total?: number | string;
   notes?: string; booking_mode?: BookingMode; shop_id?: string | number;
 }
@@ -700,7 +701,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
 
         let query = supabase
           .from('appointments')
-          .select('id, customer_id, staff_member_id, employee_id, employee_name, service_ids, appointment_date, appointment_time, status, total, notes, shop_id')
+          .select('id, customer_id, customer_name, customer_phone, staff_member_id, employee_id, employee_name, service_ids, appointment_date, appointment_time, status, total, notes, shop_id')
           .eq('shop_id', activeShopId)
           .order('appointment_date', { ascending: false })
           .order('appointment_time', { ascending: true });
@@ -718,6 +719,8 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
           return {
             id: row.id,
             customerId: row.customer_id || '',
+            customerName: row.customer_name || existing?.customerName,
+            phone: row.customer_phone || existing?.phone,
             employeeId: row.staff_member_id || row.employee_id || row.employee_name || '',
             serviceIds: (row.service_ids || []).map(String),
             date: row.appointment_date,
@@ -850,6 +853,8 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
 
     const dbUpdates: Record<string, unknown> = {};
     if (updates.customerId !== undefined) dbUpdates.customer_id = isUuid(updates.customerId) ? updates.customerId : null;
+    if (updates.customerName !== undefined) dbUpdates.customer_name = updates.customerName;
+    if (updates.phone !== undefined) dbUpdates.customer_phone = updates.phone;
     if (updates.employeeId !== undefined && !isStaff) dbUpdates.staff_member_id = isUuid(updates.employeeId) ? updates.employeeId : null;
     if (updates.serviceIds !== undefined) dbUpdates.service_ids = updates.serviceIds.map(Number).filter(Number.isFinite);
     if (updates.date !== undefined) dbUpdates.appointment_date = updates.date;

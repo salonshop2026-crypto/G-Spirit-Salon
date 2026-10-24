@@ -64,7 +64,8 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
-  Layers
+  Layers,
+  UserPlus
 } from "lucide-react";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { AppointmentDetailsModal } from "@/components/AppointmentDetailsModal";
@@ -74,6 +75,9 @@ import { useTally } from "@/contexts/TallyContext";
 import { useCustomers } from "@/contexts/CustomersContext";
 import { useStaff } from "@/contexts/StaffContext";
 import { useServices } from '@/contexts/ServicesContext';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
+import { isAppointmentNewCustomer } from '@/utils/customerMatching';
+import { RegisterCustomerModal } from '@/components/appointments/RegisterCustomerModal';
 import { getAppointmentPaymentInfo, isStaffSlotBooked } from '@/utils/staffAvailability';
 import { cn } from "@/lib/utils";
 
@@ -237,10 +241,13 @@ const Dashboard = () => {
   const { customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
   const { services } = useServices();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+  const [registeringAppointment, setRegisteringAppointment] = useState<Appointment | null>(null);
   
   const [selectedAppointment, setSelectedAppointment] = useState<{
     id: string;
@@ -874,6 +881,7 @@ const Dashboard = () => {
                               .join(', ');
 
                             const isCancelled = apt.status === 'cancelled';
+                            const isNewCustomer = isAppointmentNewCustomer(apt, customers);
                             const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
                             const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
                             const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
@@ -894,8 +902,13 @@ const Dashboard = () => {
                                   {apt.time}
                                 </td>
                                 <td className={`py-3 px-2 font-medium truncate max-w-[130px] ${isCancelled ? 'text-rose-900 dark:text-rose-200 font-bold' : 'group-hover:text-primary'}`} title={customerName}>
-                                  <div className="flex items-center gap-1.5 truncate">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="hover:underline hover:text-primary transition-colors truncate">{customerName}</span>
+                                    {isNewCustomer && (
+                                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                        + NEW CUSTOMER
+                                      </span>
+                                    )}
                                     <span 
                                       className={cn(
                                         "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
@@ -917,6 +930,21 @@ const Dashboard = () => {
                                 </td>
                                 <td className="py-3 px-2 text-center whitespace-nowrap">{getStatusBadge(apt.status)}</td>
                                 <td className="py-3 px-2 text-right space-x-1 whitespace-nowrap">
+                                  {isNewCustomer && !isStaff && !isCancelled && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[11px] px-2 font-bold whitespace-nowrap shadow-2xs border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRegisteringAppointment(apt);
+                                      }}
+                                      title="Register customer in salon database"
+                                    >
+                                      <UserPlus className="w-3 h-3 mr-1 text-amber-600 dark:text-amber-400" />
+                                      Add Customer
+                                    </Button>
+                                  )}
                                   {!isCancelled ? (
                                     paymentInfo.isPaid ? (
                                       <Button
@@ -1142,6 +1170,7 @@ const Dashboard = () => {
                               .join(', ');
 
                             const isCancelled = apt.status === 'cancelled';
+                            const isNewCustomer = isAppointmentNewCustomer(apt, customers);
                             const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
                             const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
                             const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
@@ -1170,8 +1199,13 @@ const Dashboard = () => {
                                   </div>
                                 </td>
                                 <td className={`py-3 px-2 truncate max-w-[130px] ${isCancelled ? 'text-rose-900 dark:text-rose-200' : ''}`}>
-                                  <div className="flex items-center gap-1.5 truncate">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <p className="font-medium text-foreground text-xs truncate hover:underline hover:text-primary transition-colors" title={customerName}>{customerName}</p>
+                                    {isNewCustomer && (
+                                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                        + NEW CUSTOMER
+                                      </span>
+                                    )}
                                     <span 
                                       className={cn(
                                         "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
@@ -1193,7 +1227,22 @@ const Dashboard = () => {
                                   {employee?.name || 'Stylist'}
                                 </td>
                                 <td className="py-3 px-2 text-center whitespace-nowrap">{getStatusBadge(apt.status)}</td>
-                                <td className="py-3 px-2 text-right whitespace-nowrap">
+                                <td className="py-3 px-2 text-right space-x-1 whitespace-nowrap">
+                                  {isNewCustomer && !isStaff && !isCancelled && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[11px] px-2 font-bold whitespace-nowrap shadow-2xs border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRegisteringAppointment(apt);
+                                      }}
+                                      title="Register customer in salon database"
+                                    >
+                                      <UserPlus className="w-3 h-3 mr-1 text-amber-600 dark:text-amber-400" />
+                                      Add Customer
+                                    </Button>
+                                  )}
                                   {!isCancelled ? (
                                     <Button
                                       variant="outline"
@@ -1502,6 +1551,15 @@ const Dashboard = () => {
           }}
         />
       </ModalErrorBoundary>
+
+      {/* Register Customer Modal */}
+      <RegisterCustomerModal
+        appointment={registeringAppointment}
+        open={Boolean(registeringAppointment)}
+        onOpenChange={(open) => {
+          if (!open) setRegisteringAppointment(null);
+        }}
+      />
     </div>
   );
 };

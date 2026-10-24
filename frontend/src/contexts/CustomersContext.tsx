@@ -32,6 +32,7 @@ interface CustomersContextType {
   updateCustomer: (id: string, updates: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
   addPendingAmount: (idOrPhone: string, amount: number) => void;
+  checkDuplicateCustomer: (phone?: string | null, email?: string | null, shopId?: string | number) => Promise<Customer | null>;
 }
 
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);
@@ -331,13 +332,84 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const checkDuplicateCustomer = async (
+    phone?: string | null,
+    email?: string | null,
+    shopId?: string | number
+  ): Promise<Customer | null> => {
+    const isLocked = isManagerShopLocked();
+    const targetShopId = isLocked ? activeShopId : Number(shopId || activeShopId);
+    const cleanPhoneDigits = (phone || '').replace(/\D/g, '');
+    const normPhone = cleanPhoneDigits.length >= 10 ? cleanPhoneDigits.slice(-10) : cleanPhoneDigits;
+    const normEmail = (email || '').trim().toLowerCase();
+
+    // 1. Check in-memory list first
+    const inMemMatch = customers.find((c) => {
+      if (Number(c.shopId || 1) !== targetShopId) return false;
+      const cPhoneDigits = (c.phone || '').replace(/\D/g, '');
+      const cNormPhone = cPhoneDigits.length >= 10 ? cPhoneDigits.slice(-10) : cPhoneDigits;
+      if (normPhone && cNormPhone && normPhone === cNormPhone) return true;
+      if (normEmail && c.email && c.email.trim().toLowerCase() === normEmail) return true;
+      return false;
+    });
+
+    if (inMemMatch) return inMemMatch;
+
+    // 2. Query Supabase if configured
+    if (isSupabaseConfigured && supabase && (normPhone || normEmail)) {
+      try {
+        let query = supabase
+          .from('customers')
+          .select('id, name, phone, email, gender, shop_id, visit_count, total_spent, pending_amount, last_visit, preferred_services, notes, photo, created_at')
+          .eq('shop_id', targetShopId);
+
+        const conditions: string[] = [];
+        if (normPhone) {
+          conditions.push(`phone.ilike.%${normPhone}%`);
+        }
+        if (normEmail) {
+          conditions.push(`email.ilike.${normEmail}`);
+        }
+
+        if (conditions.length > 0) {
+          query = query.or(conditions.join(','));
+        }
+
+        const { data, error } = await query.limit(1).maybeSingle();
+        if (!error && data) {
+          const row = data as CustomerRow;
+          return {
+            id: row.id,
+            name: row.name,
+            phone: row.phone,
+            email: row.email || '',
+            gender: row.gender || 'female',
+            visitCount: row.visit_count || 0,
+            totalSpent: Number(row.total_spent || 0),
+            pendingAmount: Number(row.pending_amount || 0),
+            lastVisit: row.last_visit || row.created_at,
+            preferredServices: row.preferred_services || [],
+            notes: row.notes || '',
+            photo: row.photo || '',
+            createdAt: row.created_at,
+            shopId: String(row.shop_id || targetShopId),
+          };
+        }
+      } catch (err) {
+        reportPersistenceError('customers.checkDuplicate', err);
+      }
+    }
+
+    return null;
+  };
+
   const isLocked = isManagerShopLocked();
   const visibleCustomers = isLocked
     ? customers.filter(c => Number(c.shopId || 1) === activeShopId)
     : customers;
 
   return (
-    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount }}>
+    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer }}>
       {children}
     </CustomersContext.Provider>
   );

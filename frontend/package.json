@@ -15,6 +15,7 @@
     "test:attendance": "node scripts/verify-staff-attendance.mjs",
     "test:styles": "node scripts/verify-styles-youtube.mjs",
     "test:customer-auth": "node scripts/verify-customer-auth.mjs",
+    "test:customer-detection": "node scripts/verify-new-customer-detection.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "preview": "vite preview"

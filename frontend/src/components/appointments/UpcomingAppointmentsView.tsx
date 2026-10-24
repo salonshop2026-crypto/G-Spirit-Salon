@@ -9,7 +9,8 @@ import {
   CheckCircle2, 
   SlidersHorizontal,
   Plus,
-  DollarSign
+  DollarSign,
+  UserPlus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,8 @@ import { useTally } from '@/contexts/TallyContext';
 import { getAppointmentPaymentInfo } from '@/utils/staffAvailability';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { toast } from 'sonner';
+import { findMatchingCustomer, isAppointmentNewCustomer } from '@/utils/customerMatching';
+import { RegisterCustomerModal } from '@/components/appointments/RegisterCustomerModal';
 
 // Official WhatsApp icon SVG
 const WhatsAppIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
@@ -102,6 +105,7 @@ export function UpcomingAppointmentsView({
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'tomorrow' | 'week' | 'month' | 'include_today'>('all');
   const [selectedStaff, setSelectedStaff] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'pending'>('all');
+  const [registeringAppointment, setRegisteringAppointment] = useState<Appointment | null>(null);
 
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const tomorrowStr = useMemo(() => format(addDays(startOfToday(), 1), 'yyyy-MM-dd'), []);
@@ -434,15 +438,16 @@ export function UpcomingAppointmentsView({
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredAppointments.map((apt) => {
-                  const customer = customers.find((c) => c.id === apt.customerId);
+                  const matchedCustomer = findMatchingCustomer(apt, customers);
+                  const isNewCustomer = !matchedCustomer;
                   const employee = employees.find((e) => e.id === apt.employeeId);
                   const bookedServices = (apt.serviceIds || [])
                     .map((id) => services.find((s) => s.id === id))
                     .filter((s): s is SalonService => Boolean(s));
 
                   const customerName =
-                    customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Walk-in Customer';
-                  const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+                    matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
+                  const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
                   const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
 
                   const isToday = apt.date === todayStr;
@@ -487,9 +492,20 @@ export function UpcomingAppointmentsView({
                       {/* Customer Name & Phone */}
                       <td className="py-3.5 px-3.5">
                         <div className="max-w-[170px]">
-                          <p className="font-bold text-xs text-foreground truncate group-hover:text-amber-500 transition-colors" title={customerName}>
-                            {customerName}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-xs text-foreground truncate group-hover:text-amber-500 transition-colors" title={customerName}>
+                              {customerName}
+                            </span>
+                            {isNewCustomer && (
+                              <Badge
+                                variant="outline"
+                                className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] tracking-wide uppercase px-1.5 py-0.5 rounded gap-0.5 shrink-0"
+                              >
+                                <UserPlus className="w-2.5 h-2.5 text-amber-500" />
+                                + NEW CUSTOMER
+                              </Badge>
+                            )}
+                          </div>
                           <p className="text-[11px] text-muted-foreground font-mono truncate mt-0.5">
                             {customerPhone}
                           </p>
@@ -603,7 +619,20 @@ export function UpcomingAppointmentsView({
 
                       {/* Actions */}
                       <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          {isNewCustomer && !isStaff && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setRegisteringAppointment(apt)}
+                              className="h-7 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-2 gap-1 shadow-2xs"
+                              title="Add customer to database"
+                            >
+                              <UserPlus className="w-3 h-3 text-amber-500" />
+                              <span className="hidden sm:inline">Add to Customer Database</span>
+                              <span className="sm:hidden">+ Customer</span>
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -665,6 +694,13 @@ export function UpcomingAppointmentsView({
           </div>
         </div>
       )}
+
+      {/* Pre-filled Customer Registration Modal */}
+      <RegisterCustomerModal
+        isOpen={Boolean(registeringAppointment)}
+        onClose={() => setRegisteringAppointment(null)}
+        appointment={registeringAppointment}
+      />
     </div>
   );
 }

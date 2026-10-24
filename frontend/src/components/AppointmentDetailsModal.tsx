@@ -57,7 +57,8 @@ import {
   Plus,
   Search,
   AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  UserPlus
 } from 'lucide-react';
 import { Appointment, useAppointments, AppointmentMaterialUsage, getAppointmentBookingMode } from '@/contexts/AppointmentsContext';
 import { useCustomers, Customer } from '@/contexts/CustomersContext';
@@ -65,6 +66,9 @@ import { useStaff, Employee } from '@/contexts/StaffContext';
 import { useServices, SalonService, SALON_CATEGORIES } from '@/contexts/ServicesContext';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useTally } from '@/contexts/TallyContext';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
+import { findMatchingCustomer, isAppointmentNewCustomer, extractAppointmentCustomerDetails } from '@/utils/customerMatching';
+import { RegisterCustomerModal } from '@/components/appointments/RegisterCustomerModal';
 import { MaterialSelectionModal } from '@/components/MaterialSelectionModal';
 import { getAppointmentPaymentInfo, isStaffSlotBooked, checkStaffDurationConflict } from '@/utils/staffAvailability';
 import { toast } from 'sonner';
@@ -205,6 +209,11 @@ export function AppointmentDetailsModal({
   const { employees } = useStaff();
   const { services } = useServices();
   const { tallyItems } = useTally();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+
+  // Registration modal state
+  const [registerCustomerOpen, setRegisterCustomerOpen] = useState(false);
 
   // Keep live appointment reference in case context updates
   const activeAppointment = useMemo(() => {
@@ -322,15 +331,20 @@ export function AppointmentDetailsModal({
   const customerPhoneFromNotes = customerNotesStr.match(/\(([^)]+)\)/)?.[1]?.trim();
   const customerNameFromNotes = customerNotesStr.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim();
 
+  const matchedCustomer = findMatchingCustomer(activeAppointment, customers);
   const customer: Customer | undefined =
+    matchedCustomer ||
     customers.find((c) => c && c.id === activeAppointment.customerId) ||
     (customerPhoneFromNotes
       ? customers.find((c) => c && c.phone && String(c.phone).replace(/\D/g, '').includes(String(customerPhoneFromNotes).replace(/\D/g, '')))
       : undefined);
 
-  const customerDisplayName = customer?.name || customerNameFromNotes || 'Walk-in Customer';
-  const customerDisplayPhone = customer?.phone ? String(customer.phone) : (customerPhoneFromNotes || 'Not provided');
-  const customerDisplayEmail = customer?.email ? String(customer.email) : 'Not provided';
+  const isNewCustomer = isAppointmentNewCustomer(activeAppointment, customers);
+  const extractedDetails = extractAppointmentCustomerDetails(activeAppointment);
+
+  const customerDisplayName = customer?.name || extractedDetails.name || customerNameFromNotes || 'Walk-in Customer';
+  const customerDisplayPhone = customer?.phone ? String(customer.phone) : (extractedDetails.phone || customerPhoneFromNotes || 'Not provided');
+  const customerDisplayEmail = customer?.email ? String(customer.email) : (extractedDetails.email || 'Not provided');
 
   // Extract staff member
   const assignedStaff: Employee | undefined = employees.find((e) => e && e.id === activeAppointment.employeeId);
@@ -828,9 +842,16 @@ export function AppointmentDetailsModal({
                       {String(customerDisplayName || 'C').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <h4 className="font-bold text-sm text-foreground truncate" title={customerDisplayName}>
-                        {customerDisplayName}
-                      </h4>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-bold text-sm text-foreground truncate" title={customerDisplayName}>
+                          {customerDisplayName}
+                        </h4>
+                        {isNewCustomer && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                            + NEW CUSTOMER
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-muted-foreground">
                         {customer?.gender && typeof customer.gender === 'string' ? customer.gender.charAt(0).toUpperCase() + customer.gender.slice(1) : 'Customer'}
                         {customer?.notes?.includes('VIP') && (
@@ -906,6 +927,21 @@ export function AppointmentDetailsModal({
                     <span className="truncate text-muted-foreground">{customerDisplayEmail}</span>
                   </div>
                 </div>
+
+                {/* One-Click Customer Registration for Unmatched/New Customers */}
+                {isNewCustomer && !isStaff && (
+                  <div className="mt-3 pt-3 border-t border-border/50">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setRegisterCustomerOpen(true)}
+                      className="w-full h-8 text-xs font-semibold gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-xs"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Add to Customer Database</span>
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Financial snapshot for this customer */}
@@ -2172,6 +2208,13 @@ export function AppointmentDetailsModal({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    {/* One-Click Customer Registration Modal */}
+    <RegisterCustomerModal
+      appointment={activeAppointment}
+      open={registerCustomerOpen}
+      onOpenChange={setRegisterCustomerOpen}
+    />
   </>
   );
 }
