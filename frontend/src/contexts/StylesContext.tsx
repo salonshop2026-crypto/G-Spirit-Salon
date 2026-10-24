@@ -1,7 +1,7 @@
 import React, { createContext, ReactNode, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
+import { createId, isUuid, reportPersistenceError, getActiveShopIdSync } from '@/services/salonDataService';
 
 export interface StyleItem {
   id: string;
@@ -12,6 +12,7 @@ export interface StyleItem {
   imageMode?: 'single' | 'before_after';
   beforeImage: string;
   afterImage: string;
+  videoUrl?: string;
   description: string;
   is_published: boolean;
   created_at?: string;
@@ -28,6 +29,7 @@ export interface StyleItem {
 interface StyleRow {
   id: string; title: string; category: string; price?: number | string; service_id?: string;
   image_mode?: StyleItem['imageMode']; before_image?: string; after_image?: string;
+  video_url?: string; videoUrl?: string;
   description?: string; is_published?: boolean; created_at?: string; shop_id?: number;
 }
 
@@ -35,6 +37,7 @@ interface StylesContextValue {
   styles: StyleItem[];
   loading: boolean;
   savedStyleIds: string[];
+  publicShopId: number;
   addStyle: (style: Omit<StyleItem, 'id' | 'is_published'> & { is_published?: boolean }) => Promise<void>;
   updateStyle: (id: string, updates: Partial<StyleItem>) => Promise<void>;
   deleteStyle: (id: string) => Promise<void>;
@@ -42,6 +45,25 @@ interface StylesContextValue {
   toggleSaveStyle: (styleId: string, customerPhone?: string) => Promise<boolean>;
   isStyleSaved: (styleId: string) => boolean;
   refetchSavedStyles: (customerPhone?: string) => Promise<void>;
+}
+
+/**
+ * Resolves the authoritative public salon catalog shop ID via database RPC.
+ * Fallback to 1 if Supabase is unconfigured or in offline demo mode.
+ */
+export async function resolvePublicCatalogShopId(): Promise<number> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.rpc('resolve_public_catalog_shop_id');
+      const sid = Number(data);
+      if (!error && Number.isInteger(sid) && sid > 0) {
+        return sid;
+      }
+    } catch (err) {
+      console.warn('[StylesContext] resolve_public_catalog_shop_id error:', err);
+    }
+  }
+  return 1;
 }
 
 export const initialStyles: StyleItem[] = [
@@ -155,6 +177,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   });
 
   const [loading, setLoading] = useState(false);
+  const [publicShopId, setPublicShopId] = useState<number>(1);
   const [savedStyleIds, setSavedStyleIds] = useState<string[]>(() => {
     try {
       const phone = localStorage.getItem('enrich_customer_phone');
@@ -168,6 +191,13 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       return [];
     }
   });
+
+  // Resolve authoritative public catalog shop
+  useEffect(() => {
+    void resolvePublicCatalogShopId().then(id => {
+      setPublicShopId(id);
+    });
+  }, []);
 
   // Save to localStorage whenever styles update
   useEffect(() => {
@@ -200,10 +230,11 @@ export function StylesProvider({ children }: { children: ReactNode }) {
           imageMode: (row.image_mode as 'single' | 'before_after') || 'before_after',
           beforeImage: row.before_image || '',
           afterImage: row.after_image || row.before_image || '',
+          videoUrl: row.video_url || row.videoUrl || undefined,
           description: row.description || '',
           is_published: row.is_published !== false,
           created_at: row.created_at,
-          shop_id: row.shop_id
+          shop_id: row.shop_id !== undefined ? Number(row.shop_id) : 1
         }));
 
         setStyles(mappedStyles);
@@ -306,26 +337,48 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
     // Supabase persist
     if (isSupabaseConfigured && supabase) {
+      const currentShop = getActiveShopIdSync();
+      const insertPayload: Record<string, unknown> = {
+        id: newId,
+        shop_id: newStyle.shop_id || currentShop || 1,
+        title: newStyle.title,
+        category: newStyle.category,
+        description: newStyle.description,
+        price: newStyle.price,
+        service_id: newStyle.serviceId || '1',
+        image_mode: newStyle.imageMode || 'before_after',
+        before_image: newStyle.beforeImage,
+        after_image: newStyle.afterImage,
+        is_published: newStyle.is_published
+      };
+
+      if (newStyle.videoUrl) {
+        insertPayload.video_url = newStyle.videoUrl;
+      }
+
       try {
-        const { error } = await supabase.from('styles_showcase').insert({
-          id: newId,
-          shop_id: 1,
-          title: newStyle.title,
-          category: newStyle.category,
-          description: newStyle.description,
-          price: newStyle.price,
-          service_id: newStyle.serviceId || '1',
-          image_mode: newStyle.imageMode || 'before_after',
-          before_image: newStyle.beforeImage,
-          after_image: newStyle.afterImage,
-          is_published: newStyle.is_published
-        });
+        const { error } = await supabase.from('styles_showcase').insert(insertPayload);
 
         if (error) {
-          reportPersistenceError('addStyle', error);
+          const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
+          if (isMissingVideoCol) {
+            reportPersistenceError('addStyle.missing_video_url', error);
+            // Retry inserting the base style record so core style data is not lost
+            delete insertPayload.video_url;
+            const retryRes = await supabase.from('styles_showcase').insert(insertPayload);
+            if (retryRes.error) {
+              reportPersistenceError('addStyle.retry_failed', retryRes.error);
+              throw new Error(retryRes.error.message || 'Failed to save style to database');
+            }
+            throw new Error('Database column "video_url" is missing in Supabase. The style was saved, but video URL persistence requires migration 20261024_add_video_url_to_styles_showcase.sql.');
+          } else {
+            reportPersistenceError('addStyle', error);
+            throw new Error(error.message || 'Failed to save style to database');
+          }
         }
       } catch (err) {
         reportPersistenceError('addStyleException', err);
+        throw err;
       }
     }
   };
@@ -348,6 +401,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         if (updates.beforeImage !== undefined) dbUpdates.before_image = updates.beforeImage;
         if (updates.afterImage !== undefined) dbUpdates.after_image = updates.afterImage;
         if (updates.is_published !== undefined) dbUpdates.is_published = updates.is_published;
+        if (updates.videoUrl !== undefined) dbUpdates.video_url = updates.videoUrl ? updates.videoUrl : null;
 
         const { error } = await supabase
           .from('styles_showcase')
@@ -355,10 +409,24 @@ export function StylesProvider({ children }: { children: ReactNode }) {
           .eq('id', id);
 
         if (error) {
-          reportPersistenceError('updateStyle', error);
+          const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
+          if (isMissingVideoCol) {
+            reportPersistenceError('updateStyle.missing_video_url', error);
+            delete dbUpdates.video_url;
+            const retryRes = await supabase.from('styles_showcase').update(dbUpdates).eq('id', id);
+            if (retryRes.error) {
+              reportPersistenceError('updateStyle.retry_failed', retryRes.error);
+              throw new Error(retryRes.error.message || 'Failed to update style in database');
+            }
+            throw new Error('Database column "video_url" is missing in Supabase. The style was updated, but video URL persistence requires migration 20261024_add_video_url_to_styles_showcase.sql.');
+          } else {
+            reportPersistenceError('updateStyle', error);
+            throw new Error(error.message || 'Failed to update style in database');
+          }
         }
       } catch (err) {
         reportPersistenceError('updateStyleException', err);
+        throw err;
       }
     }
   };
@@ -463,6 +531,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       styles,
       loading,
       savedStyleIds,
+      publicShopId,
       addStyle,
       updateStyle,
       deleteStyle,

@@ -43,6 +43,8 @@ import MembershipPage from "./public-ui/pages/MembershipPage";
 import StoresPage from "./public-ui/pages/StoresPage";
 import StylesPage from "./public-ui/pages/StylesPage";
 import AccountPage from "./public-ui/pages/AccountPage";
+import CustomerResetPasswordPage from "./public-ui/pages/CustomerResetPasswordPage";
+import { CustomerAuthProvider } from "./contexts/CustomerAuthContext";
 import Reports from "./pages/Reports";
 import Expenses from "./pages/Expenses";
 import Purchases from "./pages/Purchases";
@@ -153,6 +155,7 @@ const App = () => {
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <PwaIdentitySync />
           <AuthProvider>
+            <CustomerAuthProvider>
             <ServicesProvider>
             <CustomersProvider>
               <AppointmentsProvider>
@@ -181,6 +184,7 @@ const App = () => {
                             <Route path="/membership" element={<PublicLayout><MembershipPage /></PublicLayout>} />
                             <Route path="/styles" element={<PublicLayout><StylesPage /></PublicLayout>} />
                             <Route path="/account" element={<PublicLayout><AccountPage /></PublicLayout>} />
+                            <Route path="/account/reset-password" element={<PublicLayout><CustomerResetPasswordPage /></PublicLayout>} />
                             <Route path="/customer" element={<Navigate to="/account" replace />} />
                             <Route path="/legacy-portal" element={<PublicPortal />} />
 
@@ -457,6 +461,7 @@ const App = () => {
               </AppointmentsProvider>
             </CustomersProvider>
             </ServicesProvider>
+            </CustomerAuthProvider>
           </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>

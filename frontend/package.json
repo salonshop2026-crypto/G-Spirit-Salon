@@ -13,6 +13,8 @@
     "test:recovery": "node scripts/verify-password-recovery.mjs",
     "test:catalog": "node scripts/verify-catalog-reconciliation.mjs",
     "test:attendance": "node scripts/verify-staff-attendance.mjs",
+    "test:styles": "node scripts/verify-styles-youtube.mjs",
+    "test:customer-auth": "node scripts/verify-customer-auth.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "preview": "vite preview"

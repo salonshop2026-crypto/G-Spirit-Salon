@@ -44,6 +44,8 @@ function createMockSupabaseClient() {
   const mockAuth = {
       signUp: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
       signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
+      verifyOtp: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
+      resend: () => Promise.resolve({ data: { user: null, session: null }, error: null }),
       signOut: () => Promise.resolve({ error: null }),
       getSession: () => Promise.resolve({ data: { session: null }, error: null }),
       getUser: () => Promise.resolve({ data: { user: null }, error: null }),

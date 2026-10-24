@@ -9,10 +9,15 @@ import {
   ChevronLeft, 
   ChevronRight,
   Calendar,
-  Loader2
+  Loader2,
+  Youtube,
+  Play,
+  X,
+  ExternalLink
 } from "lucide-react";
 import { useStyles, StyleItem } from "@/contexts/StylesContext";
 import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
+import { extractYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeShortsUrl } from "@/lib/youtube";
 import { toast } from "sonner";
 
 /**
@@ -152,12 +157,20 @@ function SingleImagePost({
  * Main Styles Page (Public Styles Showcase)
  */
 export function StylesPage() {
-  const { styles, loading, isStyleSaved, toggleSaveStyle } = useStyles();
+  const { styles, loading, isStyleSaved, toggleSaveStyle, publicShopId } = useStyles();
   const [searchParams] = useSearchParams();
   const deepLinkStyleId = searchParams.get("styleId");
 
-  // Filter only published styles for the public showcase
-  const publishedStyles = styles.filter(s => s.is_published !== false);
+  // Strictly bound to Admin-designated public shop
+  const publishedStyles = styles.filter(s => s.is_published !== false && (s.shop_id === undefined || s.shop_id === publicShopId));
+
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [selectedVideoPost, setSelectedVideoPost] = useState<StyleItem | null>(null);
+
+  const categories = ["All", ...Array.from(new Set(publishedStyles.map(s => s.category).filter(Boolean)))];
+  const displayedStyles = selectedCategory === "All"
+    ? publishedStyles
+    : publishedStyles.filter(s => s.category === selectedCategory);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -168,8 +181,8 @@ export function StylesPage() {
 
   // Auto-scroll to styleId if provided in query params
   useEffect(() => {
-    if (deepLinkStyleId && publishedStyles.length > 0) {
-      const targetIdx = publishedStyles.findIndex(s => s.id === deepLinkStyleId);
+    if (deepLinkStyleId && displayedStyles.length > 0) {
+      const targetIdx = displayedStyles.findIndex(s => s.id === deepLinkStyleId);
       if (targetIdx !== -1) {
         // Small delay to allow container layout rendering
         setTimeout(() => {
@@ -177,22 +190,27 @@ export function StylesPage() {
         }, 150);
       }
     }
-  }, [deepLinkStyleId, publishedStyles]);
+  }, [deepLinkStyleId, displayedStyles]);
 
   // Track active post based on vertical scroll
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     if (!el.clientHeight) return;
     const index = Math.round(el.scrollTop / el.clientHeight);
-    if (index !== activeIndex && index >= 0 && index < publishedStyles.length) {
+    if (index !== activeIndex && index >= 0 && index < displayedStyles.length) {
       setActiveIndex(index);
     }
   };
 
-  // Keyboard navigation for desktop (Up/Down arrow)
+  // Keyboard navigation for desktop (Up/Down arrow & Escape to close video)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!containerRef.current) return;
+      if (!containerRef.current || selectedVideoPost) {
+        if (e.key === "Escape" && selectedVideoPost) {
+          setSelectedVideoPost(null);
+        }
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "PageDown") {
         e.preventDefault();
         scrollToIndex(activeIndex + 1);
@@ -204,11 +222,11 @@ export function StylesPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeIndex, publishedStyles.length]);
+  }, [activeIndex, displayedStyles.length, selectedVideoPost]);
 
   const scrollToIndex = (index: number) => {
     if (!containerRef.current) return;
-    const target = Math.max(0, Math.min(publishedStyles.length - 1, index));
+    const target = Math.max(0, Math.min(displayedStyles.length - 1, index));
     const targetTop = target * containerRef.current.clientHeight;
     containerRef.current.scrollTo({
       top: targetTop,
@@ -282,6 +300,32 @@ export function StylesPage() {
       {/* Desktop Container Framing: Centered 9:16 mobile frame on desktop */}
       <div className="relative w-full h-full md:max-w-[420px] md:h-[calc(100vh-84px)] md:my-auto md:rounded-[32px] md:overflow-hidden md:shadow-2xl md:border md:border-stone-800/80 bg-black">
         
+        {/* Floating Category Filter Chips */}
+        {categories.length > 2 && (
+          <div className="absolute top-3 inset-x-3 z-30 flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 px-1 pointer-events-auto">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setActiveIndex(0);
+                  if (containerRef.current) {
+                    containerRef.current.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all shadow-md backdrop-blur-md border ${
+                  selectedCategory === cat
+                    ? "bg-[#F5A623] border-[#F5A623] text-stone-950 font-bold shadow-[#F5A623]/20"
+                    : "bg-black/60 border-white/20 text-white hover:bg-black/80"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Vertical Feed Container with CSS Scroll Snap */}
         <div
           ref={containerRef}
@@ -289,9 +333,10 @@ export function StylesPage() {
           className="w-full h-full overflow-y-scroll snap-y snap-mandatory scrollbar-none overscroll-y-contain"
           style={{ scrollSnapType: "y mandatory", WebkitOverflowScrolling: "touch" }}
         >
-          {publishedStyles.map((post, index) => {
+          {displayedStyles.map((post, index) => {
             const isBeforeAfter = post.imageMode === "before_after" && !!post.beforeImage;
             const isSaved = isStyleSaved(post.id);
+            const hasValidVideo = Boolean(post.videoUrl && extractYouTubeVideoId(post.videoUrl));
 
             return (
               <article
@@ -313,8 +358,8 @@ export function StylesPage() {
                   />
                 )}
 
-                {/* 2. Top-Left Category Badge */}
-                <div className="absolute top-4 left-4 z-20 pointer-events-none">
+                {/* 2. Top-Left Category Badge (Positioned safely below category filter) */}
+                <div className={`absolute ${categories.length > 2 ? 'top-14' : 'top-4'} left-4 z-20 pointer-events-none`}>
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-md">
                     {post.category.toLowerCase().includes("hair") ? (
                       <Scissors className="h-3.5 w-3.5 text-[#F5D580]" />
@@ -324,6 +369,21 @@ export function StylesPage() {
                     <span>{post.category}</span>
                   </div>
                 </div>
+
+                {/* Top-Right In-App Video Play Trigger Badge */}
+                {hasValidVideo && (
+                  <div className={`absolute ${categories.length > 2 ? 'top-14' : 'top-4'} right-4 z-20 pointer-events-auto`}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVideoPost(post)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 border border-white/20 text-white text-xs font-bold shadow-lg backdrop-blur-md transition-all active:scale-95 group"
+                      aria-label={`Watch YouTube Shorts for ${post.title}`}
+                    >
+                      <Youtube className="h-3.5 w-3.5 fill-white" />
+                      <span>Shorts</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* 3. Bottom Gradient Backdrop for Overlay Readability */}
                 <div 
@@ -344,15 +404,31 @@ export function StylesPage() {
                     </p>
                   )}
 
+                  {/* YouTube In-App Video Play Action */}
+                  {hasValidVideo && (
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedVideoPost(post)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 group"
+                        aria-label={`Watch YouTube video for ${post.title}`}
+                      >
+                        <Play className="h-3 w-3 fill-white" />
+                        <span>Watch Video</span>
+                        <ExternalLink className="h-2.5 w-2.5 opacity-70 group-hover:opacity-100" />
+                      </button>
+                    </div>
+                  )}
+
                   {/* Navigation & Pricing Row */}
                   <div className="flex items-center justify-between mt-1 pt-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-white/90 drop-shadow-sm">
-                        {index + 1} / {publishedStyles.length}
+                        {index + 1} / {displayedStyles.length}
                       </span>
                       {/* Pagination Dots */}
                       <div className="flex items-center gap-1.5 ml-1">
-                        {publishedStyles.map((_, dotIdx) => (
+                        {displayedStyles.map((_, dotIdx) => (
                           <button
                             key={dotIdx}
                             aria-label={`Jump to style ${dotIdx + 1}`}
@@ -408,6 +484,86 @@ export function StylesPage() {
           })}
         </div>
 
+        {/* In-App YouTube Shorts Player Modal */}
+        {selectedVideoPost && (
+          <div
+            className="absolute inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 overflow-hidden backdrop-blur-md animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`In-App YouTube Player for ${selectedVideoPost.title}`}
+          >
+            {/* Top Bar: Close Action and External Fallback */}
+            <div className="flex items-center justify-between z-10 pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setSelectedVideoPost(null)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all active:scale-95"
+                aria-label="Close video player"
+              >
+                <X className="h-4 w-4" />
+                <span>Close</span>
+              </button>
+
+              {selectedVideoPost.videoUrl && (
+                <a
+                  href={getYouTubeShortsUrl(selectedVideoPost.videoUrl) || selectedVideoPost.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600/80 hover:bg-red-600 text-white text-xs font-semibold border border-white/20 backdrop-blur-md transition-all active:scale-95"
+                  aria-label="Open video on YouTube"
+                >
+                  <Youtube className="h-3.5 w-3.5 fill-white" />
+                  <span>Open on YouTube</span>
+                  <ExternalLink className="h-3 w-3 ml-0.5 opacity-80" />
+                </a>
+              )}
+            </div>
+
+            {/* Responsive 9:16 In-App Video Embed Frame */}
+            <div className="relative w-full max-w-[340px] aspect-[9/16] max-h-[70vh] mx-auto rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 shadow-2xl flex items-center justify-center">
+              {extractYouTubeVideoId(selectedVideoPost.videoUrl) ? (
+                <iframe
+                  src={getYouTubeEmbedUrl(selectedVideoPost.videoUrl, true) || ''}
+                  title={selectedVideoPost.title}
+                  className="w-full h-full border-0 rounded-2xl"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              ) : (
+                <div className="p-6 text-center text-white space-y-3">
+                  <Youtube className="h-10 w-10 text-red-500 mx-auto" />
+                  <p className="text-sm font-bold">Video unavailable for in-app embedding</p>
+                  <a
+                    href={selectedVideoPost.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-600 text-white text-xs font-bold"
+                  >
+                    Watch on YouTube <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Info Bar: Title, Price, Book This Look CTA */}
+            <div className="flex items-center justify-between pt-2 pb-1 border-t border-white/10 z-10">
+              <div className="min-w-0 flex-1 mr-3">
+                <h3 className="text-sm font-bold text-white truncate">{selectedVideoPost.title}</h3>
+                <p className="text-xs text-[#F5D580] font-semibold">From ₹{selectedVideoPost.price}</p>
+              </div>
+
+              <Link
+                to="/services"
+                onClick={() => setSelectedVideoPost(null)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FAF5EB] hover:bg-white text-stone-900 text-xs font-bold shadow-md transition-all active:scale-95 shrink-0"
+              >
+                <Calendar className="h-3.5 w-3.5 text-[#B38328]" />
+                <span>Book Look</span>
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Desktop Next/Previous Chevrons (only on md+ screen) */}
         <div className="hidden md:flex flex-col gap-2 absolute -right-14 top-1/2 -translate-y-1/2 z-40">
           <button
@@ -420,7 +576,7 @@ export function StylesPage() {
           </button>
           <button
             onClick={() => scrollToIndex(activeIndex + 1)}
-            disabled={activeIndex === publishedStyles.length - 1}
+            disabled={activeIndex === displayedStyles.length - 1}
             aria-label="Next style"
             className="grid h-10 w-10 place-items-center rounded-full bg-stone-900 border border-stone-700 text-white shadow-xl hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
           >

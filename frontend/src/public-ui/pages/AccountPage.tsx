@@ -28,13 +28,15 @@ import { useStyles } from "@/contexts/StylesContext";
 import { useStore } from "@/contexts/StoreContext";
 import { ProductCard } from "../components/ProductCard";
 import { products as staticProducts, productImg } from "../data";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useServices } from "@/contexts/ServicesContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { CustomerAuthPanel } from "@/public-ui/components/CustomerAuthPanel";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
 
 export function AccountPage() {
+  const customerAuth = useCustomerAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
 
@@ -157,29 +159,8 @@ export function AccountPage() {
     return "appointments";
   });
 
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [authStep, setAuthStep] = useState<"phone" | "otp">("phone");
-  const [resendTimer, setResendTimer] = useState(0);
-  const [isVerifying, setIsVerifying] = useState(false);
-
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    return !!localStorage.getItem("enrich_customer_phone");
-  });
-  const [customerPhone, setCustomerPhone] = useState(() => {
-    return localStorage.getItem("enrich_customer_phone") || "";
-  });
-
-  // Countdown timer for OTP resend
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (resendTimer > 0) {
-      interval = setInterval(() => {
-        setResendTimer((prev) => prev - 1);
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [resendTimer]);
+  const isLoggedIn = customerAuth.isCustomer;
+  const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
 
   // Sync with searchParams
   useEffect(() => {
@@ -201,66 +182,9 @@ export function AccountPage() {
     setSearchParams({ tab });
   };
 
-  // Step 1: Send OTP
-  const handleSendOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = phone.replace(/\D/g, "");
-    if (clean.length < 10) {
-      toast.error("Please enter a valid 10-digit mobile number");
-      return;
-    }
-
-    setAuthStep("otp");
-    setResendTimer(30);
-    toast.success(`Verification OTP sent to +91 ${clean}`, {
-      description: "For demo verification: Your OTP is 123456",
-      duration: 6000
-    });
-  };
-
-  const handleResendOtp = () => {
-    if (resendTimer > 0) return;
-    const clean = phone.replace(/\D/g, "");
-    setResendTimer(30);
-    toast.success(`New OTP sent to +91 ${clean}`, {
-      description: "Your OTP is 123456"
-    });
-  };
-
-  // Step 2: Verify OTP
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otp.length < 6) {
-      toast.error("Please enter the complete 6-digit OTP");
-      return;
-    }
-
-    setIsVerifying(true);
-    setTimeout(() => {
-      if (otp === "123456") {
-        const clean = phone.replace(/\D/g, "");
-        localStorage.setItem("enrich_customer_phone", clean);
-        window.dispatchEvent(new CustomEvent("saloniq_customer_auth", { detail: { phone: clean } }));
-        setCustomerPhone(clean);
-        setIsLoggedIn(true);
-        toast.success(`Welcome back, +91 ${clean}!`, {
-          description: "Signed in to your G-Spirit Customer Portal."
-        });
-      } else {
-        toast.error("Invalid OTP. Please enter 123456.");
-      }
-      setIsVerifying(false);
-    }, 400);
-  };
-
-  const handleSignOut = () => {
-    localStorage.removeItem("enrich_customer_phone");
-    window.dispatchEvent(new CustomEvent("saloniq_customer_auth", { detail: { phone: "" } }));
-    setIsLoggedIn(false);
-    setPhone("");
-    setOtp("");
-    setAuthStep("phone");
-    toast.info("Signed out of your account.");
+  const handleSignOut = async () => {
+    await customerAuth.signOut();
+    toast.info("Signed out of your customer account.");
   };
 
   const handleRemoveSavedPost = async (styleId: string, styleTitle: string) => {
@@ -944,7 +868,7 @@ export function AccountPage() {
     );
   }
 
-  // Not Logged In View - Enforce OTP Verification Flow
+  // Not logged in: real Supabase customer authentication.
   return (
     <main className="container-x max-w-md py-12">
       <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-xs">
@@ -953,111 +877,19 @@ export function AccountPage() {
             G
           </div>
           <h1 className="text-2xl font-black tracking-tight text-foreground">
-            {authStep === "phone"
-              ? tabParam === "orders" 
-                ? "Track Your Orders" 
-                : tabParam === "saved"
-                ? "View Saved Looks"
-                : tabParam === "appointments" || tabParam === "bookings"
-                ? "Salon Appointments"
-                : "Sign in to G-Spirit"
-              : "Verify OTP"}
+            {tabParam === "orders"
+              ? "Track Your Orders"
+              : tabParam === "saved"
+              ? "View Saved Looks"
+              : tabParam === "appointments" || tabParam === "bookings"
+              ? "Salon Appointments"
+              : "Your G-Spirit Account"}
           </h1>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            {authStep === "phone"
-              ? "Enter your 10-digit mobile number. We'll send an OTP to verify your account securely."
-              : `Enter the 6-digit verification code sent to +91 ${phone.replace(/\D/g, "")}.`}
+            Sign in securely or create a verified customer account.
           </p>
         </div>
-
-        {authStep === "phone" ? (
-          <form onSubmit={handleSendOtp} className="mt-6 space-y-4">
-            <label className="flex h-12 items-center gap-2 rounded-2xl bg-muted px-4 border border-border/50 focus-within:border-brand transition-colors">
-              <span className="text-sm font-bold text-muted-foreground">+91</span>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="98765 43210"
-                maxLength={10}
-                required
-                className="w-full bg-transparent outline-none text-sm font-medium tracking-wide placeholder:text-muted-foreground/60 text-foreground"
-              />
-            </label>
-
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-primary/5 p-2.5 rounded-xl border border-primary/10">
-              <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-              <span>Mobile verification is required for data privacy and saved look access.</span>
-            </div>
-
-            <button
-              type="submit"
-              className="h-12 w-full rounded-2xl bg-maroon text-sm font-bold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95"
-            >
-              Get Verification Code
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-            <div className="flex flex-col items-center justify-center space-y-3">
-              <InputOTP
-                maxLength={6}
-                value={otp}
-                onChange={(val) => setOtp(val)}
-                autoFocus
-              >
-                <InputOTPGroup className="gap-2">
-                  <InputOTPSlot index={0} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                  <InputOTPSlot index={1} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                  <InputOTPSlot index={2} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                  <InputOTPSlot index={3} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                  <InputOTPSlot index={4} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                  <InputOTPSlot index={5} className="rounded-xl border h-11 w-11 text-base font-bold" />
-                </InputOTPGroup>
-              </InputOTP>
-
-              <div className="text-center text-xs">
-                {resendTimer > 0 ? (
-                  <span className="text-muted-foreground">
-                    Resend code in <strong className="text-foreground">{resendTimer}s</strong>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    className="text-primary hover:underline font-bold inline-flex items-center gap-1"
-                  >
-                    <RefreshCw className="h-3 w-3" /> Resend OTP
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthStep("phone");
-                  setOtp("");
-                }}
-                className="text-muted-foreground hover:text-foreground font-medium underline"
-              >
-                Change mobile number
-              </button>
-              <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-mono">
-                OTP: 123456
-              </span>
-            </div>
-
-            <button
-              type="submit"
-              disabled={otp.length < 6 || isVerifying}
-              className="h-12 w-full rounded-2xl bg-maroon text-sm font-bold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95 disabled:opacity-50"
-            >
-              {isVerifying ? "Verifying..." : "Verify & Continue"}
-            </button>
-          </form>
-        )}
+        <div className="mt-6"><CustomerAuthPanel /></div>
 
         <div className="mt-6 border-t border-border pt-4 text-center">
           <Link to="/membership" className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">

@@ -10,7 +10,8 @@ import {
   Camera,
   Eye,
   EyeOff,
-  Loader2
+  Loader2,
+  Youtube
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useStyles, StyleItem } from '@/contexts/StylesContext';
 import { useServices } from '@/contexts/ServicesContext';
 import { uploadShowcaseImage } from '@/services/storageService';
+import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from '@/lib/youtube';
 import { toast } from 'sonner';
 
 const DEFAULT_CATEGORIES = ['Haircuts', 'Colour', 'Beard', 'Skin', 'Styling', 'Nail Care', 'Spa'];
@@ -57,6 +59,7 @@ export default function StylesManagement() {
     serviceId: '1',
     beforeImage: '',
     afterImage: '',
+    videoUrl: '',
     description: '',
     isPublished: true
   });
@@ -75,6 +78,7 @@ export default function StylesManagement() {
       serviceId: services[0]?.id || '1',
       beforeImage: '',
       afterImage: '',
+      videoUrl: '',
       description: '',
       isPublished: true
     });
@@ -97,6 +101,7 @@ export default function StylesManagement() {
       serviceId: style.serviceId || '1',
       beforeImage: style.beforeImage || '',
       afterImage: style.afterImage || style.beforeImage || '',
+      videoUrl: style.videoUrl || '',
       description: style.description,
       isPublished: style.is_published !== false
     });
@@ -144,6 +149,14 @@ export default function StylesManagement() {
       return;
     }
 
+    // Validate YouTube Shorts URL if provided
+    const trimmedVideoUrl = formData.videoUrl.trim();
+    if (trimmedVideoUrl !== '' && !extractYouTubeVideoId(trimmedVideoUrl)) {
+      toast.error('Please enter a valid YouTube Shorts or video link, or leave it empty.');
+      return;
+    }
+
+    // Validate genuine image uploads (preserving authentic photos without fabrication)
     if (imageMode === 'single') {
       const singleImg = formData.afterImage || formData.beforeImage;
       if (!singleImg) {
@@ -175,20 +188,31 @@ export default function StylesManagement() {
       imageMode,
       beforeImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.beforeImage,
       afterImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.afterImage,
+      videoUrl: trimmedVideoUrl || undefined,
       description: formData.description.trim(),
       is_published: formData.isPublished
     };
 
-    if (editingStyle) {
-      await updateStyle(editingStyle.id, payload);
-      toast.success('Style showcase item updated successfully!');
-    } else {
-      await addStyle(payload);
-      toast.success('New style showcase item published!');
+    try {
+      if (editingStyle) {
+        await updateStyle(editingStyle.id, payload);
+        toast.success('Style showcase item updated successfully!');
+      } else {
+        await addStyle(payload);
+        toast.success('New style showcase item published!');
+      }
+      setIsModalOpen(false);
+      resetForm();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save style.';
+      if (message.includes('video_url') || message.includes('20261024_add_video_url_to_styles_showcase.sql')) {
+        toast.warning(message, { duration: 6000 });
+        setIsModalOpen(false);
+        resetForm();
+      } else {
+        toast.error(message);
+      }
     }
-
-    setIsModalOpen(false);
-    resetForm();
   };
 
   const handleDelete = async (style: StyleItem) => {
@@ -281,6 +305,11 @@ export default function StylesManagement() {
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
+                    {style.videoUrl && (
+                      <Badge className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] gap-1 px-2 py-0.5 shadow-xs">
+                        <Youtube className="h-3 w-3" /> Shorts
+                      </Badge>
+                    )}
                     <Badge className="bg-primary text-white font-bold">
                       ₹{style.price}
                     </Badge>
@@ -642,6 +671,71 @@ export default function StylesManagement() {
                 </div>
               </div>
             )}
+
+            {/* YouTube Shorts Video Link (Optional) */}
+            <div className="space-y-2 pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="youtubeUrl" className="font-bold flex items-center gap-1.5">
+                  <Youtube className="h-4 w-4 text-red-600" />
+                  <span>YouTube Shorts URL</span>
+                  <Badge variant="outline" className="text-[10px] font-normal py-0">Optional</Badge>
+                </Label>
+                {formData.videoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData(prev => ({ ...prev, videoUrl: '' }))}
+                    className="text-[11px] text-muted-foreground hover:text-destructive"
+                  >
+                    Clear link
+                  </button>
+                )}
+              </div>
+              <Input
+                id="youtubeUrl"
+                placeholder="https://www.youtube.com/shorts/VIDEO_ID or youtu.be/VIDEO_ID"
+                value={formData.videoUrl}
+                onChange={(e) => setFormData(prev => ({ ...prev, videoUrl: e.target.value }))}
+                className="text-xs h-9"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Accepts YouTube Shorts, youtu.be links, and standard watch URLs. Enables interactive in-app video playback on the public Styles feed.
+              </p>
+
+              {/* Live Thumbnail Preview & Video ID confirmation */}
+              {formData.videoUrl.trim() !== '' && (
+                extractYouTubeVideoId(formData.videoUrl) ? (
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30">
+                    <div className="relative h-14 w-10 shrink-0 rounded-lg overflow-hidden bg-black border border-red-500/40 shadow-xs">
+                      <img
+                        src={getYouTubeThumbnailUrl(extractYouTubeVideoId(formData.videoUrl)!) || ''}
+                        alt="YouTube Shorts Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                        <Youtube className="h-4 w-4 text-white drop-shadow" />
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <Badge className="bg-red-600 text-white text-[10px] py-0 px-1.5 font-bold">
+                          Valid YouTube Video
+                        </Badge>
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          ID: {extractYouTubeVideoId(formData.videoUrl)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        Will embed official responsive player with sound and playback controls on public feed.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                    ⚠️ Invalid YouTube URL. Please enter a valid YouTube Shorts (e.g., https://www.youtube.com/shorts/VIDEO_ID) or watch link.
+                  </div>
+                )
+              )}
+            </div>
 
             {/* Description */}
             <div className="space-y-2">
