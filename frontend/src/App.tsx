@@ -53,9 +53,11 @@ import { AdminThemeProvider } from "./contexts/AdminThemeContext";
 import StylesManagement from "./pages/StylesManagement";
 import { StylesProvider } from "./contexts/StylesContext";
 import HeroManagement from "./pages/HeroManagement";
+import HomepageContentManagement from "./pages/HomepageContentManagement";
 import PushNotificationsManagement from "./pages/PushNotificationsManagement";
 import ServicesManagement from "./pages/ServicesManagement";
 import { HeroBannersProvider } from "./contexts/HeroBannersContext";
+import { HomepageContentProvider } from "./contexts/HomepageContentContext";
 import { PublicNotificationsProvider } from "./contexts/PublicNotificationsContext";
 import { CartProvider } from "./contexts/CartContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
@@ -167,6 +169,7 @@ const App = () => {
                         <StoreProvider>
                           <StylesProvider>
                             <HeroBannersProvider>
+                            <HomepageContentProvider>
                             <PublicNotificationsProvider>
                             <AdminThemeProvider>
                             <CartProvider>
@@ -424,13 +427,21 @@ const App = () => {
                             <Route path="/index/styles" element={
                               <Navigate to="/admin/styles" replace />
                             } />
+                            <Route path="/admin/homepage-content" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><HomepageContentManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/admin/hero" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
-                                <Layout><HeroManagement /></Layout>
+                                <Layout><HomepageContentManagement /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/index/hero" element={
-                              <Navigate to="/admin/hero" replace />
+                              <Navigate to="/admin/homepage-content" replace />
+                            } />
+                            <Route path="/index/homepage-content" element={
+                              <Navigate to="/admin/homepage-content" replace />
                             } />
                             <Route path="/admin/notifications" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -458,6 +469,7 @@ const App = () => {
                           </CartProvider>
                         </AdminThemeProvider>
                         </PublicNotificationsProvider>
+                        </HomepageContentProvider>
                         </HeroBannersProvider>
                       </StylesProvider>
                     </StoreProvider>

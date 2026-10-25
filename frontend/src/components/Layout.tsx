@@ -39,7 +39,8 @@ import {
   Coins,
   Image as ImageIcon,
   Scissors,
-  CalendarCheck
+  CalendarCheck,
+  Globe
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -168,9 +169,9 @@ const allNavigation: NavItemDef[] = [
     adminOnly: true,
   },
   {
-    name: "Hero Section",
-    href: "/admin/hero",
-    icon: ImageIcon,
+    name: "Homepage Content",
+    href: "/admin/homepage-content",
+    icon: Globe,
     adminOnly: true,
   },
   {

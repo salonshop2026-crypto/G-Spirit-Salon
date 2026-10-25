@@ -19,6 +19,7 @@
     "test:mobile-nav": "node scripts/verify-mobile-bottom-navigation.mjs",
     "test:staff-responsive": "node scripts/verify-staff-mobile-responsiveness.mjs",
     "test:booking-mobile": "node scripts/verify-mobile-booking-buttons.mjs",
+    "test:homepage-content": "node scripts/verify-homepage-content.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "preview": "vite preview"

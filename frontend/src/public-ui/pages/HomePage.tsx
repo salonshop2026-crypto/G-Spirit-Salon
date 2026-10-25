@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners } from "@/contexts/HeroBannersContext";
+import { useHomepageContent } from "@/contexts/HomepageContentContext";
 import { useServices } from "@/contexts/ServicesContext";
 import {
   ChevronRight,
@@ -29,7 +30,8 @@ import {
   Scissors,
   Droplets,
   ShoppingBag,
-  MapPin
+  MapPin,
+  Sparkles
 } from "lucide-react";
 import { products } from "../data";
 import { ProductCard } from "../components/ProductCard";
@@ -242,6 +244,42 @@ export function HomePage() {
 
   // Hero Banners from Admin Context (Dynamic with Safe Fallback)
   const { activeBanners: bannersList } = useHeroBanners();
+
+  // Homepage Content from Admin Context (Director, Promotional Marquee, Salon Spaces)
+  const {
+    director,
+    activePromotionalBanners,
+    activeSalonSpaces,
+    activeShopsCount,
+  } = useHomepageContent();
+
+  const resolveSpaceIcon = (iconName?: string) => {
+    switch (iconName?.toLowerCase()) {
+      case 'droplets': return Droplets;
+      case 'crown': return Crown;
+      case 'award': return Award;
+      case 'star': return Star;
+      case 'heart': return Heart;
+      case 'mappin': return MapPin;
+      case 'sparkles': return Sparkles;
+      case 'scissors':
+      default:
+        return Scissors;
+    }
+  };
+
+  const dynamicSalonSpaces = useMemo(() => {
+    if (activeSalonSpaces && activeSalonSpaces.length > 0) {
+      return activeSalonSpaces.map((s) => ({
+        id: s.id,
+        title: s.title,
+        subtitle: s.subtitle,
+        img: s.imageUrl,
+        icon: resolveSpaceIcon(s.iconName),
+      }));
+    }
+    return SALON_SPACES;
+  }, [activeSalonSpaces]);
 
   // Store products from Admin Context (Dynamic with Safe Fallback)
   const { products: storeProducts } = useStore();
@@ -755,8 +793,8 @@ export function HomePage() {
                 <div className="shrink-0 relative">
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md overflow-hidden flex items-center justify-center">
                     <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754283/saloniq/public/static/director-profile.jpg"
-                      alt="Founder & Director"
+                      src={director.photoUrl}
+                      alt={director.directorName}
                       className="h-full w-full rounded-full object-cover scale-[1.06]"
                     />
                   </div>
@@ -765,17 +803,17 @@ export function HomePage() {
                 {/* Title & Info */}
                 <div className="flex-1 min-w-0">
                   <span className="inline-block rounded-md bg-[#FAF2DE] border border-[#E7D09C] px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-[#8C6219] uppercase tracking-wider">
-                    FOUNDER & DIRECTOR
+                    {director.tag || 'FOUNDER & DIRECTOR'}
                   </span>
                   <h3 className="mt-1 text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
-                    Gaurav C. Shinde
+                    {director.directorName}
                   </h3>
                   <p className="mt-0.5 text-xs sm:text-sm font-semibold text-[#A8792F] leading-snug">
-                    Salon Director & Creative Hair Specialist
+                    {director.designation}
                   </p>
                   <div className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-600 font-medium">
                     <Award className="h-3.5 w-3.5 text-[#B58536] shrink-0" />
-                    <span>8+ Years of Artistry</span>
+                    <span>{director.experienceLabel}</span>
                   </div>
                 </div>
               </div>
@@ -785,8 +823,7 @@ export function HomePage() {
 
               {/* Bio Quote */}
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
-                Guided by over 8 years of devotion to luxury hair architecture, precision styling, and personalized grooming
-                therapies, Gaurav established G-Spirit Salon to deliver an unmatched standard of artistry and hospitality.
+                {director.bio}
               </p>
 
               {/* Connect with our director Bar */}
@@ -797,11 +834,11 @@ export function HomePage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                   {/* WhatsApp */}
                   <a
-                    href="https://wa.me/918408018194"
+                    href={director.whatsappUrl || 'https://wa.me/918408018194'}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-                    title="WhatsApp: 8408018194"
+                    title={`WhatsApp: ${director.whatsappUrl}`}
                   >
                     <div className="w-4 h-4 rounded-full bg-[#25D366] flex items-center justify-center text-white shrink-0 shadow-xs">
                       <MessageCircle className="w-2.5 h-2.5 fill-white text-[#25D366]" />
@@ -811,11 +848,11 @@ export function HomePage() {
 
                   {/* Instagram */}
                   <a
-                    href="https://www.instagram.com/g_spirit_unisex_salon_?vrfl=YjlqYW9vZXc1dnA1"
+                    href={director.instagramUrl || 'https://www.instagram.com/g_spirit_unisex_salon_?vrfl=YjlqYW9vZXc1dnA1'}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-                    title="Instagram: @g_spirit_unisex_salon_"
+                    title="Instagram Profile"
                   >
                     <svg className="w-4 h-4 rounded-md shrink-0" viewBox="0 0 24 24" fill="none">
                       <defs>
@@ -837,11 +874,11 @@ export function HomePage() {
 
                   {/* Facebook */}
                   <a
-                    href="https://www.facebook.com/share/1Dvy9FmXJs/"
+                    href={director.facebookUrl || 'https://www.facebook.com/share/1Dvy9FmXJs/'}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-                    title="Facebook: G-Spirit Salon"
+                    title="Facebook Page"
                   >
                     <svg className="w-4 h-4 rounded-full shrink-0" viewBox="0 0 24 24" fill="none">
                       <circle cx="12" cy="12" r="12" fill="#1877F2" />
@@ -852,11 +889,11 @@ export function HomePage() {
 
                   {/* YouTube */}
                   <a
-                    href="https://youtube.com/@gspiritunisexsalon1737?si=35YObzzTzMtbh4-0"
+                    href={director.youtubeUrl || 'https://youtube.com/@gspiritunisexsalon1737?si=35YObzzTzMtbh4-0'}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
-                    title="YouTube: @gspiritunisexsalon1737"
+                    title="YouTube Channel"
                   >
                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none">
                       <rect width="24" height="24" rx="5" fill="#FF0000" />
@@ -875,8 +912,12 @@ export function HomePage() {
                   <Calendar className="h-5 w-5 text-[#A8792F]" />
                 </div>
                 <div>
-                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">8+</div>
-                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Years of experience</div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">
+                    {director.statExperienceValue}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">
+                    {director.statExperienceLabel}
+                  </div>
                 </div>
               </div>
 
@@ -886,10 +927,12 @@ export function HomePage() {
                 </div>
                 <div>
                   <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight flex items-center gap-1">
-                    <span>4.9</span>
+                    <span>{director.statRatingValue}</span>
                     <Star className="h-4 w-4 fill-[#9A6F1A] text-[#9A6F1A]" />
                   </div>
-                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Client rating</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">
+                    {director.statRatingLabel}
+                  </div>
                 </div>
               </div>
 
@@ -898,8 +941,12 @@ export function HomePage() {
                   <MapPin className="h-5 w-5 text-[#A8792F]" />
                 </div>
                 <div>
-                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">6</div>
-                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Salon locations</div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">
+                    {director.statLocationsValue || activeShopsCount}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">
+                    {director.statLocationsLabel}
+                  </div>
                 </div>
               </div>
 
@@ -908,8 +955,12 @@ export function HomePage() {
                   <ShieldCheck className="h-5 w-5 text-[#A8792F]" />
                 </div>
                 <div>
-                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">100%</div>
-                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">Certified</div>
+                  <div className="font-serif font-bold text-xl sm:text-2xl text-[#9A6F1A] leading-tight">
+                    {director.statCertifiedValue}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 font-medium">
+                    {director.statCertifiedLabel}
+                  </div>
                 </div>
               </div>
             </div>
@@ -932,64 +983,46 @@ export function HomePage() {
               <div
                 className="flex h-full hover:[animation-play-state:paused] active:[animation-play-state:paused]"
                 style={{
-                  width: "600%",
-                  animation: trainInView ? "directorTrainMarquee 24s linear infinite" : "none",
+                  width: `${activePromotionalBanners.length * 200}%`,
+                  animation: trainInView
+                    ? `directorTrainMarquee ${Math.max(16, activePromotionalBanners.length * 8)}s linear infinite`
+                    : "none",
                 }}
               >
-                {/* Train Carriage Set 1: Sequence: Team -> Generations -> Products */}
+                {/* Train Carriage Set 1 */}
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754281/saloniq/public/director/team-success.png"
-                      alt="G-Spirit Team - Teamwork is the Key to Success"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754274/saloniq/public/director/5-generations.png"
-                      alt="Since 1930 - Tradition of 5 Generations in Talegaon"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754278/saloniq/public/director/products-stylist.png"
-                      alt="Your Personal Stylist - Professional Retail & Styling"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
+                  {activePromotionalBanners.map((banner, idx) => (
+                    <div
+                      key={`promo-set1-${banner.id || idx}`}
+                      className="h-full shrink-0"
+                      style={{ width: `${100 / activePromotionalBanners.length}%` }}
+                    >
+                      <img
+                        src={banner.imageUrl}
+                        alt={banner.title || 'Promotional Banner'}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
                 </div>
 
                 {/* Train Carriage Set 2: Duplicate for seamless loop */}
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754281/saloniq/public/director/team-success.png"
-                      alt="G-Spirit Team - Teamwork is the Key to Success"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754274/saloniq/public/director/5-generations.png"
-                      alt="Since 1930 - Tradition of 5 Generations in Talegaon"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="h-full shrink-0" style={{ width: "33.333333%" }}>
-                    <img
-                      src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754278/saloniq/public/director/products-stylist.png"
-                      alt="Your Personal Stylist - Professional Retail & Styling"
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
+                  {activePromotionalBanners.map((banner, idx) => (
+                    <div
+                      key={`promo-set2-${banner.id || idx}`}
+                      className="h-full shrink-0"
+                      style={{ width: `${100 / activePromotionalBanners.length}%` }}
+                    >
+                      <img
+                        src={banner.imageUrl}
+                        alt={banner.title || 'Promotional Banner'}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1016,9 +1049,9 @@ export function HomePage() {
             </Link>
           </div>
 
-          {/* 4 Spaces: 2 cols on mobile, 4 cols on md+ */}
+          {/* Salon Spaces Grid: 2 cols on mobile, 4 cols on md+ */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-            {SALON_SPACES.map((space) => {
+            {dynamicSalonSpaces.map((space) => {
               const SpaceIcon = space.icon;
               return (
                 <div
