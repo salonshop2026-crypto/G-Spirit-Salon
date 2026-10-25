@@ -217,8 +217,31 @@ export default function Layout({ children }: LayoutProps) {
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
   const [mounted, setMounted] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
   const logoInputRef = useRef<HTMLInputElement>(null);
   const { logo, saveLogo } = useSalonLogo();
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!globalSearchQuery.trim()) return;
+    const targetRoute = isManager 
+      ? `/manager/customers?search=${encodeURIComponent(globalSearchQuery.trim())}` 
+      : `/customers?search=${encodeURIComponent(globalSearchQuery.trim())}`;
+    navigate(targetRoute);
+    setMobileSearchOpen(false);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (mobileSearchOpen) setMobileSearchOpen(false);
+        if (sidebarOpen) setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileSearchOpen, sidebarOpen]);
 
   useEffect(() => {
     setMounted(true);
@@ -319,18 +342,22 @@ export default function Layout({ children }: LayoutProps) {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xl lg:hidden"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm lg:hidden transition-opacity"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar - Dark & Gold SALONIQ Theme */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-[#111827] text-white border-r border-gray-800 shadow-2xl transition-all duration-300 ease-in-out flex flex-col",
+          "fixed inset-y-0 left-0 z-50 bg-[#111827] text-white border-r border-gray-800 shadow-2xl transition-all duration-300 ease-in-out flex flex-col w-[82vw] max-w-[280px] sm:w-64",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-          isCollapsed ? "w-64 lg:w-20" : "w-64"
+          isCollapsed ? "lg:w-20" : "lg:w-64"
         )}
+        role="dialog"
+        aria-modal={sidebarOpen}
+        aria-label="Navigation sidebar"
       >
         <div className="flex h-full flex-col justify-between">
           <div>
@@ -367,22 +394,23 @@ export default function Layout({ children }: LayoutProps) {
                     SALONIQ
                   </h2>
                   <p className="text-[9px] uppercase tracking-widest text-amber-400/70 font-semibold">
-                    {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage â€¢ Grow â€¢ Succeed'}
+                    {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage • Grow • Succeed'}
                   </p>
                 </div>
               </div>
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden text-gray-400 hover:text-white hover:bg-gray-800"
+                className="lg:hidden text-gray-400 hover:text-white hover:bg-gray-800 h-9 w-9 p-0"
                 onClick={() => setSidebarOpen(false)}
+                aria-label="Close navigation drawer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </Button>
             </div>
 
             {/* Navigation Links */}
-            <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100vh-180px)] scrollbar-thin scrollbar-thumb-gray-800">
+            <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100dvh-175px)] sm:max-h-[calc(100vh-180px)] pb-6 scrollbar-thin scrollbar-thumb-gray-800">
               {(isStaff
                 ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses' || item.name === 'Attendance')
                 : isManager
@@ -497,36 +525,38 @@ export default function Layout({ children }: LayoutProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden shrink-0"
+                className="lg:hidden shrink-0 h-9 w-9 text-foreground hover:bg-muted cursor-pointer"
                 onClick={() => setSidebarOpen(!sidebarOpen)}
+                aria-label="Toggle navigation menu"
+                aria-expanded={sidebarOpen}
               >
                 <Menu className="h-5 w-5" />
               </Button>
 
               {/* Outlet Dropdown or Manager/Staff Assigned Shop Badge */}
               {isStaff ? (
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold h-9 shrink-0">
-                  <MapPin className="h-3.5 w-3.5 text-amber-500" />
-                  <span className="truncate max-w-[170px]">
+                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
+                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
                     {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned Branch</span>
+                  <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned</span>
                 </div>
               ) : isManager ? (
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold h-9 shrink-0">
-                  <MapPin className="h-3.5 w-3.5 text-amber-500" />
-                  <span className="truncate max-w-[170px]">
+                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
+                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
                     {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Branch</span>
+                  <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Branch</span>
                 </div>
               ) : (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="hidden sm:flex items-center gap-1.5 text-xs font-semibold h-9 shrink-0">
-                      <MapPin className="h-3.5 w-3.5 text-amber-500" />
-                      <span className="truncate max-w-[140px]">{selectedBranch}</span>
-                      <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                    <Button variant="outline" size="sm" className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 px-2 sm:px-3 shrink-0">
+                      <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
+                      <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[140px]">{selectedBranch}</span>
+                      <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-56">
@@ -548,18 +578,32 @@ export default function Layout({ children }: LayoutProps) {
                 </DropdownMenu>
               )}
 
-              {/* Global Search Bar */}
-              <div className="relative flex-1 max-w-md hidden md:block">
+              {/* Global Search Bar (Desktop) */}
+              <form onSubmit={handleGlobalSearch} className="relative flex-1 max-w-md hidden md:block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
+                  value={globalSearchQuery}
+                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
                   placeholder="Search customers, appointments, services..."
                   className="pl-9 text-xs h-9 bg-muted/40 border-border/60 focus-visible:ring-amber-500"
                 />
-              </div>
+              </form>
             </div>
 
             {/* Header Right Controls */}
-            <div className="flex items-center space-x-3 shrink-0">
+            <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 shrink-0">
+              {/* Mobile Search Toggle */}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+                className="h-8 w-8 sm:h-9 sm:w-9 md:hidden text-muted-foreground hover:text-foreground cursor-pointer"
+                title="Search"
+                aria-label="Toggle mobile search"
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+
               {/* Notifications */}
               <NotificationPopover />
 
@@ -575,25 +619,25 @@ export default function Layout({ children }: LayoutProps) {
                 size="icon"
                 onClick={toggleAdminTheme}
                 className={cn(
-                  "h-9 w-9 rounded-full transition-colors cursor-pointer",
+                  "h-8 w-8 sm:h-9 sm:w-9 rounded-full transition-colors cursor-pointer",
                   adminTheme === 'classic-gold'
                     ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
                     : "text-indigo-500 hover:text-indigo-400 hover:bg-indigo-500/10"
                 )}
                 title={adminTheme === 'classic-gold' ? "Switch to HR Modern Theme" : "Switch to Classic Gold Theme"}
               >
-                <Palette className="h-4 w-4" />
+                <Palette className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Button>
 
               {/* Theme Toggle */}
-              <ThemeToggle className="h-9 w-9" />
+              <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
 
               {/* Profile Menu */}
               {isAuthenticated && user && mounted ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-9 flex items-center gap-2 px-2 rounded-full hover:bg-muted">
-                      <Avatar className="h-7 w-7 bg-amber-500 text-slate-950 font-bold">
+                    <Button variant="ghost" className="relative h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 rounded-full hover:bg-muted">
+                      <Avatar className="h-6 w-6 sm:h-7 sm:w-7 bg-amber-500 text-slate-950 font-bold">
                         <AvatarFallback className="bg-amber-500 text-slate-950 font-bold text-xs">
                           {(user.staffName || user.userName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
                         </AvatarFallback>
@@ -630,10 +674,35 @@ export default function Layout({ children }: LayoutProps) {
               )}
             </div>
           </div>
+
+          {/* Mobile Collapsible Search Row */}
+          {mobileSearchOpen && (
+            <div className="md:hidden pt-2.5 pb-1 border-t border-border/40 mt-2">
+              <form onSubmit={handleGlobalSearch} className="relative w-full">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  autoFocus
+                  value={globalSearchQuery}
+                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                  placeholder="Search customers, appointments, services..."
+                  className="pl-9 pr-8 text-xs h-9 bg-muted/40 border-border/60 focus-visible:ring-amber-500 w-full"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen(false)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                  title="Close Search"
+                  aria-label="Close search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          )}
         </header>
 
         {/* Page View Body */}
-        <main className="p-4 sm:p-6 flex-1 overflow-x-hidden">
+        <main className="p-3 sm:p-5 md:p-6 flex-1 overflow-x-hidden min-w-0">
           {children || <Outlet />}
         </main>
       </div>

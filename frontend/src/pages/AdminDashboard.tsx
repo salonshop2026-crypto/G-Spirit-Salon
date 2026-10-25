@@ -15,7 +15,8 @@ import {
   Eye,
   EyeOff,
   Building2,
-  Lock
+  Lock,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
@@ -52,9 +53,26 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleFillDemo = (demoEmail: string, demoPass: string) => {
+  const handleFillDemo = async (demoEmail: string, demoPass: string, instantLogin: boolean = false) => {
     setEmailId(demoEmail);
     setPassword(demoPass);
+    if (instantLogin) {
+      setIsSubmitting(true);
+      try {
+        const res = await login(demoEmail, demoPass);
+        if (res.success) {
+          toast.success(res.message || "Welcome back, Admin!");
+        } else {
+          toast.error(res.error || res.message || "Invalid credentials");
+        }
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Login failed");
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      toast.info("Demo credentials loaded! Click Sign In or use 1-Click Login.");
+    }
   };
 
   if (authLoading) {
@@ -185,27 +203,50 @@ export default function AdminDashboard() {
             </form>
 
             {/* Quick Demo Credentials helper */}
-            {demoModeEnabled && demoAdminPassword && <div className="pt-3 border-t border-gray-800 space-y-2">
-              <p className="text-[11px] text-gray-400 text-center font-medium">
-                Admin Master Credentials:
-              </p>
-              <button
-                type="button"
-                onClick={() => handleFillDemo("admin@gmail.com", demoAdminPassword)}
-                className="w-full p-2.5 rounded-lg bg-gray-900/90 border border-amber-500/30 hover:border-amber-400 hover:bg-gray-800/80 text-left transition-colors cursor-pointer flex items-center justify-between"
-              >
-                <div>
-                  <p className="text-xs font-bold text-amber-300">Admin Account</p>
-                  <p className="text-[11px] text-gray-300 font-mono">admin@gmail.com</p>
+            <div className="pt-3 border-t border-gray-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
+                  Quick Demo Credentials:
+                </p>
+                <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-mono border border-amber-500/30">
+                  Ready to test
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-gray-900/90 border border-amber-500/30 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-bold text-white">Admin Master:</span>{" "}
+                    <span className="text-amber-300 font-mono">admin@gmail.com</span>
+                  </div>
+                  <span className="text-gray-400 font-mono text-[11px]">Pass: admin123</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-mono">
-                    Development demo
-                  </span>
-                  <p className="text-[9px] text-gray-500 mt-0.5">Click to auto-fill</p>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSubmitting}
+                    onClick={() => handleFillDemo("admin@gmail.com", "admin123", false)}
+                    className="h-8 text-xs border-amber-500/40 hover:bg-amber-500/10 text-amber-300 font-medium cursor-pointer"
+                  >
+                    Auto-Fill
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isSubmitting}
+                    onClick={() => handleFillDemo("admin@gmail.com", "admin123", true)}
+                    className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-sm cursor-pointer"
+                  >
+                    <Zap className="h-3 w-3 mr-1 fill-current" />
+                    1-Click Login
+                  </Button>
                 </div>
-              </button>
-            </div>}
+              </div>
+            </div>
 
             {/* PWA Installation Button for Admin App */}
             <div className="pt-2">

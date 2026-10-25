@@ -39,7 +39,6 @@ import HomePage from "./public-ui/pages/HomePage";
 import ServicesPage from "./public-ui/pages/ServicesPage";
 import ProductsPage from "./public-ui/pages/ProductsPage";
 import ProductDetailPage from "./public-ui/pages/ProductDetailPage";
-import MembershipPage from "./public-ui/pages/MembershipPage";
 import StoresPage from "./public-ui/pages/StoresPage";
 import StylesPage from "./public-ui/pages/StylesPage";
 import AccountPage from "./public-ui/pages/AccountPage";
@@ -181,7 +180,7 @@ const App = () => {
                             <Route path="/product/:id" element={<PublicLayout><ProductDetailPage /></PublicLayout>} />
                             <Route path="/shop" element={<Navigate to="/products" replace />} />
                             <Route path="/stores" element={<PublicLayout><StoresPage /></PublicLayout>} />
-                            <Route path="/membership" element={<PublicLayout><MembershipPage /></PublicLayout>} />
+                            <Route path="/membership" element={<Navigate to="/services" replace />} />
                             <Route path="/styles" element={<PublicLayout><StylesPage /></PublicLayout>} />
                             <Route path="/account" element={<PublicLayout><AccountPage /></PublicLayout>} />
                             <Route path="/account/reset-password" element={<PublicLayout><CustomerResetPasswordPage /></PublicLayout>} />

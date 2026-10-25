@@ -43,7 +43,8 @@ import {
   Check,
   Crown,
   ShieldCheck,
-  Shield
+  Shield,
+  Phone
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 const EXPENSE_CATEGORIES = [
   'Food / Meals',
@@ -124,6 +126,10 @@ export default function PaymentsTally() {
   const selectedStaff = useMemo(() => {
     return shopStaff.find(s => s.id === selectedStaffId) || shopStaff[0] || null;
   }, [shopStaff, selectedStaffId]);
+
+  // Mobile staff detail dialog state
+  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState<boolean>(false);
+  const [mobileEarningsFilter, setMobileEarningsFilter] = useState<'active' | 'all'>('active');
 
   // Month & Year state
   const now = new Date();
@@ -422,6 +428,12 @@ export default function PaymentsTally() {
     };
   }, [dailyRows]);
 
+  // Mobile filtered daily rows for detail dialog
+  const displayedMobileRows = useMemo(() => {
+    if (mobileEarningsFilter === 'all') return dailyRows;
+    return dailyRows.filter(r => r.totalDailyEarning > 0 || r.totalDailyExpenses > 0 || r.appointmentCount > 0);
+  }, [dailyRows, mobileEarningsFilter]);
+
   // Outstanding Owner Credits / Loan for selected staff
   const staffOutstandingCredits = selectedStaff?.credits || 0;
   const staffType = selectedStaff?.staffType || 'REGULAR_STAFF';
@@ -556,8 +568,8 @@ export default function PaymentsTally() {
         </div>
       </div>
 
-      {/* 2. Staff Selector Bar (Clickable staff buttons with active highlight) */}
-      <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      {/* 2. Staff Selector Bar (Desktop view - hidden on mobile) */}
+      <Card className="hidden md:block bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -593,7 +605,7 @@ export default function PaymentsTally() {
                     <Avatar className={`h-10 w-10 border-2 shrink-0 ${isSelected ? 'border-slate-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
                       <AvatarImage src={emp.photo} alt={emp.name} />
                       <AvatarFallback className={isSelected ? 'bg-slate-900 text-amber-300 font-bold' : 'bg-muted text-foreground'}>
-                        {emp.name.split(' ').map(n => n[0]).join('')}
+                        {(emp.name || 'Staff').split(' ').map(n => n[0]).join('')}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
@@ -661,8 +673,97 @@ export default function PaymentsTally() {
         </CardContent>
       </Card>
 
-      {/* 3. Daily Expense Entry Section (Positioned directly below staff selector, above table) */}
-      <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      {/* 2b. Mobile Staff Selection Cards Feed (block md:hidden) */}
+      <div className="block md:hidden space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+            <User className="h-4 w-4 text-amber-500" />
+            Branch Staff Members ({shopStaff.length})
+          </span>
+          <span className="text-[10px] text-muted-foreground font-medium">Tap staff to open summary</span>
+        </div>
+
+        {shopStaff.length === 0 ? (
+          <div className="py-8 text-center text-muted-foreground text-xs border border-dashed rounded-xl p-4 bg-card">
+            No staff members found for the current branch.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
+            {shopStaff.map((emp) => {
+              const isSelected = emp.id === selectedStaff?.id;
+              const hasLoan = (emp.credits || 0) > 0;
+              const empStaffType = emp.staffType || 'REGULAR_STAFF';
+
+              return (
+                <button
+                  key={`mobile-staff-${emp.id}`}
+                  type="button"
+                  onClick={() => {
+                    setSelectedStaffId(emp.id);
+                    setIsMobileDetailOpen(true);
+                  }}
+                  className={cn(
+                    "p-3 rounded-xl border-2 text-left transition-all flex flex-col justify-between gap-2.5 shadow-xs cursor-pointer bg-card active:scale-[0.99]",
+                    isSelected
+                      ? "border-amber-500 bg-amber-500/[0.04] ring-2 ring-amber-400/30"
+                      : "border-slate-200 dark:border-slate-800 hover:border-amber-400"
+                  )}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Avatar className="h-10 w-10 border-2 border-slate-200 dark:border-slate-700 shrink-0">
+                      <AvatarImage src={emp.photo} alt={emp.name} />
+                      <AvatarFallback className="bg-muted text-foreground font-bold text-xs">
+                        {(emp.name || 'Staff').split(' ').map(n => n[0]).join('')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <p className="text-xs font-bold text-foreground truncate">
+                          {emp.name}
+                        </p>
+                        {empStaffType === 'ADMIN_STAFF' && (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                            <Crown className="h-2.5 w-2.5" /> Admin
+                          </span>
+                        )}
+                        {empStaffType === 'MANAGER_STAFF' && (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">
+                            <ShieldCheck className="h-2.5 w-2.5" /> Manager
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                        {emp.role}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1.5 border-t border-border/50 text-[10px]">
+                    <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground">
+                      {empStaffType === 'ADMIN_STAFF' ? '100% Admin' : empStaffType === 'MANAGER_STAFF' ? '100% Manager' : '55% / 45%'}
+                    </span>
+                    {hasLoan ? (
+                      <span className="font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                        Loan: ₹{(emp.credits || 0).toLocaleString('en-IN')}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="pt-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center justify-between">
+                    <span>View Settlement</span>
+                    <span>→</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Main Management Sections (hidden on mobile, visible on desktop >= 768px) */}
+      <div className="hidden md:block space-y-6">
+        {/* 3. Daily Expense Entry Section (Positioned directly below staff selector, above table) */}
+        <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -915,11 +1016,11 @@ export default function PaymentsTally() {
                             <Avatar className="h-6 w-6 border border-border/60">
                               <AvatarImage src={selectedStaff?.photo} />
                               <AvatarFallback className="text-[10px] bg-muted text-foreground">
-                                {selectedStaff?.name.slice(0, 2)}
+                                {(selectedStaff?.name || 'Staff').slice(0, 2)}
                               </AvatarFallback>
                             </Avatar>
                             <span className="font-semibold text-foreground">
-                              {selectedStaff?.name}
+                              {selectedStaff?.name || 'Staff'}
                             </span>
                           </div>
                         </td>
@@ -1543,10 +1644,618 @@ export default function PaymentsTally() {
           </CardContent>
         </Card>
       </div>
+      </div>
+
+      {/* Mobile Staff Detail Popup Dialog (Smartphone < 768px) */}
+      <Dialog open={isMobileDetailOpen} onOpenChange={setIsMobileDetailOpen}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-3.5 sm:p-6 rounded-2xl">
+          {!selectedStaff ? (
+            <div className="p-6 text-center text-muted-foreground text-xs">
+              No staff member selected.
+            </div>
+          ) : (
+            <>
+              <DialogHeader className="border-b border-border/60 pb-3">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-11 w-11 border-2 border-amber-500/40 shrink-0">
+                    <AvatarImage src={selectedStaff.photo} alt={selectedStaff.name} />
+                    <AvatarFallback className="bg-muted text-foreground font-bold text-xs">
+                      {(selectedStaff.name || 'Staff').split(' ').map(n => n[0]).join('')}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <DialogTitle className="text-base font-bold text-foreground">
+                        {selectedStaff.name}
+                      </DialogTitle>
+                      <Badge variant="outline" className={cn(
+                        "text-[10px] py-0 px-2 font-bold",
+                        staffType === 'ADMIN_STAFF' && "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40",
+                        staffType === 'MANAGER_STAFF' && "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/40",
+                        staffType === 'REGULAR_STAFF' && "bg-muted text-muted-foreground"
+                      )}>
+                        {staffType === 'ADMIN_STAFF' ? 'Admin Staff' : staffType === 'MANAGER_STAFF' ? 'Manager Staff' : 'Regular Staff'}
+                      </Badge>
+                    </div>
+                    <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                      {selectedStaff.role} • {monthName} {selectedYear}
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="space-y-4 pt-2">
+                {/* 1. Monthly Settlement Summary */}
+                <div className="rounded-xl border border-border/70 p-3.5 space-y-3 bg-muted/20">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <CreditCard className="h-4 w-4 text-amber-500" />
+                      Monthly Settlement Summary
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      {monthName} {selectedYear}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                      <span>Eligible Bookings (100%):</span>
+                      <span className="font-mono font-bold text-foreground">₹{monthTotals.totalEarnings.toLocaleString('en-IN')}</span>
+                    </div>
+
+                    {staffType === 'ADMIN_STAFF' && (
+                      <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                        <span className="text-amber-600 dark:text-amber-400 font-semibold">Admin Retained (100%):</span>
+                        <span className="font-mono font-extrabold text-amber-600 dark:text-amber-400">+ ₹{monthTotals.totalAdminShare.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+
+                    {staffType === 'MANAGER_STAFF' && (
+                      <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                        <span className="text-indigo-600 dark:text-indigo-400 font-semibold">Manager Gross (100%):</span>
+                        <span className="font-mono font-extrabold text-indigo-600 dark:text-indigo-400">+ ₹{staffGrossCommission.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+
+                    {staffType === 'REGULAR_STAFF' && (
+                      <>
+                        <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                          <span>Admin Share (55%):</span>
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">₹{monthTotals.totalAdminShare.toLocaleString('en-IN')}</span>
+                        </div>
+                        <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                          <span className="text-foreground font-semibold">Staff Commission (45%):</span>
+                          <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">+ ₹{staffGrossCommission.toLocaleString('en-IN')}</span>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                      <span className="text-rose-600 dark:text-rose-400">Deductible Expenses:</span>
+                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">- ₹{monthTotals.totalExpenses.toLocaleString('en-IN')}</span>
+                    </div>
+
+                    {staffOutstandingCredits > 0 && (
+                      <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <span className="text-amber-600 dark:text-amber-400">Staff Loan Advance:</span>
+                          <button
+                            type="button"
+                            onClick={() => selectedStaff && setCreditModalStaff(selectedStaff)}
+                            className="text-[10px] text-amber-600 hover:underline"
+                          >
+                            (Ledger)
+                          </button>
+                        </div>
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">₹{staffOutstandingCredits.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+
+                    {applicableLoanDeduction > 0 && (
+                      <div className="flex justify-between py-1 border-b border-border/40 text-muted-foreground">
+                        <span className="text-amber-600">Loan Deduction (this month):</span>
+                        <span className="font-mono font-bold text-amber-600">- ₹{applicableLoanDeduction.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Net Payable / Net Yield Box */}
+                  <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block">
+                        {staffType === 'ADMIN_STAFF' ? 'Net Admin Retained' : 'Final Staff Payment'}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground">After expenses & loan recovery</span>
+                    </div>
+                    <span className="font-mono text-xl font-black text-emerald-600 dark:text-emerald-400">
+                      ₹{(staffType === 'ADMIN_STAFF' ? finalAdminCommission : finalStaffPayment).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  {/* Settle Month Button */}
+                  <Button
+                    type="button"
+                    onClick={() => setIsSettleModalOpen(true)}
+                    className="w-full h-9 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                    Settle Month & Record Payout
+                  </Button>
+                </div>
+
+                {/* 2. Daily Earnings Breakdown (Full Information Compact Cards for Mobile) */}
+                <div className="rounded-xl border border-border/70 p-3 sm:p-3.5 space-y-3 bg-muted/20">
+                  <div className="flex flex-col min-[360px]:flex-row min-[360px]:items-center justify-between gap-1.5 pb-0.5 border-b border-border/40">
+                    <div>
+                      <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                        <Coins className="h-4 w-4 text-amber-500" />
+                        Daily Earnings & Breakdown
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {monthTotals.totalAppointments} Bookings • Tap card to toggle appointments
+                      </span>
+                    </div>
+
+                    {/* Filter active days vs all days */}
+                    <div className="flex items-center gap-1 bg-muted/80 p-0.5 rounded-lg border border-border/60 self-start min-[360px]:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setMobileEarningsFilter('active')}
+                        className={cn(
+                          "text-[10px] px-2 py-0.5 rounded font-bold transition-all cursor-pointer",
+                          mobileEarningsFilter === 'active'
+                            ? "bg-amber-500 text-slate-950 shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Active ({dailyRows.filter(r => r.totalDailyEarning > 0 || r.totalDailyExpenses > 0 || r.appointmentCount > 0).length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileEarningsFilter('all')}
+                        className={cn(
+                          "text-[10px] px-2 py-0.5 rounded font-bold transition-all cursor-pointer",
+                          mobileEarningsFilter === 'all'
+                            ? "bg-amber-500 text-slate-950 shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        All ({dailyRows.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5">
+                    {displayedMobileRows.length === 0 ? (
+                      <div className="text-center py-6 text-muted-foreground space-y-1.5">
+                        <p className="text-xs font-semibold text-foreground">No earnings or bookings recorded for this month.</p>
+                        <p className="text-[10px]">
+                          Switch to{' '}
+                          <button
+                            type="button"
+                            onClick={() => setMobileEarningsFilter('all')}
+                            className="text-amber-600 dark:text-amber-400 font-bold underline"
+                          >
+                            All Days ({dailyRows.length})
+                          </button>{' '}
+                          to view full calendar dates.
+                        </p>
+                      </div>
+                    ) : (
+                      displayedMobileRows.map((row) => {
+                        const isExpanded = expandedDate === row.dateStr;
+                        const hasEarning = row.totalDailyEarning > 0;
+                        const hasExpense = row.totalDailyExpenses > 0;
+
+                        return (
+                          <div
+                            key={`modal-row-${row.dateStr}`}
+                            className={cn(
+                              "rounded-xl border transition-all text-xs overflow-hidden shadow-2xs",
+                              isExpanded
+                                ? "border-amber-500 bg-card ring-1 ring-amber-500/30"
+                                : row.isToday
+                                  ? "border-amber-500/50 bg-amber-500/[0.04]"
+                                  : "border-border/70 bg-card hover:border-amber-500/40"
+                            )}
+                          >
+                            {/* Card Header: Clickable to toggle appointments */}
+                            <div
+                              onClick={() => toggleDateDropdown(row.dateStr)}
+                              className="p-2.5 sm:p-3 cursor-pointer select-none flex items-center justify-between gap-2 bg-muted/30 hover:bg-muted/50 transition-colors"
+                              title={`Click to ${isExpanded ? 'collapse' : 'view'} appointments on ${row.formattedDate}`}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span className="font-bold text-foreground text-xs sm:text-sm">
+                                  {row.formattedDate}
+                                </span>
+                                {row.isToday && (
+                                  <Badge className="bg-amber-500 text-slate-950 font-extrabold text-[9px] py-0 px-1.5 h-4">
+                                    Today
+                                  </Badge>
+                                )}
+                                {row.appointmentCount > 0 ? (
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-[10px] py-0 px-1.5 font-bold shrink-0",
+                                      isExpanded
+                                        ? "bg-amber-500 text-slate-950 border-amber-500"
+                                        : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
+                                    )}
+                                  >
+                                    {row.appointmentCount} {row.appointmentCount === 1 ? 'apt' : 'apts'}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-[10px] text-muted-foreground/60 shrink-0 font-medium">
+                                    0 apts
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Dropdown Indicator Pill & Chevron */}
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold hidden min-[360px]:inline">
+                                  {isExpanded ? 'Hide Apts' : 'View Apts'}
+                                </span>
+                                <div
+                                  className={cn(
+                                    "h-6 w-6 rounded-full flex items-center justify-center transition-transform duration-200",
+                                    isExpanded
+                                      ? "bg-amber-500 text-slate-950 rotate-180"
+                                      : "bg-muted text-muted-foreground"
+                                  )}
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 4-Box Financial Metrics Grid (Total Earning, Admin Share, Staff Share, Expenses) */}
+                            <div className="p-2.5 sm:p-3 pt-2 grid grid-cols-2 min-[400px]:grid-cols-4 gap-1.5 border-t border-border/40 bg-card/60">
+                              {/* 1. Total Earning */}
+                              <div className="bg-muted/40 rounded-lg p-2 flex flex-col justify-between border border-border/40">
+                                <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                                  Total Earning
+                                </span>
+                                <span className="font-mono font-bold text-xs sm:text-sm text-foreground mt-0.5">
+                                  {hasEarning ? `₹${row.totalDailyEarning.toLocaleString('en-IN')}` : '-'}
+                                </span>
+                              </div>
+
+                              {/* 2. Admin Share */}
+                              <div className="bg-amber-500/10 border border-amber-500/25 rounded-lg p-2 flex flex-col justify-between">
+                                <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider truncate">
+                                  {staffType === 'ADMIN_STAFF' ? 'Admin 100%' : staffType === 'MANAGER_STAFF' ? 'Admin 0%' : 'Admin 55%'}
+                                </span>
+                                <span className="font-mono font-bold text-xs sm:text-sm text-amber-600 dark:text-amber-400 mt-0.5">
+                                  {row.adminDailyShare > 0 ? `₹${row.adminDailyShare.toLocaleString('en-IN')}` : '-'}
+                                </span>
+                              </div>
+
+                              {/* 3. Staff Share */}
+                              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-lg p-2 flex flex-col justify-between">
+                                <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider truncate">
+                                  {staffType === 'ADMIN_STAFF' ? 'Staff Cut 0%' : staffType === 'MANAGER_STAFF' ? 'Manager 100%' : 'Staff 45%'}
+                                </span>
+                                <span className="font-mono font-bold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                  {row.staffDailyShare > 0 ? `₹${row.staffDailyShare.toLocaleString('en-IN')}` : '-'}
+                                </span>
+                              </div>
+
+                              {/* 4. Daily Expenses */}
+                              <div className="bg-rose-500/10 border border-rose-500/25 rounded-lg p-2 flex flex-col justify-between">
+                                <span className="text-[9px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wider truncate">
+                                  Expenses
+                                </span>
+                                <span className="font-mono font-bold text-xs sm:text-sm text-rose-600 dark:text-rose-400 mt-0.5">
+                                  {hasExpense ? `-₹${row.totalDailyExpenses.toLocaleString('en-IN')}` : '-'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Expanded Appointments Dropdown Drawer */}
+                            {isExpanded && (
+                              <div className="border-t-2 border-amber-500/40 bg-amber-500/[0.03] p-2.5 sm:p-3 space-y-2">
+                                <div className="flex items-center justify-between text-xs pb-1.5 border-b border-border/50">
+                                  <div className="flex items-center gap-1.5 font-bold text-foreground text-xs">
+                                    <CalendarIcon className="h-3.5 w-3.5 text-amber-500" />
+                                    <span>Appointments ({row.appointments.length})</span>
+                                  </div>
+                                  {hasEarning && (
+                                    <Badge variant="outline" className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono font-bold">
+                                      Day Total: ₹{row.totalDailyEarning.toLocaleString('en-IN')}
+                                    </Badge>
+                                  )}
+                                </div>
+
+                                {row.appointments.length === 0 ? (
+                                  <div className="text-center py-4 text-muted-foreground text-xs bg-muted/20 rounded-lg border border-dashed border-border/60">
+                                    <AlertCircle className="h-4 w-4 mx-auto text-amber-500/60 mb-1" />
+                                    <p className="font-medium text-[11px]">No bookings recorded for {selectedStaff.name} on this date.</p>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                                    {row.appointments.map((apt) => {
+                                      const cust = customers.find(c => c.id === apt.customerId);
+                                      const custName = cust?.name || (apt as any).customerName || (apt as any).customer || 'Walk-in Customer';
+                                      const custPhone = cust?.phone || (apt as any).phone || '';
+
+                                      const serviceNames = (apt.serviceIds || []).map(sid => {
+                                        const s = services.find(srv => srv.id === sid);
+                                        return s ? s.name : sid;
+                                      });
+                                      const servicesDisplay = serviceNames.length > 0 
+                                        ? serviceNames.join(', ') 
+                                        : ((apt as any).serviceName || (apt as any).service || 'Salon Service');
+
+                                      const cost = (typeof (apt as any).paidAmount === 'number' && (apt as any).paidAmount > 0)
+                                        ? (apt as any).paidAmount
+                                        : (apt.total || 0);
+
+                                      const aptNo = apt.id.startsWith('apt-') 
+                                        ? `#${apt.id.toUpperCase()}` 
+                                        : `#APT-${apt.id}`;
+
+                                      return (
+                                        <div
+                                          key={apt.id}
+                                          className="rounded-lg border border-border/70 bg-card p-2.5 text-xs space-y-1 shadow-2xs"
+                                        >
+                                          {/* Time, Apt ID & Status */}
+                                          <div className="flex items-center justify-between gap-1">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="font-mono font-bold text-foreground text-[10px] sm:text-[11px] bg-muted px-1.5 py-0.5 rounded flex items-center gap-1">
+                                                <Clock className="h-3 w-3 text-amber-500" />
+                                                {apt.time || 'Time N/A'}
+                                              </span>
+                                              <span className="text-[10px] text-muted-foreground font-mono">
+                                                {aptNo}
+                                              </span>
+                                            </div>
+                                            <Badge
+                                              className={cn(
+                                                "text-[9px] py-0 px-1.5 capitalize font-semibold",
+                                                apt.status === 'completed' && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+                                                apt.status === 'scheduled' && "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
+                                                apt.status === 'cancelled' && "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                              )}
+                                              variant="outline"
+                                            >
+                                              {apt.status}
+                                            </Badge>
+                                          </div>
+
+                                          {/* Customer & Price */}
+                                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                                            <span className="font-bold text-foreground text-xs flex items-center gap-1 truncate">
+                                              <User className="h-3 w-3 text-muted-foreground shrink-0" />
+                                              {custName}
+                                            </span>
+                                            <span className="font-mono font-black text-amber-600 dark:text-amber-400 text-xs shrink-0">
+                                              ₹{cost.toLocaleString('en-IN')}
+                                            </span>
+                                          </div>
+
+                                          {/* Services List */}
+                                          <p className="text-[10px] text-muted-foreground line-clamp-2">
+                                            {servicesDisplay}
+                                          </p>
+
+                                          {/* Direct Phone Link */}
+                                          {custPhone && (
+                                            <div className="text-[10px] text-muted-foreground pt-1 border-t border-border/40 flex justify-between items-center">
+                                              <span>Phone: {custPhone}</span>
+                                              <a
+                                                href={`tel:${custPhone}`}
+                                                className="text-amber-600 dark:text-amber-400 hover:underline font-bold flex items-center gap-1"
+                                                onClick={(e) => e.stopPropagation()}
+                                              >
+                                                <Phone className="h-2.5 w-2.5" /> Call
+                                              </a>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                                {/* Day's Logged Expenses Mini-Feed (if any on this date) */}
+                                {row.dayExpenses.length > 0 && (
+                                  <div className="pt-2 border-t border-border/50 space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                                      <span className="flex items-center gap-1">
+                                        <Receipt className="h-3 w-3" /> Day's Logged Expenses
+                                      </span>
+                                      <span className="font-mono">
+                                        -₹{row.totalDailyExpenses.toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                      {row.dayExpenses.map((de) => (
+                                        <div
+                                          key={`day-exp-${de.id}`}
+                                          className="text-[10px] bg-rose-500/10 border border-rose-500/20 px-2 py-1 rounded flex justify-between items-center text-foreground"
+                                        >
+                                          <span className="truncate">{de.category} {de.note ? `• ${de.note}` : ''}</span>
+                                          <span className="font-mono font-bold text-rose-600 dark:text-rose-400 shrink-0 ml-1">
+                                            ₹{de.amount.toLocaleString('en-IN')}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Logged Expenses for Month */}
+                <div className="rounded-xl border border-border/70 p-3.5 space-y-2.5 bg-muted/20">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Receipt className="h-4 w-4 text-rose-500" />
+                      Logged Expenses ({expenses.length} entries)
+                    </span>
+                    <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                      Total: ₹{monthTotals.totalExpenses.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  {expenses.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-2 text-center">No expenses logged for this month.</p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      {expenses.map((exp) => (
+                        <div key={`modal-exp-${exp.id}`} className="rounded-lg border border-border/60 bg-card p-2 text-xs flex items-center justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-foreground">{exp.date}</span>
+                              <Badge variant="outline" className="text-[9px] py-0 px-1 bg-muted">
+                                {exp.category}
+                              </Badge>
+                            </div>
+                            {exp.note && <p className="text-[10px] text-muted-foreground truncate">{exp.note}</p>}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-xs">
+                              ₹{exp.amount.toLocaleString('en-IN')}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleOpenEdit(exp)}
+                              className="h-6 w-6 text-muted-foreground hover:text-amber-600"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteExpense(exp.id, exp.amount)}
+                              className="h-6 w-6 text-muted-foreground hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Log Daily Expense Form (At bottom of popup) */}
+                <div className="rounded-xl border-2 border-amber-500/30 p-3.5 space-y-3 bg-amber-500/[0.02]">
+                  <div>
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Plus className="h-4 w-4 text-amber-500" />
+                      Log Daily Expense for {selectedStaff.name}
+                    </span>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Deducted from staff commission during settlement
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleAddExpense} className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-[10px] font-semibold text-foreground mb-1 block">Expense Date</Label>
+                        <Input
+                          type="date"
+                          value={expenseDate}
+                          onChange={(e) => setExpenseDate(e.target.value)}
+                          className="h-8 text-xs"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-[10px] font-semibold text-foreground mb-1 block">Amount (₹)</Label>
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-2 text-xs text-muted-foreground font-bold">₹</span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="1"
+                            placeholder="0.00"
+                            value={expenseAmount}
+                            onChange={(e) => setExpenseAmount(e.target.value)}
+                            className="h-8 text-xs pl-6 font-mono"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-[10px] font-semibold text-foreground mb-1 block">Category</Label>
+                        <Select value={expenseCategory} onValueChange={setExpenseCategory}>
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue placeholder="Category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {EXPENSE_CATEGORIES.map(cat => (
+                              <SelectItem key={cat} value={cat} className="text-xs">
+                                {cat}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label className="text-[10px] font-semibold text-foreground mb-1 block">Note / Reason</Label>
+                        <Input
+                          type="text"
+                          placeholder="e.g. Lunch, cab"
+                          value={expenseNote}
+                          onChange={(e) => setExpenseNote(e.target.value)}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Quick Amount Helper Chips */}
+                    <div className="flex items-center gap-1 flex-wrap text-xs pt-0.5">
+                      <span className="text-[10px] text-muted-foreground">Quick:</span>
+                      {[100, 200, 350, 500, 1000].map(val => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setExpenseAmount(String(val))}
+                          className="px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground text-[10px] border border-border/60 cursor-pointer"
+                        >
+                          +₹{val}
+                        </button>
+                      ))}
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={isSubmittingExpense || !expenseAmount || Number(expenseAmount) <= 0}
+                      className="w-full h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      {isSubmittingExpense ? 'Logging...' : 'Log Expense'}
+                    </Button>
+                  </form>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Expense Dialog */}
       <Dialog open={editingExpense !== null} onOpenChange={(open) => !open && setEditingExpense(null)}>
-        <DialogContent className="bg-card text-card-foreground border border-border/60 sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto bg-card text-card-foreground border border-border/60 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <Edit3 className="h-4 w-4 text-amber-500" />
@@ -1607,17 +2316,17 @@ export default function PaymentsTally() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
             <Button
               variant="outline"
               onClick={() => setEditingExpense(null)}
-              className="border-border/60 text-foreground hover:bg-muted text-xs h-9"
+              className="border-border/60 text-foreground hover:bg-muted text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSaveEdit}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9"
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto"
             >
               Save Changes
             </Button>
@@ -1627,14 +2336,14 @@ export default function PaymentsTally() {
 
       {/* Settle Month Confirmation Modal */}
       <Dialog open={isSettleModalOpen} onOpenChange={setIsSettleModalOpen}>
-        <DialogContent className="bg-card text-card-foreground border border-border/60 sm:max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card text-card-foreground border border-border/60 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-emerald-500" />
               Confirm Monthly Settlement — {monthName} {selectedYear}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Review and record monthly settlement for <strong className="text-foreground">{selectedStaff?.name}</strong>.
+              Review and record monthly settlement for <strong className="text-foreground">{selectedStaff?.name || 'Staff'}</strong>.
             </DialogDescription>
           </DialogHeader>
 
@@ -1643,7 +2352,7 @@ export default function PaymentsTally() {
               <div className="flex justify-between text-muted-foreground">
                 <span>Staff Member:</span>
                 <span className="font-bold text-foreground flex items-center gap-1.5">
-                  {selectedStaff?.name}
+                  {selectedStaff?.name || 'Staff'}
                   {staffType === 'ADMIN_STAFF' && <Badge className="bg-amber-500 text-slate-950 text-[10px] py-0 font-bold">Admin Staff</Badge>}
                   {staffType === 'MANAGER_STAFF' && <Badge className="bg-indigo-500 text-white text-[10px] py-0 font-bold">Manager Staff</Badge>}
                 </span>
@@ -1685,7 +2394,7 @@ export default function PaymentsTally() {
                   className="rounded border-amber-400 text-amber-500 focus:ring-amber-400 h-4 w-4"
                 />
                 <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-                  Automatically record ₹{applicableLoanDeduction.toLocaleString('en-IN')} repayment in {selectedStaff?.name}'s staff loan ledger
+                  Automatically record ₹{applicableLoanDeduction.toLocaleString('en-IN')} repayment in {selectedStaff?.name || 'Staff'}'s staff loan ledger
                 </span>
               </label>
             )}
@@ -1698,17 +2407,17 @@ export default function PaymentsTally() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
             <Button
               variant="outline"
               onClick={() => setIsSettleModalOpen(false)}
-              className="border-border/60 text-foreground hover:bg-muted text-xs h-9"
+              className="border-border/60 text-foreground hover:bg-muted text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button
               onClick={handleExecuteSettlement}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs h-9 shadow-xs"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto shadow-xs"
             >
               Confirm Settlement
             </Button>
@@ -1718,7 +2427,7 @@ export default function PaymentsTally() {
 
       {/* Settlement Success Receipt Dialog */}
       <Dialog open={settlementSuccessReceipt !== null} onOpenChange={() => setSettlementSuccessReceipt(null)}>
-        <DialogContent className="bg-card text-card-foreground border-amber-500/40 sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto bg-card text-card-foreground border-amber-500/40 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-amber-500" />
@@ -1761,7 +2470,7 @@ export default function PaymentsTally() {
           <DialogFooter>
             <Button
               onClick={() => setSettlementSuccessReceipt(null)}
-              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs min-h-[40px] sm:min-h-0 sm:h-9"
             >
               Done
             </Button>

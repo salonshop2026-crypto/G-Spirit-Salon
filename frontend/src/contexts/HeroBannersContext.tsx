@@ -52,7 +52,7 @@ export const INITIAL_HERO_BANNERS: HeroBanner[] = [
     headline: '',
     subtitle: '',
     ctaText: '',
-    to: '/membership',
+    to: '/services',
   },
   {
     id: 'banner-fire',

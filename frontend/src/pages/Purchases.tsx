@@ -457,38 +457,38 @@ export default function Purchases() {
       </div>
 
       {/* 4 Metric KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Total Purchases */}
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Total Purchases</span>
-            <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500">
-              <ShoppingBag className="h-4 w-4" />
+          <CardHeader className="p-3 sm:p-4 pb-1.5 sm:pb-2 flex flex-row items-center justify-between">
+            <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground truncate">Total Purchases</span>
+            <span className="p-1 sm:p-1.5 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
+              <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-xl sm:text-2xl font-black text-foreground">
+          <CardContent className="p-3 sm:p-4 pt-0">
+            <div className="text-base sm:text-2xl font-black text-foreground truncate">
               ₹{metrics.totalPurchasesAmount.toLocaleString('en-IN')}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-              {metrics.count} {metrics.count === 1 ? 'order' : 'orders'} in selected period
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 font-medium truncate">
+              {metrics.count} {metrics.count === 1 ? 'order' : 'orders'} in period
             </p>
           </CardContent>
         </Card>
 
         {/* Amount Paid */}
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Amount Paid</span>
-            <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500">
-              <CheckCircle2 className="h-4 w-4" />
+          <CardHeader className="p-3 sm:p-4 pb-1.5 sm:pb-2 flex flex-row items-center justify-between">
+            <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground truncate">Amount Paid</span>
+            <span className="p-1 sm:p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
+              <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
+          <CardContent className="p-3 sm:p-4 pt-0">
+            <div className="text-base sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 truncate">
               ₹{metrics.totalPaidAmount.toLocaleString('en-IN')}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 font-medium truncate">
               Cleared to suppliers
             </p>
           </CardContent>
@@ -496,35 +496,35 @@ export default function Purchases() {
 
         {/* Pending Balance */}
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Pending Amount</span>
-            <span className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500">
-              <AlertCircle className="h-4 w-4" />
+          <CardHeader className="p-3 sm:p-4 pb-1.5 sm:pb-2 flex flex-row items-center justify-between">
+            <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground truncate">Pending Amount</span>
+            <span className="p-1 sm:p-1.5 rounded-lg bg-rose-500/10 text-rose-500 shrink-0">
+              <AlertCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-xl sm:text-2xl font-black text-rose-600 dark:text-rose-400">
+          <CardContent className="p-3 sm:p-4 pt-0">
+            <div className="text-base sm:text-2xl font-black text-rose-600 dark:text-rose-400 truncate">
               ₹{metrics.totalPendingAmount.toLocaleString('en-IN')}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-              Outstanding payable balance
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 font-medium truncate">
+              Outstanding balance
             </p>
           </CardContent>
         </Card>
 
         {/* Active Suppliers */}
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Active Suppliers</span>
-            <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500">
-              <Building2 className="h-4 w-4" />
+          <CardHeader className="p-3 sm:p-4 pb-1.5 sm:pb-2 flex flex-row items-center justify-between">
+            <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground truncate">Active Suppliers</span>
+            <span className="p-1 sm:p-1.5 rounded-lg bg-purple-500/10 text-purple-500 shrink-0">
+              <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-xl sm:text-2xl font-black text-foreground">
+          <CardContent className="p-3 sm:p-4 pt-0">
+            <div className="text-base sm:text-2xl font-black text-foreground truncate">
               {metrics.uniqueSuppliers}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 font-medium truncate">
               Vendors partnered
             </p>
           </CardContent>
@@ -532,10 +532,10 @@ export default function Purchases() {
       </div>
 
       {/* Filter & Search Toolbar */}
-      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm p-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm p-3.5 sm:p-4">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
           {/* Search bar */}
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 w-full lg:max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by supplier, invoice #, product, or phone..."
@@ -554,15 +554,15 @@ export default function Purchases() {
           </div>
 
           {/* Month & Year Selectors */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               <Calendar className="h-4 w-4 text-amber-500" />
               <span className="text-xs font-bold text-foreground">Period:</span>
             </div>
 
             {/* Month */}
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="h-9 w-36 text-xs font-medium">
+              <SelectTrigger className="h-9 w-28 sm:w-36 text-xs font-medium">
                 <SelectValue placeholder="Month" />
               </SelectTrigger>
               <SelectContent>
@@ -576,7 +576,7 @@ export default function Purchases() {
 
             {/* Year */}
             <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="h-9 w-24 text-xs font-medium">
+              <SelectTrigger className="h-9 w-20 sm:w-24 text-xs font-medium">
                 <SelectValue placeholder="Year" />
               </SelectTrigger>
               <SelectContent>
@@ -595,7 +595,7 @@ export default function Purchases() {
                   setSelectedMonth('all');
                   setSelectedYear('all');
                 }}
-                className="text-xs h-9 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="text-xs h-9 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 Reset Dates
               </Button>
@@ -604,15 +604,15 @@ export default function Purchases() {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t mt-3">
-          <span className="text-xs font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+        <div className="flex items-center gap-2 pt-3 border-t mt-3 overflow-x-auto scrollbar-none pb-1 sm:pb-0">
+          <span className="text-xs font-semibold text-muted-foreground mr-1 flex items-center gap-1 shrink-0">
             <Filter className="h-3 w-3" /> Status:
           </span>
 
           <button
             type="button"
             onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 sm:py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
               statusFilter === 'all'
                 ? 'bg-foreground text-background shadow-sm'
                 : 'bg-muted/50 text-muted-foreground hover:bg-muted'
@@ -624,7 +624,7 @@ export default function Purchases() {
           <button
             type="button"
             onClick={() => setStatusFilter('Paid')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 sm:py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
               statusFilter === 'Paid'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
@@ -636,7 +636,7 @@ export default function Purchases() {
           <button
             type="button"
             onClick={() => setStatusFilter('Partially Paid')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 sm:py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
               statusFilter === 'Partially Paid'
                 ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100'
@@ -648,7 +648,7 @@ export default function Purchases() {
           <button
             type="button"
             onClick={() => setStatusFilter('Pending')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 sm:py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
               statusFilter === 'Pending'
                 ? 'bg-rose-600 text-white shadow-sm'
                 : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100'
@@ -675,177 +675,341 @@ export default function Purchases() {
 
         <CardContent className="p-0">
           {filteredPurchases.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="border-b bg-muted/40 text-foreground font-bold">
-                    <th className="py-3 px-3">Invoice #</th>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Supplier & Contact</th>
-                    <th className="py-3 px-3">Products Purchased</th>
-                    <th className="py-3 px-3 text-right">Total (₹)</th>
-                    <th className="py-3 px-3 text-right">Paid (₹)</th>
-                    <th className="py-3 px-3 text-right">Balance Due</th>
-                    <th className="py-3 px-3 text-center">Payment Status</th>
-                    <th className="py-3 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {filteredPurchases.map((purchase) => {
-                    const itemsSummary = (purchase.items || [])
-                      .map(item => `${item.productName} (x${item.quantity})`)
-                      .join(', ');
+            <>
+              {/* Mobile Purchase Cards Feed (Smartphone < 768px) */}
+              <div className="block md:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
+                {filteredPurchases.map((purchase) => {
+                  const itemsSummary = (purchase.items || [])
+                    .map(item => `${item.productName} (x${item.quantity})`)
+                    .join(', ');
 
-                    const isPendingOrPartial = purchase.balanceAmount > 0;
+                  const isPendingOrPartial = purchase.balanceAmount > 0;
 
-                    return (
-                      <tr 
-                        key={purchase.id} 
-                        onClick={() => {
-                          if (isPendingOrPartial) {
-                            handleOpenPaymentModal(purchase);
-                          } else {
-                            handleOpenViewModal(purchase);
-                          }
-                        }}
-                        className={`transition-colors cursor-pointer ${
-                          isPendingOrPartial 
-                            ? 'hover:bg-amber-50/60 dark:hover:bg-amber-950/30' 
-                            : 'hover:bg-muted/40'
-                        }`}
-                        title={isPendingOrPartial ? "Click to record full or partial payment" : "Click to view invoice"}
-                      >
-                        {/* Invoice # */}
-                        <td className="py-3.5 px-3 font-extrabold text-foreground whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <FileText className={`h-3.5 w-3.5 ${isPendingOrPartial ? 'text-amber-500' : 'text-emerald-500'}`} />
-                            <span>{purchase.invoiceNumber}</span>
-                          </div>
-                        </td>
-
-                        {/* Date */}
-                        <td className="py-3.5 px-3 whitespace-nowrap font-medium text-foreground">
-                          {format(new Date(purchase.purchaseDate), 'dd MMM yyyy')}
-                        </td>
-
-                        {/* Supplier */}
-                        <td className="py-3.5 px-3 max-w-[200px]">
-                          <div className="font-bold text-foreground truncate">{purchase.supplierName}</div>
-                          {purchase.supplierPhone && (
-                            <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                              <Phone className="h-2.5 w-2.5" />
-                              <span>{purchase.supplierPhone}</span>
-                            </div>
-                          )}
-                        </td>
-
-                        {/* Products */}
-                        <td className="py-3.5 px-3 max-w-[220px]">
-                          <div className="truncate text-muted-foreground font-medium" title={itemsSummary}>
-                            {itemsSummary || 'Salon Materials'}
-                          </div>
-                          <div className="text-[10px] text-muted-foreground font-semibold">
-                            {purchase.items.length} {purchase.items.length === 1 ? 'item' : 'items'}
-                          </div>
-                        </td>
-
-                        {/* Total Amount */}
-                        <td className="py-3.5 px-3 text-right font-extrabold text-foreground whitespace-nowrap">
-                          ₹{purchase.totalAmount.toLocaleString('en-IN')}
-                        </td>
-
-                        {/* Paid Amount */}
-                        <td className="py-3.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                          ₹{purchase.paidAmount.toLocaleString('en-IN')}
-                        </td>
-
-                        {/* Balance Due */}
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                          {purchase.balanceAmount > 0 ? (
-                            <span className="font-extrabold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded border border-rose-200">
-                              ₹{purchase.balanceAmount.toLocaleString('en-IN')}
+                  return (
+                    <div
+                      key={`mobile-${purchase.id}`}
+                      onClick={() => {
+                        if (isPendingOrPartial) {
+                          handleOpenPaymentModal(purchase);
+                        } else {
+                          handleOpenViewModal(purchase);
+                        }
+                      }}
+                      className={`p-2.5 sm:p-3.5 rounded-xl border-2 transition-all cursor-pointer space-y-2 sm:space-y-3 shadow-xs flex flex-col justify-between ${
+                        isPendingOrPartial 
+                          ? 'border-amber-300 dark:border-amber-700/60 bg-amber-500/[0.03] hover:border-amber-400' 
+                          : 'border-slate-300 dark:border-slate-700 bg-card hover:border-slate-400'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        {/* Top Bar: Invoice # + Date + Status */}
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <FileText className={`h-3.5 w-3.5 shrink-0 ${isPendingOrPartial ? 'text-amber-500' : 'text-emerald-500'}`} />
+                            <span className="font-extrabold text-xs sm:text-sm text-foreground truncate">
+                              {purchase.invoiceNumber}
                             </span>
-                          ) : (
-                            <span className="text-muted-foreground font-semibold">₹0</span>
-                          )}
-                        </td>
+                            <span className="text-[10px] sm:text-[11px] text-muted-foreground whitespace-nowrap">
+                              • {format(new Date(purchase.purchaseDate), 'dd MMM')}
+                            </span>
+                          </div>
+                          <div className="shrink-0 scale-90 sm:scale-100 origin-right">
+                            {getStatusBadge(purchase.paymentStatus)}
+                          </div>
+                        </div>
 
-                        {/* Payment Status */}
-                        <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          {getStatusBadge(purchase.paymentStatus)}
-                        </td>
+                        {/* Supplier & Contact Row */}
+                        <div className="flex items-start justify-between gap-1.5 pt-1 border-t border-border/60">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-xs sm:text-sm text-foreground truncate">
+                              {purchase.supplierName}
+                            </div>
+                            {purchase.supplierPhone && (
+                              <a 
+                                href={`tel:${purchase.supplierPhone}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[10px] sm:text-[11px] text-muted-foreground hover:text-primary flex items-center gap-1 mt-0.5 inline-flex"
+                              >
+                                <Phone className="h-2.5 w-2.5 text-amber-500" />
+                                <span>{purchase.supplierPhone}</span>
+                              </a>
+                            )}
+                          </div>
 
-                        {/* Actions */}
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Pay button if balance > 0 */}
-                            {purchase.balanceAmount > 0 && (
+                          {/* Items count badge */}
+                          <Badge variant="outline" className="text-[9px] sm:text-[10px] px-1.5 py-0.5 font-semibold bg-muted/60 text-muted-foreground shrink-0">
+                            <ShoppingBag className="h-2.5 w-2.5 mr-0.5" />
+                            {purchase.items.length} {purchase.items.length === 1 ? 'item' : 'items'}
+                          </Badge>
+                        </div>
+
+                        {/* Items preview snippet */}
+                        {itemsSummary && (
+                          <p className="text-[10px] sm:text-[11px] text-muted-foreground line-clamp-1 italic bg-muted/30 px-1.5 py-0.5 rounded">
+                            {itemsSummary}
+                          </p>
+                        )}
+
+                        {/* Financial 3-column breakdown */}
+                        <div className="grid grid-cols-3 gap-1 sm:gap-2 bg-muted/40 dark:bg-muted/20 p-1.5 sm:p-2.5 rounded-lg text-center">
+                          <div>
+                            <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold">Total</div>
+                            <div className="text-[11px] sm:text-sm font-extrabold text-foreground truncate">
+                              ₹{purchase.totalAmount.toLocaleString('en-IN')}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold">Paid</div>
+                            <div className="text-[11px] sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
+                              ₹{purchase.paidAmount.toLocaleString('en-IN')}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold">Balance</div>
+                            <div className="text-[11px] sm:text-sm font-extrabold text-rose-600 dark:text-rose-400 truncate">
+                              {purchase.balanceAmount > 0 ? `₹${purchase.balanceAmount.toLocaleString('en-IN')}` : '₹0'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons Row */}
+                      <div className="flex items-center gap-1.5 pt-1.5 border-t border-border/60" onClick={(e) => e.stopPropagation()}>
+                        {purchase.balanceAmount > 0 && (
+                          <Button
+                            variant="default"
+                            size="sm"
+                            className="flex-1 h-8 sm:h-9 min-h-[36px] sm:min-h-[44px] text-[11px] sm:text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenPaymentModal(purchase);
+                            }}
+                          >
+                            <DollarSign className="h-3 w-3 sm:h-3.5 sm:w-3.5 mr-0.5" /> Pay
+                          </Button>
+                        )}
+
+                        <div className={`flex items-center gap-1 ${purchase.balanceAmount > 0 ? '' : 'w-full justify-end'}`}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 sm:h-9 min-h-[36px] sm:min-h-[44px] px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold gap-1 text-foreground hover:bg-muted cursor-pointer"
+                            title="View Invoice"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenViewModal(purchase);
+                            }}
+                          >
+                            <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            <span className="text-[10px] sm:text-[11px]">View</span>
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 sm:h-9 min-h-[36px] sm:min-h-[44px] px-2 sm:px-2.5 text-[10px] sm:text-xs font-semibold gap-1 text-foreground hover:bg-muted cursor-pointer"
+                            title="Edit Purchase"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditModal(purchase);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            <span className="text-[10px] sm:text-[11px]">Edit</span>
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 sm:h-9 min-h-[36px] sm:min-h-[44px] px-2 sm:px-2.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                            title="Delete Purchase"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeletePurchase(purchase);
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View (Tablet & Desktop >= 768px) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-foreground font-bold">
+                      <th className="py-3 px-3">Invoice #</th>
+                      <th className="py-3 px-3">Date</th>
+                      <th className="py-3 px-3">Supplier & Contact</th>
+                      <th className="py-3 px-3">Products Purchased</th>
+                      <th className="py-3 px-3 text-right">Total (₹)</th>
+                      <th className="py-3 px-3 text-right">Paid (₹)</th>
+                      <th className="py-3 px-3 text-right">Balance Due</th>
+                      <th className="py-3 px-3 text-center">Payment Status</th>
+                      <th className="py-3 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {filteredPurchases.map((purchase) => {
+                      const itemsSummary = (purchase.items || [])
+                        .map(item => `${item.productName} (x${item.quantity})`)
+                        .join(', ');
+
+                      const isPendingOrPartial = purchase.balanceAmount > 0;
+
+                      return (
+                        <tr 
+                          key={purchase.id} 
+                          onClick={() => {
+                            if (isPendingOrPartial) {
+                              handleOpenPaymentModal(purchase);
+                            } else {
+                              handleOpenViewModal(purchase);
+                            }
+                          }}
+                          className={`transition-colors cursor-pointer ${
+                            isPendingOrPartial 
+                              ? 'hover:bg-amber-50/60 dark:hover:bg-amber-950/30' 
+                              : 'hover:bg-muted/40'
+                          }`}
+                          title={isPendingOrPartial ? "Click to record full or partial payment" : "Click to view invoice"}
+                        >
+                          {/* Invoice # */}
+                          <td className="py-3.5 px-3 font-extrabold text-foreground whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <FileText className={`h-3.5 w-3.5 ${isPendingOrPartial ? 'text-amber-500' : 'text-emerald-500'}`} />
+                              <span>{purchase.invoiceNumber}</span>
+                            </div>
+                          </td>
+
+                          {/* Date */}
+                          <td className="py-3.5 px-3 whitespace-nowrap font-medium text-foreground">
+                            {format(new Date(purchase.purchaseDate), 'dd MMM yyyy')}
+                          </td>
+
+                          {/* Supplier */}
+                          <td className="py-3.5 px-3 max-w-[200px]">
+                            <div className="font-bold text-foreground truncate">{purchase.supplierName}</div>
+                            {purchase.supplierPhone && (
+                              <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                                <Phone className="h-2.5 w-2.5" />
+                                <span>{purchase.supplierPhone}</span>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Products */}
+                          <td className="py-3.5 px-3 max-w-[220px]">
+                            <div className="truncate text-muted-foreground font-medium" title={itemsSummary}>
+                              {itemsSummary || 'Salon Materials'}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-semibold">
+                              {purchase.items.length} {purchase.items.length === 1 ? 'item' : 'items'}
+                            </div>
+                          </td>
+
+                          {/* Total Amount */}
+                          <td className="py-3.5 px-3 text-right font-extrabold text-foreground whitespace-nowrap">
+                            ₹{purchase.totalAmount.toLocaleString('en-IN')}
+                          </td>
+
+                          {/* Paid Amount */}
+                          <td className="py-3.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                            ₹{purchase.paidAmount.toLocaleString('en-IN')}
+                          </td>
+
+                          {/* Balance Due */}
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                            {purchase.balanceAmount > 0 ? (
+                              <span className="font-extrabold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded border border-rose-200">
+                                ₹{purchase.balanceAmount.toLocaleString('en-IN')}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground font-semibold">₹0</span>
+                            )}
+                          </td>
+
+                          {/* Payment Status */}
+                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                            {getStatusBadge(purchase.paymentStatus)}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-end gap-1.5">
+                              {/* Pay button if balance > 0 */}
+                              {purchase.balanceAmount > 0 && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  className="h-7 text-[11px] px-2.5 font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm cursor-pointer"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenPaymentModal(purchase);
+                                  }}
+                                >
+                                  <DollarSign className="h-3 w-3 mr-0.5" /> Pay
+                                </Button>
+                              )}
+
+                              {/* View / Invoice */}
                               <Button
-                                variant="default"
+                                variant="ghost"
                                 size="sm"
-                                className="h-7 text-[11px] px-2.5 font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm cursor-pointer"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                                title="View Invoice"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleOpenPaymentModal(purchase);
+                                  handleOpenViewModal(purchase);
                                 }}
                               >
-                                <DollarSign className="h-3 w-3 mr-0.5" /> Pay
+                                <Eye className="h-3.5 w-3.5" />
                               </Button>
-                            )}
 
-                            {/* View / Invoice */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                              title="View Invoice"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenViewModal(purchase);
-                              }}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                            </Button>
+                              {/* Edit */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                                title="Edit Purchase"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenEditModal(purchase);
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
 
-                            {/* Edit */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                              title="Edit Purchase"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenEditModal(purchase);
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-
-                            {/* Delete */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                              title="Delete Purchase"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeletePurchase(purchase);
-                              }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              {/* Delete */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                title="Delete Purchase"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeletePurchase(purchase);
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
-            <div className="p-12 text-center space-y-3">
-              <ShoppingBag className="h-12 w-12 mx-auto text-muted-foreground/50" />
-              <h3 className="text-base font-bold text-foreground">No purchases found</h3>
+            <div className="p-8 sm:p-12 text-center space-y-3">
+              <ShoppingBag className="h-10 w-10 sm:h-12 sm:w-12 mx-auto text-muted-foreground/50" />
+              <h3 className="text-sm sm:text-base font-bold text-foreground">No purchases found</h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                 No supplier purchases match your current filters. Try resetting the filters or record a new purchase.
               </p>
@@ -859,7 +1023,7 @@ export default function Purchases() {
 
       {/* MODAL 1: Record New Purchase Dialog */}
       <Dialog open={isNewModalOpen} onOpenChange={setIsNewModalOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShoppingBag className="h-5 w-5 text-amber-500" />
@@ -1103,7 +1267,7 @@ export default function Purchases() {
 
       {/* MODAL 2: Record Payment Dialog (Full Payment OR Partial Payment) */}
       <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <div className="flex items-center justify-between border-b pb-2">
               <div className="flex items-center gap-2">
@@ -1335,7 +1499,7 @@ export default function Purchases() {
 
       {/* MODAL 3: View Invoice Dialog */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader className="border-b pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1476,7 +1640,7 @@ export default function Purchases() {
 
       {/* MODAL 4: Edit Purchase Dialog */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

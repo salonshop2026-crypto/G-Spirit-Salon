@@ -423,29 +423,29 @@ export default function AttendanceManagement() {
       {/* TAB 1: DAILY ATTENDANCE VIEW */}
       {activeTab === 'daily' && (
         <Card className="bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
-          <CardHeader className="p-5 pb-4 border-b border-border/70 space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <CardHeader className="p-4 sm:p-5 pb-3 sm:pb-4 border-b border-border/70 space-y-3 sm:space-y-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
               {/* Stepper with Previous Day, Date Picker, and Next Day */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center rounded-lg border border-border bg-card overflow-hidden shadow-xs">
+              <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+                <div className="flex items-center rounded-lg border border-border bg-card overflow-hidden shadow-xs flex-1 sm:flex-initial justify-between sm:justify-start">
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handlePrevDay}
-                    className="h-9 px-2.5 rounded-none border-r border-border text-xs font-semibold hover:bg-muted gap-1 text-foreground"
+                    className="h-9 px-2 sm:px-2.5 rounded-none border-r border-border text-xs font-semibold hover:bg-muted gap-1 text-foreground"
                     title="View Previous Day"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Prev</span>
                   </Button>
 
-                  <div className="flex items-center px-3 py-1 bg-background text-xs font-bold text-foreground">
-                    <CalendarIcon className="w-3.5 h-3.5 text-amber-500 mr-2" />
+                  <div className="flex items-center px-2 sm:px-3 py-1 bg-background text-xs font-bold text-foreground">
+                    <CalendarIcon className="w-3.5 h-3.5 text-amber-500 mr-1.5 sm:mr-2 shrink-0" />
                     <input
                       type="date"
                       value={selectedDate}
                       onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                      className="bg-transparent border-none text-foreground text-xs font-bold focus:outline-hidden p-0"
+                      className="bg-transparent border-none text-foreground text-xs font-bold focus:outline-hidden p-0 max-w-[130px]"
                     />
                   </div>
 
@@ -453,7 +453,7 @@ export default function AttendanceManagement() {
                     variant="ghost"
                     size="sm"
                     onClick={handleNextDay}
-                    className="h-9 px-2.5 rounded-none border-l border-border text-xs font-semibold hover:bg-muted gap-1 text-foreground"
+                    className="h-9 px-2 sm:px-2.5 rounded-none border-l border-border text-xs font-semibold hover:bg-muted gap-1 text-foreground"
                     title="View Next Day"
                   >
                     <span className="hidden sm:inline">Next</span>
@@ -466,7 +466,7 @@ export default function AttendanceManagement() {
                     variant="outline"
                     size="sm"
                     onClick={handleSetToday}
-                    className="text-xs h-9 border-2 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1"
+                    className="text-xs h-9 px-2.5 border-2 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1 shrink-0"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Today
@@ -476,18 +476,18 @@ export default function AttendanceManagement() {
 
               {/* Search & Status Filter */}
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative w-full sm:w-56">
+                <div className="relative flex-1 sm:w-56">
                   <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-muted-foreground" />
                   <Input
                     placeholder="Search staff..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-9 pl-9 bg-background border-input text-xs text-foreground placeholder:text-muted-foreground"
+                    className="h-9 pl-9 bg-background border-input text-xs text-foreground placeholder:text-muted-foreground w-full"
                   />
                 </div>
 
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-9 w-32 bg-background border-input text-xs text-foreground font-medium">
+                  <SelectTrigger className="h-9 w-28 sm:w-32 bg-background border-input text-xs text-foreground font-medium shrink-0">
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
                   <SelectContent className="bg-popover border-border text-foreground text-xs">
@@ -501,144 +501,140 @@ export default function AttendanceManagement() {
             </div>
           </CardHeader>
 
-          {/* Daily Staff Attendance Table */}
-          <CardContent className="p-0 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
-                <tr>
-                  <th className="py-3 px-4">Staff Member</th>
-                  <th className="py-3 px-4">Branch</th>
-                  <th className="py-3 px-4">Punch In Time</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Supervisor Approval</th>
-                  <th className="py-3 px-4">Notes</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60 font-medium">
-                {dailyStaffRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                      No staff records found matching the active criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  dailyStaffRecords.map((item) => {
-                    const matchedEmp = employees.find((e) => String(e.id) === item.staffId);
+          {/* Daily Staff Attendance Section (Dual-View) */}
+          <CardContent className="p-0">
+            {/* Mobile Cards View (Smartphone < 768px) */}
+            <div className="block md:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
+              {dailyStaffRecords.length === 0 ? (
+                <div className="col-span-full py-10 text-center text-muted-foreground text-xs">
+                  No staff records found matching the active criteria.
+                </div>
+              ) : (
+                dailyStaffRecords.map((item) => {
+                  const matchedEmp = employees.find((e) => String(e.id) === item.staffId);
 
-                    return (
-                      <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                        {/* Staff Profile */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center overflow-hidden shrink-0 text-amber-700 dark:text-amber-300 font-bold text-xs">
+                  return (
+                    <div
+                      key={`mobile-${item.id}`}
+                      className="p-2.5 sm:p-3.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-xs space-y-2 sm:space-y-3 flex flex-col justify-between"
+                    >
+                      <div className="space-y-2">
+                        {/* Top Row: Avatar + Name & Role + Status Badge */}
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center overflow-hidden shrink-0 text-amber-700 dark:text-amber-300 font-bold text-xs">
                               {matchedEmp?.photo ? (
                                 <img src={matchedEmp.photo} alt={item.staffName} className="h-full w-full object-cover" />
                               ) : (
                                 item.staffName.charAt(0).toUpperCase()
                               )}
                             </div>
-                            <div>
-                              <p className="font-bold text-foreground">{item.staffName}</p>
-                              <p className="text-[11px] text-muted-foreground">{matchedEmp?.role || 'Stylist'}</p>
+                            <div className="min-w-0">
+                              <p className="font-bold text-xs sm:text-sm text-foreground truncate">{item.staffName}</p>
+                              <div className="flex items-center gap-1 text-[10px] sm:text-xs text-muted-foreground">
+                                <span className="truncate">{matchedEmp?.role || 'Stylist'}</span>
+                                <span>•</span>
+                                <span className="truncate">{item.shopName}</span>
+                              </div>
                             </div>
                           </div>
-                        </td>
 
-                        {/* Branch */}
-                        <td className="py-3.5 px-4 text-muted-foreground">
-                          {item.shopName}
-                        </td>
-
-                        {/* Punch In Time */}
-                        <td className="py-3.5 px-4">
-                          {item.punchInTime ? (
-                            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5" />
-                              {item.punchInTime}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/60 font-mono">—</span>
-                          )}
-                        </td>
-
-                        {/* Status Badge */}
-                        <td className="py-3.5 px-4">
-                          {item.status === 'PRESENT' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Present
-                            </span>
-                          )}
-                          {item.status === 'ABSENT' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
-                              <AlertCircle className="w-3 h-3" />
-                              Absent
-                            </span>
-                          )}
-                          {item.status === 'PENDING' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                              <Clock className="w-3 h-3" />
-                              Pending
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Approval Status */}
-                        <td className="py-3.5 px-4">
-                          {item.status === 'PRESENT' ? (
-                            item.isApproved ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
+                          {/* Status Badge */}
+                          <div className="shrink-0">
+                            {item.status === 'PRESENT' && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                                <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                Present
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-bold">
-                                <Clock className="w-3.5 h-3.5" />
-                                Pending Approval
+                            )}
+                            {item.status === 'ABSENT' && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                                <AlertCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                Absent
                               </span>
-                            )
-                          ) : (
-                            <span className="text-muted-foreground/60 text-[11px]">N/A</span>
-                          )}
-                        </td>
+                            )}
+                            {item.status === 'PENDING' && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                                <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                Pending
+                              </span>
+                            )}
+                          </div>
+                        </div>
 
-                        {/* Notes */}
-                        <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs truncate">
-                          {item.notes ? (
+                        {/* Metrics: Punch In Time + Supervisor Approval */}
+                        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-muted/40 dark:bg-muted/20 p-2 sm:p-2.5 rounded-lg text-[10px] sm:text-xs">
+                          <div>
+                            <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold">Punch In Time</div>
+                            <div className="mt-0.5">
+                              {item.punchInTime ? (
+                                <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                                  <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                                  {item.punchInTime}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/60 font-mono">—</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold">Approval</div>
+                            <div className="mt-0.5 truncate">
+                              {item.status === 'PRESENT' ? (
+                                item.isApproved ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+                                    <ShieldCheck className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                                    Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold">
+                                    <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                                    Pending
+                                  </span>
+                                )
+                              ) : (
+                                <span className="text-muted-foreground/60">N/A</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Notes Section */}
+                        {item.notes && (
+                          <div className="text-[10px] sm:text-xs pt-0.5">
                             <button
                               type="button"
                               onClick={() => setSelectedRecordNotes({ name: item.staffName, notes: item.notes || '', date: item.date })}
-                              className="text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 text-left font-medium"
+                              className="text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1.5 text-left font-medium p-1.5 rounded bg-amber-500/10 w-full"
                             >
-                              <FileText className="w-3 h-3" />
-                              <span className="truncate max-w-[150px]">{item.notes}</span>
+                              <FileText className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                              <span className="truncate">{item.notes}</span>
                             </button>
-                          ) : (
-                            <span className="text-muted-foreground/50">—</span>
-                          )}
-                        </td>
+                          </div>
+                        )}
+                      </div>
 
-                        {/* Actions */}
-                        <td className="py-3.5 px-4 text-right space-x-1.5">
-                          {item.status === 'PRESENT' && !item.isApproved && (
-                            <Button
-                              size="sm"
-                              onClick={() => handleApprove(item)}
-                              className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3 h-3 mr-1" />
-                              Approve
-                            </Button>
-                          )}
+                      {/* Actions Bar (Responsive touch targets) */}
+                      <div className="space-y-1.5 pt-1.5 border-t border-border/60">
+                        {item.status === 'PRESENT' && !item.isApproved && (
+                          <Button
+                            size="sm"
+                            onClick={() => handleApprove(item)}
+                            className="w-full h-8 sm:h-10 min-h-[36px] sm:min-h-[44px] text-[11px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" />
+                            Approve Attendance
+                          </Button>
+                        )}
 
-                          {/* Quick Manual Status Overrides for Manager / Admin */}
+                        <div className="flex items-center gap-1.5">
                           {item.status !== 'PRESENT' && (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => manualOverrideStatus(item.staffId, item.date, 'PRESENT', currentApproverName)}
-                              className="h-7 px-2 text-[10px] border-border hover:bg-muted text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer"
+                              className="flex-1 h-8 sm:h-9 min-h-[36px] sm:min-h-[40px] text-[10px] sm:text-xs px-1.5 sm:px-3 border-border hover:bg-muted text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer"
                             >
                               Mark Present
                             </Button>
@@ -649,34 +645,196 @@ export default function AttendanceManagement() {
                               size="sm"
                               variant="outline"
                               onClick={() => manualOverrideStatus(item.staffId, item.date, 'ABSENT', currentApproverName)}
-                              className="h-7 px-2 text-[10px] border-border hover:bg-muted text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
+                              className="flex-1 h-8 sm:h-9 min-h-[36px] sm:min-h-[40px] text-[10px] sm:text-xs px-1.5 sm:px-3 border-border hover:bg-muted text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
                             >
                               Mark Absent
                             </Button>
                           )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table View (Tablet & Desktop >= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
+                  <tr>
+                    <th className="py-3 px-4">Staff Member</th>
+                    <th className="py-3 px-4">Branch</th>
+                    <th className="py-3 px-4">Punch In Time</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Supervisor Approval</th>
+                    <th className="py-3 px-4">Notes</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60 font-medium">
+                  {dailyStaffRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-muted-foreground">
+                        No staff records found matching the active criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    dailyStaffRecords.map((item) => {
+                      const matchedEmp = employees.find((e) => String(e.id) === item.staffId);
+
+                      return (
+                        <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                          {/* Staff Profile */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center overflow-hidden shrink-0 text-amber-700 dark:text-amber-300 font-bold text-xs">
+                                {matchedEmp?.photo ? (
+                                  <img src={matchedEmp.photo} alt={item.staffName} className="h-full w-full object-cover" />
+                                ) : (
+                                  item.staffName.charAt(0).toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-bold text-foreground">{item.staffName}</p>
+                                <p className="text-[11px] text-muted-foreground">{matchedEmp?.role || 'Stylist'}</p>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Branch */}
+                          <td className="py-3.5 px-4 text-muted-foreground">
+                            {item.shopName}
+                          </td>
+
+                          {/* Punch In Time */}
+                          <td className="py-3.5 px-4">
+                            {item.punchInTime ? (
+                              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5" />
+                                {item.punchInTime}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/60 font-mono">—</span>
+                            )}
+                          </td>
+
+                          {/* Status Badge */}
+                          <td className="py-3.5 px-4">
+                            {item.status === 'PRESENT' && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                                <CheckCircle2 className="w-3 h-3" />
+                                Present
+                              </span>
+                            )}
+                            {item.status === 'ABSENT' && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                                <AlertCircle className="w-3 h-3" />
+                                Absent
+                              </span>
+                            )}
+                            {item.status === 'PENDING' && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                                <Clock className="w-3 h-3" />
+                                Pending
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Approval Status */}
+                          <td className="py-3.5 px-4">
+                            {item.status === 'PRESENT' ? (
+                              item.isApproved ? (
+                                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-bold">
+                                  <Clock className="w-3.5 h-3.5" />
+                                  Pending Approval
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-muted-foreground/60 text-[11px]">N/A</span>
+                            )}
+                          </td>
+
+                          {/* Notes */}
+                          <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs truncate">
+                            {item.notes ? (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedRecordNotes({ name: item.staffName, notes: item.notes || '', date: item.date })}
+                                className="text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 text-left font-medium"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span className="truncate max-w-[150px]">{item.notes}</span>
+                              </button>
+                            ) : (
+                              <span className="text-muted-foreground/50">—</span>
+                            )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-4 text-right space-x-1.5">
+                            {item.status === 'PRESENT' && !item.isApproved && (
+                              <Button
+                                size="sm"
+                                onClick={() => handleApprove(item)}
+                                className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3 h-3 mr-1" />
+                                Approve
+                              </Button>
+                            )}
+
+                            {/* Quick Manual Status Overrides for Manager / Admin */}
+                            {item.status !== 'PRESENT' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => manualOverrideStatus(item.staffId, item.date, 'PRESENT', currentApproverName)}
+                                className="h-7 px-2 text-[10px] border-border hover:bg-muted text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer"
+                              >
+                                Mark Present
+                              </Button>
+                            )}
+
+                            {item.status !== 'ABSENT' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => manualOverrideStatus(item.staffId, item.date, 'ABSENT', currentApproverName)}
+                                className="h-7 px-2 text-[10px] border-border hover:bg-muted text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
+                              >
+                                Mark Absent
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}
 
       {/* TAB 2: MONTHLY ATTENDANCE CALENDAR & SUMMARY */}
       {activeTab === 'monthly' && (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {/* Month & Year Selectors Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-card border border-border/80 p-4 rounded-xl shadow-xs">
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Calendar View:</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-card border border-border/80 p-3.5 sm:p-4 rounded-xl shadow-xs">
+            <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider shrink-0 hidden sm:inline">Calendar:</span>
               <Select
                 value={String(selectedMonth)}
                 onValueChange={(val) => setSelectedMonth(Number(val))}
               >
-                <SelectTrigger className="h-9 w-36 bg-background border-input text-xs text-foreground font-semibold">
+                <SelectTrigger className="h-9 flex-1 sm:w-36 bg-background border-input text-xs text-foreground font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border text-foreground text-xs">
@@ -693,7 +851,7 @@ export default function AttendanceManagement() {
                 value={String(selectedYear)}
                 onValueChange={(val) => setSelectedYear(Number(val))}
               >
-                <SelectTrigger className="h-9 w-28 bg-background border-input text-xs text-foreground font-semibold">
+                <SelectTrigger className="h-9 w-24 sm:w-28 bg-background border-input text-xs text-foreground font-semibold shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border text-foreground text-xs">
@@ -705,12 +863,60 @@ export default function AttendanceManagement() {
             </div>
 
             <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-              Click any calendar day to inspect staff records below
+              Select any day to inspect staff records below
             </p>
           </div>
 
-          {/* Calendar Grid Card */}
-          <Card className="bg-card border border-border/80 shadow-md rounded-2xl p-5">
+          {/* Mobile Day Picker Ribbon (Smartphones < 768px) */}
+          <Card className="block md:hidden bg-card border border-border/80 shadow-md rounded-2xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-foreground">Select Day:</span>
+              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+                Day {inspectedDay} ({['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][selectedMonth - 1]} {selectedYear})
+              </span>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 px-0.5">
+              {Array.from({ length: daysInSelectedMonth }).map((_, idx) => {
+                const dayNum = idx + 1;
+                const dateKey = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                const dayRecords = monthlyData[dateKey] || [];
+                const presentCount = dayRecords.filter((r) => r.status === 'PRESENT').length;
+                const absentCount = dayRecords.filter((r) => r.status === 'ABSENT').length;
+                const isSelected = inspectedDay === dayNum;
+                const isCurrentToday = dateKey === todayKey;
+                const dayDate = new Date(selectedYear, selectedMonth - 1, dayNum);
+                const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dayDate.getDay()];
+
+                return (
+                  <button
+                    key={`mobile-day-${dayNum}`}
+                    type="button"
+                    onClick={() => setInspectedDay(dayNum)}
+                    className={`shrink-0 w-[3.25rem] h-16 rounded-xl flex flex-col items-center justify-center p-1 transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500 shadow-md ring-2 ring-amber-500/30'
+                        : isCurrentToday
+                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/60 font-bold'
+                          : 'bg-card border-border/70 hover:bg-muted text-foreground'
+                    }`}
+                  >
+                    <span className={`text-[10px] uppercase font-semibold ${isSelected ? 'text-slate-900' : 'text-muted-foreground'}`}>
+                      {dayOfWeek}
+                    </span>
+                    <span className="text-sm font-black">{dayNum}</span>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      {presentCount > 0 && <span className={`h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-slate-950' : 'bg-emerald-500'}`} />}
+                      {absentCount > 0 && <span className={`h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-rose-950' : 'bg-rose-500'}`} />}
+                      {presentCount === 0 && absentCount === 0 && <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Desktop Calendar Grid Card (Tablet & Desktop >= 768px) */}
+          <Card className="hidden md:block bg-card border border-border/80 shadow-md rounded-2xl p-5">
             <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                 <div key={d} className="py-1">{d}</div>
@@ -781,77 +987,130 @@ export default function AttendanceManagement() {
             </div>
           </Card>
 
-          {/* Inspected Day Detail Table Card */}
+          {/* Inspected Day Detail Table Card (Dual-View) */}
           <Card className="bg-card border border-border/80 shadow-md rounded-2xl">
-            <CardHeader className="p-4 border-b border-border/70 flex flex-row items-center justify-between">
+            <CardHeader className="p-3.5 sm:p-4 border-b border-border/70 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-amber-500" />
-                  Staff Records for {inspectedDay} {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][selectedMonth - 1]} {selectedYear}
+                <CardTitle className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>Day {inspectedDay} Records</span>
                 </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Individual attendance logs for the inspected calendar date
+                <CardDescription className="text-[11px] sm:text-xs text-muted-foreground">
+                  Individual logs for {inspectedDay} {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][selectedMonth - 1]} {selectedYear}
                 </CardDescription>
               </div>
 
-              <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-bold">
-                {(monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).length} Staff Members
+              <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[11px] sm:text-xs font-bold shrink-0">
+                {(monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).length} Staff
               </Badge>
             </CardHeader>
 
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
-                  <tr>
-                    <th className="py-3 px-4">Staff Name</th>
-                    <th className="py-3 px-4">Branch</th>
-                    <th className="py-3 px-4">Punch In Time</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Supervisor Approval</th>
-                    <th className="py-3 px-4">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60 font-medium">
-                  {(monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).map((item) => (
-                    <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-3 px-4 font-bold text-foreground">{item.staffName}</td>
-                      <td className="py-3 px-4 text-muted-foreground">{item.shopName}</td>
-                      <td className="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {item.punchInTime || '—'}
-                      </td>
-                      <td className="py-3 px-4">
-                        {item.status === 'PRESENT' && (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                            Present
-                          </span>
-                        )}
-                        {item.status === 'ABSENT' && (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                            Absent
-                          </span>
-                        )}
-                        {item.status === 'PENDING' && (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                            Pending
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        {item.isApproved ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                            Approved ({item.approvedBy || 'Manager'})
-                          </span>
-                        ) : (
-                          <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold">
-                            Pending Approval
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-muted-foreground max-w-xs truncate">{item.notes || '—'}</td>
+            <CardContent className="p-0">
+              {/* Mobile Inspected Day Card Feed (< 768px) */}
+              <div className="block md:hidden p-3 space-y-2.5">
+                {(monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).length === 0 ? (
+                  <div className="py-8 text-center text-muted-foreground text-xs">
+                    No staff shifts logged for this date.
+                  </div>
+                ) : (
+                  (monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).map((item) => (
+                    <div key={`m-inspect-${item.id}`} className="p-3 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-2xs space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs sm:text-sm text-foreground truncate">{item.staffName}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{item.shopName}</p>
+                        </div>
+                        <div className="shrink-0">
+                          {item.status === 'PRESENT' && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                              Present
+                            </span>
+                          )}
+                          {item.status === 'ABSENT' && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                              Absent
+                            </span>
+                          )}
+                          {item.status === 'PENDING' && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/50 text-muted-foreground">
+                        <span className="font-mono flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <Clock className="w-3 h-3" /> {item.punchInTime || '—'}
+                        </span>
+                        <span className="font-semibold text-foreground truncate max-w-[150px]">
+                          {item.isApproved ? `Approved (${item.approvedBy || 'Manager'})` : 'Pending Approval'}
+                        </span>
+                      </div>
+                      {item.notes && (
+                        <p className="text-[10px] text-muted-foreground line-clamp-1 italic bg-muted/40 px-2 py-0.5 rounded">
+                          Note: {item.notes}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop Table View (>= 768px) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
+                    <tr>
+                      <th className="py-3 px-4">Staff Name</th>
+                      <th className="py-3 px-4">Branch</th>
+                      <th className="py-3 px-4">Punch In Time</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Supervisor Approval</th>
+                      <th className="py-3 px-4">Notes</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border/60 font-medium">
+                    {(monthlyData[`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(inspectedDay).padStart(2, '0')}`] || []).map((item) => (
+                      <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="py-3 px-4 font-bold text-foreground">{item.staffName}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{item.shopName}</td>
+                        <td className="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {item.punchInTime || '—'}
+                        </td>
+                        <td className="py-3 px-4">
+                          {item.status === 'PRESENT' && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                              Present
+                            </span>
+                          )}
+                          {item.status === 'ABSENT' && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                              Absent
+                            </span>
+                          )}
+                          {item.status === 'PENDING' && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                              Pending
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          {item.isApproved ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                              Approved ({item.approvedBy || 'Manager'})
+                            </span>
+                          ) : (
+                            <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold">
+                              Pending Approval
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-muted-foreground max-w-xs truncate">{item.notes || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -860,7 +1119,7 @@ export default function AttendanceManagement() {
       {/* Notes View Modal */}
       {selectedRecordNotes && (
         <Dialog open={!!selectedRecordNotes} onOpenChange={() => setSelectedRecordNotes(null)}>
-          <DialogContent className="bg-card border-border text-foreground">
+          <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[85vh] overflow-y-auto bg-card border-border text-foreground p-4 sm:p-6 rounded-2xl">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
                 <FileText className="w-4 h-4 text-amber-500" />
@@ -877,7 +1136,7 @@ export default function AttendanceManagement() {
               <Button
                 variant="outline"
                 onClick={() => setSelectedRecordNotes(null)}
-                className="text-xs"
+                className="text-xs h-9 min-h-[40px] w-full sm:w-auto font-semibold"
               >
                 Close
               </Button>

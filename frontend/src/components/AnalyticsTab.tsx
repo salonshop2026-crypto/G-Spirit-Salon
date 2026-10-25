@@ -201,9 +201,9 @@ export function AnalyticsTab() {
   return (
     <div className="space-y-6">
       {/* Header & Filter Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-card p-3.5 sm:p-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-indigo-500" />
             Business Analytics
           </h2>
@@ -212,10 +212,10 @@ export function AnalyticsTab() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
           {/* Time Range Selector */}
           <Select value={timeRange} onValueChange={(val: typeof timeRange) => setTimeRange(val)}>
-            <SelectTrigger className="w-[110px] h-9 text-xs font-semibold border-2 border-slate-300 dark:border-slate-700">
+            <SelectTrigger className="flex-1 sm:flex-initial sm:w-[110px] h-9 text-xs font-semibold border-2 border-slate-300 dark:border-slate-700">
               <SelectValue placeholder="Select range" />
             </SelectTrigger>
             <SelectContent>
@@ -232,10 +232,10 @@ export function AnalyticsTab() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 px-3 text-xs font-semibold border-2 border-slate-300 dark:border-slate-700 flex items-center gap-2"
+                className="flex-1 sm:flex-initial h-9 px-3 text-xs font-semibold border-2 border-slate-300 dark:border-slate-700 flex items-center justify-center gap-2"
               >
-                <CalendarIcon className="h-3.5 w-3.5 text-indigo-500" />
-                <span>{format(selectedDate, 'MMM dd, yyyy')}</span>
+                <CalendarIcon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+                <span className="truncate">{format(selectedDate, 'MMM dd, yyyy')}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
@@ -259,88 +259,97 @@ export function AnalyticsTab() {
 
       {/* Main Chart Card: Revenue Trends */}
       <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card overflow-hidden">
-        <CardHeader className="pb-2 border-b-2 border-slate-300 dark:border-slate-700">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <CardTitle className="text-base font-bold flex items-center gap-2 text-foreground">
-                <BarChart3 className="h-5 w-5 text-indigo-500" />
+        <CardHeader className="p-3.5 sm:p-4 pb-2 border-b-2 border-slate-300 dark:border-slate-700">
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-0.5 sm:space-y-1 min-w-0">
+              <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground truncate">
+                <BarChart3 className="h-4 w-4 sm:h-5 sm:w-5 text-indigo-500 shrink-0" />
                 <span>Revenue Trends</span>
               </CardTitle>
-              <CardDescription className="text-xs">
+              <CardDescription className="text-[11px] sm:text-xs truncate">
                 Revenue for {format(selectedDate, 'MMMM d, yyyy')} ({timeRange} View)
               </CardDescription>
             </div>
-            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-2 border-indigo-300 dark:border-indigo-800 text-xs font-bold px-2.5 py-1">
+            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-2 border-indigo-300 dark:border-indigo-800 text-[11px] sm:text-xs font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 shrink-0">
               Live Trends
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6">
-          <div className="h-[320px] w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={revenueChartData}
-                margin={{ top: 25, right: 10, left: 10, bottom: 5 }}
-                barSize={timeRange === 'Day' ? 28 : 42}
-              >
-                <defs>
-                  <linearGradient id="purpleBarGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#818cf8" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#6366f1" stopOpacity={0.85} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.15} />
-                <XAxis 
-                  dataKey="time" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.7 }}
-                  dy={8}
-                />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.7 }}
-                  tickFormatter={(val) => `₹${(val / 1000).toFixed(1)}k`}
-                  dx={-5}
-                />
-                <Tooltip 
-                  cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const data = payload[0].payload;
-                      return (
-                        <div className="bg-popover text-popover-foreground border-2 border-slate-300 dark:border-slate-700 p-2.5 rounded-lg shadow-xl text-xs space-y-1">
-                          <p className="font-semibold">{data.time}</p>
-                          <p className="text-indigo-500 font-bold text-sm">
-                            Revenue: {data.formattedRev}
-                          </p>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar 
-                  dataKey="revenue" 
-                  fill="url(#purpleBarGrad)" 
-                  radius={[6, 6, 0, 0]}
+        <CardContent className="p-3 sm:p-6">
+          {timeRange === 'Day' && (
+            <div className="md:hidden flex items-center justify-between text-[10px] text-muted-foreground pb-1 px-1 border-b border-border/40 mb-1">
+              <span>9:00 AM</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">Swipe hours ↔</span>
+              <span>12:00 AM</span>
+            </div>
+          )}
+          <div className="w-full overflow-x-auto scrollbar-none pt-1">
+            <div className={`h-[280px] sm:h-[320px] ${timeRange === 'Day' ? 'min-w-[560px] md:min-w-full' : 'w-full'}`}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={revenueChartData}
+                  margin={{ top: 20, right: 16, left: -10, bottom: 5 }}
+                  maxBarSize={timeRange === 'Day' ? 24 : 40}
                 >
-                  <LabelList 
-                    dataKey="revenue" 
-                    position="top" 
-                    formatter={(val: number) => val > 0 ? `₹${val.toLocaleString('en-IN')}` : ''}
-                    style={{ fontSize: '10px', fontWeight: 600, fill: '#818cf8' }}
+                  <defs>
+                    <linearGradient id="purpleBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#818cf8" stopOpacity={1} />
+                      <stop offset="100%" stopColor="#6366f1" stopOpacity={0.85} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.15} />
+                  <XAxis 
+                    dataKey="time" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.75 }}
+                    dy={6}
                   />
-                  {revenueChartData.map((entry, index) => (
-                    <Cell 
-                      key={`cell-${index}`} 
-                      fill={entry.revenue > 0 ? 'url(#purpleBarGrad)' : 'rgba(161, 161, 170, 0.2)'} 
+                  <YAxis 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.75 }}
+                    tickFormatter={(val) => `₹${(val / 1000).toFixed(1)}k`}
+                    dx={-2}
+                  />
+                  <Tooltip 
+                    cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const data = payload[0].payload;
+                        return (
+                          <div className="bg-popover text-popover-foreground border-2 border-slate-300 dark:border-slate-700 p-2.5 rounded-lg shadow-xl text-xs space-y-1">
+                            <p className="font-semibold">{data.time}</p>
+                            <p className="text-indigo-500 font-bold text-sm">
+                              Revenue: {data.formattedRev}
+                            </p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar 
+                    dataKey="revenue" 
+                    fill="url(#purpleBarGrad)" 
+                    radius={[6, 6, 0, 0]}
+                  >
+                    <LabelList 
+                      dataKey="revenue" 
+                      position="top" 
+                      formatter={(val: number) => val > 0 ? `₹${val.toLocaleString('en-IN')}` : ''}
+                      style={{ fontSize: '9px', fontWeight: 600, fill: '#818cf8' }}
                     />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+                    {revenueChartData.map((entry, index) => (
+                      <Cell 
+                        key={`cell-${index}`} 
+                        fill={entry.revenue > 0 ? 'url(#purpleBarGrad)' : 'rgba(161, 161, 170, 0.2)'} 
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </CardContent>
       </Card>

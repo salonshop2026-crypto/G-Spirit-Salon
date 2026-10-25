@@ -70,6 +70,7 @@ export default function ServicesManagement() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<SalonService | null>(null);
+  const [selectedServiceForDetail, setSelectedServiceForDetail] = useState<SalonService | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
@@ -370,7 +371,7 @@ export default function ServicesManagement() {
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl mx-auto">
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-5">
         <div>
@@ -587,10 +588,7 @@ export default function ServicesManagement() {
         </Card>
       ) : (
         <div 
-          className="grid gap-4 sm:gap-5 items-stretch"
-          style={{
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))'
-          }}
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5 items-stretch"
         >
           {filteredServices.map((service) => {
             const isActive = service.isActive !== false;
@@ -601,8 +599,12 @@ export default function ServicesManagement() {
                   !isActive ? 'opacity-65 border-dashed bg-muted/20' : 'border-border/80'
                 }`}
               >
-                {/* 1. Consistent Fixed 4:3 Aspect Ratio Image */}
-                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted rounded-t-xl select-none">
+                {/* 1. Consistent Fixed 4:3 Aspect Ratio Image (Clickable for mobile detail view) */}
+                <div 
+                  onClick={() => setSelectedServiceForDetail(service)}
+                  className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted rounded-t-xl select-none cursor-pointer"
+                  title="Click to view full service details"
+                >
                   {service.imageUrl ? (
                     <img
                       src={service.imageUrl}
@@ -620,30 +622,30 @@ export default function ServicesManagement() {
                     />
                   ) : null}
                   <div className={`img-fallback absolute inset-0 h-full w-full flex flex-col items-center justify-center text-muted-foreground/50 bg-muted/70 ${service.imageUrl ? 'hidden' : ''}`}>
-                    <Scissors className="h-8 w-8 stroke-1 text-muted-foreground/60" />
-                    <span className="text-[10px] mt-1 font-medium">No Image</span>
+                    <Scissors className="h-6 w-6 sm:h-8 sm:w-8 stroke-1 text-muted-foreground/60" />
+                    <span className="text-[9px] sm:text-[10px] mt-1 font-medium">No Image</span>
                   </div>
 
                   {/* Badges Overlaid Neatly on Image */}
-                  <div className="absolute top-2 left-2 flex flex-col gap-1 items-start pointer-events-none z-10">
+                  <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 flex flex-col gap-1 items-start pointer-events-none z-10">
                     {service.isFeatured && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#B38328] text-white text-[10px] font-bold shadow-xs">
-                        <Crown className="h-2.5 w-2.5 fill-white" />
-                        <span>Featured</span>
+                      <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-[#B38328] text-white text-[9px] sm:text-[10px] font-bold shadow-xs">
+                        <Crown className="h-2 w-2 sm:h-2.5 sm:w-2.5 fill-white" />
+                        <span className="hidden xs:inline">Featured</span>
                       </span>
                     )}
                     {renderBadgeElement(service.badge)}
                   </div>
 
-                  <div className="absolute top-2 right-2 pointer-events-none z-10">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-background/90 text-foreground text-[10px] font-semibold backdrop-blur-xs shadow-xs border border-border/50">
+                  <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 pointer-events-none z-10">
+                    <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md bg-background/90 text-foreground text-[9px] sm:text-[10px] font-semibold backdrop-blur-xs shadow-xs border border-border/50">
                       {service.genderApplicable || 'Unisex'}
                     </span>
                   </div>
 
-                  <div className="absolute bottom-2 left-2 pointer-events-none z-10">
+                  <div className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 pointer-events-none z-10">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-xs shadow-xs ${
+                      className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold backdrop-blur-xs shadow-xs ${
                         isActive
                           ? 'bg-emerald-600/95 text-white'
                           : 'bg-zinc-800/90 text-zinc-200'
@@ -655,8 +657,8 @@ export default function ServicesManagement() {
                   </div>
 
                   {service.displayOrder !== undefined && service.displayOrder > 0 && (
-                    <div className="absolute bottom-2 right-2 pointer-events-none z-10">
-                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/70 text-white backdrop-blur-xs">
+                    <div className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 pointer-events-none z-10">
+                      <span className="text-[8px] sm:text-[9px] font-mono font-bold px-1 sm:px-1.5 py-0.5 rounded bg-black/70 text-white backdrop-blur-xs">
                         #{service.displayOrder}
                       </span>
                     </div>
@@ -664,40 +666,43 @@ export default function ServicesManagement() {
                 </div>
 
                 {/* 2. Content Section: Flex Column filling card height */}
-                <CardContent className="p-3.5 sm:p-4 flex flex-col flex-1">
+                <CardContent className="p-2.5 sm:p-4 flex flex-col flex-1">
                   {/* Service Name & Category */}
-                  <div>
+                  <div 
+                    onClick={() => setSelectedServiceForDetail(service)}
+                    className="cursor-pointer"
+                  >
                     <h3 
                       title={service.name}
-                      className="font-serif font-bold text-sm text-foreground leading-snug line-clamp-1"
+                      className="font-serif font-bold text-xs sm:text-sm text-foreground leading-snug line-clamp-1 hover:text-primary transition-colors"
                     >
                       {service.name}
                     </h3>
-                    <p className="text-[11px] font-semibold text-primary mt-0.5 truncate">
+                    <p className="text-[10px] sm:text-[11px] font-semibold text-primary mt-0.5 truncate">
                       {service.category}
                     </p>
                   </div>
 
-                  {/* Reserved Height for Description: Aligns all rows */}
-                  <div className="mt-1.5 min-h-[2.25rem]">
+                  {/* Reserved Height for Description */}
+                  <div className="mt-1 sm:mt-1.5 min-h-[1.5rem] sm:min-h-[2.25rem]">
                     {service.description ? (
                       <p 
                         title={service.description}
-                        className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed"
+                        className="text-[10px] sm:text-[11px] text-muted-foreground line-clamp-1 sm:line-clamp-2 leading-relaxed"
                       >
                         {service.description}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground/35 italic leading-relaxed">
+                      <p className="text-[10px] sm:text-[11px] text-muted-foreground/35 italic leading-relaxed">
                         No description provided
                       </p>
                     )}
                   </div>
 
                   {/* 3. Price & Duration Row */}
-                  <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between">
-                    <div className="flex flex-col">
-                      <div className="flex items-center text-sm font-bold text-foreground">
+                  <div className="mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-border/60 flex items-center justify-between gap-1">
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center text-xs sm:text-sm font-bold text-foreground truncate">
                         <span>
                           {service.priceType === 'range' && service.priceMax
                             ? `₹${service.price.toLocaleString('en-IN')} – ₹${service.priceMax.toLocaleString('en-IN')}`
@@ -709,52 +714,52 @@ export default function ServicesManagement() {
                         </span>
                       </div>
                       {service.priceNotes && (
-                        <span className="text-[10px] text-muted-foreground line-clamp-1 italic">
+                        <span className="text-[9px] sm:text-[10px] text-muted-foreground line-clamp-1 italic">
                           {service.priceNotes}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium shrink-0 ml-2">
-                      <Clock className="h-3 w-3" />
+                    <div className="flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-xs text-muted-foreground font-medium shrink-0">
+                      <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-500" />
                       <span>{service.duration}m</span>
                     </div>
                   </div>
 
                   {/* 4. Action Row: Anchored to bottom with mt-auto */}
-                  <div className="mt-auto pt-2.5 border-t border-border/60 flex items-center justify-between gap-2">
+                  <div className="mt-auto pt-2 sm:pt-2.5 border-t border-border/60 flex items-center justify-between gap-1 sm:gap-2">
                     {/* Active/Inactive Switch */}
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 sm:gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <Switch
                         checked={isActive}
                         onCheckedChange={() => toggleServiceStatus(service.id)}
                         aria-label="Toggle active status"
                         className="scale-75 origin-left"
                       />
-                      <span className="text-[10px] text-muted-foreground font-medium">
+                      <span className="text-[9px] sm:text-[10px] text-muted-foreground font-medium hidden xs:inline">
                         {isActive ? 'Visible' : 'Hidden'}
                       </span>
                     </div>
 
                     {/* Edit & Delete Action Buttons */}
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5 sm:gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => handleOpenEdit(service)}
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                        className="h-6 w-6 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground"
                         title="Edit Service"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                       </Button>
 
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => setDeleteConfirmService(service)}
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        className="h-6 w-6 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title="Delete Service"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -1194,6 +1199,109 @@ export default function ServicesManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Mobile-friendly Service Detail Dialog */}
+      {selectedServiceForDetail && (
+        <Dialog open={Boolean(selectedServiceForDetail)} onOpenChange={(open) => !open && setSelectedServiceForDetail(null)}>
+          <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-5 bg-card">
+            <DialogHeader>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-xs">
+                  {selectedServiceForDetail.category}
+                </Badge>
+                {selectedServiceForDetail.isFeatured && (
+                  <Badge className="bg-[#B38328] text-white text-[10px] font-bold">Featured</Badge>
+                )}
+              </div>
+              <DialogTitle className="font-serif text-lg font-bold mt-1 text-foreground">
+                {selectedServiceForDetail.name}
+              </DialogTitle>
+            </DialogHeader>
+
+            {selectedServiceForDetail.imageUrl && (
+              <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-muted mt-2">
+                <img
+                  src={selectedServiceForDetail.imageUrl}
+                  alt={selectedServiceForDetail.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+
+            <div className="space-y-3 pt-2 text-xs">
+              <p className="text-muted-foreground leading-relaxed">
+                {selectedServiceForDetail.description || 'Professional salon treatment tailored for you.'}
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-muted/40 border border-border/60">
+                <div>
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Price</span>
+                  <span className="font-extrabold text-sm text-foreground">
+                    ₹{selectedServiceForDetail.price.toLocaleString('en-IN')}
+                    {selectedServiceForDetail.priceMax ? ` – ₹${selectedServiceForDetail.priceMax.toLocaleString('en-IN')}` : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Duration</span>
+                  <span className="font-bold text-sm text-foreground flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-primary" />
+                    {selectedServiceForDetail.duration} mins
+                  </span>
+                </div>
+              </div>
+
+              {selectedServiceForDetail.priceNotes && (
+                <p className="text-[11px] text-muted-foreground italic">
+                  Note: {selectedServiceForDetail.priceNotes}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-muted/20 border border-border/60">
+                <span className="font-semibold text-xs text-foreground">Catalog Visibility</span>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={selectedServiceForDetail.isActive !== false}
+                    onCheckedChange={() => {
+                      toggleServiceStatus(selectedServiceForDetail.id);
+                      setSelectedServiceForDetail(prev => prev ? { ...prev, isActive: prev.isActive === false ? true : false } : null);
+                    }}
+                  />
+                  <span className="text-xs font-medium">
+                    {selectedServiceForDetail.isActive !== false ? 'Active' : 'Hidden'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const s = selectedServiceForDetail;
+                    setSelectedServiceForDetail(null);
+                    handleOpenEdit(s);
+                  }}
+                  className="flex-1 h-9 text-xs font-semibold"
+                >
+                  <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit Service
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    const s = selectedServiceForDetail;
+                    setSelectedServiceForDetail(null);
+                    setDeleteConfirmService(s);
+                  }}
+                  className="h-9 px-3 text-xs font-semibold"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

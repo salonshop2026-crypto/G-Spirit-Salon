@@ -215,11 +215,11 @@ export default function StaffAttendance() {
             </div>
           </CardHeader>
 
-          <CardContent className="p-6 space-y-6">
+          <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
             {todayRecord?.status === 'PRESENT' ? (
               /* Already Punched In View */
               <div className="space-y-4">
-                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
                   <div className="flex items-center gap-3">
                     <div className="h-12 w-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
@@ -347,102 +347,200 @@ export default function StaffAttendance() {
           </div>
         </CardHeader>
 
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
-              <tr>
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Day</th>
-                <th className="py-3 px-4">Punch In Time</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Supervisor Approval</th>
-                <th className="py-3 px-4">Notes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60 font-medium">
-              {staffHistory.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                    No attendance records found for this period.
-                  </td>
-                </tr>
-              ) : (
-                staffHistory.map((item) => {
-                  const itemDate = new Date(`${item.date}T00:00:00`);
-                  const dayName = itemDate.toLocaleDateString('en-IN', { weekday: 'short' });
-                  const formattedDate = itemDate.toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                  });
+        <CardContent className="p-0">
+          {/* Mobile Attendance Timeline Cards (<md:) */}
+          <div className="block md:hidden divide-y divide-border/60">
+            {staffHistory.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                No attendance records found for this period.
+              </div>
+            ) : (
+              staffHistory.map((item) => {
+                const itemDate = new Date(`${item.date}T00:00:00`);
+                const dayName = itemDate.toLocaleDateString('en-IN', { weekday: 'short' });
+                const formattedDate = itemDate.toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric'
+                });
 
-                  return (
-                    <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-foreground">
-                        {formattedDate}
+                return (
+                  <div key={item.id} className="p-3.5 space-y-2 hover:bg-muted/20 transition-colors">
+                    {/* Top Row: Date, Day & Status Badge */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <span>{formattedDate}</span>
+                        <span className="text-[11px] font-normal text-muted-foreground">({dayName})</span>
                         {item.date === todayKey && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                          <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
                             Today
                           </span>
                         )}
-                      </td>
-                      <td className="py-3.5 px-4 text-muted-foreground">{dayName}</td>
-                      <td className="py-3.5 px-4">
-                        {item.punchInTime ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                            <Clock className="w-3 h-3" />
-                            {item.punchInTime}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground/50 font-mono">—</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
+                      </div>
+
+                      <div>
                         {item.status === 'PRESENT' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                             <CheckCircle2 className="w-3 h-3" />
                             Present
                           </span>
                         )}
                         {item.status === 'ABSENT' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
                             <AlertCircle className="w-3 h-3" />
                             Absent
                           </span>
                         )}
                         {item.status === 'PENDING' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
                             <Clock className="w-3 h-3" />
                             Pending
                           </span>
                         )}
-                      </td>
-                      <td className="py-3.5 px-4">
+                      </div>
+                    </div>
+
+                    {/* Middle Row: Punch In Time & Supervisor Approval */}
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1 font-mono text-muted-foreground text-[11px]">
+                        <Clock className="w-3 h-3 text-amber-500" />
+                        <span>Punch: </span>
+                        {item.punchInTime ? (
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{item.punchInTime}</span>
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </div>
+
+                      <div>
                         {item.status === 'PRESENT' ? (
                           item.isApproved ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                              <ShieldCheck className="w-3.5 h-3.5" />
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
+                              <ShieldCheck className="w-3 h-3" />
                               Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-bold">
-                              <Clock className="w-3.5 h-3.5" />
+                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+                              <Clock className="w-3 h-3" />
                               Pending Approval
                             </span>
                           )
                         ) : (
                           <span className="text-muted-foreground/50 text-[11px]">N/A</span>
                         )}
-                      </td>
-                      <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs truncate">
-                        {item.notes || '—'}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      </div>
+                    </div>
+
+                    {/* Notes row if present */}
+                    {item.notes && (
+                      <div className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg italic">
+                        "{item.notes}"
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop & Tablet Table (Preserved 100%) */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
+                <tr>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Day</th>
+                  <th className="py-3 px-4">Punch In Time</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Supervisor Approval</th>
+                  <th className="py-3 px-4">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60 font-medium">
+                {staffHistory.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                      No attendance records found for this period.
+                    </td>
+                  </tr>
+                ) : (
+                  staffHistory.map((item) => {
+                    const itemDate = new Date(`${item.date}T00:00:00`);
+                    const dayName = itemDate.toLocaleDateString('en-IN', { weekday: 'short' });
+                    const formattedDate = itemDate.toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric'
+                    });
+
+                    return (
+                      <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-foreground">
+                          {formattedDate}
+                          {item.date === todayKey && (
+                            <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                              Today
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-muted-foreground">{dayName}</td>
+                        <td className="py-3.5 px-4">
+                          {item.punchInTime ? (
+                            <span className="inline-flex items-center gap-1 font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                              <Clock className="w-3 h-3" />
+                              {item.punchInTime}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/50 font-mono">—</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {item.status === 'PRESENT' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Present
+                            </span>
+                          )}
+                          {item.status === 'ABSENT' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                              <AlertCircle className="w-3 h-3" />
+                              Absent
+                            </span>
+                          )}
+                          {item.status === 'PENDING' && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                              <Clock className="w-3 h-3" />
+                              Pending
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {item.status === 'PRESENT' ? (
+                            item.isApproved ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs font-bold">
+                                <Clock className="w-3.5 h-3.5" />
+                                Pending Approval
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-muted-foreground/50 text-[11px]">N/A</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs truncate">
+                          {item.notes || '—'}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
     </div>

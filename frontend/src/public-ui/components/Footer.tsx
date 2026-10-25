@@ -140,8 +140,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/membership" className="hover:text-[#B38328] transition-colors flex items-center gap-1.5">
-                  <span className="text-[#C9982E]">›</span> VIP Membership Club
+                <Link to="/styles" className="hover:text-[#B38328] transition-colors flex items-center gap-1.5">
+                  <span className="text-[#C9982E]">›</span> Styles Portfolio
                 </Link>
               </li>
               <li>

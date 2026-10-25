@@ -421,10 +421,197 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
         </div>
       </div>
 
-      {/* History Table */}
+      {/* History Table Container */}
       {filteredAppointments.length > 0 ? (
         <div className="rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden flex flex-col">
-          <div className="overflow-x-auto scrollbar-thin">
+          {/* Mobile Appointment Cards Feed (< 768px) */}
+          <div className="block md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+            {paginatedAppointments.map((apt) => {
+              const matchedCustomer = findMatchingCustomer(apt, customers);
+              const isNewCustomer = !matchedCustomer;
+              const employee = employees.find((e) => e.id === apt.employeeId);
+              const bookedServices = (apt.serviceIds || [])
+                .map((id) => services.find((s) => s.id === id))
+                .filter((s): s is SalonService => Boolean(s));
+
+              const isCancelled = apt.status === 'cancelled';
+              const isCompleted = apt.status === 'completed';
+
+              const customerName =
+                matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
+              const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+              const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+
+              return (
+                <div
+                  key={`mobile-${apt.id}`}
+                  className={`p-3.5 space-y-3 transition-colors ${
+                    isCancelled ? 'bg-rose-50/30 dark:bg-rose-950/20' : 'bg-card'
+                  }`}
+                >
+                  {/* Top Bar: Date, Time & Status */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>{safeFormat(apt.date, 'dd MMM yyyy')}</span>
+                      <span className="text-muted-foreground">•</span>
+                      <span>{apt.time}</span>
+                    </div>
+
+                    <div className="shrink-0">
+                      {isCompleted ? (
+                        <Badge className="bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold text-[10px] px-2 py-0.5">
+                          <CheckCircle2 className="w-3 h-3 mr-1" /> Completed
+                        </Badge>
+                      ) : isCancelled ? (
+                        <Badge className="bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 font-bold text-[10px] px-2 py-0.5">
+                          <XCircle className="w-3 h-3 mr-1" /> Cancelled
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 font-bold text-[10px] px-2 py-0.5">
+                          <Clock className="w-3 h-3 mr-1" /> Scheduled
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Customer Info & Contact */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`font-bold text-sm truncate ${
+                          isCancelled ? 'text-rose-900 dark:text-rose-200' : 'text-foreground'
+                        }`}>
+                          {customerName}
+                        </span>
+                        {isNewCustomer && (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] px-1.5 py-0 rounded shrink-0"
+                          >
+                            + NEW
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                        {customerPhone}
+                      </p>
+                    </div>
+
+                    {customerPhone !== '—' && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px] font-bold gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 hover:bg-emerald-100"
+                          onClick={(e) => handleCall(e, customerPhone, customerName)}
+                          title={`Call ${customerPhone}`}
+                        >
+                          <PhoneCall className="w-3 h-3" /> Call
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px] font-bold gap-1 text-[#25D366] border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 hover:bg-emerald-100"
+                          onClick={(e) => handleWhatsApp(e, customerPhone, customerName, apt.date, apt.time)}
+                          title={`Message via WhatsApp`}
+                        >
+                          <WhatsAppIcon className="w-3 h-3" /> WhatsApp
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Services & Stylist */}
+                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/60 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground font-medium">Stylist:</span>
+                      <span className="font-bold text-foreground truncate">{employee?.name || 'Unassigned'}</span>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[11px] text-muted-foreground font-medium">Services:</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {bookedServices.reduce((sum, s) => sum + (s.duration || 0), 0)} mins total
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {bookedServices.length > 0 ? (
+                          bookedServices.map((srv) => (
+                            <Badge
+                              key={srv.id}
+                              variant="outline"
+                              className={`text-[10px] font-semibold px-1.5 py-0 ${
+                                isCancelled
+                                  ? 'line-through opacity-70 border-rose-300 text-rose-700'
+                                  : 'bg-background border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              {srv.name} (₹{srv.price})
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground text-xs italic">Salon Service</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: Amount / Paid + Action Buttons */}
+                  <div className="flex items-center justify-between pt-1 gap-2">
+                    <div>
+                      <span className={`font-black text-sm ${
+                        isCancelled ? 'text-muted-foreground line-through' : 'text-foreground'
+                      }`}>
+                        ₹{safePrice(apt.total)}
+                      </span>
+                      <div className="text-[10px]">
+                        {paymentInfo.isPaid ? (
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+                            <CheckCircle2 className="w-2.5 h-2.5" /> Paid ({paymentInfo.paymentMethod?.toUpperCase() || 'CASH'})
+                          </span>
+                        ) : isCancelled ? (
+                          <span className="text-rose-500 font-semibold">Cancelled</span>
+                        ) : (
+                          <span className="font-semibold text-amber-600 dark:text-amber-400">
+                            Balance ₹{safePrice(paymentInfo.pendingAmount)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {isNewCustomer && !isStaff && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRegisteringAppointment(apt)}
+                          className="h-7 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100 px-2 gap-1"
+                        >
+                          <UserPlus className="w-3 h-3 text-amber-500" />
+                          + Customer
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs font-bold px-3 border-slate-300 dark:border-slate-700 hover:border-amber-500 hover:text-amber-600"
+                        onClick={() => onManage(apt)}
+                      >
+                        Details
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table (>= 768px) */}
+          <div className="hidden md:block overflow-x-auto scrollbar-thin">
             <table className="w-full text-xs text-left min-w-[720px]">
               <thead>
                 <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-muted/40 text-foreground font-bold">

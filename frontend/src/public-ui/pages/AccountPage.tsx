@@ -827,29 +827,6 @@ export function AccountPage() {
               </div>
             </div>
 
-            {/* VIP Membership Banner */}
-            <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    Active Privilege Tier
-                  </span>
-                  <h3 className="text-base sm:text-lg font-black text-foreground mt-0.5">
-                    G-Spirit VIP Gold Membership
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                    Enjoy flat 15% off on all hair & skin rituals, priority appointment booking, and complimentary blowdries.
-                  </p>
-                </div>
-                <Link
-                  to="/membership"
-                  className="shrink-0 px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-all shadow-xs"
-                >
-                  Upgrade
-                </Link>
-              </div>
-            </div>
-
             <div className="pt-2 flex flex-col gap-2.5">
               <Link
                 to="/services"
@@ -892,12 +869,6 @@ export function AccountPage() {
           </p>
         </div>
         <div className="mt-6"><CustomerAuthPanel /></div>
-
-        <div className="mt-6 border-t border-border pt-4 text-center">
-          <Link to="/membership" className="text-xs font-bold text-brand hover:underline inline-flex items-center gap-1">
-            <Sparkles className="h-3.5 w-3.5" /> Explore VIP membership tiers
-          </Link>
-        </div>
       </div>
     </main>
   );

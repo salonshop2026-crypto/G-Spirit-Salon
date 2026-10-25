@@ -784,7 +784,7 @@ export function AppointmentDetailsModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl w-full p-0 overflow-hidden bg-background border-2 border-border shadow-2xl rounded-2xl max-h-[92vh] flex flex-col">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl sm:w-full p-0 overflow-hidden bg-background border-2 border-border shadow-2xl rounded-2xl max-h-[92vh] flex flex-col">
         {/* Header */}
         <DialogHeader className="p-5 pb-4 bg-muted/40 border-b border-border/80 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
@@ -1997,7 +1997,7 @@ export function AppointmentDetailsModal({
 
     {/* Direct WhatsApp Messaging & Confirmation Dialog */}
     <Dialog open={isWhatsAppModalOpen} onOpenChange={setIsWhatsAppModalOpen}>
-      <DialogContent className="max-w-lg w-full p-0 overflow-hidden bg-background border-2 border-border shadow-2xl rounded-2xl">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg sm:w-full p-0 max-h-[90vh] overflow-y-auto bg-background border-2 border-border shadow-2xl rounded-2xl flex flex-col">
         <DialogHeader className="p-4 bg-muted/40 border-b border-border/80 shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="p-2 rounded-xl bg-[#25D366]/15 text-[#25D366] shrink-0">

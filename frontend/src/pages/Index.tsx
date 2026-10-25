@@ -65,7 +65,12 @@ import {
   ChevronRight,
   RotateCcw,
   Layers,
-  UserPlus
+  UserPlus,
+  Package,
+  ShoppingBag,
+  Truck,
+  MapPin,
+  PhoneCall
 } from "lucide-react";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { AppointmentDetailsModal } from "@/components/AppointmentDetailsModal";
@@ -76,6 +81,7 @@ import { useCustomers } from "@/contexts/CustomersContext";
 import { useStaff } from "@/contexts/StaffContext";
 import { useServices } from '@/contexts/ServicesContext';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
+import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { isAppointmentNewCustomer } from '@/utils/customerMatching';
 import { RegisterCustomerModal } from '@/components/appointments/RegisterCustomerModal';
 import { getAppointmentPaymentInfo, isStaffSlotBooked } from '@/utils/staffAvailability';
@@ -243,6 +249,11 @@ const Dashboard = () => {
   const { services } = useServices();
   const { user } = useAuth();
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+  const isManagerView = user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager'));
+  const isAdmin = Boolean(user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') && !isManagerView);
+  const { orders, updateOrderStatus } = useStore();
+  const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
@@ -457,6 +468,47 @@ const Dashboard = () => {
   const displayedUpcomingAppointments = upcomingViewMode === 'tomorrow' ? tomorrowsAppointments : sevenDaysAppointments;
   const isUpcomingFiltered = upcomingStaffFilter !== 'all' || upcomingModeFilter !== 'all';
 
+  // Count of uncompleted appointments for today (not completed and not cancelled)
+  const uncompletedAppointmentsCount = useMemo(() => {
+    return allTodaysAppointments.filter(a => a.status !== 'completed' && a.status !== 'cancelled').length;
+  }, [allTodaysAppointments]);
+
+  // History appointments for mobile tab (past dates or completed/cancelled)
+  const historyAppointments = useMemo(() => {
+    return appointments
+      .filter((apt) => {
+        if (!apt) return false;
+        return apt.status === 'completed' || apt.status === 'cancelled' || apt.date < selectedDateKey;
+      })
+      .sort((a, b) => {
+        const dateCmp = (b.date || '').localeCompare(a.date || '');
+        if (dateCmp !== 0) return dateCmp;
+        return (b.time || '').localeCompare(a.time || '');
+      });
+  }, [appointments, selectedDateKey]);
+
+  // Count of uncompleted store orders (pending or processing)
+  const uncompletedOrdersCount = useMemo(() => {
+    return orders.filter(o => o.orderStatus === 'pending' || o.orderStatus === 'processing').length;
+  }, [orders]);
+
+  // Orders counts by status
+  const orderCounts = useMemo(() => {
+    return {
+      all: orders.length,
+      pending: orders.filter(o => o.orderStatus === 'pending').length,
+      processing: orders.filter(o => o.orderStatus === 'processing').length,
+      completed: orders.filter(o => o.orderStatus === 'completed').length,
+      cancelled: orders.filter(o => o.orderStatus === 'cancelled').length,
+    };
+  }, [orders]);
+
+  // Filtered orders list based on active filter
+  const filteredOrders = useMemo(() => {
+    if (orderStatusFilter === 'all') return orders;
+    return orders.filter(o => o.orderStatus === orderStatusFilter);
+  }, [orders, orderStatusFilter]);
+
   // Calculate revenue for the selected date (strictly completed payments on that date)
   const todaysRevenue = tallyItems
     .filter(item => item.date === selectedDateKey && item.paymentStatus === 'completed')
@@ -534,24 +586,42 @@ const Dashboard = () => {
       )}
 
       {/* Greeting Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/40 dark:border-amber-500/30 shadow-md">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-            <Sun className="h-6 w-6 text-amber-500 animate-pulse" />
-            <span>{isTodaySelected ? "Good morning, Owner" : `Schedule for ${format(selectedDate, "EEE, dd MMM yyyy")}`}</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            {isTodaySelected 
-              ? "Here's what's happening at your salon today." 
-              : `Showing revenue, appointments & customer statistics for ${format(selectedDate, "dd MMMM yyyy")}.`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 sm:gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-3 sm:p-5 rounded-xl sm:rounded-2xl border border-amber-500/30 sm:border-2 sm:border-amber-500/40 shadow-xs sm:shadow-md">
+        <div className="w-full sm:w-auto flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-2xl font-extrabold flex items-center gap-1.5 sm:gap-2">
+              <Sun className="h-4 w-4 sm:h-6 sm:w-6 text-amber-500 animate-pulse shrink-0" />
+              <span className="truncate">
+                {isTodaySelected 
+                  ? (user?.role === 'MANAGER' ? "Good morning, Manager" : "Good morning, Owner") 
+                  : `Schedule for ${format(selectedDate, "EEE, dd MMM yyyy")}`}
+              </span>
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 hidden sm:block">
+              {isTodaySelected 
+                ? "Here's what's happening at your salon today." 
+                : `Showing revenue, appointments & customer statistics for ${format(selectedDate, "dd MMMM yyyy")}.`}
+            </p>
+          </div>
           {!isTodaySelected && (
             <Button 
               variant="outline" 
               size="sm" 
-              className="text-xs h-9 border-2 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1"
+              className="text-[10px] h-7 px-2 border border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1 shrink-0 sm:hidden"
+              onClick={handleResetToToday}
+            >
+              <RotateCcw className="h-3 w-3" />
+              Today
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center w-full sm:w-auto justify-end gap-1.5 sm:gap-2">
+          {!isTodaySelected && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="text-xs h-9 border-2 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1 hidden sm:inline-flex"
               onClick={handleResetToToday}
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -560,11 +630,11 @@ const Dashboard = () => {
           )}
 
           {/* Stepper with Previous Day, Date Picker, and Next Day */}
-          <div className="flex items-center rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-card overflow-hidden shadow-sm">
+          <div className="flex items-center w-full sm:w-auto justify-between sm:justify-start rounded-lg border border-slate-300 dark:border-slate-700 sm:border-2 bg-card overflow-hidden shadow-2xs sm:shadow-sm h-8 sm:h-9">
             <Button
               variant="ghost"
               size="sm"
-              className="h-9 px-2.5 rounded-none border-r border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-muted gap-1"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-none border-r border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-muted gap-1 shrink-0"
               onClick={handlePrevDay}
               title="View Previous Day"
             >
@@ -574,11 +644,11 @@ const Dashboard = () => {
             
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-9 px-3 rounded-none text-foreground font-bold text-xs gap-1.5 hover:bg-muted">
-                  <CalendarDays className="h-3.5 w-3.5 text-amber-500" />
-                  <span>{format(selectedDate, "EEE, dd MMM yyyy")}</span>
+                <Button variant="ghost" size="sm" className="h-8 sm:h-9 px-2 sm:px-3 rounded-none text-foreground font-bold text-[11px] sm:text-xs gap-1 sm:gap-1.5 hover:bg-muted flex-1 sm:flex-initial justify-center truncate">
+                  <CalendarDays className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">{format(selectedDate, "EEE, dd MMM yyyy")}</span>
                   {isTodaySelected && (
-                    <span className="text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold px-1.5 py-0.5 rounded ml-1">Today</span>
+                    <span className="text-[9px] sm:text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold px-1.5 py-0.2 rounded ml-1 shrink-0">Today</span>
                   )}
                 </Button>
               </PopoverTrigger>
@@ -595,7 +665,7 @@ const Dashboard = () => {
             <Button
               variant="ghost"
               size="sm"
-              className="h-9 px-2.5 rounded-none border-l border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-muted gap-1"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-none border-l border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-muted gap-1 shrink-0"
               onClick={handleNextDay}
               title="View Next Day"
             >
@@ -606,25 +676,25 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* SALONIQ 4 Hero KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* SALONIQ 4 Hero KPI Cards (2-in-a-row on mobile) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {/* Revenue Card */}
-        <Card className="border-2 border-emerald-400 dark:border-emerald-700/80 shadow-md hover:shadow-lg transition-all bg-emerald-50/50 dark:bg-emerald-950/20">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground">
+        <Card className="border sm:border-2 border-emerald-400 dark:border-emerald-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-emerald-50/50 dark:bg-emerald-950/20">
+          <CardContent className="p-2.5 sm:p-4">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
                   {isTodaySelected ? "Today's Revenue" : `Revenue (${format(selectedDate, "dd MMM")})`}
                 </p>
-                <h3 className="text-2xl font-extrabold text-foreground mt-1">
+                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">
                   ₹{todaysRevenue.toLocaleString('en-IN')}
                 </h3>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  <span>{isTodaySelected ? "Completed payments today" : `Payments on ${format(selectedDate, "dd MMM")}`}</span>
+                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1">
+                  <TrendingUp className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{isTodaySelected ? "Completed today" : `Payments on ${format(selectedDate, "dd MMM")}`}</span>
                 </div>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xl shadow-xs">
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm sm:text-xl shadow-xs shrink-0">
                 ₹
               </div>
             </div>
@@ -632,62 +702,62 @@ const Dashboard = () => {
         </Card>
 
         {/* Appointments Card */}
-        <Card className="border-2 border-sky-400 dark:border-sky-700/80 shadow-md hover:shadow-lg transition-all bg-sky-50/50 dark:bg-sky-950/20">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground">
+        <Card className="border sm:border-2 border-sky-400 dark:border-sky-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-sky-50/50 dark:bg-sky-950/20">
+          <CardContent className="p-2.5 sm:p-4">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
                   {isTodaySelected ? "Today's Appointments" : `Appointments (${format(selectedDate, "dd MMM")})`}
                 </p>
-                <h3 className="text-2xl font-extrabold text-foreground mt-1">
+                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">
                   {todaysAppointments.length}
                 </h3>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 mt-1">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  <span>{todaysAppointments.filter(a => a.status === 'completed').length} completed, {todaysAppointments.filter(a => a.status === 'scheduled').length} booked</span>
+                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-sky-600 dark:text-sky-400 mt-0.5 sm:mt-1">
+                  <TrendingUp className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{todaysAppointments.filter(a => a.status === 'completed').length} done, {todaysAppointments.filter(a => a.status === 'scheduled').length} booked</span>
                 </div>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shadow-xs">
-                <Calendar className="h-6 w-6" />
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shadow-xs shrink-0">
+                <Calendar className="h-4 w-4 sm:h-6 sm:w-6" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* New Customers Card */}
-        <Card className="border-2 border-purple-400 dark:border-purple-700/80 shadow-md hover:shadow-lg transition-all bg-purple-50/50 dark:bg-purple-950/20">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground">
+        <Card className="border sm:border-2 border-purple-400 dark:border-purple-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-purple-50/50 dark:bg-purple-950/20">
+          <CardContent className="p-2.5 sm:p-4">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
                   {isTodaySelected ? "New Customers Today" : `New Customers (${format(selectedDate, "dd MMM")})`}
                 </p>
-                <h3 className="text-2xl font-extrabold text-foreground mt-1">{newCustomersToday}</h3>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-1">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  <span>{isTodaySelected ? "Added today" : `Active on ${format(selectedDate, "dd MMM")}`}</span>
+                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">{newCustomersToday}</h3>
+                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-0.5 sm:mt-1">
+                  <TrendingUp className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{isTodaySelected ? "Added today" : `Active on ${format(selectedDate, "dd MMM")}`}</span>
                 </div>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs">
-                <User className="h-6 w-6" />
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs shrink-0">
+                <User className="h-4 w-4 sm:h-6 sm:w-6" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Pending Payments */}
-        <Card className="border-2 border-amber-400 dark:border-amber-700/80 shadow-md hover:shadow-lg transition-all bg-amber-50/50 dark:bg-amber-950/20">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground">Pending Payments</p>
-                <h3 className="text-2xl font-extrabold text-foreground mt-1">₹{pendingPayments.toLocaleString('en-IN')}</h3>
-                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1">
+        <Card className="border sm:border-2 border-amber-400 dark:border-amber-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-amber-50/50 dark:bg-amber-950/20">
+          <CardContent className="p-2.5 sm:p-4">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">Pending Payments</p>
+                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">₹{pendingPayments.toLocaleString('en-IN')}</h3>
+                <p className="text-[9px] sm:text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-1 truncate">
                   {pendingItems.length} {pendingItems.length === 1 ? 'bill' : 'bills'} pending
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
-                <Wallet className="h-6 w-6" />
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs shrink-0">
+                <Wallet className="h-4 w-4 sm:h-6 sm:w-6" />
               </div>
             </div>
           </CardContent>
@@ -725,41 +795,56 @@ const Dashboard = () => {
       {/* Main 4 Dashboard Tabs */}
       <div ref={tabsRef} id="tabs-section">
         <Tabs defaultValue="schedule" className="space-y-6" onValueChange={scrollToTabs}>
-          <TabsList className="flex w-full justify-start border-b-2 border-slate-300 dark:border-slate-700 rounded-none p-0 bg-transparent space-x-4">
+          <TabsList className="flex w-full justify-start border-b-2 border-slate-300 dark:border-slate-700 rounded-none p-0 bg-transparent space-x-2 sm:space-x-4 overflow-x-auto scrollbar-none">
             <TabsTrigger 
               value="schedule" 
-              className="px-4 py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
-              <CalendarDays className="h-4 w-4 mr-2" />
+              <CalendarDays className="h-4 w-4 mr-1.5 sm:mr-2" />
               Appointments
+              <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-rose-500 text-white shadow-xs leading-none">
+                {uncompletedAppointmentsCount}
+              </span>
             </TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger 
+                value="orders" 
+                className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
+              >
+                <Package className="h-4 w-4 mr-1.5 sm:mr-2" />
+                Orders
+                <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-rose-500 text-white shadow-xs leading-none">
+                  {uncompletedOrdersCount}
+                </span>
+              </TabsTrigger>
+            )}
             <TabsTrigger 
               value="analytics" 
-              className="px-4 py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
-              <BarChart3 className="h-4 w-4 mr-2" />
+              <BarChart3 className="h-4 w-4 mr-1.5 sm:mr-2" />
               Analytics
             </TabsTrigger>
             <TabsTrigger 
               value="transactions" 
-              className="px-4 py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
-              <CreditCard className="h-4 w-4 mr-2" />
+              <CreditCard className="h-4 w-4 mr-1.5 sm:mr-2" />
               Transactions
             </TabsTrigger>
             <TabsTrigger 
               value="download" 
-              className="px-4 py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4 mr-1.5 sm:mr-2" />
               Download
             </TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Today's Appointments Table & Widgets Grid */}
           <TabsContent value="schedule" className="space-y-6">
-            {/* Row 1: Side-by-Side Appointment Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            {/* Row 1: Desktop Side-by-Side Appointment Cards (>=lg) */}
+            <div className="hidden lg:grid lg:grid-cols-2 gap-6 items-stretch">
               {/* Left Column: Today's Appointments Card */}
               <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col h-full bg-card">
                 <CardHeader className="p-3.5 sm:p-4 pb-2.5 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
@@ -859,8 +944,149 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent className="p-3 sm:p-4 pt-1 flex-1 flex flex-col">
                   {todaysAppointments.length > 0 ? (
-                    <div className="overflow-x-auto scrollbar-thin flex-1">
-                      <table className="w-full text-xs text-left min-w-[460px]">
+                    <>
+                      {/* Mobile Card Feed (<md:) */}
+                      <div className="block md:hidden space-y-2.5 flex-1">
+                        {todaysAppointments.map((apt) => {
+                          const customer = customers.find(c => c.id === apt.customerId);
+                          const employee = employees.find(e => e.id === apt.employeeId);
+                          const serviceNames = apt.serviceIds
+                            .map(id => services.find(s => s.id === id)?.name)
+                            .filter(Boolean)
+                            .join(', ');
+
+                          const isCancelled = apt.status === 'cancelled';
+                          const isNewCustomer = isAppointmentNewCustomer(apt, customers);
+                          const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+                          const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
+                          const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+                          const aptMode = getAppointmentBookingMode(apt);
+
+                          return (
+                            <div
+                              key={apt.id}
+                              onClick={() => handleOpenDetails(apt)}
+                              className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
+                                isCancelled
+                                  ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
+                                  : 'bg-card border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-2xs'
+                              }`}
+                              title="Click to view full appointment details"
+                            >
+                              {/* Top Row: Time, Mode badge, Status */}
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className={`text-xs font-black ${isCancelled ? 'line-through text-rose-600' : 'text-foreground'}`}>
+                                    {apt.time}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
+                                      aptMode === 'online' ? "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-800" :
+                                      aptMode === 'scheduled' ? "bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-800" :
+                                      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                                    )}
+                                  >
+                                    {aptMode}
+                                  </span>
+                                </div>
+                                <div className="shrink-0">{getStatusBadge(apt.status)}</div>
+                              </div>
+
+                              {/* Customer & Stylist */}
+                              <div className="flex items-start justify-between gap-2 text-xs">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-extrabold text-foreground truncate hover:text-amber-500 transition-colors">
+                                      {customerName}
+                                    </span>
+                                    {isNewCustomer && (
+                                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                        + NEW
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                    {serviceNames || 'Haircut'}
+                                  </div>
+                                </div>
+                                <div className="text-right text-[11px] shrink-0 text-muted-foreground">
+                                  <div className="font-medium text-foreground">{employee?.name || 'Stylist'}</div>
+                                </div>
+                              </div>
+
+                              {/* Actions */}
+                              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs">
+                                <div className="text-[11px] font-bold">
+                                  {paymentInfo.isPaid ? (
+                                    <span className="text-emerald-600 dark:text-emerald-400">Paid</span>
+                                  ) : (
+                                    <span className="text-amber-600 dark:text-amber-400">₹{paymentInfo.pendingAmount} Pending</span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                  {isNewCustomer && !isStaff && !isCancelled && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[10px] px-2 font-bold shadow-2xs border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRegisteringAppointment(apt);
+                                      }}
+                                    >
+                                      <UserPlus className="w-3 h-3 mr-0.5 text-amber-600 dark:text-amber-400" />
+                                      + Customer
+                                    </Button>
+                                  )}
+                                  {!isCancelled ? (
+                                    paymentInfo.isPaid ? (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-xs px-2.5 font-bold shadow-2xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleOpenDetails(apt);
+                                        }}
+                                      >
+                                        Manage
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-xs px-2 font-bold shadow-2xs border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedAppointment({
+                                            id: apt.id,
+                                            customerName,
+                                            customerPhone,
+                                            amount: paymentInfo.pendingAmount
+                                          });
+                                          setPaymentDialogOpen(true);
+                                        }}
+                                      >
+                                        Pay ₹{paymentInfo.pendingAmount}
+                                      </Button>
+                                    )
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-100 dark:bg-rose-900/40 px-2 py-0.5 rounded">
+                                      Cancelled
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table (>=md:) */}
+                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                        <table className="w-full text-xs text-left min-w-[460px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
                             <th className="py-2.5 px-2">Time</th>
@@ -992,6 +1218,7 @@ const Dashboard = () => {
                         </tbody>
                       </table>
                     </div>
+                  </>
                   ) : (
                     <div className="p-8 text-center space-y-3 flex-1 flex flex-col items-center justify-center my-auto">
                       <Calendar className="h-10 w-10 mx-auto text-muted-foreground/60" />
@@ -1147,8 +1374,127 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent className="p-3 sm:p-4 pt-1 flex-1 flex flex-col">
                   {displayedUpcomingAppointments.length > 0 ? (
-                    <div className="overflow-x-auto scrollbar-thin flex-1">
-                      <table className="w-full text-xs text-left min-w-[500px]">
+                    <>
+                      {/* Mobile Card Feed (<md:) */}
+                      <div className="block md:hidden space-y-2.5 flex-1">
+                        {displayedUpcomingAppointments.map((apt) => {
+                          const customer = customers.find(c => c.id === apt.customerId);
+                          const employee = employees.find(e => e.id === apt.employeeId);
+                          const serviceNames = apt.serviceIds
+                            .map(id => services.find(s => s.id === id)?.name)
+                            .filter(Boolean)
+                            .join(', ');
+
+                          const isCancelled = apt.status === 'cancelled';
+                          const isNewCustomer = isAppointmentNewCustomer(apt, customers);
+                          const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+                          const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+                          const aptMode = getAppointmentBookingMode(apt);
+
+                          return (
+                            <div
+                              key={apt.id}
+                              onClick={() => handleOpenDetails(apt)}
+                              className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
+                                isCancelled
+                                  ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
+                                  : 'bg-card border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-2xs'
+                              }`}
+                              title="Click to view full appointment details"
+                            >
+                              {/* Top Row: Date/Time + Booking Mode + Status */}
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {upcomingViewMode === 'week' && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                      {format(new Date(`${apt.date}T00:00:00`), 'EEE, dd MMM')}
+                                    </span>
+                                  )}
+                                  <div className="flex items-center gap-1 text-xs font-black text-foreground">
+                                    <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                                    <span className={isCancelled ? 'line-through text-rose-600' : ''}>
+                                      {apt.time}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={cn(
+                                      "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
+                                      aptMode === 'online' ? "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-800" :
+                                      aptMode === 'scheduled' ? "bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-800" :
+                                      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                                    )}
+                                  >
+                                    {aptMode}
+                                  </span>
+                                </div>
+                                <div className="shrink-0">{getStatusBadge(apt.status)}</div>
+                              </div>
+
+                              {/* Customer & Stylist */}
+                              <div className="flex items-start justify-between gap-2 text-xs">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-extrabold text-foreground truncate hover:text-indigo-500 transition-colors">
+                                      {customerName}
+                                    </span>
+                                    {isNewCustomer && (
+                                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                        + NEW
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                    {serviceNames || 'Salon Service'}
+                                  </div>
+                                </div>
+                                <div className="text-right text-[11px] shrink-0 text-muted-foreground">
+                                  <div className="font-medium text-foreground">{employee?.name || 'Stylist'}</div>
+                                  <div className="text-[10px] text-muted-foreground">{customerPhone}</div>
+                                </div>
+                              </div>
+
+                              {/* Actions */}
+                              <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs" onClick={(e) => e.stopPropagation()}>
+                                {isNewCustomer && !isStaff && !isCancelled && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-[10px] px-2 font-bold shadow-2xs border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRegisteringAppointment(apt);
+                                    }}
+                                  >
+                                    <UserPlus className="w-3 h-3 mr-0.5 text-amber-600 dark:text-amber-400" />
+                                    + Customer
+                                  </Button>
+                                )}
+                                {!isCancelled ? (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-xs px-2.5 font-bold shadow-2xs border-slate-300 dark:border-slate-700 hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 bg-background"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenDetails(apt);
+                                    }}
+                                  >
+                                    Manage
+                                  </Button>
+                                ) : (
+                                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-100 dark:bg-rose-900/40 px-2 py-0.5 rounded">
+                                    Cancelled
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table (>=md:) */}
+                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                        <table className="w-full text-xs text-left min-w-[500px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
                             {upcomingViewMode === 'week' && <th className="py-2.5 px-2">Date</th>}
@@ -1270,6 +1616,7 @@ const Dashboard = () => {
                         </tbody>
                       </table>
                     </div>
+                  </>
                   ) : (
                     <div className="p-8 text-center space-y-3 flex-1 flex flex-col items-center justify-center my-auto">
                       <CalendarDays className="h-10 w-10 mx-auto text-muted-foreground/60" />
@@ -1313,6 +1660,652 @@ const Dashboard = () => {
                     </div>
                   )}
                 </CardContent>
+              </Card>
+            </div>
+
+            {/* Row 1: Mobile Unified Appointments Card with 3 Sub-Tabs (<lg) */}
+            <div className="block lg:hidden">
+              <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col bg-card">
+                {/* 3 Sub-tabs Navigation Bar */}
+                <div className="p-2.5 pb-0">
+                  <div className="p-1 bg-muted/80 rounded-xl border border-slate-300 dark:border-slate-700 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setMobileAptSubTab('today')}
+                      className={cn(
+                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1",
+                        mobileAptSubTab === 'today'
+                          ? "bg-amber-500 text-slate-950 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      )}
+                    >
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span>Todays</span>
+                      <span className={cn(
+                        "text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0",
+                        mobileAptSubTab === 'today' ? "bg-slate-950/20 text-slate-950" : "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                      )}>
+                        {todaysAppointments.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMobileAptSubTab('tomorrow')}
+                      className={cn(
+                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1",
+                        mobileAptSubTab === 'tomorrow'
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      )}
+                    >
+                      <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                      <span>Tomorrow's</span>
+                      <span className={cn(
+                        "text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0",
+                        mobileAptSubTab === 'tomorrow' ? "bg-white/25 text-white" : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                      )}>
+                        {displayedUpcomingAppointments.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMobileAptSubTab('history')}
+                      className={cn(
+                        "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1",
+                        mobileAptSubTab === 'history'
+                          ? "bg-purple-600 text-white shadow-xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      )}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>History</span>
+                      <span className={cn(
+                        "text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0",
+                        mobileAptSubTab === 'history' ? "bg-white/25 text-white" : "bg-purple-500/20 text-purple-700 dark:text-purple-300"
+                      )}>
+                        {historyAppointments.length}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sub-tab 1: Todays Appointments Content */}
+                {mobileAptSubTab === 'today' && (
+                  <>
+                    <CardHeader className="p-3.5 pb-2 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CardTitle className="text-sm font-bold text-foreground flex items-center gap-1.5 truncate">
+                            <Clock className="h-4 w-4 text-amber-500 shrink-0" />
+                            <span className="truncate">
+                              {isTodaySelected ? "Today's Appointments" : `Appointments • ${format(selectedDate, "dd MMM")}`}
+                            </span>
+                          </CardTitle>
+                          <Badge variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-bold shrink-0">
+                            {todaysAppointments.length}
+                            {isTodayFiltered && ` of ${allTodaysAppointments.length}`}
+                          </Badge>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
+                          onClick={() => navigate('/booking')}
+                        >
+                          View All →
+                        </Button>
+                      </div>
+
+                      {/* Filter Controls Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Select value={todayStaffFilter} onValueChange={setTodayStaffFilter}>
+                            <SelectTrigger 
+                              className={cn(
+                                "h-8 text-xs font-semibold rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-background w-[130px]",
+                                todayStaffFilter !== 'all' && "border-amber-500 text-amber-600 font-bold bg-amber-500/10"
+                              )}
+                            >
+                              <div className="flex items-center gap-1.5 truncate">
+                                <User className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                <SelectValue placeholder="All Staff" />
+                              </div>
+                            </SelectTrigger>
+                            <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
+                              <SelectItem value="all" className="text-xs font-bold">All Staff</SelectItem>
+                              {employees.map((emp) => (
+                                <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                                  {emp.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+
+                          <Select value={todayModeFilter} onValueChange={setTodayModeFilter}>
+                            <SelectTrigger 
+                              className={cn(
+                                "h-8 text-xs font-semibold rounded-lg border-2 border-slate-300 dark:border-slate-700 bg-background w-[115px]",
+                                todayModeFilter !== 'all' && "border-amber-500 text-amber-600 font-bold bg-amber-500/10"
+                              )}
+                            >
+                              <div className="flex items-center gap-1.5 truncate">
+                                <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                <SelectValue placeholder="All Modes" />
+                              </div>
+                            </SelectTrigger>
+                            <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
+                              <SelectItem value="all" className="text-xs font-bold">All Modes</SelectItem>
+                              <SelectItem value="offline" className="text-xs">Offline</SelectItem>
+                              <SelectItem value="online" className="text-xs">Online</SelectItem>
+                              <SelectItem value="scheduled" className="text-xs">Scheduled</SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          {isTodayFiltered && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setTodayStaffFilter('all');
+                                setTodayModeFilter('all');
+                              }}
+                              className="h-8 px-2 text-[11px] font-bold text-muted-foreground hover:text-amber-600 flex items-center gap-1 shrink-0"
+                            >
+                              <RotateCcw className="w-3 h-3 text-amber-500" />
+                              <span>Reset</span>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-3 pt-2">
+                      {todaysAppointments.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {todaysAppointments.map((apt) => {
+                            const customer = customers.find(c => c.id === apt.customerId);
+                            const employee = employees.find(e => e.id === apt.employeeId);
+                            const serviceNames = apt.serviceIds
+                              .map(id => services.find(s => s.id === id)?.name)
+                              .filter(Boolean)
+                              .join(', ');
+                            const isCancelled = apt.status === 'cancelled';
+                            const isNewCustomer = isAppointmentNewCustomer(apt, customers);
+                            const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+                            const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
+                            const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+                            const aptMode = getAppointmentBookingMode(apt);
+
+                            return (
+                              <div
+                                key={apt.id}
+                                onClick={() => handleOpenDetails(apt)}
+                                className={cn(
+                                  "p-3 rounded-xl border transition-all cursor-pointer space-y-2.5",
+                                  isCancelled
+                                    ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
+                                    : 'bg-card border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-2xs'
+                                )}
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={`text-xs font-black ${isCancelled ? 'line-through text-rose-600' : 'text-foreground'}`}>
+                                      {apt.time}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
+                                        aptMode === 'online' ? "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-800" :
+                                        aptMode === 'scheduled' ? "bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-800" :
+                                        "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                                      )}
+                                    >
+                                      {aptMode}
+                                    </span>
+                                  </div>
+                                  <div className="shrink-0">{getStatusBadge(apt.status)}</div>
+                                </div>
+
+                                <div className="flex items-start justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-extrabold text-foreground truncate hover:text-amber-500 transition-colors">
+                                        {customerName}
+                                      </span>
+                                      {isNewCustomer && (
+                                        <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                          + NEW
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                      {serviceNames || 'Haircut'}
+                                    </div>
+                                  </div>
+                                  <div className="text-right text-[11px] shrink-0 text-muted-foreground">
+                                    <div className="font-medium text-foreground">{employee?.name || 'Stylist'}</div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs">
+                                  <div className="text-[11px] font-bold">
+                                    {paymentInfo.isPaid ? (
+                                      <span className="text-emerald-600 dark:text-emerald-400">Paid</span>
+                                    ) : (
+                                      <span className="text-amber-600 dark:text-amber-400">₹{paymentInfo.pendingAmount} Pending</span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    {isNewCustomer && !isStaff && !isCancelled && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-[10px] px-2 font-bold shadow-2xs border-amber-400 text-amber-800 bg-amber-50 dark:bg-amber-950/40"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setRegisteringAppointment(apt);
+                                        }}
+                                      >
+                                        <UserPlus className="w-3 h-3 mr-0.5 text-amber-600" />
+                                        + Customer
+                                      </Button>
+                                    )}
+                                    {!isCancelled ? (
+                                      paymentInfo.isPaid ? (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-7 text-xs px-2.5 font-bold shadow-2xs border-emerald-300 text-emerald-700 bg-emerald-50/50"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleOpenDetails(apt);
+                                          }}
+                                        >
+                                          Manage
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-7 text-xs px-2 font-bold shadow-2xs border-amber-300 text-amber-800 bg-amber-50/60 hover:bg-amber-100"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedAppointment({
+                                              id: apt.id,
+                                              customerName,
+                                              customerPhone,
+                                              amount: paymentInfo.pendingAmount
+                                            });
+                                            setPaymentDialogOpen(true);
+                                          }}
+                                        >
+                                          Pay ₹{paymentInfo.pendingAmount}
+                                        </Button>
+                                      )
+                                    ) : (
+                                      <span className="text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded">
+                                        Cancelled
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-8 text-center space-y-3">
+                          <Calendar className="h-9 w-9 mx-auto text-muted-foreground/60" />
+                          <p className="text-xs text-muted-foreground">
+                            {isTodaySelected ? "No appointments scheduled for today" : `No appointments for ${format(selectedDate, "dd MMM")}`}
+                          </p>
+                          <Button 
+                            size="sm" 
+                            className="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold" 
+                            onClick={() => navigate(`/booking?date=${selectedDateKey}`)}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Add Appointment
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </>
+                )}
+
+                {/* Sub-tab 2: Tomorrow's Appointments Content */}
+                {mobileAptSubTab === 'tomorrow' && (
+                  <>
+                    <CardHeader className="p-3.5 pb-2 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <CardTitle className="text-sm font-bold text-foreground flex items-center gap-1.5 truncate">
+                            <CalendarDays className="h-4 w-4 text-indigo-500 shrink-0" />
+                            <span className="truncate">Upcoming Appointments</span>
+                          </CardTitle>
+                          <Badge variant="outline" className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 font-bold shrink-0">
+                            {format(tomorrow, "dd MMM")}
+                          </Badge>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
+                          onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                        >
+                          Book +
+                        </Button>
+                      </div>
+
+                      {/* Filters & View Mode Toggle */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <Select value={upcomingStaffFilter} onValueChange={setUpcomingStaffFilter}>
+                            <SelectTrigger className="h-8 text-xs w-[125px] border-2 border-slate-300 dark:border-slate-700 bg-background font-medium">
+                              <div className="flex items-center gap-1.5 truncate">
+                                <User className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                <SelectValue placeholder="All Staff" />
+                              </div>
+                            </SelectTrigger>
+                            <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
+                              <SelectItem value="all" className="text-xs font-bold">All Staff</SelectItem>
+                              {employees.map((emp) => (
+                                <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                                  {emp.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+
+                          <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-muted/50 p-0.5 text-xs">
+                            <button
+                              type="button"
+                              className={cn(
+                                "px-2 py-0.5 rounded text-[11px] font-bold transition-all",
+                                upcomingViewMode === 'tomorrow' ? "bg-background text-foreground shadow-2xs" : "text-muted-foreground"
+                              )}
+                              onClick={() => setUpcomingViewMode('tomorrow')}
+                            >
+                              Tomorrow
+                            </button>
+                            <button
+                              type="button"
+                              className={cn(
+                                "px-2 py-0.5 rounded text-[11px] font-bold transition-all",
+                                upcomingViewMode === 'week' ? "bg-background text-foreground shadow-2xs" : "text-muted-foreground"
+                              )}
+                              onClick={() => setUpcomingViewMode('week')}
+                            >
+                              7 Days
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-3 pt-2">
+                      {displayedUpcomingAppointments.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {displayedUpcomingAppointments.map((apt) => {
+                            const customer = customers.find(c => c.id === apt.customerId);
+                            const employee = employees.find(e => e.id === apt.employeeId);
+                            const serviceNames = apt.serviceIds
+                              .map(id => services.find(s => s.id === id)?.name)
+                              .filter(Boolean)
+                              .join(', ');
+                            const isCancelled = apt.status === 'cancelled';
+                            const isNewCustomer = isAppointmentNewCustomer(apt, customers);
+                            const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+                            const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+                            const aptMode = getAppointmentBookingMode(apt);
+
+                            return (
+                              <div
+                                key={apt.id}
+                                onClick={() => handleOpenDetails(apt)}
+                                className={cn(
+                                  "p-3 rounded-xl border transition-all cursor-pointer space-y-2.5",
+                                  isCancelled
+                                    ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
+                                    : 'bg-card border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-2xs'
+                                )}
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {upcomingViewMode === 'week' && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                        {format(new Date(`${apt.date}T00:00:00`), 'EEE, dd MMM')}
+                                      </span>
+                                    )}
+                                    <div className="flex items-center gap-1 text-xs font-black text-foreground">
+                                      <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                                      <span className={isCancelled ? 'line-through text-rose-600' : ''}>
+                                        {apt.time}
+                                      </span>
+                                    </div>
+                                    <span
+                                      className={cn(
+                                        "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
+                                        aptMode === 'online' ? "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-800" :
+                                        aptMode === 'scheduled' ? "bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-800" :
+                                        "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                                      )}
+                                    >
+                                      {aptMode}
+                                    </span>
+                                  </div>
+                                  <div className="shrink-0">{getStatusBadge(apt.status)}</div>
+                                </div>
+
+                                <div className="flex items-start justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-extrabold text-foreground truncate hover:text-indigo-500 transition-colors">
+                                        {customerName}
+                                      </span>
+                                      {isNewCustomer && (
+                                        <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                          + NEW
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                      {serviceNames || 'Salon Service'}
+                                    </div>
+                                  </div>
+                                  <div className="text-right text-[11px] shrink-0 text-muted-foreground">
+                                    <div className="font-medium text-foreground">{employee?.name || 'Stylist'}</div>
+                                    <div className="text-[10px] text-muted-foreground">{customerPhone}</div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs" onClick={(e) => e.stopPropagation()}>
+                                  {!isCancelled ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-xs px-2.5 font-bold shadow-2xs border-slate-300 dark:border-slate-700 hover:border-amber-500 hover:text-amber-600 bg-background"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenDetails(apt);
+                                      }}
+                                    >
+                                      Manage
+                                    </Button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded">
+                                      Cancelled
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-8 text-center space-y-3">
+                          <CalendarDays className="h-9 w-9 mx-auto text-muted-foreground/60" />
+                          <p className="text-xs text-muted-foreground">
+                            {upcomingViewMode === 'tomorrow'
+                              ? `No appointments for ${format(tomorrow, "dd MMM")}`
+                              : `No upcoming appointments over next 7 days`}
+                          </p>
+                          <Button 
+                            size="sm" 
+                            className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold" 
+                            onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Schedule Appointment
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </>
+                )}
+
+                {/* Sub-tab 3: History Appointments Content */}
+                {mobileAptSubTab === 'history' && (
+                  <>
+                    <CardHeader className="p-3.5 pb-2 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CardTitle className="text-sm font-bold text-foreground flex items-center gap-1.5 truncate">
+                            <RotateCcw className="h-4 w-4 text-purple-500 shrink-0" />
+                            <span className="truncate">Appointment History</span>
+                          </CardTitle>
+                          <Badge variant="outline" className="text-[10px] bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 font-bold shrink-0">
+                            {historyAppointments.length} Total
+                          </Badge>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
+                          onClick={() => navigate('/booking')}
+                        >
+                          View Full →
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-3 pt-2">
+                      {historyAppointments.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {historyAppointments.slice(0, 15).map((apt) => {
+                            const customer = customers.find(c => c.id === apt.customerId);
+                            const employee = employees.find(e => e.id === apt.employeeId);
+                            const serviceNames = apt.serviceIds
+                              .map(id => services.find(s => s.id === id)?.name)
+                              .filter(Boolean)
+                              .join(', ');
+                            const isCancelled = apt.status === 'cancelled';
+                            const isNewCustomer = isAppointmentNewCustomer(apt, customers);
+                            const customerName = customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Customer';
+                            const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+                            const aptMode = getAppointmentBookingMode(apt);
+
+                            return (
+                              <div
+                                key={apt.id}
+                                onClick={() => handleOpenDetails(apt)}
+                                className={cn(
+                                  "p-3 rounded-xl border transition-all cursor-pointer space-y-2",
+                                  isCancelled
+                                    ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
+                                    : 'bg-card border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-2xs'
+                                )}
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                      {apt.date ? format(new Date(`${apt.date}T00:00:00`), 'dd MMM') : 'Past'}
+                                    </span>
+                                    <span className={`text-xs font-black ${isCancelled ? 'line-through text-rose-600' : 'text-foreground'}`}>
+                                      {apt.time}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase shrink-0 tracking-wider",
+                                        aptMode === 'online' ? "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-800" :
+                                        aptMode === 'scheduled' ? "bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-800" :
+                                        "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                                      )}
+                                    >
+                                      {aptMode}
+                                    </span>
+                                  </div>
+                                  <div className="shrink-0">{getStatusBadge(apt.status)}</div>
+                                </div>
+
+                                <div className="flex items-start justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-extrabold text-foreground truncate hover:text-purple-500 transition-colors">
+                                        {customerName}
+                                      </span>
+                                      {isNewCustomer && (
+                                        <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-extrabold tracking-wider uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                          + NEW
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                      {serviceNames || 'Haircut'}
+                                    </div>
+                                  </div>
+                                  <div className="text-right text-[11px] shrink-0 text-muted-foreground">
+                                    <div className="font-medium text-foreground">{employee?.name || 'Stylist'}</div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs">
+                                  <div className="text-[11px] font-bold">
+                                    {paymentInfo.isPaid ? (
+                                      <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">Paid ₹{apt.total || 0}</span>
+                                    ) : isCancelled ? (
+                                      <span className="text-rose-500">Cancelled</span>
+                                    ) : (
+                                      <span className="text-amber-600 dark:text-amber-400">₹{paymentInfo.pendingAmount} Pending</span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-xs px-2.5 font-bold shadow-2xs border-slate-300 dark:border-slate-700 hover:border-purple-500 hover:text-purple-600 bg-background"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenDetails(apt);
+                                      }}
+                                    >
+                                      Manage
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {historyAppointments.length > 15 && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full text-xs font-bold text-primary mt-2"
+                              onClick={() => navigate('/booking')}
+                            >
+                              View All {historyAppointments.length} History Appointments →
+                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="p-8 text-center space-y-3">
+                          <RotateCcw className="h-9 w-9 mx-auto text-muted-foreground/60" />
+                          <p className="text-xs text-muted-foreground">No historical appointments recorded</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </>
+                )}
               </Card>
             </div>
 
@@ -1367,6 +2360,209 @@ const Dashboard = () => {
               </div>
             </div>
           </TabsContent>
+
+          {/* Tab: Customer Orders Management (Only on Admin Dashboard) */}
+          {isAdmin && (
+            <TabsContent value="orders" className="space-y-6">
+              <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card">
+                <CardHeader className="p-3.5 sm:p-5 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Package className="h-5 w-5 text-amber-500 shrink-0" />
+                      <div>
+                        <CardTitle className="text-base sm:text-lg font-bold text-foreground">
+                          Customer Store Orders
+                        </CardTitle>
+                        <CardDescription className="text-xs text-muted-foreground">
+                          Manage online orders and delivery fulfillment from customer store
+                        </CardDescription>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate('/store')}
+                      className="text-xs font-bold border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 self-start sm:self-auto"
+                    >
+                      <Store className="w-3.5 h-3.5 mr-1.5" />
+                      Manage Store & Products →
+                    </Button>
+                  </div>
+
+                  {/* 5 Sub-tabs: Pending, Processing, Completed, Cancelled, All */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-3 pb-1">
+                    {[
+                      { id: 'pending', label: 'Pending', count: orderCounts.pending, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-300' },
+                      { id: 'processing', label: 'Processing', count: orderCounts.processing, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-300' },
+                      { id: 'completed', label: 'Completed', count: orderCounts.completed, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300' },
+                      { id: 'cancelled', label: 'Cancelled', count: orderCounts.cancelled, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-300' },
+                      { id: 'all', label: 'All', count: orderCounts.all, color: 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-300' },
+                    ].map((tab) => {
+                      const isActive = orderStatusFilter === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setOrderStatusFilter(tab.id as typeof orderStatusFilter)}
+                          className={cn(
+                            "px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 border",
+                            isActive
+                              ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs"
+                              : "bg-background text-muted-foreground border-slate-300 dark:border-slate-700 hover:bg-muted"
+                          )}
+                        >
+                          <span>{tab.label}</span>
+                          <span
+                            className={cn(
+                              "text-[10px] font-black px-1.5 py-0.2 rounded-full",
+                              isActive ? "bg-slate-950/20 text-slate-950" : tab.color
+                            )}
+                          >
+                            {tab.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-3.5 sm:p-5">
+                  {filteredOrders.length === 0 ? (
+                    <div className="text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 bg-muted/20">
+                      <Package className="h-10 w-10 text-muted-foreground mx-auto mb-2 opacity-60" />
+                      <h3 className="font-bold text-foreground text-sm">
+                        {orderStatusFilter === 'all' ? 'No Customer Orders Found' : `No ${orderStatusFilter.toUpperCase()} Orders Found`}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                        {orderStatusFilter === 'all' 
+                          ? 'Orders placed by customers on the public store will automatically appear here in real-time.' 
+                          : `There are currently no orders with "${orderStatusFilter}" status.`}
+                      </p>
+                      {orderStatusFilter !== 'all' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOrderStatusFilter('all')}
+                          className="mt-3 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50"
+                        >
+                          View All Orders ({orderCounts.all})
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {filteredOrders.map((order) => {
+                        const statusBadgeStyle = 
+                          order.orderStatus === 'completed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300' :
+                          order.orderStatus === 'processing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300' :
+                          order.orderStatus === 'cancelled' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300' :
+                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300';
+
+                        return (
+                          <div
+                            key={order.id}
+                            className="rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-card overflow-hidden shadow-2xs hover:border-amber-500/40 transition-all"
+                          >
+                            {/* Order Card Header */}
+                            <div className="p-3 sm:p-4 bg-muted/30 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Badge variant="outline" className="font-mono font-extrabold text-xs bg-background shrink-0">
+                                  {order.orderNumber}
+                                </Badge>
+                                <div className="min-w-0">
+                                  <h4 className="font-bold text-sm text-foreground truncate">{order.customerName}</h4>
+                                  <p className="text-[11px] text-muted-foreground truncate">
+                                    {order.customerPhone} • {order.orderDate}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                                <Badge className={cn('text-xs font-bold px-2 py-0.5 border', statusBadgeStyle)}>
+                                  {order.orderStatus.toUpperCase()}
+                                </Badge>
+
+                                {/* Status Update Dropdown */}
+                                <Select 
+                                  value={order.orderStatus} 
+                                  onValueChange={(val: StoreOrder['orderStatus']) => {
+                                    updateOrderStatus(order.id, val);
+                                    toast.success(`Updated order #${order.orderNumber} to "${val.toUpperCase()}".`);
+                                  }}
+                                >
+                                  <SelectTrigger className="h-8 text-xs w-[125px] font-semibold bg-background border-slate-300 dark:border-slate-700">
+                                    <SelectValue placeholder="Status" />
+                                  </SelectTrigger>
+                                  <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
+                                    <SelectItem value="pending" className="text-xs font-bold text-amber-600">Pending</SelectItem>
+                                    <SelectItem value="processing" className="text-xs font-bold text-blue-600">Processing</SelectItem>
+                                    <SelectItem value="completed" className="text-xs font-bold text-emerald-600">Completed</SelectItem>
+                                    <SelectItem value="cancelled" className="text-xs font-bold text-rose-600">Cancelled</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+
+                            {/* Order Content: Purchased Items */}
+                            <div className="p-3 sm:p-4 space-y-2.5">
+                              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {order.items.map((item, idx) => (
+                                  <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <img 
+                                        src={item.productImage} 
+                                        alt={item.productName} 
+                                        className="w-10 h-10 rounded-lg object-cover border bg-muted shrink-0"
+                                        onError={(e) => {
+                                          (e.target as HTMLElement).style.display = 'none';
+                                        }}
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="font-bold text-foreground text-xs truncate">{item.productName}</p>
+                                        <p className="text-[11px] text-muted-foreground">Qty: {item.quantity} × ₹{item.price.toLocaleString('en-IN')}</p>
+                                      </div>
+                                    </div>
+                                    <span className="font-extrabold text-foreground shrink-0">₹{(item.price * item.quantity).toLocaleString('en-IN')}</span>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Order Delivery & Payment Footer */}
+                              <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-muted/20 p-2.5 rounded-lg">
+                                <div>
+                                  <span className="text-[10px] text-muted-foreground block font-medium">Delivery</span>
+                                  <span className="font-bold text-foreground flex items-center gap-1 mt-0.5">
+                                    {order.deliveryType === 'delivery' ? <Truck className="h-3.5 w-3.5 text-amber-500 shrink-0" /> : <MapPin className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
+                                    {order.deliveryType === 'delivery' ? 'Home Delivery' : 'Salon Pickup'}
+                                  </span>
+                                  {order.address && <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5" title={order.address}>{order.address}</p>}
+                                </div>
+
+                                <div>
+                                  <span className="text-[10px] text-muted-foreground block font-medium">Payment</span>
+                                  <div className="flex items-center gap-1.5 mt-0.5">
+                                    <span className="font-bold text-foreground uppercase">{order.paymentMethod}</span>
+                                    <Badge variant="outline" className={cn("text-[10px] py-0 px-1.5 font-bold", order.paymentStatus === 'completed' ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-amber-50 text-amber-600 border-amber-200")}>
+                                      {order.paymentStatus}
+                                    </Badge>
+                                  </div>
+                                </div>
+
+                                <div className="sm:text-right">
+                                  <span className="text-[10px] text-muted-foreground block font-medium">Total Amount</span>
+                                  <span className="font-black text-amber-600 dark:text-amber-400 text-sm sm:text-base">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
 
           {/* Tab 2: Analytics */}
           <TabsContent value="analytics" className="space-y-6">

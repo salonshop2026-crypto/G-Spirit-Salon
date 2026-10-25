@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import {
   Loader2,
   ShieldCheck,
   Sparkles,
-  MapPin
+  MapPin,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { useToast } from "@/hooks/use-toast";
@@ -23,6 +24,7 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 export default function StaffDashboard() {
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
@@ -70,9 +72,40 @@ export default function StaffDashboard() {
     }
   };
 
-  const handleFillStaff = (u: string, p: string) => {
+  const handleFillStaff = async (u: string, p: string, instantLogin: boolean = false) => {
     setUserName(u);
     setPassword(p);
+    if (instantLogin) {
+      setIsSubmitting(true);
+      try {
+        const res = await login(u, p);
+        if (res.success) {
+          toast({
+            title: "Staff Login Successful",
+            description: `Welcome back, ${u}!`,
+          });
+        } else {
+          toast({
+            title: "Login Failed",
+            description: res.error || res.message || "Invalid credentials",
+            variant: "destructive",
+          });
+        }
+      } catch (err: unknown) {
+        toast({
+          title: "Error",
+          description: err instanceof Error ? err.message : "An unexpected error occurred",
+          variant: "destructive",
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      toast({
+        title: "Credentials Loaded",
+        description: "Staff credentials loaded! Click Sign In or use 1-Click Login.",
+      });
+    }
   };
 
   if (authLoading) {
@@ -154,45 +187,83 @@ export default function StaffDashboard() {
             </form>
 
             {/* Quick Demo Helper for Verified Staff */}
-            <div className="pt-3 border-t border-slate-800 text-center space-y-2">
-              <p className="text-[11px] text-slate-400">Quick Test Credentials (Shop Isolated):</p>
-              <div className="grid grid-cols-1 gap-1.5 text-left">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleFillStaff("priyanka_stylist", "priyanka@123")}
-                  className="justify-between h-8 text-[11px] border-slate-700 hover:border-amber-500/50 hover:bg-amber-950/20 text-slate-300"
-                >
-                  <span className="font-semibold text-amber-400 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Priyanka Patil
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">Shop 1 (Glow & Style)</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleFillStaff("rahul_stylist", "rahul@123")}
-                  className="justify-between h-8 text-[11px] border-slate-700 hover:border-amber-500/50 hover:bg-amber-950/20 text-slate-300"
-                >
-                  <span className="font-semibold text-amber-400 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Rahul Sharma
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">Shop 1 (Glow & Style)</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleFillStaff("deepak_stylist", "deepak@123")}
-                  className="justify-between h-8 text-[11px] border-slate-700 hover:border-amber-500/50 hover:bg-amber-950/20 text-slate-300"
-                >
-                  <span className="font-semibold text-amber-400 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Deepak Verma
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">Shop 2 (Bandra West)</span>
-                </Button>
+            <div className="pt-3 border-t border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
+                  Quick Demo Credentials:
+                </p>
+                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">
+                  Staff Level
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 hover:border-amber-500/40 space-y-2 transition-all">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-amber-300">Priyanka (Shop 1)</p>
+                      <span className="text-[9px] text-slate-400 font-mono">Glow & Style</span>
+                    </div>
+                    <p className="text-[11px] text-slate-200 font-mono">priyanka_stylist</p>
+                    <p className="text-[10px] text-slate-400 font-mono">Pass: priyanka@123</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={() => handleFillStaff("priyanka_stylist", "priyanka@123", false)}
+                      className="h-8 min-h-[36px] text-[11px] border-slate-600 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    >
+                      Fill
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={() => handleFillStaff("priyanka_stylist", "priyanka@123", true)}
+                      className="h-8 min-h-[36px] text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      <Zap className="h-2.5 w-2.5 mr-1 fill-current" />
+                      1-Click
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 hover:border-amber-500/40 space-y-2 transition-all">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-amber-300">Deepak (Shop 2)</p>
+                      <span className="text-[9px] text-slate-400 font-mono">Bandra West</span>
+                    </div>
+                    <p className="text-[11px] text-slate-200 font-mono">deepak_stylist</p>
+                    <p className="text-[10px] text-slate-400 font-mono">Pass: deepak@123</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={() => handleFillStaff("deepak_stylist", "deepak@123", false)}
+                      className="h-8 min-h-[36px] text-[11px] border-slate-600 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    >
+                      Fill
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={() => handleFillStaff("deepak_stylist", "deepak@123", true)}
+                      className="h-8 min-h-[36px] text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      <Zap className="h-2.5 w-2.5 mr-1 fill-current" />
+                      1-Click
+                    </Button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -200,8 +271,26 @@ export default function StaffDashboard() {
             <div className="pt-2">
               <PwaInstallButton
                 kind="staff"
-                className="w-full h-10 bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/25"
+                className="w-full h-10 bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/25 cursor-pointer"
               />
+            </div>
+
+            {/* Links */}
+            <div className="pt-2 text-center text-xs text-slate-400 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => navigate("/admin")}
+                className="hover:text-amber-400 transition-colors cursor-pointer"
+              >
+                Admin Portal &rarr;
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/manager")}
+                className="hover:text-amber-400 transition-colors cursor-pointer"
+              >
+                Manager Portal &rarr;
+              </button>
             </div>
           </CardContent>
         </Card>

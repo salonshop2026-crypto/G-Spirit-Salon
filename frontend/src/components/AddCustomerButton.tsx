@@ -132,7 +132,7 @@ export function AddCustomerButton({
           )}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
         <DialogHeader>
           <DialogTitle>Add New Customer</DialogTitle>
         </DialogHeader>
@@ -202,7 +202,7 @@ export function AddCustomerButton({
             </div>
           </div>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
               <Label htmlFor="phone">Phone *</Label>
               <Input 
@@ -271,18 +271,20 @@ export function AddCustomerButton({
             />
           </div>
           
-          <DialogFooter>
+          <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
             <Button 
               type="button" 
               variant="outline" 
               onClick={() => setIsOpen(false)}
               disabled={isSubmitting}
+              className="w-full sm:w-auto h-9 min-h-[40px] text-xs font-semibold"
             >
               Cancel
             </Button>
             <Button 
               type="submit"
               disabled={isSubmitting || !formData.name.trim() || !formData.phone.trim()}
+              className="w-full sm:w-auto h-9 min-h-[40px] bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
             >
               {isSubmitting ? 'Adding...' : 'Add Customer'}
             </Button>

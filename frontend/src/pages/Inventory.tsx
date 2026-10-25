@@ -264,59 +264,59 @@ export default function Inventory() {
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Total Products</p>
-              <h3 className="text-xl font-extrabold text-foreground mt-0.5">{items.length}</h3>
-              <p className="text-[11px] text-muted-foreground mt-1">{totalStockCount} units available</p>
+          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
+            <div className="min-w-0 flex-1 pr-1">
+              <p className="text-[11px] sm:text-xs text-muted-foreground font-medium truncate">Total Products</p>
+              <h3 className="text-base sm:text-xl font-extrabold text-foreground mt-0.5 truncate">{items.length}</h3>
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 truncate">{totalStockCount} units</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600">
-              <Layers className="h-5 w-5" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 shrink-0">
+              <Layers className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Inventory Valuation</p>
-              <h3 className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
+            <div className="min-w-0 flex-1 pr-1">
+              <p className="text-[11px] sm:text-xs text-muted-foreground font-medium truncate">Valuation</p>
+              <h3 className="text-base sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
                 ₹{totalValuation.toLocaleString('en-IN')}
               </h3>
-              <p className="text-[11px] text-muted-foreground mt-1">Unopened stock value</p>
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 truncate">Unopened stock</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600">
-              <DollarSign className="h-5 w-5" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0">
+              <DollarSign className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-2 border-amber-500/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-md">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Active (In Used)</p>
-              <h3 className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{totalInUseCount} units</h3>
-              <p className="text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-1">At workstations</p>
+          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
+            <div className="min-w-0 flex-1 pr-1">
+              <p className="text-[11px] sm:text-xs font-semibold text-amber-700 dark:text-amber-300 truncate">Active In-Use</p>
+              <h3 className="text-base sm:text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 truncate">{totalInUseCount} units</h3>
+              <p className="text-[10px] sm:text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-0.5 sm:mt-1 truncate">At stations</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-600">
-              <Flame className="h-5 w-5" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-600 shrink-0">
+              <Flame className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className={cn("border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card", lowStockCount > 0 && "border-rose-500 bg-rose-50/30 dark:bg-rose-950/20")}>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Low Stock Warning</p>
-              <h3 className={cn("text-xl font-extrabold mt-0.5", lowStockCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
+            <div className="min-w-0 flex-1 pr-1">
+              <p className="text-[11px] sm:text-xs text-muted-foreground font-medium truncate">Low Stock Alert</p>
+              <h3 className={cn("text-base sm:text-xl font-extrabold mt-0.5 truncate", lowStockCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
                 {lowStockCount} items
               </h3>
-              <p className="text-[11px] text-muted-foreground mt-1">Below min threshold</p>
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 sm:mt-1 truncate">Below threshold</p>
             </div>
-            <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", lowStockCount > 0 ? "bg-rose-500/20 text-rose-600" : "bg-muted text-muted-foreground")}>
-              <AlertTriangle className="h-5 w-5" />
+            <div className={cn("w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0", lowStockCount > 0 ? "bg-rose-500/20 text-rose-600" : "bg-muted text-muted-foreground")}>
+              <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
@@ -325,36 +325,38 @@ export default function Inventory() {
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
-          <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700">
-            <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">
-              <Package className="h-4 w-4" />
-              <span>All Inventory ({items.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950">
-              <Flame className="h-4 w-4" />
-              <span>(In Used) Products ({inUseRecords.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4 text-rose-500" />
-              <span>Low Stock ({lowStockCount})</span>
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0">
+            <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max sm:w-auto flex items-center">
+              <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <Package className="h-4 w-4" />
+                <span>All Inventory ({items.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap shrink-0">
+                <Flame className="h-4 w-4" />
+                <span>(In Used) Products ({inUseRecords.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <AlertTriangle className="h-4 w-4 text-rose-500" />
+                <span>Low Stock ({lowStockCount})</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Controls bar (Search, Category, View toggle) */}
           {activeTab !== 'in-use' && (
-            <div className="flex items-center gap-2">
-              <div className="relative">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-initial">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search name or brand..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  className="pl-8 h-8 text-xs w-[140px] sm:w-[180px]"
+                  className="pl-8 h-8 text-xs w-full sm:w-[180px]"
                 />
               </div>
 
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-8 text-xs w-[130px]">
+                <SelectTrigger className="h-8 text-xs w-[120px] sm:w-[130px] shrink-0">
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -395,7 +397,7 @@ export default function Inventory() {
             </div>
           ) : viewMode === 'grid' ? (
             /* Grid View */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
               {filteredItems.map(item => {
                 const isLowStock = item.stock <= item.minThreshold;
 
@@ -403,7 +405,7 @@ export default function Inventory() {
                   <Card key={item.id} className="border-2 border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between bg-card">
                     <div>
                       {/* Product Image */}
-                      <div className="relative h-44 w-full bg-muted/30 overflow-hidden">
+                      <div className="relative h-28 sm:h-44 w-full bg-muted/30 overflow-hidden">
                         <img 
                           src={item.image} 
                           alt={item.name}
@@ -412,59 +414,60 @@ export default function Inventory() {
                             (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
                           }}
                         />
-                        <Badge className="absolute top-2 left-2 bg-slate-950/80 text-amber-400 backdrop-blur-xs text-[10px] border-amber-500/30">
+                        <Badge className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 bg-slate-950/80 text-amber-400 backdrop-blur-xs text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0 sm:py-0.5 border-amber-500/30">
                           {item.brand}
                         </Badge>
-                        <Badge className={cn("absolute top-2 right-2 text-[10px] font-bold", isLowStock ? "bg-rose-600 text-white" : "bg-emerald-600 text-white")}>
+                        <Badge className={cn("absolute top-1.5 right-1.5 sm:top-2 sm:right-2 text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0 sm:py-0.5 font-bold", isLowStock ? "bg-rose-600 text-white" : "bg-emerald-600 text-white")}>
                           {isLowStock ? 'Low Stock' : 'In Stock'}
                         </Badge>
                       </div>
 
-                      <CardContent className="p-4 space-y-2">
+                      <CardContent className="p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
                         <div>
-                          <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">{item.category}</span>
-                          <h4 className="font-bold text-base text-foreground line-clamp-1">{item.name}</h4>
-                          <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{item.description || 'Professional salon material'}</p>
+                          <span className="text-[9px] sm:text-[10px] text-muted-foreground uppercase font-bold tracking-wider">{item.category}</span>
+                          <h4 className="font-bold text-xs sm:text-base text-foreground line-clamp-1">{item.name}</h4>
+                          <p className="hidden sm:block text-xs text-muted-foreground line-clamp-2 mt-0.5">{item.description || 'Professional salon material'}</p>
                         </div>
 
-                        <div className="pt-2 border-t border-border/40 grid grid-cols-2 gap-2 text-xs">
-                          <div className="bg-muted/30 p-2 rounded-md">
-                            <span className="text-[10px] text-muted-foreground block">Available Stock</span>
-                            <span className={cn("font-bold text-sm", isLowStock ? "text-rose-600" : "text-foreground")}>
-                              {item.stock} units
+                        <div className="pt-1.5 sm:pt-2 border-t border-border/40 grid grid-cols-2 gap-1.5 sm:gap-2 text-xs">
+                          <div className="bg-muted/30 p-1.5 sm:p-2 rounded-md">
+                            <span className="text-[9px] sm:text-[10px] text-muted-foreground block truncate">Available</span>
+                            <span className={cn("font-bold text-xs sm:text-sm", isLowStock ? "text-rose-600" : "text-foreground")}>
+                              {item.stock} <span className="text-[9px] sm:text-xs font-normal">units</span>
                             </span>
                           </div>
-                          <div className="bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
-                            <span className="text-[10px] text-amber-700 dark:text-amber-300 block font-semibold">(In Used)</span>
-                            <span className="font-bold text-sm text-amber-600 dark:text-amber-400">
-                              {item.inUseStock} units
+                          <div className="bg-amber-500/10 p-1.5 sm:p-2 rounded-md border border-amber-500/20">
+                            <span className="text-[9px] sm:text-[10px] text-amber-700 dark:text-amber-300 block font-semibold truncate">(In Used)</span>
+                            <span className="font-bold text-xs sm:text-sm text-amber-600 dark:text-amber-400">
+                              {item.inUseStock} <span className="text-[9px] sm:text-xs font-normal">units</span>
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-muted-foreground">Price per unit:</span>
-                          <span className="font-extrabold text-foreground text-sm">₹{item.price.toLocaleString('en-IN')}</span>
+                        <div className="flex items-center justify-between text-xs pt-0.5 sm:pt-1">
+                          <span className="text-[10px] sm:text-xs text-muted-foreground">Price:</span>
+                          <span className="font-extrabold text-foreground text-xs sm:text-sm">₹{item.price.toLocaleString('en-IN')}</span>
                         </div>
                       </CardContent>
                     </div>
 
-                    <CardFooter className="p-3 bg-muted/20 border-t border-border/40 flex items-center justify-between gap-1">
+                    <CardFooter className="p-2 sm:p-3 bg-muted/20 border-t border-border/40 flex items-center justify-between gap-1">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => openMoveInUseModal(item)}
                         disabled={item.stock <= 0}
-                        className="flex-1 text-[11px] h-8 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 font-semibold"
+                        className="flex-1 text-[10px] sm:text-[11px] h-7 sm:h-8 px-1.5 sm:px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 font-semibold"
                       >
-                        <Flame className="h-3 w-3 mr-1 text-amber-500" /> Move to (In Used)
+                        <Flame className="h-3 w-3 mr-1 text-amber-500 shrink-0" />
+                        <span className="hidden sm:inline">Move to </span>(In Used)
                       </Button>
 
                       <Button
                         size="icon"
                         variant="ghost"
                         onClick={() => openEditModal(item)}
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -476,7 +479,7 @@ export default function Inventory() {
                           setSelectedItem(item);
                           setIsDeleteModalOpen(true);
                         }}
-                        className="h-8 w-8 text-muted-foreground hover:text-rose-600"
+                        className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 text-muted-foreground hover:text-rose-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -529,14 +532,14 @@ export default function Inventory() {
                           variant="outline"
                           onClick={() => openMoveInUseModal(item)}
                           disabled={item.stock <= 0}
-                          className="text-[11px] h-7 bg-amber-500/10 text-amber-600 border-amber-500/30"
+                          className="text-[11px] h-8 min-h-[36px] bg-amber-500/10 text-amber-600 border-amber-500/30"
                         >
                           <Flame className="h-3 w-3 mr-1" /> Use
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditModal(item)}>
+                        <Button size="icon" variant="ghost" className="h-8 w-8 min-h-[36px] min-w-[36px]" onClick={() => openEditModal(item)}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-rose-600" onClick={() => { setSelectedItem(item); setIsDeleteModalOpen(true); }}>
+                        <Button size="icon" variant="ghost" className="h-8 w-8 min-h-[36px] min-w-[36px] text-rose-600" onClick={() => { setSelectedItem(item); setIsDeleteModalOpen(true); }}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </td>
@@ -568,7 +571,7 @@ export default function Inventory() {
                   <p className="text-xs text-muted-foreground mt-1">Go to "All Inventory" and click "Move to (In Used)" on any product to open it for salon use.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   {inUseRecords.map(record => (
                     <Card key={record.id} className="border-amber-500/30 bg-card shadow-xs">
                       <CardContent className="p-4 space-y-3">
@@ -648,7 +651,7 @@ export default function Inventory() {
 
       {/* Modal 1: Add New Material (with Image Upload) */}
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               <Package className="h-5 w-5 text-amber-500" />
@@ -803,7 +806,7 @@ export default function Inventory() {
 
       {/* Modal 2: Edit Material */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               <Pencil className="h-5 w-5 text-amber-500" />
@@ -935,7 +938,7 @@ export default function Inventory() {
 
       {/* Modal 3: Move Product to (In Used) */}
       <Dialog open={isInUseModalOpen} onOpenChange={setIsInUseModalOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-sm max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-amber-600 dark:text-amber-400">
               <Flame className="h-5 w-5" />
@@ -1007,7 +1010,7 @@ export default function Inventory() {
 
       {/* Modal 4: Delete Confirmation */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-sm max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2">
               <Trash2 className="h-5 w-5" />
@@ -1017,9 +1020,9 @@ export default function Inventory() {
               Are you sure you want to delete "{selectedItem?.name}"? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="pt-2">
-            <Button variant="outline" size="sm" onClick={() => setIsDeleteModalOpen(false)}>Cancel</Button>
-            <Button variant="destructive" size="sm" onClick={handleDeleteConfirm}>Delete Material</Button>
+          <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsDeleteModalOpen(false)} className="h-9 min-h-[40px] text-xs font-semibold w-full sm:w-auto">Cancel</Button>
+            <Button variant="destructive" size="sm" onClick={handleDeleteConfirm} className="h-9 min-h-[40px] text-xs font-semibold w-full sm:w-auto">Delete Material</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

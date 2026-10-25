@@ -272,7 +272,7 @@ export default function TallyPage() {
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header & Controls Bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -449,99 +449,225 @@ export default function TallyPage() {
         </div>
       </div>
 
-      {/* Main Table Container */}
+      {/* Main Table & Mobile Card Container */}
       <div className="rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md overflow-hidden bg-card">
-        <Table>
-          <TableCaption className="py-2 text-xs">
-            Showing {reportMode === 'daily' ? 'Daily' : 'Monthly'} Tally Records ({filteredTallyItems.length} transactions)
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-16 font-bold text-foreground">Sr. No</TableHead>
-              <TableHead className="font-bold text-foreground">Date</TableHead>
-              <TableHead className="font-bold text-foreground">Time</TableHead>
-              <TableHead className="font-bold text-foreground">Customer</TableHead>
-              <TableHead className="font-bold text-foreground">Staff</TableHead>
-              <TableHead className="font-bold text-foreground">Services</TableHead>
-              <TableHead className="font-bold text-foreground">Payment Method</TableHead>
-              <TableHead className="font-bold text-foreground">Status</TableHead>
-              <TableHead className="text-right font-bold text-foreground">Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredTallyItems.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
-                  {reportMode === 'daily' 
-                    ? `No payment records found for ${selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date'}.`
-                    : `No payment records found for month ${selectedMonth}/${selectedYear}.`}
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredTallyItems.map((item, index) => (
-                <TableRow 
-                  key={item.id}
+        {/* Caption info for mobile */}
+        <div className="block md:hidden px-3.5 pt-3 pb-2 text-xs text-muted-foreground border-b border-border/40 font-medium">
+          Showing {reportMode === 'daily' ? 'Daily' : 'Monthly'} Tally Records ({filteredTallyItems.length} transactions)
+        </div>
+
+        {/* Mobile Transaction Cards Feed (Smartphone < 768px) */}
+        <div className="block md:hidden p-2.5 sm:p-3 space-y-2.5">
+          {filteredTallyItems.length === 0 ? (
+            <div className="text-center py-10 text-muted-foreground text-xs">
+              {reportMode === 'daily' 
+                ? `No payment records found for ${selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date'}.`
+                : `No payment records found for month ${selectedMonth}/${selectedYear}.`}
+            </div>
+          ) : (
+            filteredTallyItems.map((item, index) => {
+              const isCancelled = item.paymentStatus === 'cancelled';
+              const isPaid = item.paymentStatus === 'completed';
+              
+              return (
+                <div
+                  key={`mobile-${item.id}`}
                   className={cn(
-                    item.paymentStatus === 'cancelled' && 'bg-rose-50/70 dark:bg-rose-950/30 border-l-4 border-l-rose-500'
+                    "p-3 rounded-xl border-2 transition-all space-y-2.5 shadow-xs bg-card",
+                    isCancelled 
+                      ? "border-rose-400/80 bg-rose-50/60 dark:bg-rose-950/25 border-l-4 border-l-rose-500" 
+                      : "border-slate-200 dark:border-slate-700 hover:border-slate-300"
                   )}
                 >
-                  <TableCell className="font-medium text-xs">{index + 1}</TableCell>
-                  <TableCell className="text-xs font-semibold">{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
-                  <TableCell className="text-xs">{item.time}</TableCell>
-                  <TableCell className={cn("text-xs font-semibold", item.paymentStatus === 'cancelled' && 'text-rose-900 dark:text-rose-200')}>
-                    {item.customerName}
-                  </TableCell>
-                  <TableCell className="text-xs">{item.staffName}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      {item.services.map((service, i) => (
-                        <div key={i} className="text-xs">
-                          <span className="font-medium">{service.name}</span> - <span className="text-muted-foreground">₹{service.price}</span>
-                        </div>
-                      ))}
+                  {/* Top Header: Sr. No + Date & Time + Status Badge */}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[10px] font-bold text-muted-foreground px-1.5 py-0.5 rounded bg-muted/60">
+                        #{index + 1}
+                      </span>
+                      <span className="text-xs font-semibold text-foreground whitespace-nowrap">
+                        {format(new Date(item.date), 'dd MMM yyyy')}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        • {item.time}
+                      </span>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="capitalize text-xs font-medium">{item.paymentMethod}</span>
-                  </TableCell>
-                  <TableCell>
-                    {item.paymentStatus === 'completed' ? (
-                      <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 border-emerald-200 text-[11px]">
-                        <CheckCircle2 className="h-3 w-3 mr-1" />
-                        Paid
+
+                    <div className="shrink-0">
+                      {isPaid ? (
+                        <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 text-[10px] px-2 py-0.5">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Paid
+                        </Badge>
+                      ) : item.paymentStatus === 'failed' ? (
+                        <Badge variant="destructive" className="text-[10px] px-2 py-0.5">
+                          <XCircle className="h-3 w-3 mr-1" />
+                          Failed
+                        </Badge>
+                      ) : isCancelled ? (
+                        <Badge variant="destructive" className="bg-rose-600 dark:bg-rose-700 text-white font-bold border-rose-700 text-[10px] px-2 py-0.5">
+                          <XCircle className="h-3.5 w-3.5 mr-1" />
+                          Cancelled
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 font-semibold text-[10px] px-2 py-0.5">
+                          <Clock className="h-3 w-3 mr-1" />
+                          Pending
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Customer and Staff Row */}
+                  <div className="flex items-start justify-between gap-2 pt-1 border-t border-border/50 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground block">Customer</span>
+                      <span className={cn("font-bold text-foreground truncate block", isCancelled && "text-rose-900 dark:text-rose-200")}>
+                        {item.customerName}
+                      </span>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground block">Staff</span>
+                      <span className="font-semibold text-foreground truncate block">
+                        {item.staffName}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Services List Preview */}
+                  {item.services && item.services.length > 0 && (
+                    <div className="bg-muted/30 dark:bg-muted/15 p-2 rounded-lg space-y-1">
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground">Services Rendered</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {item.services.map((service, i) => (
+                          <span key={i} className="inline-flex items-center text-[11px] bg-card px-1.5 py-0.5 rounded border border-border/60 text-foreground">
+                            <span>{service.name}</span>
+                            <span className="text-muted-foreground ml-1">₹{service.price}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bottom Financial & Method Row */}
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] text-muted-foreground font-semibold">Method:</span>
+                      <Badge variant="outline" className="capitalize text-[10px] font-bold px-1.5 py-0 bg-muted/40">
+                        {item.paymentMethod}
                       </Badge>
-                    ) : item.paymentStatus === 'failed' ? (
-                      <Badge variant="destructive" className="text-[11px]">
-                        <XCircle className="h-3 w-3 mr-1" />
-                        Failed
-                      </Badge>
-                    ) : item.paymentStatus === 'cancelled' ? (
-                      <Badge variant="destructive" className="bg-rose-600 dark:bg-rose-700 text-white font-bold border-rose-700 text-[11px]">
-                        <XCircle className="h-3.5 w-3.5 mr-1" />
-                        Cancelled
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 font-semibold text-[11px]">
-                        <Clock className="h-3 w-3 mr-1" />
-                        Pending
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className={`text-right font-semibold text-xs ${item.paymentStatus === 'cancelled' ? 'text-rose-600 dark:text-rose-400 font-bold line-through' : ''}`}>
-                    ₹{item.totalCost.toLocaleString('en-IN')}
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-[10px] text-muted-foreground mr-1.5">Amount:</span>
+                      <span className={cn(
+                        "text-sm font-extrabold text-foreground",
+                        isCancelled ? "text-rose-600 dark:text-rose-400 line-through" : isPaid ? "text-emerald-600 dark:text-emerald-400" : ""
+                      )}>
+                        ₹{item.totalCost.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table View (Tablet & Desktop >= 768px) */}
+        <div className="hidden md:block overflow-x-auto">
+          <Table>
+            <TableCaption className="py-2 text-xs">
+              Showing {reportMode === 'daily' ? 'Daily' : 'Monthly'} Tally Records ({filteredTallyItems.length} transactions)
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16 font-bold text-foreground">Sr. No</TableHead>
+                <TableHead className="font-bold text-foreground">Date</TableHead>
+                <TableHead className="font-bold text-foreground">Time</TableHead>
+                <TableHead className="font-bold text-foreground">Customer</TableHead>
+                <TableHead className="font-bold text-foreground">Staff</TableHead>
+                <TableHead className="font-bold text-foreground">Services</TableHead>
+                <TableHead className="font-bold text-foreground">Payment Method</TableHead>
+                <TableHead className="font-bold text-foreground">Status</TableHead>
+                <TableHead className="text-right font-bold text-foreground">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredTallyItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
+                    {reportMode === 'daily' 
+                      ? `No payment records found for ${selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date'}.`
+                      : `No payment records found for month ${selectedMonth}/${selectedYear}.`}
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                filteredTallyItems.map((item, index) => (
+                  <TableRow 
+                    key={item.id}
+                    className={cn(
+                      item.paymentStatus === 'cancelled' && 'bg-rose-50/70 dark:bg-rose-950/30 border-l-4 border-l-rose-500'
+                    )}
+                  >
+                    <TableCell className="font-medium text-xs">{index + 1}</TableCell>
+                    <TableCell className="text-xs font-semibold">{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
+                    <TableCell className="text-xs">{item.time}</TableCell>
+                    <TableCell className={cn("text-xs font-semibold", item.paymentStatus === 'cancelled' && 'text-rose-900 dark:text-rose-200')}>
+                      {item.customerName}
+                    </TableCell>
+                    <TableCell className="text-xs">{item.staffName}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        {item.services.map((service, i) => (
+                          <div key={i} className="text-xs">
+                            <span className="font-medium">{service.name}</span> - <span className="text-muted-foreground">₹{service.price}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="capitalize text-xs font-medium">{item.paymentMethod}</span>
+                    </TableCell>
+                    <TableCell>
+                      {item.paymentStatus === 'completed' ? (
+                        <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 border-emerald-200 text-[11px]">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Paid
+                        </Badge>
+                      ) : item.paymentStatus === 'failed' ? (
+                        <Badge variant="destructive" className="text-[11px]">
+                          <XCircle className="h-3 w-3 mr-1" />
+                          Failed
+                        </Badge>
+                      ) : item.paymentStatus === 'cancelled' ? (
+                        <Badge variant="destructive" className="bg-rose-600 dark:bg-rose-700 text-white font-bold border-rose-700 text-[11px]">
+                          <XCircle className="h-3.5 w-3.5 mr-1" />
+                          Cancelled
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 font-semibold text-[11px]">
+                          <Clock className="h-3 w-3 mr-1" />
+                          Pending
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className={`text-right font-semibold text-xs ${item.paymentStatus === 'cancelled' ? 'text-rose-600 dark:text-rose-400 font-bold line-through' : ''}`}>
+                      ₹{item.totalCost.toLocaleString('en-IN')}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
         
         {/* Summary Section */}
         {filteredTallyItems.length > 0 && (
           <div className="border-t-2 border-slate-300 dark:border-slate-700 bg-muted/30">
-            <div className="flex flex-col items-end px-6 py-3 space-y-2">
+            <div className="flex flex-col items-stretch sm:items-end px-3 sm:px-6 py-3 space-y-2">
               {/* Subtotal (Completed + Cancelled) */}
-              <div className="flex items-center justify-between w-64 text-xs">
+              <div className="flex items-center justify-between w-full sm:w-64 text-xs">
                 <span className="font-medium text-muted-foreground">Subtotal (Paid + Cancelled):</span>
                 <span className="font-semibold text-foreground">
                   ₹{filteredTallyItems
@@ -552,7 +678,7 @@ export default function TallyPage() {
               </div>
               
               {/* Cancelled Amount */}
-              <div className="flex items-center justify-between w-64 text-xs">
+              <div className="flex items-center justify-between w-full sm:w-64 text-xs">
                 <span className="font-semibold text-rose-600 dark:text-rose-400">Cancelled Amount:</span>
                 <span className="font-bold text-rose-600 dark:text-rose-400">
                   ₹{filteredTallyItems
@@ -563,7 +689,7 @@ export default function TallyPage() {
               </div>
               
               {/* Total Earning (Subtotal - Cancelled) */}
-              <div className="flex items-center justify-between w-64 pt-2 border-t-2 border-slate-300 dark:border-slate-700 text-xs">
+              <div className="flex items-center justify-between w-full sm:w-64 pt-2 border-t-2 border-slate-300 dark:border-slate-700 text-xs">
                 <span className="font-bold text-foreground">
                   Total {reportMode === 'daily' ? 'Daily' : 'Monthly'} Net Earning:
                 </span>

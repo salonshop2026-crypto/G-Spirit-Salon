@@ -210,76 +210,76 @@ export function TodaysAppointmentsView({
   return (
     <div className="space-y-6">
       {/* Top Today KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Metric 1: Total Today */}
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Today's Bookings
             </p>
-            <h3 className="text-2xl font-extrabold text-foreground mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1">
               {metrics.totalCount}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Active clients for today
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 hidden xs:block">
+              Active clients today
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
-            <Clock className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs shrink-0">
+            <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
 
         {/* Metric 2: Scheduled / In-Progress */}
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Awaiting / Scheduled
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Scheduled
             </p>
-            <h3 className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5 sm:mt-1">
               {metrics.scheduledCount}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 hidden xs:block">
               Pending completion
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-xs">
-            <CalendarCheck className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-xs shrink-0">
+            <CalendarCheck className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
 
         {/* Metric 3: Completed Today */}
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Completed Today
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Completed
             </p>
-            <h3 className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1">
               {metrics.completedCount}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 hidden xs:block">
               Services rendered
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs shrink-0">
+            <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
 
         {/* Metric 4: Projected & Collected Revenue */}
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Today's Revenue
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Revenue
             </p>
-            <h3 className="text-2xl font-extrabold text-amber-500 mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-amber-500 mt-0.5 sm:mt-1 truncate max-w-[100px] xs:max-w-none">
               ₹{safePrice(metrics.totalRevenue)}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Estimated / Billed value
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 hidden xs:block">
+              Total value
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
-            <DollarSign className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs shrink-0">
+            <DollarSign className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
       </div>
@@ -388,208 +388,384 @@ export function TodaysAppointmentsView({
 
       {/* Appointments List (Table for Desktop, Responsive Cards for Mobile) */}
       {filteredAppointments.length > 0 ? (
-        <div className="rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
-          <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-xs text-left min-w-[700px]">
-              <thead>
-                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-muted/40 text-foreground font-bold">
-                  <th className="py-3 px-3.5">Time Slot</th>
-                  <th className="py-3 px-3.5">Customer & Contact</th>
-                  <th className="py-3 px-3.5">Booked Service(s)</th>
-                  <th className="py-3 px-3.5">Assigned Stylist</th>
-                  <th className="py-3 px-3.5 text-center">Status</th>
-                  <th className="py-3 px-3.5">Amount & Payment</th>
-                  <th className="py-3 px-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {filteredAppointments.map((apt) => {
-                  const matchedCustomer = findMatchingCustomer(apt, customers);
-                  const isNewCustomer = !matchedCustomer;
-                  const employee = employees.find((e) => e.id === apt.employeeId);
-                  const bookedServices = (apt.serviceIds || [])
-                    .map((id) => services.find((s) => s.id === id))
-                    .filter((s): s is SalonService => Boolean(s));
+        <div className="space-y-4">
+          {/* Mobile Card Feed (<md:) */}
+          <div className="block md:hidden space-y-3">
+            {filteredAppointments.map((apt) => {
+              const matchedCustomer = findMatchingCustomer(apt, customers);
+              const isNewCustomer = !matchedCustomer;
+              const employee = employees.find((e) => e.id === apt.employeeId);
+              const bookedServices = (apt.serviceIds || [])
+                .map((id) => services.find((s) => s.id === id))
+                .filter((s): s is SalonService => Boolean(s));
 
-                  const customerName =
-                    matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
-                  const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
-                  const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+              const customerName =
+                matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
+              const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+              const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
 
-                  return (
-                    <tr
-                      key={apt.id}
-                      onClick={() => onManage(apt)}
-                      className="hover:bg-muted/40 transition-colors cursor-pointer group"
-                    >
-                      {/* Column 1: Time Slot */}
-                      <td className="py-3.5 px-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 group-hover:scale-105 transition-transform">
-                            <Clock className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-black text-sm text-foreground">
-                              {apt.time || 'Flexible'}
-                            </div>
-                            <div className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-                              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                              Today
-                            </div>
-                          </div>
-                        </div>
-                      </td>
+              return (
+                <div
+                  key={apt.id}
+                  onClick={() => onManage(apt)}
+                  className="p-3.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-xs hover:border-amber-500/60 transition-all cursor-pointer space-y-3"
+                >
+                  {/* Header: Time Slot + Status Badge */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-foreground">
+                      <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        <Clock className="w-3.5 h-3.5" />
+                      </div>
+                      <span>{apt.time || 'Flexible'}</span>
+                      <span className="text-[10px] font-semibold text-muted-foreground">• Today</span>
+                    </div>
 
-                      {/* Column 2: Customer Name & Phone */}
-                      <td className="py-3.5 px-3.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-extrabold text-foreground group-hover:text-amber-500 transition-colors">
-                            {customerName}
+                    {apt.status === 'completed' ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-[10px] gap-1 px-2 py-0.5">
+                        <CheckCircle2 className="w-3 h-3" /> Completed
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold text-[10px] gap-1 px-2 py-0.5">
+                        <Clock className="w-3 h-3" /> Scheduled
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Customer Row + Direct Call / WhatsApp */}
+                  <div className="flex items-start justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-extrabold text-sm text-foreground hover:text-amber-500 transition-colors">
+                          {customerName}
+                        </span>
+                        {isNewCustomer && (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] tracking-wide uppercase px-1.5 py-0.2 rounded gap-0.5 shrink-0"
+                          >
+                            <UserPlus className="w-2.5 h-2.5 text-amber-500" />
+                            + NEW
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-xs font-mono text-muted-foreground mt-0.5">
+                        {customerPhone}
+                      </div>
+                    </div>
+
+                    {customerPhone !== '—' && (
+                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          title="Call customer"
+                          onClick={(e) => handleCall(e, customerPhone, customerName)}
+                          className="p-2 rounded-lg bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors cursor-pointer"
+                          aria-label={`Call ${customerName}`}
+                        >
+                          <PhoneCall className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Message on WhatsApp"
+                          onClick={(e) => handleWhatsApp(e, customerPhone, customerName, apt.time)}
+                          className="p-2 rounded-lg bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors cursor-pointer"
+                          aria-label={`WhatsApp message ${customerName}`}
+                        >
+                          <WhatsAppIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Services & Stylist */}
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                      <Scissors className="w-3 h-3 text-amber-500 shrink-0" />
+                      <span className="font-medium">Stylist:</span>
+                      <span className="font-bold text-foreground">{employee ? employee.name : 'Unassigned'}</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {bookedServices.length > 0 ? (
+                        bookedServices.map((svc) => (
+                          <Badge
+                            key={svc.id}
+                            variant="outline"
+                            className="text-[10px] font-semibold bg-muted/60 text-foreground border-slate-300 dark:border-slate-700 px-1.5 py-0.2"
+                          >
+                            {svc.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground italic text-[11px]">
+                          {apt.notes || 'Salon Service'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Amount, Payment Status & Action Buttons */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-sm font-black text-foreground">
+                        ₹{safePrice(apt.total)}
+                      </div>
+                      <div>
+                        {paymentInfo.isPaid ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Paid
                           </span>
-                          {isNewCustomer && (
-                            <Badge
-                              variant="outline"
-                              className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] tracking-wide uppercase px-1.5 py-0.5 rounded gap-0.5 shrink-0"
-                            >
-                              <UserPlus className="w-2.5 h-2.5 text-amber-500" />
-                              + NEW CUSTOMER
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            ₹{safePrice(paymentInfo.pendingAmount)} Pending
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end" onClick={(e) => e.stopPropagation()}>
+                      {isNewCustomer && !isStaff && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRegisteringAppointment(apt)}
+                          className="h-8 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 px-2 gap-1 shadow-2xs"
+                          title="Add customer to database"
+                        >
+                          <UserPlus className="w-3 h-3 text-amber-500" />
+                          <span>+ Customer</span>
+                        </Button>
+                      )}
+                      {!paymentInfo.isPaid && onPay && (
+                        <Button
+                          size="sm"
+                          onClick={() => onPay(apt)}
+                          className="h-8 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
+                        >
+                          <DollarSign className="w-3.5 h-3.5 mr-0.5" /> Pay
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onManage(apt)}
+                        className="h-8 text-xs font-bold border-slate-300 dark:border-slate-700 px-2.5 hover:border-amber-500"
+                      >
+                        Manage
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop & Tablet Table (Preserved 100%) */}
+          <div className="hidden md:block rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
+            <div className="overflow-x-auto scrollbar-thin">
+              <table className="w-full text-xs text-left min-w-[700px]">
+                <thead>
+                  <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-muted/40 text-foreground font-bold">
+                    <th className="py-3 px-3.5">Time Slot</th>
+                    <th className="py-3 px-3.5">Customer & Contact</th>
+                    <th className="py-3 px-3.5">Booked Service(s)</th>
+                    <th className="py-3 px-3.5">Assigned Stylist</th>
+                    <th className="py-3 px-3.5 text-center">Status</th>
+                    <th className="py-3 px-3.5">Amount & Payment</th>
+                    <th className="py-3 px-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {filteredAppointments.map((apt) => {
+                    const matchedCustomer = findMatchingCustomer(apt, customers);
+                    const isNewCustomer = !matchedCustomer;
+                    const employee = employees.find((e) => e.id === apt.employeeId);
+                    const bookedServices = (apt.serviceIds || [])
+                      .map((id) => services.find((s) => s.id === id))
+                      .filter((s): s is SalonService => Boolean(s));
+
+                    const customerName =
+                      matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
+                    const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+                    const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+
+                    return (
+                      <tr
+                        key={apt.id}
+                        onClick={() => onManage(apt)}
+                        className="hover:bg-muted/40 transition-colors cursor-pointer group"
+                      >
+                        {/* Column 1: Time Slot */}
+                        <td className="py-3.5 px-3.5 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                              <Clock className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="font-black text-sm text-foreground">
+                                {apt.time || 'Flexible'}
+                              </div>
+                              <div className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Today
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Column 2: Customer Name & Phone */}
+                        <td className="py-3.5 px-3.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-extrabold text-foreground group-hover:text-amber-500 transition-colors">
+                              {customerName}
+                            </span>
+                            {isNewCustomer && (
+                              <Badge
+                                variant="outline"
+                                className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] tracking-wide uppercase px-1.5 py-0.5 rounded gap-0.5 shrink-0"
+                              >
+                                <UserPlus className="w-2.5 h-2.5 text-amber-500" />
+                                + NEW CUSTOMER
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[11px] font-mono text-muted-foreground">
+                              {customerPhone}
+                            </span>
+                            {customerPhone !== '—' && (
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  title="Call customer"
+                                  onClick={(e) => handleCall(e, customerPhone, customerName)}
+                                  className="p-1 rounded-md bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors"
+                                >
+                                  <PhoneCall className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Message on WhatsApp"
+                                  onClick={(e) => handleWhatsApp(e, customerPhone, customerName, apt.time)}
+                                  className="p-1 rounded-md bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors"
+                                >
+                                  <WhatsAppIcon className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Column 3: Booked Services */}
+                        <td className="py-3.5 px-3.5 max-w-[200px]">
+                          <div className="flex flex-wrap gap-1">
+                            {bookedServices.length > 0 ? (
+                              bookedServices.map((svc) => (
+                                <Badge
+                                  key={svc.id}
+                                  variant="outline"
+                                  className="text-[10px] font-semibold bg-muted/60 text-foreground border-slate-300 dark:border-slate-700 px-1.5 py-0.5"
+                                >
+                                  {svc.name}
+                                </Badge>
+                              ))
+                            ) : (
+                              <span className="text-muted-foreground italic text-[11px]">
+                                {apt.notes || 'Salon Service'}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Column 4: Assigned Stylist */}
+                        <td className="py-3.5 px-3.5 whitespace-nowrap">
+                          <div className="font-bold text-foreground flex items-center gap-1.5">
+                            <Scissors className="w-3 h-3 text-amber-500" />
+                            <span>{employee ? employee.name : 'Unassigned'}</span>
+                          </div>
+                          {employee && (
+                            <div className="text-[10px] text-muted-foreground capitalize">
+                              {employee.role}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Column 5: Status */}
+                        <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
+                          {apt.status === 'completed' ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-[10px] gap-1">
+                              <CheckCircle2 className="w-3 h-3" /> Completed
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold text-[10px] gap-1">
+                              <Clock className="w-3 h-3" /> Scheduled
                             </Badge>
                           )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[11px] font-mono text-muted-foreground">
-                            {customerPhone}
-                          </span>
-                          {customerPhone !== '—' && (
-                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                title="Call customer"
-                                onClick={(e) => handleCall(e, customerPhone, customerName)}
-                                className="p-1 rounded-md bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors"
-                              >
-                                <PhoneCall className="w-3 h-3" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Message on WhatsApp"
-                                onClick={(e) => handleWhatsApp(e, customerPhone, customerName, apt.time)}
-                                className="p-1 rounded-md bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors"
-                              >
-                                <WhatsAppIcon className="w-3 h-3" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Column 3: Booked Services */}
-                      <td className="py-3.5 px-3.5 max-w-[200px]">
-                        <div className="flex flex-wrap gap-1">
-                          {bookedServices.length > 0 ? (
-                            bookedServices.map((svc) => (
-                              <Badge
-                                key={svc.id}
-                                variant="outline"
-                                className="text-[10px] font-semibold bg-muted/60 text-foreground border-slate-300 dark:border-slate-700 px-1.5 py-0.5"
-                              >
-                                {svc.name}
-                              </Badge>
-                            ))
-                          ) : (
-                            <span className="text-muted-foreground italic text-[11px]">
-                              {apt.notes || 'Salon Service'}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Column 4: Assigned Stylist */}
-                      <td className="py-3.5 px-3.5 whitespace-nowrap">
-                        <div className="font-bold text-foreground flex items-center gap-1.5">
-                          <Scissors className="w-3 h-3 text-amber-500" />
-                          <span>{employee ? employee.name : 'Unassigned'}</span>
-                        </div>
-                        {employee && (
-                          <div className="text-[10px] text-muted-foreground capitalize">
-                            {employee.role}
+                        {/* Column 6: Amount & Payment */}
+                        <td className="py-3.5 px-3.5 whitespace-nowrap">
+                          <div className="font-black text-foreground">
+                            ₹{safePrice(apt.total)}
                           </div>
-                        )}
-                      </td>
+                          <div className="mt-0.5">
+                            {paymentInfo.isPaid ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Fully Paid
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                ₹{safePrice(paymentInfo.pendingAmount)} Pending
+                              </span>
+                            )}
+                          </div>
+                        </td>
 
-                      {/* Column 5: Status */}
-                      <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
-                        {apt.status === 'completed' ? (
-                          <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-[10px] gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Completed
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold text-[10px] gap-1">
-                            <Clock className="w-3 h-3" /> Scheduled
-                          </Badge>
-                        )}
-                      </td>
-
-                      {/* Column 6: Amount & Payment */}
-                      <td className="py-3.5 px-3.5 whitespace-nowrap">
-                        <div className="font-black text-foreground">
-                          ₹{safePrice(apt.total)}
-                        </div>
-                        <div className="mt-0.5">
-                          {paymentInfo.isPaid ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                              Fully Paid
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                              ₹{safePrice(paymentInfo.pendingAmount)} Pending
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Column 7: Actions */}
-                      <td className="py-3.5 px-3.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          {isNewCustomer && !isStaff && (
+                        {/* Column 7: Actions */}
+                        <td className="py-3.5 px-3.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {isNewCustomer && !isStaff && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setRegisteringAppointment(apt)}
+                                className="h-7 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-2 gap-1 shadow-2xs"
+                                title="Add customer to database"
+                              >
+                                <UserPlus className="w-3 h-3 text-amber-500" />
+                                <span className="hidden sm:inline">Add to Customer Database</span>
+                                <span className="sm:hidden">+ Customer</span>
+                              </Button>
+                            )}
+                            {!paymentInfo.isPaid && onPay && (
+                              <Button
+                                size="sm"
+                                onClick={() => onPay(apt)}
+                                className="h-7 text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
+                              >
+                                <DollarSign className="w-3 h-3 mr-0.5" /> Pay
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setRegisteringAppointment(apt)}
-                              className="h-7 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-2 gap-1 shadow-2xs"
-                              title="Add customer to database"
+                              onClick={() => onManage(apt)}
+                              className="h-7 text-[11px] font-bold border-slate-300 dark:border-slate-700 px-2.5 hover:border-amber-500"
                             >
-                              <UserPlus className="w-3 h-3 text-amber-500" />
-                              <span className="hidden sm:inline">Add to Customer Database</span>
-                              <span className="sm:hidden">+ Customer</span>
+                              Manage
                             </Button>
-                          )}
-                          {!paymentInfo.isPaid && onPay && (
-                            <Button
-                              size="sm"
-                              onClick={() => onPay(apt)}
-                              className="h-7 text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
-                            >
-                              <DollarSign className="w-3 h-3 mr-0.5" /> Pay
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onManage(apt)}
-                            className="h-7 text-[11px] font-bold border-slate-300 dark:border-slate-700 px-2.5 hover:border-amber-500"
-                          >
-                            Manage
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       ) : (

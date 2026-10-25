@@ -725,7 +725,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const isPublicCatalog = pathname === '/' || pathname.startsWith('/public')
     || pathname.startsWith('/services') || pathname.startsWith('/account')
     || pathname.startsWith('/products') || pathname.startsWith('/product/')
-    || pathname.startsWith('/stores') || pathname.startsWith('/membership')
+    || pathname.startsWith('/stores')
     || pathname.startsWith('/styles') || pathname.startsWith('/customer');
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
   const [isLoading, setIsLoading] = useState<boolean>(false);

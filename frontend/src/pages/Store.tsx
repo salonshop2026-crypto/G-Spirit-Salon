@@ -271,14 +271,14 @@ export default function Store() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
           <Button
             onClick={() => window.open('/products', '_blank')}
             variant="outline"
-            className="border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30"
+            className="w-full sm:w-auto justify-center border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30 shrink-0"
           >
-            <ExternalLink className="h-4 w-4 mr-1.5" />
-            🌐 View Public Customer Store
+            <ExternalLink className="h-4 w-4 mr-1.5 shrink-0" />
+            <span>🌐 View Public Customer Store</span>
           </Button>
 
           <Button
@@ -286,10 +286,10 @@ export default function Store() {
               resetForm();
               setIsAddModalOpen(true);
             }}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20"
+            className="w-full sm:w-auto justify-center bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20 shrink-0"
           >
-            <Plus className="h-4 w-4 mr-1.5" />
-            Post New Product
+            <Plus className="h-4 w-4 mr-1.5 shrink-0" />
+            <span>Post New Product</span>
           </Button>
         </div>
       </div>

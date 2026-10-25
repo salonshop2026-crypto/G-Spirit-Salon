@@ -262,14 +262,14 @@ export default function Expenses() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Title & Period Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-6 rounded-2xl text-white shadow-xl border border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-4 sm:p-6 rounded-2xl text-white shadow-xl border border-slate-800">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30">
-              <Calculator className="h-6 w-6" />
+            <span className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30 shrink-0">
+              <Calculator className="h-5 w-5 sm:h-6 sm:w-6" />
             </span>
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent">
                 Expenses & Net Revenue
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -280,10 +280,10 @@ export default function Expenses() {
         </div>
 
         {/* Month & Year Selector */}
-        <div className="flex items-center gap-2 bg-slate-800/80 p-1.5 rounded-xl border border-slate-700 shrink-0">
-          <CalendarIcon className="h-4 w-4 text-amber-400 ml-2" />
+        <div className="flex items-center gap-2 bg-slate-800/80 p-1.5 rounded-xl border border-slate-700 shrink-0 w-full sm:w-auto justify-between sm:justify-start">
+          <CalendarIcon className="h-4 w-4 text-amber-400 ml-2 shrink-0" />
           <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-            <SelectTrigger className="w-[120px] h-8 text-xs bg-slate-900 border-slate-700 text-white font-medium">
+            <SelectTrigger className="w-[110px] sm:w-[120px] h-8 text-xs bg-slate-900 border-slate-700 text-white font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -303,7 +303,7 @@ export default function Expenses() {
           </Select>
 
           <Select value={selectedYear} onValueChange={setSelectedYear}>
-            <SelectTrigger className="w-[90px] h-8 text-xs bg-slate-900 border-slate-700 text-white font-medium">
+            <SelectTrigger className="w-[84px] sm:w-[90px] h-8 text-xs bg-slate-900 border-slate-700 text-white font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -317,7 +317,7 @@ export default function Expenses() {
       </div>
 
       {/* Main Net Revenue Financial Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
         {/* Total Monthly Revenue Card */}
         <Card className="bg-gradient-to-br from-emerald-950/40 via-background to-emerald-900/10 border-emerald-500/20 shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
@@ -325,15 +325,15 @@ export default function Expenses() {
             <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Total Monthly Revenue
             </CardTitle>
-            <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+            <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
               <TrendingUp className="h-4 w-4" />
             </span>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
+            <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 truncate">
               ₹{totalMonthlyRevenue.toLocaleString('en-IN')}
             </div>
-            <div className="flex items-center gap-2 mt-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-2 text-[11px] text-muted-foreground">
               <span className="font-semibold text-foreground">Appointments: ₹{monthlyAppointmentRevenue.toLocaleString('en-IN')}</span>
               <span>•</span>
               <span className="font-semibold text-foreground">Store: ₹{monthlyStoreRevenue.toLocaleString('en-IN')}</span>
@@ -348,12 +348,12 @@ export default function Expenses() {
             <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Total Monthly Expenses
             </CardTitle>
-            <span className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
+            <span className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0">
               <TrendingDown className="h-4 w-4" />
             </span>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black text-rose-600 dark:text-rose-400">
+            <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 truncate">
               ₹{totalExpenses.toLocaleString('en-IN')}
             </div>
             <p className="text-[11px] text-muted-foreground mt-2">
@@ -378,7 +378,7 @@ export default function Expenses() {
                 Total Revenue - Total Expenses
               </p>
             </div>
-            <Badge variant={netRevenue >= 0 ? 'default' : 'destructive'} className="font-bold text-xs py-1">
+            <Badge variant={netRevenue >= 0 ? 'default' : 'destructive'} className="font-bold text-xs py-1 shrink-0">
               {netRevenue >= 0 ? (
                 <span className="flex items-center gap-1">
                   <ArrowUpRight className="h-3.5 w-3.5" /> Profit {profitMargin}%
@@ -391,11 +391,11 @@ export default function Expenses() {
             </Badge>
           </CardHeader>
           <CardContent>
-            <div className={`text-3xl font-black ${netRevenue >= 0 ? 'text-amber-500' : 'text-red-500'}`}>
+            <div className={`text-2xl sm:text-3xl font-black truncate ${netRevenue >= 0 ? 'text-amber-500' : 'text-red-500'}`}>
               ₹{netRevenue.toLocaleString('en-IN')}
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
-              <Info className="h-3 w-3 text-amber-400" />
+              <Info className="h-3 w-3 text-amber-400 shrink-0" />
               <span>Net balance for {new Date(Number(selectedYear), Number(selectedMonth) - 1).toLocaleString('default', { month: 'long' })} {selectedYear}</span>
             </p>
           </CardContent>
@@ -404,52 +404,54 @@ export default function Expenses() {
 
       {/* Category Expenses Tabs */}
       <Tabs defaultValue="salary" className="w-full space-y-6">
-        <TabsList className="grid grid-cols-2 md:grid-cols-5 h-auto p-1.5 bg-muted/70 rounded-2xl border border-border/60">
-          <TabsTrigger value="salary" className="py-2.5 text-xs font-bold gap-2 rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-sm">
-            <UserCheck className="h-4 w-4 text-amber-500" />
-            <span>Salary</span>
-            <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
-              ₹{(totalSalaries/1000).toFixed(0)}k
-            </Badge>
-          </TabsTrigger>
+        <div className="overflow-x-auto scrollbar-none pb-1 sm:pb-0 max-w-full">
+          <TabsList className="inline-flex md:grid md:grid-cols-5 w-max md:w-full h-auto p-1.5 bg-muted/70 rounded-2xl border border-border/60">
+            <TabsTrigger value="salary" className="py-2.5 px-3.5 md:px-3 text-xs font-bold gap-2 rounded-xl whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <UserCheck className="h-4 w-4 text-amber-500" />
+              <span>Salary</span>
+              <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
+                ₹{(totalSalaries/1000).toFixed(0)}k
+              </Badge>
+            </TabsTrigger>
 
-          <TabsTrigger value="electricity" className="py-2.5 text-xs font-bold gap-2 rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-sm">
-            <Zap className="h-4 w-4 text-yellow-500" />
-            <span>Electricity Bill</span>
-            <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
-              ₹{(totalElectricity/1000).toFixed(1)}k
-            </Badge>
-          </TabsTrigger>
+            <TabsTrigger value="electricity" className="py-2.5 px-3.5 md:px-3 text-xs font-bold gap-2 rounded-xl whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Zap className="h-4 w-4 text-yellow-500" />
+              <span>Electricity Bill</span>
+              <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
+                ₹{(totalElectricity/1000).toFixed(1)}k
+              </Badge>
+            </TabsTrigger>
 
-          <TabsTrigger value="rent" className="py-2.5 text-xs font-bold gap-2 rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-sm">
-            <Building2 className="h-4 w-4 text-blue-500" />
-            <span>Shop Rent</span>
-            <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
-              ₹{(totalRent/1000).toFixed(0)}k
-            </Badge>
-          </TabsTrigger>
+            <TabsTrigger value="rent" className="py-2.5 px-3.5 md:px-3 text-xs font-bold gap-2 rounded-xl whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Building2 className="h-4 w-4 text-blue-500" />
+              <span>Shop Rent</span>
+              <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
+                ₹{(totalRent/1000).toFixed(0)}k
+              </Badge>
+            </TabsTrigger>
 
-          <TabsTrigger value="material" className="py-2.5 text-xs font-bold gap-2 rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-sm">
-            <Boxes className="h-4 w-4 text-purple-500" />
-            <span>Material Cost</span>
-            <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
-              ₹{(totalMaterialCost/1000).toFixed(1)}k
-            </Badge>
-          </TabsTrigger>
+            <TabsTrigger value="material" className="py-2.5 px-3.5 md:px-3 text-xs font-bold gap-2 rounded-xl whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Boxes className="h-4 w-4 text-purple-500" />
+              <span>Material Cost</span>
+              <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
+                ₹{(totalMaterialCost/1000).toFixed(1)}k
+              </Badge>
+            </TabsTrigger>
 
-          <TabsTrigger value="misc" className="py-2.5 text-xs font-bold gap-2 rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-sm">
-            <ReceiptText className="h-4 w-4 text-emerald-500" />
-            <span>Miscellaneous</span>
-            <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
-              ₹{(totalMiscCost/1000).toFixed(1)}k
-            </Badge>
-          </TabsTrigger>
-        </TabsList>
+            <TabsTrigger value="misc" className="py-2.5 px-3.5 md:px-3 text-xs font-bold gap-2 rounded-xl whitespace-nowrap shrink-0 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <ReceiptText className="h-4 w-4 text-emerald-500" />
+              <span>Miscellaneous</span>
+              <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0 h-5">
+                ₹{(totalMiscCost/1000).toFixed(1)}k
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* 1. SALARY TAB CONTENT */}
         <TabsContent value="salary" className="space-y-4">
           <Card className="border-border/60">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <UserCheck className="h-5 w-5 text-amber-500" /> Staff Monthly Salaries
@@ -458,7 +460,7 @@ export default function Expenses() {
                   All active salon staff members and their fixed monthly salary payouts.
                 </CardDescription>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <p className="text-xs text-muted-foreground font-semibold">Total Salary Expense</p>
                 <p className="text-lg font-black text-amber-500">₹{totalSalaries.toLocaleString('en-IN')}</p>
               </div>
@@ -509,7 +511,7 @@ export default function Expenses() {
         {/* 2. ELECTRICITY BILL TAB CONTENT */}
         <TabsContent value="electricity" className="space-y-4">
           <Card className="border-border/60">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Zap className="h-5 w-5 text-yellow-500" /> Monthly Electricity Bill
@@ -518,7 +520,7 @@ export default function Expenses() {
                   Record and manage utility electricity charges for the salon shop location.
                 </CardDescription>
               </div>
-              <Badge variant={electricityStatus === 'paid' ? 'default' : 'destructive'} className="text-xs px-3 py-1">
+              <Badge variant={electricityStatus === 'paid' ? 'default' : 'destructive'} className="text-xs px-3 py-1 w-fit">
                 {electricityStatus === 'paid' ? 'Paid ✓' : 'Payment Due'}
               </Badge>
             </CardHeader>
@@ -552,12 +554,12 @@ export default function Expenses() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/40 border border-border/60 flex items-center justify-between max-w-2xl">
+              <div className="p-4 rounded-xl bg-muted/40 border border-border/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 max-w-2xl">
                 <div>
                   <p className="text-xs font-bold">Total Electricity Cost for Month</p>
                   <p className="text-2xl font-black text-yellow-500">₹{totalElectricity.toLocaleString('en-IN')}</p>
                 </div>
-                <Button size="sm" onClick={() => toast.success('Electricity bill saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">
+                <Button size="sm" onClick={() => toast.success('Electricity bill saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
                   Save Changes
                 </Button>
               </div>
@@ -568,7 +570,7 @@ export default function Expenses() {
         {/* 3. SHOP RENT TAB CONTENT */}
         <TabsContent value="rent" className="space-y-4">
           <Card className="border-border/60">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-blue-500" /> Monthly Shop Rent
@@ -577,7 +579,7 @@ export default function Expenses() {
                   Commercial premises shop rent expense configuration.
                 </CardDescription>
               </div>
-              <Badge variant={rentStatus === 'paid' ? 'default' : 'destructive'} className="text-xs px-3 py-1">
+              <Badge variant={rentStatus === 'paid' ? 'default' : 'destructive'} className="text-xs px-3 py-1 w-fit">
                 {rentStatus === 'paid' ? 'Paid ✓' : 'Payment Due'}
               </Badge>
             </CardHeader>
@@ -610,12 +612,12 @@ export default function Expenses() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/40 border border-border/60 flex items-center justify-between max-w-2xl">
+              <div className="p-4 rounded-xl bg-muted/40 border border-border/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 max-w-2xl">
                 <div>
                   <p className="text-xs font-bold">Total Rent Cost for Month</p>
                   <p className="text-2xl font-black text-blue-500">₹{totalRent.toLocaleString('en-IN')}</p>
                 </div>
-                <Button size="sm" onClick={() => toast.success('Shop rent details saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">
+                <Button size="sm" onClick={() => toast.success('Shop rent details saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
                   Save Changes
                 </Button>
               </div>
@@ -635,17 +637,17 @@ export default function Expenses() {
                   Products, unit purchase prices, and quantities purchased till date of this month.
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="relative w-64">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                <div className="relative w-full sm:w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
                     placeholder="Search material product..."
                     value={inventorySearch}
                     onChange={(e) => setInventorySearch(e.target.value)}
-                    className="pl-9 text-xs h-9"
+                    className="pl-9 text-xs h-9 w-full"
                   />
                 </div>
-                <div className="text-right shrink-0">
+                <div className="text-left sm:text-right shrink-0">
                   <p className="text-[10px] text-muted-foreground font-semibold">Total Material Expense</p>
                   <p className="text-base font-black text-purple-500">₹{totalMaterialCost.toLocaleString('en-IN')}</p>
                 </div>
@@ -709,7 +711,7 @@ export default function Expenses() {
         {/* 5. MISCELLANEOUS COST TAB CONTENT */}
         <TabsContent value="misc" className="space-y-4">
           <Card className="border-border/60">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <ReceiptText className="h-5 w-5 text-emerald-500" /> Miscellaneous & Custom Expenses
@@ -722,11 +724,11 @@ export default function Expenses() {
               {/* Add Expense Modal Trigger */}
               <Dialog open={isAddMiscOpen} onOpenChange={setIsAddMiscOpen}>
                 <DialogTrigger asChild>
-                  <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1.5">
+                  <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1.5 w-full sm:w-auto">
                     <Plus className="h-4 w-4" /> Add Custom Expense
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
                   <DialogHeader>
                     <DialogTitle className="text-base font-bold">Add Custom Expense</DialogTitle>
                     <DialogDescription className="text-xs">
@@ -745,7 +747,7 @@ export default function Expenses() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">Category</Label>
                         <Select value={newMiscCategory} onValueChange={setNewMiscCategory}>
@@ -795,11 +797,11 @@ export default function Expenses() {
                       />
                     </div>
 
-                    <DialogFooter className="pt-2">
-                      <Button type="button" variant="outline" size="sm" onClick={() => setIsAddMiscOpen(false)} className="text-xs">
+                    <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setIsAddMiscOpen(false)} className="text-xs h-9 min-h-[40px] w-full sm:w-auto">
                         Cancel
                       </Button>
-                      <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">
+                      <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9 min-h-[40px] w-full sm:w-auto">
                         Save Expense
                       </Button>
                     </DialogFooter>
@@ -839,7 +841,7 @@ export default function Expenses() {
                             ₹{item.amount.toLocaleString('en-IN')}
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteMisc(item.id)} className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50">
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteMisc(item.id)} className="h-8 w-8 min-h-[36px] min-w-[36px] text-red-500 hover:text-red-700 hover:bg-red-50 flex items-center justify-center">
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </td>

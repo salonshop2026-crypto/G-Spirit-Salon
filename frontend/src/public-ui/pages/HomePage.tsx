@@ -58,7 +58,7 @@ const DEFAULT_BANNERS: HeroBanner[] = [
     headline: "",
     subhead: "",
     ctaText: "",
-    to: "/membership",
+    to: "/services",
   },
   {
     id: "banner-fire",

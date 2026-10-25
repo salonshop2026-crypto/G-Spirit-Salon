@@ -113,7 +113,7 @@ export function RegisterCustomerModal({
   if (isStaff) {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-md border-2 border-rose-300 dark:border-rose-800 bg-card">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[85vh] overflow-y-auto border-2 border-rose-300 dark:border-rose-800 bg-card p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-rose-600 flex items-center gap-2">
               <ShieldAlert className="h-5 w-5" /> Access Denied
@@ -123,7 +123,7 @@ export function RegisterCustomerModal({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={onClose}>
+            <Button variant="outline" size="sm" onClick={onClose} className="w-full sm:w-auto h-9 min-h-[40px] text-xs font-semibold">
               Close
             </Button>
           </DialogFooter>
@@ -229,7 +229,7 @@ export function RegisterCustomerModal({
 
   return (
     <Dialog open={isModalOpen} onOpenChange={(nextOpen) => !isSubmitting && !nextOpen && handleClose()}>
-      <DialogContent className="max-w-lg border-2 border-slate-300 dark:border-slate-700 bg-card p-6 shadow-2xl">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto border-2 border-slate-300 dark:border-slate-700 bg-card p-4 sm:p-6 shadow-2xl rounded-2xl">
         <DialogHeader className="pb-2 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="text-lg font-extrabold text-foreground flex items-center gap-2">
@@ -375,14 +375,14 @@ export function RegisterCustomerModal({
             />
           </div>
 
-          <DialogFooter className="pt-2 border-t border-slate-200 dark:border-slate-800 gap-2">
+          <DialogFooter className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleClose}
               disabled={isSubmitting}
-              className="text-xs font-bold border-slate-300 dark:border-slate-700"
+              className="text-xs font-bold border-slate-300 dark:border-slate-700 h-9 min-h-[40px] w-full sm:w-auto"
             >
               Cancel
             </Button>
@@ -390,7 +390,7 @@ export function RegisterCustomerModal({
               type="submit"
               size="sm"
               disabled={isSubmitting || !fullName.trim() || !phone.trim()}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs px-5 shadow-sm"
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs px-5 shadow-sm h-9 min-h-[40px] w-full sm:w-auto"
             >
               {isSubmitting ? (
                 <>

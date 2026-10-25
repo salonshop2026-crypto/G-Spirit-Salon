@@ -10,7 +10,8 @@ import {
   SlidersHorizontal,
   Plus,
   DollarSign,
-  UserPlus
+  UserPlus,
+  Scissors
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -251,55 +252,55 @@ export function UpcomingAppointmentsView({
   return (
     <div className="space-y-6">
       {/* Top KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Total Upcoming
             </p>
-            <h3 className="text-2xl font-extrabold text-foreground mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1">
               {metrics.totalCount}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5">
               Active scheduled bookings
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-xs">
-            <CalendarDays className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-xs shrink-0">
+            <CalendarDays className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               {mode === 'future_only' ? 'Tomorrow & Next 7 Days' : 'Today & Tomorrow'}
             </p>
-            <h3 className="text-2xl font-extrabold text-amber-500 mt-1">
-              {metrics.tomorrowCount} <span className="text-sm font-normal text-muted-foreground">Tmrw</span> • {metrics.weekCount} <span className="text-sm font-normal text-muted-foreground">{mode === 'future_only' ? '7-Day' : 'Today'}</span>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-amber-500 mt-0.5 sm:mt-1">
+              {metrics.tomorrowCount} <span className="text-xs sm:text-sm font-normal text-muted-foreground">Tmrw</span> • {metrics.weekCount} <span className="text-xs sm:text-sm font-normal text-muted-foreground">{mode === 'future_only' ? '7-Day' : 'Today'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5">
               Near-term scheduled visits
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
-            <Clock className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs shrink-0">
+            <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Projected Revenue
             </p>
-            <h3 className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1 truncate max-w-[140px] xs:max-w-none">
               ₹{safePrice(metrics.projectedRevenue)}
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              From upcoming appointments
+            <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5">
+              From upcoming visits
             </p>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
-            <DollarSign className="w-6 h-6" />
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs shrink-0">
+            <DollarSign className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         </div>
       </div>
@@ -422,7 +423,193 @@ export function UpcomingAppointmentsView({
 
       {/* Appointments List (Table for Desktop, Responsive Cards for Mobile) */}
       {filteredAppointments.length > 0 ? (
-        <div className="rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
+        <div className="space-y-4">
+          {/* Mobile Card Feed (<md:) */}
+          <div className="block md:hidden space-y-3">
+            {filteredAppointments.map((apt) => {
+              const matchedCustomer = findMatchingCustomer(apt, customers);
+              const isNewCustomer = !matchedCustomer;
+              const employee = employees.find((e) => e.id === apt.employeeId);
+              const bookedServices = (apt.serviceIds || [])
+                .map((id) => services.find((s) => s.id === id))
+                .filter((s): s is SalonService => Boolean(s));
+
+              const customerName =
+                matchedCustomer?.name || apt.customerName || apt.notes?.match(/Public Booking:\s*([^(,]+)/)?.[1]?.trim() || 'Walk-in Customer';
+              const customerPhone = matchedCustomer?.phone || apt.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '—';
+              const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+
+              const isToday = apt.date === todayStr;
+              const isTomorrow = apt.date === tomorrowStr;
+
+              return (
+                <div
+                  key={apt.id}
+                  onClick={() => onManage(apt)}
+                  className="p-3.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-xs hover:border-indigo-500/60 transition-all cursor-pointer space-y-3"
+                >
+                  {/* Header: Date & Time + Status Badge */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-foreground">
+                      <div className={`px-2 py-0.5 rounded-lg text-center shrink-0 text-[10px] font-extrabold ${
+                        isToday
+                          ? 'bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-400'
+                          : isTomorrow
+                          ? 'bg-indigo-500/15 border border-indigo-500/40 text-indigo-600 dark:text-indigo-400'
+                          : 'bg-muted/80 border border-border text-foreground'
+                      }`}>
+                        {isToday ? 'Today' : isTomorrow ? 'Tomorrow' : safeFormat(apt.date, 'dd MMM')}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>{apt.time || 'Flexible'}</span>
+                      </div>
+                    </div>
+
+                    {apt.status === 'completed' ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-[10px] gap-1 px-2 py-0.5">
+                        <CheckCircle2 className="w-3 h-3" /> Completed
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 font-bold text-[10px] gap-1 px-2 py-0.5">
+                        <Clock className="w-3 h-3" /> Scheduled
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Customer Row + Direct Call / WhatsApp */}
+                  <div className="flex items-start justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-extrabold text-sm text-foreground hover:text-indigo-500 transition-colors">
+                          {customerName}
+                        </span>
+                        {isNewCustomer && (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-extrabold text-[9px] tracking-wide uppercase px-1.5 py-0.2 rounded gap-0.5 shrink-0"
+                          >
+                            <UserPlus className="w-2.5 h-2.5 text-amber-500" />
+                            + NEW
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-xs font-mono text-muted-foreground mt-0.5">
+                        {customerPhone}
+                      </div>
+                    </div>
+
+                    {customerPhone !== '—' && (
+                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          title="Call customer"
+                          onClick={(e) => handleCall(e, customerPhone, customerName)}
+                          className="p-2 rounded-lg bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors cursor-pointer"
+                          aria-label={`Call ${customerName}`}
+                        >
+                          <PhoneCall className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Message on WhatsApp"
+                          onClick={(e) => handleWhatsApp(e, customerPhone, customerName, apt.date, apt.time)}
+                          className="p-2 rounded-lg bg-muted hover:bg-emerald-500/20 hover:text-emerald-500 text-muted-foreground transition-colors cursor-pointer"
+                          aria-label={`WhatsApp message ${customerName}`}
+                        >
+                          <WhatsAppIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Services & Stylist */}
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                      <Scissors className="w-3 h-3 text-indigo-500 shrink-0" />
+                      <span className="font-medium">Stylist:</span>
+                      <span className="font-bold text-foreground">{employee ? employee.name : 'Unassigned'}</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {bookedServices.length > 0 ? (
+                        bookedServices.map((svc) => (
+                          <Badge
+                            key={svc.id}
+                            variant="outline"
+                            className="text-[10px] font-semibold bg-muted/60 text-foreground border-slate-300 dark:border-slate-700 px-1.5 py-0.2"
+                          >
+                            {svc.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground italic text-[11px]">
+                          {apt.notes || 'Salon Service'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Amount, Payment Status & Action Buttons */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div>
+                      <div className="text-sm font-black text-foreground">
+                        ₹{safePrice(apt.total)}
+                      </div>
+                      <div>
+                        {paymentInfo.isPaid ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Paid
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            ₹{safePrice(paymentInfo.pendingAmount)} Pending
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end" onClick={(e) => e.stopPropagation()}>
+                      {isNewCustomer && !isStaff && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRegisteringAppointment(apt)}
+                          className="h-8 text-[10px] font-bold border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 px-2 gap-1 shadow-2xs"
+                          title="Add customer to database"
+                        >
+                          <UserPlus className="w-3 h-3 text-amber-500" />
+                          <span>+ Customer</span>
+                        </Button>
+                      )}
+                      {!paymentInfo.isPaid && onPay && (
+                        <Button
+                          size="sm"
+                          onClick={() => onPay(apt)}
+                          className="h-8 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
+                        >
+                          <DollarSign className="w-3.5 h-3.5 mr-0.5" /> Pay
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onManage(apt)}
+                        className="h-8 text-xs font-bold border-slate-300 dark:border-slate-700 px-2.5 hover:border-amber-500"
+                      >
+                        Manage
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop & Tablet Table (Preserved 100%) */}
+          <div className="hidden md:block rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto scrollbar-thin">
             <table className="w-full text-xs text-left min-w-[700px]">
               <thead>
@@ -651,6 +838,7 @@ export function UpcomingAppointmentsView({
             </table>
           </div>
         </div>
+      </div>
       ) : (
         /* Empty State */
         <div className="p-12 text-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-card/50 flex flex-col items-center justify-center space-y-3">

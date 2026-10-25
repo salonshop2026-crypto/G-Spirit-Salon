@@ -89,7 +89,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
         <DialogHeader className="pb-2 border-b">
           <div className="flex items-center space-x-4">
             <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-amber-500 to-amber-700 text-white font-extrabold text-xl flex items-center justify-center overflow-hidden shrink-0 shadow-md">

@@ -350,7 +350,7 @@ export default function Shops() {
 
       {/* Main Content: Grid vs Table */}
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 items-stretch">
           {filteredShops.map(shop => {
             const hasManager = Boolean(shop.manager);
             const isAssignedToUser = isManager && String(user.shopId) === String(shop.id);
@@ -363,24 +363,24 @@ export default function Shops() {
                   isAssignedToUser && "ring-2 ring-amber-500/60 border-amber-500"
                 )}
               >
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge variant="outline" className="text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800">
+                <CardHeader className="p-2.5 sm:p-6 pb-2 sm:pb-3">
+                  <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                    <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+                        <Badge variant="outline" className="text-[9px] sm:text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 px-1 sm:px-2 py-0">
                           Shop #{shop.id}
                         </Badge>
                         {isAssignedToUser && (
-                          <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px]">
+                          <Badge className="bg-amber-500 text-slate-950 font-bold text-[8px] sm:text-[10px] px-1 py-0">
                             Your Shop
                           </Badge>
                         )}
                       </div>
-                      <CardTitle className="text-lg font-bold text-foreground group-hover:text-primary transition-colors truncate">
+                      <CardTitle className="text-xs sm:text-lg font-bold text-foreground group-hover:text-primary transition-colors truncate">
                         {shop.name}
                       </CardTitle>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 truncate">
-                        <MapPin className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      <p className="text-[10px] sm:text-xs text-muted-foreground flex items-center gap-1 truncate">
+                        <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
                         <span className="truncate">{shop.address}</span>
                       </p>
                     </div>
@@ -390,89 +390,123 @@ export default function Shops() {
                       type="button"
                       onClick={(e) => handleToggleShopStatus(shop, e)}
                       className={cn(
-                        "shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border transition-all flex items-center gap-1.5 cursor-pointer",
+                        "shrink-0 text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full border transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer",
                         shop.status === 'active'
                           ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300"
                           : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300"
                       )}
                       title="Click to toggle Open / Closed"
                     >
-                      <span className={cn("h-1.5 w-1.5 rounded-full", shop.status === 'active' ? "bg-emerald-600 dark:bg-emerald-400 animate-pulse" : "bg-rose-600 dark:bg-rose-400")} />
-                      {shop.status === 'active' ? 'Active' : 'Closed'}
+                      <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", shop.status === 'active' ? "bg-emerald-600 dark:bg-emerald-400 animate-pulse" : "bg-rose-600 dark:bg-rose-400")} />
+                      <span>{shop.status === 'active' ? 'Active' : 'Closed'}</span>
                     </button>
                   </div>
                 </CardHeader>
 
-                <CardContent className="space-y-3 pb-3">
-                  {/* Branch Manager Box */}
-                  <div className="rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-muted/30 p-3 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                        <UserCheck className="h-3.5 w-3.5 text-primary" />
-                        Branch Manager
-                      </span>
+                <CardContent className="p-2.5 sm:p-6 pt-0 sm:pt-0 space-y-2 sm:space-y-3 pb-2.5 sm:pb-3 flex-1 flex flex-col justify-between">
+                  {/* Mobile-Only Compact View (< sm) */}
+                  <div className="sm:hidden space-y-2 flex-1 flex flex-col justify-between">
+                    <div className="rounded-lg border border-border/60 bg-muted/30 p-2 space-y-1 text-xs">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                          <UserCheck className="h-3 w-3 text-primary" /> Manager
+                        </span>
+                        <span className="font-bold text-foreground truncate max-w-[80px]">
+                          {shop.manager?.fullName || 'Unassigned'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] pt-1 border-t border-border/40">
+                        <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                          <Users className="h-3 w-3 text-purple-500" /> Staff
+                        </span>
+                        <span className="font-bold text-foreground">
+                          {shop.staffCount || 0}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      onClick={() => handleOpenDetails(shop.id)}
+                      className="w-full h-8 text-[11px] bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-xs cursor-pointer mt-auto"
+                    >
+                      <span>Manage Shop</span>
+                      <ExternalLink className="h-3 w-3 ml-1" />
+                    </Button>
+                  </div>
+
+                  {/* Tablet & Desktop Detailed View (>= sm) */}
+                  <div className="hidden sm:block space-y-3">
+                    {/* Branch Manager Box */}
+                    <div className="rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-muted/30 p-3 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                          <UserCheck className="h-3.5 w-3.5 text-primary" />
+                          Branch Manager
+                        </span>
+                        {hasManager ? (
+                          <Badge variant="outline" className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300">
+                            Assigned
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] font-bold text-amber-600 border-amber-300">
+                            Unassigned
+                          </Badge>
+                        )}
+                      </div>
+
                       {hasManager ? (
-                        <Badge variant="outline" className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300">
-                          Assigned
-                        </Badge>
+                        <div className="flex items-center gap-2.5 pt-0.5">
+                          <div className="w-10 h-10 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-xs overflow-hidden shrink-0 shadow-xs">
+                            {shop.manager?.photoUrl ? (
+                              <img src={shop.manager.photoUrl} alt={shop.manager.fullName} className="w-full h-full object-cover" />
+                            ) : (
+                              shop.manager?.fullName.slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-foreground truncate">{shop.manager?.fullName}</p>
+                            <a
+                              href={`tel:${shop.manager?.phone}`}
+                              onClick={e => e.stopPropagation()}
+                              className="text-[11px] text-muted-foreground hover:text-primary flex items-center gap-1 truncate"
+                            >
+                              <Phone className="h-2.5 w-2.5 text-primary" />
+                              {shop.manager?.phone}
+                            </a>
+                          </div>
+                        </div>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] font-bold text-amber-600 border-amber-300">
-                          Unassigned
-                        </Badge>
+                        <div className="text-xs text-muted-foreground italic py-1 flex items-center gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                          <span>No manager assigned yet</span>
+                        </div>
                       )}
                     </div>
 
-                    {hasManager ? (
-                      <div className="flex items-center gap-2.5 pt-0.5">
-                        <div className="w-10 h-10 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-xs overflow-hidden shrink-0 shadow-xs">
-                          {shop.manager?.photoUrl ? (
-                            <img src={shop.manager.photoUrl} alt={shop.manager.fullName} className="w-full h-full object-cover" />
-                          ) : (
-                            shop.manager?.fullName.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
+                    {/* Staff Members & Opening Hours */}
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/40 border border-border">
+                        <Users className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-foreground truncate">{shop.manager?.fullName}</p>
-                          <a
-                            href={`tel:${shop.manager?.phone}`}
-                            onClick={e => e.stopPropagation()}
-                            className="text-[11px] text-muted-foreground hover:text-primary flex items-center gap-1 truncate"
-                          >
-                            <Phone className="h-2.5 w-2.5 text-primary" />
-                            {shop.manager?.phone}
-                          </a>
+                          <span className="text-[10px] text-muted-foreground block font-medium">Staff Members</span>
+                          <span className="font-bold text-foreground">{shop.staffCount || 0} Staff</span>
                         </div>
                       </div>
-                    ) : (
-                      <div className="text-xs text-muted-foreground italic py-1 flex items-center gap-1.5">
-                        <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                        <span>No manager assigned yet</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Staff Members & Opening Hours */}
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/40 border border-border">
-                      <Users className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
-                      <div className="min-w-0">
-                        <span className="text-[10px] text-muted-foreground block font-medium">Staff Members</span>
-                        <span className="font-bold text-foreground">{shop.staffCount || 0} Staff</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/40 border border-border">
-                      <Clock className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <div className="min-w-0">
-                        <span className="text-[10px] text-muted-foreground block font-medium">Opening Hours</span>
-                        <span className="font-bold text-foreground truncate block">
-                          {shop.openingHours?.split('-')[0]?.trim() || '09:00 AM'}
-                        </span>
+                      <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/40 border border-border">
+                        <Clock className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-muted-foreground block font-medium">Opening Hours</span>
+                          <span className="font-bold text-foreground truncate block">
+                            {shop.openingHours?.split('-')[0]?.trim() || '09:00 AM'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </CardContent>
 
-                <CardFooter className="pt-3 border-t-2 border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-muted/10">
+                <CardFooter className="hidden sm:flex pt-3 border-t-2 border-slate-200 dark:border-slate-800 items-center justify-between gap-2 bg-muted/10">
                   <Button
                     variant="outline"
                     size="sm"

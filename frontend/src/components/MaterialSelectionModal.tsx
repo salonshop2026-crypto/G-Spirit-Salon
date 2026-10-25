@@ -251,7 +251,7 @@ export function MaterialSelectionModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl w-full p-0 overflow-hidden bg-background border-2 border-border shadow-2xl rounded-2xl max-h-[92vh] flex flex-col">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl sm:w-full p-0 overflow-hidden bg-background border-2 border-border shadow-2xl rounded-2xl max-h-[92vh] flex flex-col">
           {/* Header */}
           <DialogHeader className="p-5 pb-3.5 bg-muted/40 border-b border-border/80 shrink-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
@@ -499,11 +499,11 @@ export function MaterialSelectionModal({
               </strong>
             </div>
 
-            <div className="flex items-center gap-2 justify-end">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 justify-end w-full sm:w-auto">
               <Button
                 type="button"
                 variant="outline"
-                className="text-xs font-bold h-8"
+                className="text-xs font-bold min-h-[40px] sm:min-h-0 sm:h-8 w-full sm:w-auto"
                 onClick={() => onOpenChange(false)}
                 disabled={isSaving}
               >
@@ -511,7 +511,7 @@ export function MaterialSelectionModal({
               </Button>
               <Button
                 type="button"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-8 px-4 gap-1.5 shadow-xs"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs min-h-[40px] sm:min-h-0 sm:h-8 px-4 gap-1.5 shadow-xs w-full sm:w-auto"
                 onClick={handleSave}
                 disabled={isSaving || selectedCount === 0}
               >
@@ -525,7 +525,7 @@ export function MaterialSelectionModal({
 
       {/* Secondary Dialog: Create New Material */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="max-w-lg w-full p-5 bg-background border-2 border-border shadow-2xl rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg sm:w-full max-h-[90vh] overflow-y-auto p-4 sm:p-5 bg-background border-2 border-border shadow-2xl rounded-2xl">
           <DialogHeader className="pb-2 border-b border-border/80">
             <div className="flex items-center gap-2">
               <span className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
@@ -552,7 +552,7 @@ export function MaterialSelectionModal({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-bold">Category</Label>
                 <Select
@@ -583,7 +583,7 @@ export function MaterialSelectionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label className="text-xs font-bold">Unit of Measure</Label>
                 <Select
@@ -627,7 +627,7 @@ export function MaterialSelectionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-bold">Low-Stock Alert Level</Label>
                 <Input
@@ -660,20 +660,18 @@ export function MaterialSelectionModal({
               />
             </div>
 
-            <DialogFooter className="pt-2 border-t border-border/80">
+            <DialogFooter className="pt-2 border-t border-border/80 flex flex-col-reverse sm:flex-row gap-2">
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                className="text-xs"
+                className="text-xs min-h-[40px] sm:min-h-0 w-full sm:w-auto"
                 onClick={() => setIsCreateOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs min-h-[40px] sm:min-h-0 w-full sm:w-auto"
               >
                 Save & Select for Appointment
               </Button>

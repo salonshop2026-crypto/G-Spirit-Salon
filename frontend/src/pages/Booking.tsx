@@ -534,21 +534,25 @@ export default function Booking() {
       </div>
 
       {/* Top-Level Segmented Navigation Tabs */}
-      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1.5 shadow-sm">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1 sm:p-1.5 shadow-sm">
+        <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
           {/* Tab 1: Book Appointment */}
           <button
             type="button"
             onClick={() => handleTabChange('book')}
             className={cn(
-              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
               activeTab === 'book'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
+            aria-label="Book Appointment"
           >
-            <CalendarPlus className="w-4 h-4 shrink-0" />
-            <span>Book Appointment</span>
+            <CalendarPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">Book</span>
+              <span className="hidden sm:inline">Book Appointment</span>
+            </span>
           </button>
 
           {/* Tab 2: Today's Appointments */}
@@ -556,18 +560,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('today')}
             className={cn(
-              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
               activeTab === 'today'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
+            aria-label="Today's Appointments"
           >
-            <Clock className="w-4 h-4 shrink-0" />
-            <span>Today's Appointments</span>
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">Today</span>
+              <span className="hidden sm:inline">Today's Appointments</span>
+            </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'today'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -582,18 +590,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('upcoming')}
             className={cn(
-              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
               activeTab === 'upcoming'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
+            aria-label="Upcoming Appointments"
           >
-            <CalendarDays className="w-4 h-4 shrink-0" />
-            <span>Upcoming Appointments</span>
+            <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">Upcoming</span>
+              <span className="hidden sm:inline">Upcoming Appointments</span>
+            </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'upcoming'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -608,18 +620,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('history')}
             className={cn(
-              "flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer",
+              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
               activeTab === 'history'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
+            aria-label="Appointments History"
           >
-            <History className="w-4 h-4 shrink-0" />
-            <span>Appointments History</span>
+            <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">History</span>
+              <span className="hidden sm:inline">Appointments History</span>
+            </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-1 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full",
+                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'history'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -635,23 +651,24 @@ export default function Booking() {
       {activeTab === 'book' && (
         <>
           {/* Steps Indicator */}
-          <div className="flex items-center justify-center space-x-2 sm:space-x-4 mb-6">
+          <div className="flex items-center justify-center space-x-1 sm:space-x-4 mb-6">
             {steps.map((stepItem) => (
               <div key={stepItem.number} className="flex items-center">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all ${
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all ${
                   step >= stepItem.number 
                     ? 'bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/30' 
                     : 'bg-muted text-muted-foreground'
                 }`}>
                   {stepItem.number}
                 </div>
-                <span className={`ml-2 text-xs sm:text-sm font-bold ${
+                <span className={`ml-1.5 sm:ml-2 text-xs sm:text-sm font-bold ${
                   step >= stepItem.number ? 'text-foreground' : 'text-muted-foreground'
                 }`}>
-                  {stepItem.title}
+                  <span className="hidden xs:inline">{stepItem.title}</span>
+                  <span className="xs:hidden">{step === stepItem.number ? stepItem.title.split(' ')[0] : ''}</span>
                 </span>
                 {stepItem.number < 3 && (
-                  <div className={`w-6 sm:w-12 h-0.5 mx-2 sm:mx-4 ${
+                  <div className={`w-3 sm:w-12 h-0.5 mx-1.5 sm:mx-4 ${
                     step > stepItem.number ? 'bg-amber-500' : 'bg-muted'
                   }`} />
                 )}
@@ -720,7 +737,7 @@ export default function Booking() {
               </div>
             </CardHeader>
 
-            <CardContent className="pt-5">
+            <CardContent className={cn("pt-5", selectedServices.length > 0 ? "pb-24 md:pb-5" : "")}>
               {displayServices.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
                   <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
@@ -738,7 +755,7 @@ export default function Booking() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3.5">
                   {displayServices.map((service) => {
                     const isSelected = selectedServices.includes(service.id);
 
@@ -746,44 +763,44 @@ export default function Booking() {
                       <div
                         key={service.id}
                         onClick={() => handleServiceToggle(service.id)}
-                        className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between relative group ${
+                        className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between relative group ${
                           isSelected
                             ? 'border-amber-500 bg-amber-500/10 shadow-md ring-1 ring-amber-500/30'
                             : 'border-slate-300 dark:border-slate-700 hover:border-amber-500/60 hover:shadow-sm bg-card'
                         }`}
                       >
                         <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-bold text-sm text-foreground group-hover:text-amber-500 transition-colors">
+                          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                            <h3 className="font-bold text-xs sm:text-sm text-foreground group-hover:text-amber-500 transition-colors line-clamp-2 leading-snug">
                               {service.name}
                             </h3>
-                            <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                            <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                               isSelected 
                                 ? 'bg-amber-500 text-slate-950 font-bold' 
                                 : 'border border-slate-400 dark:border-slate-600'
                             }`}>
-                              {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                              {isSelected && <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 stroke-[3]" />}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-1.5">
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium text-muted-foreground border-slate-300 dark:border-slate-700">
+                          <div className="flex items-center gap-1 sm:gap-1.5 mt-1 sm:mt-1.5">
+                            <Badge variant="outline" className="text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 font-medium text-muted-foreground border-slate-300 dark:border-slate-700 truncate max-w-full">
                               {service.category}
                             </Badge>
                           </div>
 
-                          <p className="text-xs text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
+                          <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 sm:mt-2 line-clamp-2 leading-relaxed">
                             {service.description || 'Professional salon treatment tailored for you.'}
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
-                          <div className="flex items-center text-xs font-semibold text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5 mr-1 text-amber-500" />
-                            {formatDuration(service.duration)}
+                        <div className="flex items-center justify-between mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center text-[10px] sm:text-xs font-semibold text-muted-foreground">
+                            <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 mr-0.5 sm:mr-1 text-amber-500 shrink-0" />
+                            <span>{formatDuration(service.duration)}</span>
                           </div>
                           <div className="flex flex-col items-end">
-                            <span className="font-extrabold text-base text-amber-500">
+                            <span className="font-extrabold text-xs sm:text-base text-amber-500">
                               {service.priceType === 'range' && service.priceMax
                                 ? `${formatPrice(service.price)} – ${formatPrice(service.priceMax)}`
                                 : service.priceType === 'starting'
@@ -791,7 +808,7 @@ export default function Booking() {
                                   : formatPrice(service.price)}
                             </span>
                             {service.priceNotes && (
-                              <span className="text-[10px] text-muted-foreground italic">
+                              <span className="text-[9px] sm:text-[10px] text-muted-foreground italic line-clamp-1">
                                 {service.priceNotes}
                               </span>
                             )}
@@ -803,9 +820,9 @@ export default function Booking() {
                 </div>
               )}
               
-              {/* Selected Services Sticky Summary Banner */}
+              {/* Selected Services Desktop Summary Banner */}
               {selectedServices.length > 0 && (
-                <div className="mt-6 p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent rounded-2xl border-2 border-amber-500 shadow-lg">
+                <div className="hidden md:block mt-6 p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent rounded-2xl border-2 border-amber-500 shadow-lg">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                       <div className="text-sm sm:text-base font-extrabold flex items-center gap-2 text-foreground">
@@ -834,6 +851,33 @@ export default function Booking() {
                         Next: Staff & Time →
                       </Button>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Mobile Sticky Checkout Bar (< 768px) */}
+              {selectedServices.length > 0 && (
+                <div className="md:hidden fixed bottom-3 inset-x-2.5 z-40 bg-slate-950/95 dark:bg-slate-950/95 border-2 border-amber-500 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1 pl-1">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        <span className="truncate">{selectedServices.length} Selected</span>
+                        <span className="text-slate-500">•</span>
+                        <span className="text-slate-300 font-medium text-[11px] truncate">{formatDuration(totalDuration)}</span>
+                      </div>
+                      <div className="text-sm font-black text-white mt-0.5">
+                        {formatPrice(totalPrice)}
+                      </div>
+                    </div>
+
+                    <Button 
+                      onClick={() => setStep(2)}
+                      size="sm"
+                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-3.5 h-9 text-xs shadow-md shrink-0 rounded-xl"
+                    >
+                      Next: Staff & Time →
+                    </Button>
                   </div>
                 </div>
               )}
@@ -964,7 +1008,7 @@ export default function Booking() {
                         {selectedCustomer ? 'Change Customer' : 'Select Customer'}
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col border-2 border-slate-300 dark:border-slate-700">
+                    <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[85vh] flex flex-col border-2 border-slate-300 dark:border-slate-700 p-4 sm:p-6 rounded-2xl">
                       <DialogHeader>
                         <DialogTitle className="font-bold">Select Customer</DialogTitle>
                       </DialogHeader>
@@ -1155,7 +1199,7 @@ export default function Booking() {
 
   {/* Admin Service Management Modal */}
   <Dialog open={isManageServicesOpen} onOpenChange={setIsManageServicesOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col border-2 border-slate-300 dark:border-slate-700">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl max-h-[90vh] flex flex-col border-2 border-slate-300 dark:border-slate-700 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <div className="flex items-center justify-between pr-6">
               <div>
@@ -1259,7 +1303,7 @@ export default function Booking() {
 
       {/* Add New Service Dialog */}
       <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
-        <DialogContent className="max-w-md border-2 border-slate-300 dark:border-slate-700">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto border-2 border-slate-300 dark:border-slate-700 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-bold">Add New Salon Service</DialogTitle>
             <DialogDescription className="text-xs">
@@ -1277,7 +1321,7 @@ export default function Booking() {
                 className="text-xs mt-1"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold">Price (₹ INR)</Label>
                 <Input
@@ -1324,11 +1368,11 @@ export default function Booking() {
                 className="text-xs mt-1"
               />
             </div>
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsAddServiceOpen(false)}>
+            <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsAddServiceOpen(false)} className="h-9 min-h-[40px] text-xs font-semibold w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold h-9 min-h-[40px] text-xs w-full sm:w-auto">
                 Save Service
               </Button>
             </DialogFooter>
@@ -1339,7 +1383,7 @@ export default function Booking() {
       {/* Edit Service Dialog */}
       {editingService && (
         <Dialog open={Boolean(editingService)} onOpenChange={(open) => !open && setEditingService(null)}>
-          <DialogContent className="max-w-md border-2 border-slate-300 dark:border-slate-700">
+          <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto border-2 border-slate-300 dark:border-slate-700 p-4 sm:p-6 rounded-2xl">
             <DialogHeader>
               <DialogTitle className="font-bold">Edit Salon Service</DialogTitle>
               <DialogDescription className="text-xs">
@@ -1356,7 +1400,7 @@ export default function Booking() {
                   className="text-xs mt-1"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs font-semibold">Price (₹ INR)</Label>
                   <Input
@@ -1402,11 +1446,11 @@ export default function Booking() {
                   className="text-xs mt-1"
                 />
               </div>
-              <DialogFooter className="pt-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setEditingService(null)}>
+              <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditingService(null)} className="h-9 min-h-[40px] text-xs font-semibold w-full sm:w-auto">
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold h-9 min-h-[40px] text-xs w-full sm:w-auto">
                   Update Changes
                 </Button>
               </DialogFooter>

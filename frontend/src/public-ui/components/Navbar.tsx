@@ -30,7 +30,7 @@ const links = [
   { to: "/services", label: "Services" },
   { to: "/products", label: "Products" },
   { to: "/stores", label: "Salons" },
-  { to: "/membership", label: "Membership" },
+  { to: "/styles", label: "Styles" },
 ] as const;
 
 export function Navbar() {
@@ -259,7 +259,7 @@ export function Navbar() {
               </NavLink>
 
               <NavLink
-                to="/membership"
+                to="/styles"
                 className={({ isActive }) =>
                   `text-xs lg:text-sm font-semibold tracking-wide transition-colors py-1 relative ${
                     isActive
@@ -270,7 +270,7 @@ export function Navbar() {
               >
                 {({ isActive }) => (
                   <>
-                    <span>Membership</span>
+                    <span>Styles</span>
                     {isActive && (
                       <span className="absolute -bottom-1 inset-x-0 h-0.5 bg-[#C9982E] rounded-full" />
                     )}
