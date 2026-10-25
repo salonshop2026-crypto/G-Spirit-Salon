@@ -534,24 +534,24 @@ export default function Booking() {
       </div>
 
       {/* Top-Level Segmented Navigation Tabs */}
-      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1 sm:p-1.5 shadow-sm">
-        <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1 md:p-1.5 shadow-sm max-w-full overflow-hidden">
+        <div className="grid grid-cols-4 gap-0.5 xs:gap-1 md:gap-1.5 max-w-full overflow-x-auto no-scrollbar">
           {/* Tab 1: Book Appointment */}
           <button
             type="button"
             onClick={() => handleTabChange('book')}
             className={cn(
-              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
+              "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'book'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
             aria-label="Book Appointment"
           >
-            <CalendarPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <CalendarPlus className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
-              <span className="sm:hidden">Book</span>
-              <span className="hidden sm:inline">Book Appointment</span>
+              <span className="md:hidden">Book</span>
+              <span className="hidden md:inline">Book Appointment</span>
             </span>
           </button>
 
@@ -560,22 +560,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('today')}
             className={cn(
-              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
+              "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'today'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
             aria-label="Today's Appointments"
           >
-            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
-              <span className="sm:hidden">Today</span>
-              <span className="hidden sm:inline">Today's Appointments</span>
+              <span className="md:hidden">Today</span>
+              <span className="hidden md:inline">Today's Appointments</span>
             </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
+                "ml-0.5 text-[8px] md:text-[10px] font-extrabold px-1 md:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'today'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -590,22 +590,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('upcoming')}
             className={cn(
-              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
+              "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'upcoming'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
             aria-label="Upcoming Appointments"
           >
-            <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <CalendarDays className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
-              <span className="sm:hidden">Upcoming</span>
-              <span className="hidden sm:inline">Upcoming Appointments</span>
+              <span className="md:hidden">Upcoming</span>
+              <span className="hidden md:inline">Upcoming Appointments</span>
             </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
+                "ml-0.5 text-[8px] md:text-[10px] font-extrabold px-1 md:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'upcoming'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -620,22 +620,22 @@ export default function Booking() {
             type="button"
             onClick={() => handleTabChange('history')}
             className={cn(
-              "flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0",
+              "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'history'
                 ? "bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-500/20"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
             aria-label="Appointments History"
           >
-            <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <History className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
-              <span className="sm:hidden">History</span>
-              <span className="hidden sm:inline">Appointments History</span>
+              <span className="md:hidden">History</span>
+              <span className="hidden md:inline">Appointments History</span>
             </span>
             <Badge
               variant="secondary"
               className={cn(
-                "ml-0.5 text-[8px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0 rounded-full shrink-0",
+                "ml-0.5 text-[8px] md:text-[10px] font-extrabold px-1 md:px-1.5 py-0 rounded-full shrink-0",
                 activeTab === 'history'
                   ? "bg-slate-950 text-amber-400 border border-slate-800"
                   : "bg-muted text-muted-foreground border border-border"
@@ -737,7 +737,7 @@ export default function Booking() {
               </div>
             </CardHeader>
 
-            <CardContent className={cn("pt-5", selectedServices.length > 0 ? "pb-24 md:pb-5" : "")}>
+            <CardContent className={cn("pt-5", selectedServices.length > 0 ? "pb-36 sm:pb-40 md:pb-5" : "")}>
               {displayServices.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
                   <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
@@ -857,7 +857,7 @@ export default function Booking() {
 
               {/* Mobile Sticky Checkout Bar (< 768px) */}
               {selectedServices.length > 0 && (
-                <div className="md:hidden fixed bottom-3 inset-x-2.5 z-40 bg-slate-950/95 dark:bg-slate-950/95 border-2 border-amber-500 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200">
+                <div className="md:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] inset-x-2.5 z-50 bg-slate-950/95 dark:bg-slate-950/95 border-2 border-amber-500 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1 pl-1">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
@@ -876,7 +876,8 @@ export default function Booking() {
                       size="sm"
                       className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-3.5 h-9 text-xs shadow-md shrink-0 rounded-xl"
                     >
-                      Next: Staff & Time →
+                      <span className="xs:hidden">Book Now →</span>
+                      <span className="hidden xs:inline">Next: Staff & Time →</span>
                     </Button>
                   </div>
                 </div>
@@ -901,8 +902,8 @@ export default function Booking() {
                     Pick your preferred salon professional and schedule a slot ({formatDuration(totalDuration)} needed)
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
                     <Button
                       type="button"
                       size="sm"
@@ -943,7 +944,7 @@ export default function Booking() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="pt-5">
+            <CardContent className="pt-5 pb-24 md:pb-6">
               <StaffAndTimeSelector
                 selectedDate={selectedDate}
                 selectedEmployee={selectedEmployee}
@@ -968,7 +969,7 @@ export default function Booking() {
                 Please review your salon booking details before confirming
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6 pt-5">
+            <CardContent className="space-y-6 p-4 md:p-6 pt-5 pb-24 md:pb-6">
               {/* Customer Selection */}
               <div className="space-y-2">
                 <h3 className="font-bold text-sm">Customer Details</h3>
@@ -1147,17 +1148,19 @@ export default function Booking() {
                 </div>
               </div>
 
-              <div className="flex justify-between mt-6">
+              <div className="flex flex-col-reverse md:flex-row md:justify-between items-stretch md:items-center gap-2.5 md:gap-0 mt-6">
                 <Button 
+                  type="button"
                   variant="outline" 
                   onClick={() => setStep(2)}
-                  className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs"
+                  className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs w-full md:w-auto h-10 md:h-9"
                 >
                   ← Back to Staff & Time
                 </Button>
                 <Button 
+                  type="button"
                   onClick={handleBooking} 
-                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-8 shadow-md"
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold shadow-md w-full md:w-auto px-4 md:px-8 h-11 md:h-10 text-xs sm:text-sm md:text-sm"
                   disabled={isBooking || !selectedCustomer || !selectedEmployee}
                 >
                   {isBooking ? 'Confirming...' : 'Confirm Appointment ✓'}

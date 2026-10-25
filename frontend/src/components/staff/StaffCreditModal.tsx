@@ -160,9 +160,9 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[700px] max-h-[92vh] overflow-y-auto p-0 gap-0 border-border/70 shadow-2xl">
+      <DialogContent className="w-[95vw] sm:max-w-[700px] max-h-[92vh] overflow-y-auto p-0 gap-0 border-border/70 shadow-2xl">
         {/* Modal Header */}
-        <div className="p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white relative overflow-hidden">
+        <div className="p-4 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white relative overflow-hidden">
           <div className="absolute top-0 right-0 -mr-10 -mt-10 w-44 h-44 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
           <DialogHeader className="space-y-1 relative z-10 text-left">
             <div className="flex items-center justify-between">
@@ -171,10 +171,10 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                   <Coins className="h-5 w-5" />
                 </span>
                 <div>
-                  <DialogTitle className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                  <DialogTitle className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
                     Staff Credit & Loan Management
                   </DialogTitle>
-                  <DialogDescription className="text-slate-300 text-xs">
+                  <DialogDescription className="text-slate-300 text-[11px] sm:text-xs">
                     Admin advance disbursal, salary deductions, and loan balance reconciliation.
                   </DialogDescription>
                 </div>
@@ -182,17 +182,17 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
             </div>
 
             {/* Staff Card Banner */}
-            <div className="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3">
-                <Avatar className="h-12 w-12 border-2 border-amber-400/40 shadow-sm">
+                <Avatar className="h-10 w-10 sm:h-12 sm:w-12 border-2 border-amber-400/40 shadow-sm shrink-0">
                   <AvatarImage src={staff.photo} alt={staff.name} />
                   <AvatarFallback className="bg-slate-800 text-white font-bold">
                     {staff.name.split(' ').map(n => n[0]).join('')}
                   </AvatarFallback>
                 </Avatar>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-base text-white">{staff.name}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm sm:text-base text-white truncate">{staff.name}</span>
                     {staff.userName && (
                       <Badge variant="secondary" className="bg-white/15 text-white text-[10px] py-0 px-1.5 font-mono">
                         @{staff.userName}
@@ -211,12 +211,12 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
               </div>
 
               {/* Outstanding Loan Balance Box */}
-              <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/15 min-w-[190px] text-right">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-amber-300 flex items-center justify-end gap-1">
+              <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/15 w-full sm:w-auto sm:min-w-[190px] text-left sm:text-right">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-amber-300 flex items-center sm:justify-end gap-1">
                   <Wallet className="h-3 w-3" />
                   Loan Balance (Credits)
                 </div>
-                <div className="text-2xl font-black text-amber-400 mt-0.5 font-mono">
+                <div className="text-xl sm:text-2xl font-black text-amber-400 mt-0.5 font-mono">
                   {formatCurrency(currentBalance)}
                 </div>
                 <div className="text-[10px] text-slate-300 mt-0.5">
@@ -233,22 +233,22 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
 
         {/* Notification Alert Banner */}
         {notification && (
-          <div className={`px-6 py-2.5 text-xs font-medium flex items-center justify-between ${
+          <div className={`px-4 sm:px-6 py-2 sm:py-2.5 text-xs font-medium flex items-center justify-between ${
             notification.type === 'success' 
               ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800' 
               : 'bg-destructive/10 text-destructive border-b border-destructive/20'
           }`}>
             <div className="flex items-center gap-2">
               {notification.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               ) : (
-                <AlertCircle className="h-4 w-4" />
+                <AlertCircle className="h-4 w-4 shrink-0" />
               )}
               <span>{notification.message}</span>
             </div>
             <button 
               onClick={() => setNotification(null)}
-              className="opacity-70 hover:opacity-100 text-xs font-bold"
+              className="opacity-70 hover:opacity-100 text-xs font-bold shrink-0 ml-2"
             >
               ✕
             </button>
@@ -256,24 +256,24 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
         )}
 
         {/* Tab Selection */}
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full">
-            <TabsList className="grid grid-cols-4 w-full h-11 bg-muted/70 p-1 mb-5">
-              <TabsTrigger value="add" className="text-xs font-medium flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-                <PlusCircle className="h-3.5 w-3.5 text-amber-500" />
-                <span>Add Loan</span>
+            <TabsList className="grid grid-cols-4 w-full h-auto sm:h-11 bg-muted/70 p-1 mb-4 sm:mb-5">
+              <TabsTrigger value="add" className="text-[10px] sm:text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-0 px-1 sm:px-3 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                <PlusCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                <span className="truncate">Add Loan</span>
               </TabsTrigger>
-              <TabsTrigger value="settle" className="text-xs font-medium flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Settle</span>
+              <TabsTrigger value="settle" className="text-[10px] sm:text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-0 px-1 sm:px-3 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span className="truncate">Settle</span>
               </TabsTrigger>
-              <TabsTrigger value="remove" className="text-xs font-medium flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-                <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                <span>Remove</span>
+              <TabsTrigger value="remove" className="text-[10px] sm:text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-0 px-1 sm:px-3 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                <Trash2 className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                <span className="truncate">Remove</span>
               </TabsTrigger>
-              <TabsTrigger value="history" className="text-xs font-medium flex items-center gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-                <History className="h-3.5 w-3.5 text-blue-500" />
-                <span>Ledger ({historyList.length})</span>
+              <TabsTrigger value="history" className="text-[10px] sm:text-xs font-medium flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-0 px-1 sm:px-3 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                <History className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                <span className="truncate">Ledger ({historyList.length})</span>
               </TabsTrigger>
             </TabsList>
 
@@ -377,14 +377,14 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                   </div>
                 </div>
 
-                <div className="pt-2 flex justify-end gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                <div className="pt-2 flex flex-col-reverse sm:flex-row justify-end gap-2">
+                  <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                     Cancel
                   </Button>
                   <Button 
                     type="submit" 
                     size="sm" 
-                    className="bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
+                    className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
                   >
                     <PlusCircle className="h-4 w-4" />
                     Disburse Loan / Add Credit
@@ -520,14 +520,14 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                       </div>
                     </div>
 
-                    <div className="pt-2 flex justify-end gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                    <div className="pt-2 flex flex-col-reverse sm:flex-row justify-end gap-2">
+                      <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                         Cancel
                       </Button>
                       <Button 
                         type="submit" 
                         size="sm" 
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
+                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Record Repayment / Settle
@@ -588,8 +588,8 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                       </label>
                     </div>
 
-                    <div className="pt-2 flex justify-end gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                    <div className="pt-2 flex flex-col-reverse sm:flex-row justify-end gap-2">
+                      <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                         Cancel
                       </Button>
                       <Button 
@@ -597,7 +597,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                         variant="destructive"
                         size="sm" 
                         disabled={!removeConfirmChecked || !removeReason.trim()}
-                        className="font-medium gap-1.5"
+                        className="w-full sm:w-auto font-medium gap-1.5"
                       >
                         <Trash2 className="h-4 w-4" />
                         Confirm Loan Removal
@@ -640,9 +640,9 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                     const isSettle = tx.type === 'settle';
 
                     return (
-                      <div key={tx.id} className="p-3 hover:bg-muted/30 transition-colors flex items-center justify-between gap-3 text-xs">
-                        <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-lg shrink-0 ${
+                      <div key={tx.id} className="p-2.5 sm:p-3 hover:bg-muted/30 transition-colors flex items-center justify-between gap-2 sm:gap-3 text-xs">
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                          <div className={`p-1.5 sm:p-2 rounded-lg shrink-0 ${
                             isGrant 
                               ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' 
                               : isSettle 
@@ -650,31 +650,31 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                               : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           }`}>
                             {isGrant ? (
-                              <ArrowUpRight className="h-4 w-4" />
+                              <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                             ) : isSettle ? (
-                              <ArrowDownLeft className="h-4 w-4" />
+                              <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                             ) : (
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                             )}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-foreground">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                              <span className="font-semibold text-foreground truncate">
                                 {isGrant ? 'Loan Disbursed' : isSettle ? 'Repayment Settled' : 'Loan Waived / Cleared'}
                               </span>
-                              <Badge variant="secondary" className="text-[10px] py-0 px-1 font-mono uppercase">
+                              <Badge variant="secondary" className="text-[9px] sm:text-[10px] py-0 px-1 font-mono uppercase shrink-0">
                                 {tx.paymentMode ? tx.paymentMode.replace('_', ' ') : 'admin'}
                               </Badge>
                             </div>
-                            <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2">
+                            <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 sm:gap-2 flex-wrap">
                               <span>{format(new Date(tx.date), 'dd MMM yyyy, hh:mm a')}</span>
-                              {tx.notes && <span>• {tx.notes}</span>}
+                              {tx.notes && <span className="truncate max-w-[120px] xs:max-w-[180px] sm:max-w-none">• {tx.notes}</span>}
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className={`font-mono font-bold text-sm ${
+                          <div className={`font-mono font-bold text-xs sm:text-sm ${
                             isGrant 
                               ? 'text-amber-600 dark:text-amber-400' 
                               : isSettle 
@@ -683,7 +683,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                           }`}>
                             {isGrant ? `+${formatCurrency(tx.amount)}` : `-${formatCurrency(tx.amount)}`}
                           </div>
-                          <div className="text-[10px] text-muted-foreground font-mono">
+                          <div className="text-[9px] sm:text-[10px] text-muted-foreground font-mono">
                             Bal: {formatCurrency(tx.balanceAfter)}
                           </div>
                         </div>

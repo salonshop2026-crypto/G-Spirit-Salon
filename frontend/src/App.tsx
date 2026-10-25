@@ -239,6 +239,16 @@ const App = () => {
                                 <Layout><AttendanceManagement /></Layout>
                               </ProtectedRoute>
                             } />
+                            <Route path="/manager/styles" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><StylesManagement /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/manager/purchases" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><Purchases /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/manager/*" element={<ManagerDashboard />} />
 
                             {/* Staff PWA Routes */}
@@ -303,7 +313,7 @@ const App = () => {
                               <Navigate to="/inventory" replace />
                             } />
                             <Route path="/purchases" element={
-                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Purchases /></Layout>
                               </ProtectedRoute>
                             } />
@@ -407,7 +417,7 @@ const App = () => {
                               <Navigate to="/settings" replace />
                             } />
                              <Route path="/admin/styles" element={
-                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><StylesManagement /></Layout>
                               </ProtectedRoute>
                             } />

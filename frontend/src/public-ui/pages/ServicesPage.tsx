@@ -215,7 +215,7 @@ export function ServicesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] pb-6 text-stone-900 font-sans">
+    <main className={`min-h-screen bg-[#FAF8F5] pb-6 ${selectedServices.length > 0 ? "max-md:pb-32" : ""} text-stone-900 font-sans`}>
       {/* Top Header & Gender Toggle */}
       <div className="bg-[#FAF8F5] px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#EAE4D9]/60">
         <div className="flex items-center gap-2">
@@ -388,17 +388,17 @@ export function ServicesPage() {
 
       {/* Floating Selected Summary Bar (When 1+ services selected) */}
       {selectedServices.length > 0 && (
-        <div className="fixed bottom-18 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] z-30 pointer-events-auto">
+        <div className="fixed bottom-18 max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] z-30 max-md:z-50 pointer-events-auto">
           <div className="flex items-center justify-between gap-3 bg-stone-950 text-white rounded-2xl p-3 shadow-2xl border border-stone-800 backdrop-blur-md">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#C9982E] to-[#E5B558] text-stone-950 font-black grid place-items-center text-sm shadow-inner">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#C9982E] to-[#E5B558] text-stone-950 font-black grid place-items-center text-sm shadow-inner shrink-0">
                 {selectedServices.length}
               </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-bold leading-tight">
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-bold leading-tight truncate">
                   {selectedServices.length} Service{selectedServices.length > 1 ? "s" : ""} Selected
                 </span>
-                <span className="text-[11px] text-[#F5D580] font-black">
+                <span className="text-[11px] text-[#F5D580] font-black truncate">
                   ₹{totalPrice.toLocaleString("en-IN")} Total
                 </span>
               </div>
@@ -407,10 +407,11 @@ export function ServicesPage() {
             <Link
               to="/account?tab=appointments&booking=1"
               onClick={preparePublicBooking}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9982E] to-[#E5B558] text-stone-950 text-xs font-black hover:opacity-95 shadow-md active:scale-95 transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9982E] to-[#E5B558] text-stone-950 text-xs font-black hover:opacity-95 shadow-md active:scale-95 transition-all shrink-0"
             >
               <Calendar className="h-3.5 w-3.5" />
-              <span>Book Appointment</span>
+              <span className="md:hidden">Book Now</span>
+              <span className="hidden md:inline">Book Appointment</span>
             </Link>
           </div>
         </div>

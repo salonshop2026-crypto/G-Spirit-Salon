@@ -223,14 +223,14 @@ export function StaffAndTimeSelector({
         </div>
       </div>
 
-      <div className="flex justify-between pt-4">
+      <div className="flex justify-between items-center gap-2 pt-4">
         <Button variant="outline" onClick={onBack}>
           Back
         </Button>
         <Button 
           onClick={handleNext}
           disabled={!selectedStaff || !selectedSlot}
-          className="min-w-32"
+          className="min-w-28 md:min-w-32"
         >
           Next
         </Button>

@@ -61,6 +61,23 @@ export function AccountPage() {
     [selectedBookingIds, services],
   );
 
+  // Re-sync selected booking services from sessionStorage on route change
+  useEffect(() => {
+    try {
+      const parsed: unknown = JSON.parse(sessionStorage.getItem('saloniq_public_booking_service_ids') || '[]');
+      const ids = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+      setSelectedBookingIds(ids);
+    } catch {
+      setSelectedBookingIds([]);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (customerAuth.profile?.name && !bookingName) {
+      setBookingName(customerAuth.profile.name);
+    }
+  }, [customerAuth.profile?.name]);
+
   const submitPublicBooking = async (event: React.FormEvent) => {
     event.preventDefault();
     if (catalogError || selectedBookingServices.length !== selectedBookingIds.length) {
@@ -166,18 +183,19 @@ export function AccountPage() {
 
   // Sync with searchParams
   useEffect(() => {
-    if (tabParam === "orders") {
+    const isBookingRequested = searchParams.get("booking") === "1";
+    if (isBookingRequested || tabParam === "appointments" || tabParam === "bookings") {
+      setActiveTab("appointments");
+    } else if (tabParam === "orders") {
       setActiveTab("orders");
     } else if (tabParam === "favorites" || tabParam === "wishlist") {
       setActiveTab("favorites");
     } else if (tabParam === "saved" || tabParam === "bookmarks") {
       setActiveTab("saved");
-    } else if (tabParam === "appointments" || tabParam === "bookings") {
-      setActiveTab("appointments");
     } else if (tabParam === "profile") {
       setActiveTab("profile");
     }
-  }, [tabParam]);
+  }, [tabParam, searchParams]);
 
   const handleTabChange = (tab: AccountTab) => {
     setActiveTab(tab);
@@ -198,7 +216,7 @@ export function AccountPage() {
 
   if (isLoggedIn) {
     return (
-      <main className="container-x max-w-2xl py-6 sm:py-10">
+      <main className="container-x max-w-2xl py-6 md:py-10 pb-24 md:pb-10">
         {/* Customer Header Banner */}
         <div className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-xs">
           <div className="flex items-center justify-between">
@@ -334,7 +352,7 @@ export function AccountPage() {
                   <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
                 </div>
                 <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
+                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-slate-950 disabled:opacity-50 w-full md:w-auto">
                   {isBooking ? 'Requesting…' : 'Confirm Appointment'}
                 </button>
               </form>
@@ -849,7 +867,7 @@ export function AccountPage() {
 
   // Not logged in: real Supabase customer authentication.
   return (
-    <main className="container-x max-w-md py-12">
+    <main className="container-x max-w-md py-12 pb-24 md:pb-12">
       <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-xs">
         <div className="text-center sm:text-left">
           <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 p-0.5 shadow-md flex items-center justify-center font-black text-slate-950 text-xl mx-auto sm:mx-0 mb-3">
@@ -865,7 +883,9 @@ export function AccountPage() {
               : "Your G-Spirit Account"}
           </h1>
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Sign in securely or create a verified customer account.
+            {selectedBookingIds.length > 0
+              ? `Sign in or register to complete your appointment booking (${selectedBookingIds.length} service${selectedBookingIds.length > 1 ? "s" : ""} selected).`
+              : "Sign in securely or create a verified customer account."}
           </p>
         </div>
         <div className="mt-6"><CustomerAuthPanel /></div>

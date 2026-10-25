@@ -16,6 +16,9 @@
     "test:styles": "node scripts/verify-styles-youtube.mjs",
     "test:customer-auth": "node scripts/verify-customer-auth.mjs",
     "test:customer-detection": "node scripts/verify-new-customer-detection.mjs",
+    "test:mobile-nav": "node scripts/verify-mobile-bottom-navigation.mjs",
+    "test:staff-responsive": "node scripts/verify-staff-mobile-responsiveness.mjs",
+    "test:booking-mobile": "node scripts/verify-mobile-booking-buttons.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "preview": "vite preview"

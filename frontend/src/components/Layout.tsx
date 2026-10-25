@@ -61,6 +61,7 @@ import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopIdSync, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 
 interface NavItemDef {
   name: string;
@@ -342,7 +343,10 @@ export default function Layout({ children }: LayoutProps) {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm lg:hidden transition-opacity"
+          className={cn(
+            "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm lg:hidden transition-opacity",
+            isStaff && "hidden md:block"
+          )}
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -353,7 +357,8 @@ export default function Layout({ children }: LayoutProps) {
         className={cn(
           "fixed inset-y-0 left-0 z-50 bg-[#111827] text-white border-r border-gray-800 shadow-2xl transition-all duration-300 ease-in-out flex flex-col w-[82vw] max-w-[280px] sm:w-64",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-          isCollapsed ? "lg:w-20" : "lg:w-64"
+          isCollapsed ? "lg:w-20" : "lg:w-64",
+          isStaff && "hidden md:flex"
         )}
         role="dialog"
         aria-modal={sidebarOpen}
@@ -456,6 +461,9 @@ export default function Layout({ children }: LayoutProps) {
                     (item.name === 'Staff' && (location.pathname === '/manager/schedule' || location.pathname === '/schedule')) ||
                     (item.name === 'Attendance' && (location.pathname === '/manager/attendance' || location.pathname === '/attendance'))
                   ));
+                const shouldHideOnMobileDrawer =
+                  (!isStaff && !isManager && ['Dashboard', 'Billing & POS', 'Inventory', 'Attendance', 'Customers'].includes(item.name)) ||
+                  (isManager && ['Dashboard', 'Billing & POS', 'Attendance'].includes(item.name));
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -464,7 +472,8 @@ export default function Layout({ children }: LayoutProps) {
                     end={itemHref === '/admin' || itemHref === '/manager' || itemHref === '/staff'}
                     title={item.name}
                     className={cn(
-                      "flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group cursor-pointer",
+                      "items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group cursor-pointer",
+                      shouldHideOnMobileDrawer ? "hidden md:flex" : "flex",
                       isActive
                         ? "bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold shadow-md shadow-amber-500/20"
                         : "text-gray-300 hover:text-white hover:bg-gray-800/60",
@@ -525,7 +534,10 @@ export default function Layout({ children }: LayoutProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden shrink-0 h-9 w-9 text-foreground hover:bg-muted cursor-pointer"
+                className={cn(
+                  "shrink-0 h-9 w-9 text-foreground hover:bg-muted cursor-pointer",
+                  isStaff ? "hidden md:flex lg:hidden" : "lg:hidden"
+                )}
                 onClick={() => setSidebarOpen(!sidebarOpen)}
                 aria-label="Toggle navigation menu"
                 aria-expanded={sidebarOpen}
@@ -702,9 +714,12 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page View Body */}
-        <main className="p-3 sm:p-5 md:p-6 flex-1 overflow-x-hidden min-w-0">
+        <main className="p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-hidden min-w-0">
           {children || <Outlet />}
         </main>
+
+        {/* Mobile Bottom Navigation Bar (md:hidden) */}
+        <MobileBottomNav />
       </div>
     </div>
   );

@@ -319,10 +319,10 @@ export default function Schedule() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-3 sm:space-y-4 md:space-y-0">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Staff & Schedule Management</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">Staff & Schedule Management</h1>
+          <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
             Manage appointments, salon staff members, and employee credit & loan advances.
           </p>
         </div>
@@ -332,7 +332,7 @@ export default function Schedule() {
           <button
             type="button"
             onClick={() => setActiveScheduleTab('schedule')}
-            className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
               activeScheduleTab === 'schedule'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -344,7 +344,7 @@ export default function Schedule() {
           <button
             type="button"
             onClick={() => setActiveScheduleTab('staff_credits')}
-            className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
               activeScheduleTab === 'staff_credits'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -353,7 +353,7 @@ export default function Schedule() {
             <Coins className="h-4 w-4 text-amber-500 shrink-0" />
             <span className="truncate">Credits & Loans</span>
             {totalLoansOutstanding > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold shrink-0">
+              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold shrink-0 hidden xs:inline-block sm:inline-block">
                 ₹{totalLoansOutstanding.toLocaleString('en-IN')}
               </span>
             )}
@@ -362,62 +362,62 @@ export default function Schedule() {
       </div>
 
       {/* Staff Loan & Credit KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         <Card className="bg-card/60 border border-border/60 shadow-sm">
-          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Total Staff</p>
-              <p className="text-lg sm:text-2xl font-bold mt-1 text-foreground">{totalStaff}</p>
+          <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-1">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider truncate">Total Staff</p>
+              <p className="text-lg sm:text-2xl font-bold mt-1 text-foreground truncate">{totalStaff}</p>
               <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Active team</p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+            <div className="p-1.5 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
               <User className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card/60 border border-border/60 shadow-sm">
-          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">With Loans</p>
-              <p className="text-lg sm:text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400 font-mono">
+          <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-1">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider truncate">With Loans</p>
+              <p className="text-lg sm:text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400 font-mono truncate">
                 {staffWithLoans.length}
               </p>
               <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">
                 {staffWithLoans.length === 0 ? 'No active loans' : `${staffWithLoans.length} active`}
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+            <div className="p-1.5 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
               <Coins className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card/60 border border-border/60 shadow-sm">
-          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Loans Due</p>
+          <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-1">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider truncate">Loans Due</p>
               <p className="text-base sm:text-2xl font-black mt-1 text-amber-600 dark:text-amber-400 font-mono truncate">
                 ₹{totalLoansOutstanding.toLocaleString('en-IN')}
               </p>
               <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Advance balance</p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+            <div className="p-1.5 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
               <HandCoins className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card/60 border border-border/60 shadow-sm">
-          <CardContent className="p-3 sm:p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Repaid Settled</p>
+          <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-1">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase tracking-wider truncate">Repaid Settled</p>
               <p className="text-base sm:text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400 font-mono truncate">
                 ₹{totalSettledAmount.toLocaleString('en-IN')}
               </p>
               <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Settlements</p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+            <div className="p-1.5 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
               <Wallet className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
           </CardContent>
@@ -549,14 +549,14 @@ export default function Schedule() {
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-border/50">
                           <Badge variant="outline" className="text-[10px] font-mono">
                             {history.length} {history.length === 1 ? 'record' : 'records'}
                           </Badge>
                           <div className="flex items-center gap-1.5">
                             <Button
                               size="sm"
-                              className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1 shadow-sm"
+                              className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1 shadow-sm px-2.5"
                               onClick={() => setSelectedStaffForCredits(emp)}
                             >
                               <HandCoins className="h-3.5 w-3.5" />
@@ -565,7 +565,7 @@ export default function Schedule() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
                               onClick={() => handleEditStaff(emp)}
                               title="Edit staff details"
                             >
@@ -752,7 +752,7 @@ export default function Schedule() {
                 </Button>
 
                 <div className="text-center min-w-0 flex-1 px-1">
-                  <h2 className="text-sm sm:text-lg md:text-xl font-bold text-foreground truncate">
+                  <h2 className="text-xs xs:text-sm sm:text-lg md:text-xl font-bold text-foreground truncate">
                     {formatDate(currentDate)}
                   </h2>
                   <div className="flex items-center justify-center gap-2 mt-0.5">
@@ -813,7 +813,7 @@ export default function Schedule() {
                 {/* Mobile View: Compact Staff Appointment Cards */}
                 <div className="block md:hidden p-3 space-y-4">
                   {/* Staff filter chips */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar scroll-smooth">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar scroll-smooth touch-pan-x max-w-full">
                     <button
                       type="button"
                       onClick={() => setMobileStaffFilter('all')}
@@ -988,7 +988,7 @@ export default function Schedule() {
 
                                     {/* Customer info & phone link */}
                                     <div className="flex items-center justify-between gap-2 text-xs">
-                                      <div className="flex items-center gap-1.5 min-w-0">
+                                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                         <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                                         <span className="font-medium text-foreground truncate">
                                           {customerName}
@@ -1258,7 +1258,7 @@ export default function Schedule() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
                     {editStaffMode ? (
                       <>
                         <Button
@@ -1633,8 +1633,8 @@ export default function Schedule() {
 
                 <div className="space-y-2">
                   <Label>Staff Photo</Label>
-                  <div className="flex items-center space-x-4">
-                    <div className="relative h-20 w-20 rounded-full border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden">
+                  <div className="flex flex-col xs:flex-row items-center xs:items-center gap-3 sm:space-x-4 sm:gap-0">
+                    <div className="relative h-20 w-20 rounded-full border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden shrink-0">
                       {staffForm.photo ? (
                         <img
                           src={staffForm.photo}
@@ -1648,7 +1648,7 @@ export default function Schedule() {
                         </div>
                       )}
                     </div>
-                    <div>
+                    <div className="flex flex-wrap items-center justify-center xs:justify-start gap-2">
                       <input
                         type="file"
                         id="staffPhoto"
@@ -1672,7 +1672,6 @@ export default function Schedule() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="mt-1"
                         onClick={() => document.getElementById('staffPhoto')?.click()}
                       >
                         <Upload className="h-4 w-4 mr-2" />
@@ -1683,7 +1682,7 @@ export default function Schedule() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="mt-1 ml-2 text-destructive hover:text-destructive"
+                          className="text-destructive hover:text-destructive"
                           onClick={() => setStaffForm(prev => ({ ...prev, photo: '' }))}
                         >
                           <X className="h-4 w-4 mr-1" />
@@ -1694,10 +1693,11 @@ export default function Schedule() {
                   </div>
                 </div>
 
-                <DialogFooter className="flex justify-end space-x-2 pt-4 border-t">
+                <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:space-x-2 sm:gap-0 pt-4 border-t">
                   <Button
                     variant="outline"
                     type="button"
+                    className="w-full sm:w-auto"
                     onClick={() => {
                       setShowAddStaff(false);
                       setEditingStaff(null);
@@ -1705,7 +1705,7 @@ export default function Schedule() {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit">
+                  <Button type="submit" className="w-full sm:w-auto">
                     {editingStaff ? 'Update Staff' : 'Add Staff'}
                   </Button>
                 </DialogFooter>
@@ -1761,7 +1761,7 @@ export default function Schedule() {
                         placeholder="e.g., Haircut & Styling"
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
                         <Label htmlFor="duration">Duration (minutes)</Label>
                         <Input
@@ -1835,10 +1835,10 @@ export default function Schedule() {
                 {services.map((service) => (
                   <div
                     key={service.id}
-                    className="group flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
+                    className="group flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors gap-2"
                   >
-                    <div>
-                      <p className="font-medium">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium truncate">
                         {service.name}
                         {editServicesMode && (
                           <span className="ml-2 text-xs text-muted-foreground">
@@ -1854,7 +1854,7 @@ export default function Schedule() {
                       <Badge
                         key={`category-${service.id}`}
                         variant="outline"
-                        className="capitalize"
+                        className="capitalize text-[10px] sm:text-xs shrink-0"
                       >
                         {service.category}
                       </Badge>
