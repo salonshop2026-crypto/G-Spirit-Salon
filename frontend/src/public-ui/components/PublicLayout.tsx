@@ -12,6 +12,13 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const location = useLocation();
   const isStylesPage = location.pathname === "/styles";
 
+  // Instantly reset scroll position to top when navigating between public routes
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTo(0, 0);
+    document.body.scrollTo(0, 0);
+  }, [location.pathname]);
+
   // Permanently enforce light mode on all public pages, regardless of device system dark mode
   useEffect(() => {
     const enforceLightMode = () => {

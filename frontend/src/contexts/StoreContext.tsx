@@ -10,6 +10,7 @@ export interface StoreProduct {
   price: number;
   stock: number;
   image: string;
+  images?: string[];
   description: string;
   status: 'active' | 'out_of_stock' | 'draft';
   createdDate: string;
@@ -42,7 +43,7 @@ export interface StoreOrder {
 
 interface StoreProductRow {
   id: string | number; name: string; category?: string; brand?: string;
-  price?: number | string; stock?: number | string; image?: string; description?: string;
+  price?: number | string; stock?: number | string; image?: string; images?: string[] | string; description?: string;
   status?: StoreProduct['status']; created_at?: string;
 }
 
@@ -442,19 +443,35 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (orderError) throw orderError;
 
       if (productRows && productRows.length > 0) {
-        const fetchedProducts: StoreProduct[] = productRows.map((row: StoreProductRow) => ({
-          id: String(row.id),
-          name: row.name,
-          category: row.category || 'Hair Care',
-          brand: row.brand || 'G-Spirit Luxury',
-          price: Number(row.price || 0),
-          stock: Number(row.stock || 0),
-          image: row.image || '',
-          description: row.description || '',
-          status: (row.status as StoreProduct['status']) || (Number(row.stock || 0) <= 0 ? 'out_of_stock' : 'active'),
-          createdDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
-          cashback: Number(row.price || 0) > 3000 ? 3000 : Number(row.price || 0),
-        }));
+        const fetchedProducts: StoreProduct[] = productRows.map((row: StoreProductRow) => {
+          let rowImages: string[] | undefined = undefined;
+          if (Array.isArray(row.images)) {
+            rowImages = row.images;
+          } else if (typeof row.images === 'string' && row.images.trim().startsWith('[')) {
+            try {
+              rowImages = JSON.parse(row.images);
+            } catch {
+              rowImages = row.images ? [row.images] : undefined;
+            }
+          } else if (row.image) {
+            rowImages = [row.image];
+          }
+
+          return {
+            id: String(row.id),
+            name: row.name,
+            category: row.category || 'Hair Care',
+            brand: row.brand || 'G-Spirit Luxury',
+            price: Number(row.price || 0),
+            stock: Number(row.stock || 0),
+            image: row.image || (rowImages && rowImages[0]) || '',
+            images: rowImages || (row.image ? [row.image] : []),
+            description: row.description || '',
+            status: (row.status as StoreProduct['status']) || (Number(row.stock || 0) <= 0 ? 'out_of_stock' : 'active'),
+            createdDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+            cashback: Number(row.price || 0) > 3000 ? 3000 : Number(row.price || 0),
+          };
+        });
         setProducts(fetchedProducts);
         localStorage.setItem('saloniq_products', JSON.stringify(fetchedProducts));
       }
@@ -520,9 +537,15 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const addProduct = (product: Omit<StoreProduct, 'id' | 'createdDate'>) => {
+    const initialImages = product.images && product.images.length > 0
+      ? product.images
+      : (product.image ? [product.image] : []);
+
     const newProduct: StoreProduct = {
       ...product,
       id: createId(),
+      image: product.image || initialImages[0] || '',
+      images: initialImages,
       createdDate: new Date().toISOString().split('T')[0],
       cashback: product.cashback ?? (product.price > 3000 ? 3000 : product.price)
     };
@@ -565,9 +588,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const updated = prev.map(p => {
         if (p.id === id) {
           const newPrice = updates.price !== undefined ? updates.price : p.price;
+          const updatedImgs = updates.images !== undefined 
+            ? updates.images 
+            : (updates.image ? [updates.image] : p.images);
           return {
             ...p,
             ...updates,
+            image: updates.image !== undefined ? updates.image : (updatedImgs && updatedImgs[0] ? updatedImgs[0] : p.image),
+            images: updatedImgs,
             cashback: updates.cashback ?? (newPrice > 3000 ? 3000 : newPrice)
           };
         }

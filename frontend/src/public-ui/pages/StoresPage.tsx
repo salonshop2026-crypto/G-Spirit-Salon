@@ -1,139 +1,142 @@
-import { useState } from "react";
-import { LocateFixed, Star, MapPin } from "lucide-react";
-import { cities, topSalons, salons } from "../data";
-import { toast } from "sonner";
+import { useState, useEffect } from "react";
+import { Sparkles, MapPin, UserCheck, ExternalLink, Building2 } from "lucide-react";
+import { shopService, ShopRecord } from "@/services/shopService";
 
 export function StoresPage() {
-  const [selectedCity, setSelectedCity] = useState("Mumbai");
-  const [locating, setLocating] = useState(false);
+  const [shops, setShops] = useState<ShopRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleUseLocation = () => {
-    setLocating(true);
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLocating(false);
-          toast.success("Location detected: Vikhroli, Mumbai", {
-            description: "Showing closest salons within 5 km."
-          });
-        },
-        (err) => {
-          setLocating(false);
-          toast.info("Using default location: Mumbai Central", {
-            description: "You can browse salons by city below."
-          });
-        },
-        { timeout: 5000 }
-      );
-    } else {
-      setLocating(false);
-      toast.info("Showing salons in Mumbai");
+  useEffect(() => {
+    let isMounted = true;
+    async function loadShops() {
+      try {
+        const list = await shopService.getShopsList();
+        if (isMounted) {
+          // Filter to active branches only
+          const activeShops = list.filter((s) => s.status !== "inactive" && s.isAvailable !== false);
+          setShops(activeShops.length > 0 ? activeShops : list);
+        }
+      } catch (err) {
+        console.error("Failed to load salon branches:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
     }
+    loadShops();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const getMapUrl = (shop: ShopRecord) => {
+    if (String(shop.id) === "1") {
+      return "https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001";
+    }
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.name}, ${shop.address}`)}`;
   };
 
   return (
-    <main className="container-x">
-      <div className="mt-8">
-        <h1 className="text-3xl font-bold tracking-tight">Enrich salons by city</h1>
-        <p className="mt-1 text-sm text-muted-foreground">115 salons across 7 cities in India.</p>
+    <main className="container-x py-10 sm:py-16">
+      {/* Page Header */}
+      <div className="max-w-2xl">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF2DE] border border-[#E7D09C] text-[#8C6219] text-[11px] font-bold uppercase tracking-wider mb-3">
+          <Sparkles className="h-3 w-3 text-[#A8792F]" />
+          Official Salon Network
+        </span>
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
+          Our Salons & Branches
+        </h1>
+        <p className="mt-2 text-sm sm:text-base text-stone-600 font-normal">
+          Explore our premier salon destinations across India. Visit our branches for bespoke hair, skin, and wellness rituals.
+        </p>
       </div>
 
-      {/* Location Banner */}
-      <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-muted p-6 border border-border">
-        <div>
-          <h2 className="text-lg font-bold">Find a salon near you</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Auto-detect nearest branch or choose from the list.</p>
-        </div>
-        <button
-          onClick={handleUseLocation}
-          disabled={locating}
-          className="flex items-center gap-2 rounded-full bg-maroon px-5 py-2.5 text-sm font-semibold text-maroon-foreground hover:bg-maroon/90 transition-colors shadow-xs active:scale-95 disabled:opacity-75"
-        >
-          <LocateFixed className="h-4 w-4" />
-          {locating ? "Locating..." : "Use my location"}
-        </button>
-      </section>
-
-      {/* Highest Rated Salons */}
-      <section className="mt-10">
-        <h2 className="text-[22px] font-bold tracking-tight">Highest rated salons</h2>
-        <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-2">
-          {topSalons.map((s) => (
-            <div key={s.name} className="w-[220px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-xs">
-              <div className="text-2xl font-bold text-brand">{s.happy}</div>
-              <div className="text-xs text-muted-foreground">Happy Customers</div>
-              <div className="mt-4 text-sm font-semibold leading-tight line-clamp-2">{s.name}</div>
-              <div className="mt-2 text-xs text-muted-foreground">
-                {s.city} · <span className="text-success font-medium">Open</span> until {s.hours}
+      {/* Branches List */}
+      <div className="mt-10">
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="rounded-2xl border border-[#EAE4D9] bg-white/60 p-6 animate-pulse space-y-4"
+              >
+                <div className="h-6 w-3/4 bg-stone-200 rounded" />
+                <div className="h-4 w-1/2 bg-stone-200 rounded" />
+                <div className="h-12 w-full bg-stone-100 rounded" />
+                <div className="h-10 w-full bg-stone-200 rounded-xl" />
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {shops.map((shop, idx) => {
+              const mapUrl = getMapUrl(shop);
+              const managerName = shop.manager?.fullName || "Senior Front Desk Concierge";
 
-      {/* City Breakdown Grid */}
-      <section className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cities.map((c) => {
-          const isSelected = selectedCity === c.name;
-          return (
-            <button
-              key={c.name}
-              onClick={() => setSelectedCity(c.name)}
-              className={`text-left rounded-2xl border p-5 transition-all shadow-xs ${
-                isSelected
-                  ? "border-maroon ring-1 ring-maroon/30 bg-muted/50"
-                  : "border-border bg-card hover:bg-muted/40"
-              }`}
-            >
-              <div className="flex items-baseline justify-between">
-                <span className="text-lg font-bold">{c.name}</span>
-                <span className="text-sm font-semibold text-brand">{c.count} salons</span>
-              </div>
-              <div className="mt-1 flex items-center gap-1 text-xs">
-                <Star className="h-3 w-3 fill-star text-star" />
-                <span className="font-semibold">{c.rating}</span>
-                <span className="text-muted-foreground">({c.reviews} Google reviews)</span>
-              </div>
-              <div className="mt-2 text-xs text-muted-foreground line-clamp-2">{c.areas}</div>
-            </button>
-          );
-        })}
-      </section>
+              return (
+                <div
+                  key={shop.id || idx}
+                  className="rounded-2xl border border-[#EAE4D9] bg-white p-6 shadow-xs hover:shadow-md hover:border-[#C9982E] transition-all flex flex-col justify-between"
+                >
+                  <div className="space-y-4">
+                    {/* Category 1: Branch Name */}
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#8C6219] uppercase tracking-wider">
+                        <Building2 className="h-3.5 w-3.5 text-[#A8792F]" />
+                        <span>Branch {idx + 1}</span>
+                      </div>
+                      <h2 className="font-serif text-xl font-bold text-stone-900 mt-1">
+                        {shop.name}
+                      </h2>
+                    </div>
 
-      {/* Detailed Salons List */}
-      <section className="mt-12">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-[22px] font-bold tracking-tight">{selectedCity}</h2>
-          <span className="text-sm font-semibold text-muted-foreground">
-            {selectedCity === "Mumbai" ? "56 salons" : "Flagship Locations"}
-          </span>
-        </div>
-        <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
-          {salons.map((s) => (
-            <li
-              key={s.name}
-              className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted/40 transition-colors"
-            >
-              <div>
-                <div className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-brand shrink-0" />
-                  <span>{s.name}</span>
+                    <div className="pt-2 border-t border-[#F0EBE1] space-y-3">
+                      {/* Category 2: Manager Name */}
+                      <div className="flex items-start gap-2.5">
+                        <UserCheck className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                            Branch Manager
+                          </span>
+                          <span className="text-xs font-semibold text-stone-800">
+                            {managerName}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Category 3: Location & City */}
+                      <div className="flex items-start gap-2.5">
+                        <MapPin className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                            Location & City
+                          </span>
+                          <p className="text-xs text-stone-700 leading-relaxed">
+                            {shop.address}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Category 4: Map Link */}
+                  <div className="pt-5 mt-4 border-t border-[#F0EBE1]">
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-bold text-xs tracking-wide transition-all shadow-2xs hover:shadow-xs active:scale-98"
+                    >
+                      <span>View on Google Maps</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-[#A8792F]" />
+                    </a>
+                  </div>
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground pl-5">{s.address}</div>
-              </div>
-              <div className="text-xs flex items-center gap-2 pl-5 sm:pl-0">
-                <div className="flex items-center gap-1">
-                  <Star className="h-3 w-3 fill-star text-star" />
-                  <span className="font-semibold">{s.rating}</span>
-                  <span className="text-muted-foreground">({s.reviews})</span>
-                </div>
-                <span className="text-muted-foreground">·</span>
-                <span className="text-muted-foreground">{s.hours}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

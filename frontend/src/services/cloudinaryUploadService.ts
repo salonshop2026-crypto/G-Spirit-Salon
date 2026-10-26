@@ -17,7 +17,7 @@ export async function uploadImageToCloudinary(
   prefix: string,
 ): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Please select an image file.');
-  if (file.size > 5 * 1024 * 1024) throw new Error('Image file exceeds the 5MB size limit.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Image file exceeds the 10MB size limit.');
 
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('A valid signed-in session is required to upload images.');

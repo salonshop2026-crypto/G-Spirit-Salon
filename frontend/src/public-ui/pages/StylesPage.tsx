@@ -420,27 +420,22 @@ export function StylesPage() {
                     </div>
                   )}
 
-                  {/* Navigation & Pricing Row */}
+                  {/* Navigation & Booking Row */}
                   <div className="flex items-center justify-between mt-1 pt-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-white/90 drop-shadow-sm">
-                        {index + 1} / {displayedStyles.length}
-                      </span>
-                      {/* Pagination Dots */}
-                      <div className="flex items-center gap-1.5 ml-1">
-                        {displayedStyles.map((_, dotIdx) => (
-                          <button
-                            key={dotIdx}
-                            aria-label={`Jump to style ${dotIdx + 1}`}
-                            onClick={() => scrollToIndex(dotIdx)}
-                            className={`rounded-full transition-all ${
-                              dotIdx === index
-                                ? "w-2 h-2 bg-[#F5A623] shadow-[0_0_6px_#F5A623]"
-                                : "w-1.5 h-1.5 bg-white/40 hover:bg-white/70"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                    {/* Pagination Dots */}
+                    <div className="flex items-center gap-1.5">
+                      {displayedStyles.map((_, dotIdx) => (
+                        <button
+                          key={dotIdx}
+                          aria-label={`Jump to style ${dotIdx + 1}`}
+                          onClick={() => scrollToIndex(dotIdx)}
+                          className={`rounded-full transition-all ${
+                            dotIdx === index
+                              ? "w-2 h-2 bg-[#F5A623] shadow-[0_0_6px_#F5A623]"
+                              : "w-1.5 h-1.5 bg-white/40 hover:bg-white/70"
+                          }`}
+                        />
+                      ))}
                     </div>
 
                     {/* Book This Look CTA */}
@@ -449,7 +444,7 @@ export function StylesPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5EB]/95 hover:bg-white text-stone-900 text-xs font-bold shadow-md transition-all active:scale-95"
                     >
                       <Calendar className="h-3 w-3 text-[#B38328]" />
-                      <span>From ₹{post.price}</span>
+                      <span>Book Look</span>
                     </Link>
                   </div>
                 </div>

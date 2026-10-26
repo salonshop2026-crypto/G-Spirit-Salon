@@ -24,6 +24,10 @@ import {
   ExternalLink,
   Heart,
   Cake,
+  Lock,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useStyles } from "@/contexts/StylesContext";
 import { useStore } from "@/contexts/StoreContext";
@@ -188,7 +192,7 @@ export function AccountPage() {
     if (tabParam === "orders") return "orders";
     if (tabParam === "favorites" || tabParam === "wishlist") return "favorites";
     if (tabParam === "saved") return "saved";
-    if (tabParam === "profile") return "profile";
+    if (tabParam === "profile" || tabParam === "details") return "profile";
     return "appointments";
   });
 
@@ -320,7 +324,7 @@ export function AccountPage() {
       setActiveTab("favorites");
     } else if (tabParam === "saved" || tabParam === "bookmarks") {
       setActiveTab("saved");
-    } else if (tabParam === "profile") {
+    } else if (tabParam === "profile" || tabParam === "details") {
       setActiveTab("profile");
     }
   }, [tabParam, searchParams]);
@@ -375,6 +379,93 @@ export function AccountPage() {
     }
   };
 
+  // Change Password state for Details tab
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isSendingResetEmail, setIsSendingResetEmail] = useState(false);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!currentPassword) {
+      toast.error("Please enter your current password.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      toast.error("New password must be at least 8 characters long.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("New passwords do not match.");
+      return;
+    }
+
+    const userEmail = customerAuth.user?.email || customerAuth.profile?.email;
+    if (!userEmail) {
+      toast.error("No verified email associated with this session.");
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      // Re-authenticate with current password to verify identity
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: userEmail,
+        password: currentPassword,
+      });
+
+      if (signInError) {
+        toast.error("Incorrect current password. Please try again.");
+        return;
+      }
+
+      // Update to new password via Supabase Auth
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) {
+        toast.error(updateError.message || "Failed to update password.");
+        return;
+      }
+
+      toast.success("Password changed successfully!");
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to change password.");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  const handleSendResetEmail = async () => {
+    const userEmail = customerAuth.user?.email || customerAuth.profile?.email;
+    if (!userEmail) {
+      toast.error("No verified email found to send reset instructions.");
+      return;
+    }
+
+    setIsSendingResetEmail(true);
+    try {
+      const result = await customerAuth.requestPasswordReset(userEmail);
+      if (result.success) {
+        toast.success(result.message || "Password recovery email sent. Please check your inbox.");
+      } else {
+        toast.error(result.message || "Failed to send recovery email.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to send password reset email.");
+    } finally {
+      setIsSendingResetEmail(false);
+    }
+  };
+
   if (isLoggedIn) {
     return (
       <main className="container-x max-w-2xl py-6 md:py-10 pb-24 md:pb-10">
@@ -398,7 +489,8 @@ export function AccountPage() {
                   {customerName}
                 </h1>
                 <p className="text-[11px] sm:text-xs text-muted-foreground">
-                  {customerPhone ? `+91 ${customerPhone}` : (customerAuth.profile?.email || customerAuth.user?.email || "")} · {customerVisitCount > 0 ? `${customerVisitCount} Salon ${customerVisitCount === 1 ? 'Visit' : 'Visits'}` : 'New Member'} · Valid across all 7 Flagship Salons
+                  {customerPhone ? `+91 ${customerPhone}` : (customerAuth.profile?.email || customerAuth.user?.email || "")}
+                  {customerVisitCount > 0 && ` · ${customerVisitCount} Salon ${customerVisitCount === 1 ? 'Visit' : 'Visits'}`}
                 </p>
               </div>
             </div>
@@ -414,10 +506,10 @@ export function AccountPage() {
           </div>
 
           {/* Navigation Tab Pills (5 Tabs) */}
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-muted/70 border border-border/60">
+          <div className="mt-6 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 sm:grid sm:grid-cols-5 sm:gap-2 rounded-2xl bg-muted/70 border border-border/60">
             <button
               onClick={() => handleTabChange("appointments")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "appointments"
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -434,7 +526,7 @@ export function AccountPage() {
 
             <button
               onClick={() => handleTabChange("orders")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "orders"
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -451,7 +543,7 @@ export function AccountPage() {
 
             <button
               onClick={() => handleTabChange("favorites")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "favorites"
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -468,7 +560,7 @@ export function AccountPage() {
 
             <button
               onClick={() => handleTabChange("saved")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "saved"
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -485,14 +577,14 @@ export function AccountPage() {
 
             <button
               onClick={() => handleTabChange("profile")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "profile"
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Wallet className="h-4 w-4 text-emerald-500" />
-              <span>Wallet</span>
+              <User className="h-4 w-4 text-emerald-500" />
+              <span>Details</span>
             </button>
           </div>
         </div>
@@ -1025,7 +1117,7 @@ export function AccountPage() {
         )}
 
         {/* ============================================================== */}
-        {/* TAB 4: WALLET & PERKS                                          */}
+        {/* TAB 5: DETAILS & SECURITY                                      */}
         {/* ============================================================== */}
         {activeTab === "profile" && (
           <div className="mt-6 space-y-6 animate-in fade-in duration-200">
@@ -1041,7 +1133,7 @@ export function AccountPage() {
                       Personal Details
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      Your registered account and membership information
+                      Your verified account and membership information
                     </p>
                   </div>
                 </div>
@@ -1056,7 +1148,7 @@ export function AccountPage() {
                     Full Name
                   </span>
                   <span className="font-bold text-foreground text-sm">
-                    {customerAuth.profile?.name || "Customer"}
+                    {customerAuth.profile?.name || customerName}
                   </span>
                 </div>
 
@@ -1103,44 +1195,107 @@ export function AccountPage() {
               </div>
             </div>
 
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-foreground">
-                Wallet Balance & VIP Benefits
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Your available balance, reward points and member discounts
-              </p>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
-                <Wallet className="h-5 w-5 mx-auto text-brand mb-1.5" />
-                <div className="text-xl font-black text-foreground">
-                  ₹{(customerRecord?.pendingAmount && customerRecord.pendingAmount > 0 ? customerRecord.pendingAmount : 0).toLocaleString('en-IN')}
+            {/* Security & Password Card */}
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-border/60">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-full bg-stone-500/10 text-stone-700 dark:text-stone-300 flex items-center justify-center font-bold">
+                    <KeyRound className="h-4 w-4 text-amber-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-foreground">
+                      Security & Password
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Change your password to keep your salon account secure
+                    </p>
+                  </div>
                 </div>
-                <div className="text-[11px] text-muted-foreground font-medium">Wallet Cash</div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/50 flex items-center gap-1">
+                  <Lock className="h-3 w-3" /> Protected
+                </span>
               </div>
-              <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
-                <Gift className="h-5 w-5 mx-auto text-amber-500 mb-1.5" />
-                <div className="text-xl font-black text-foreground">
-                  {Math.floor(customerTotalSpent / 10)}
-                </div>
-                <div className="text-[11px] text-muted-foreground font-medium">Enrich Points</div>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
-                <Percent className="h-5 w-5 mx-auto text-emerald-500 mb-1.5" />
-                <div className="text-xl font-black text-foreground">₹0</div>
-                <div className="text-[11px] text-muted-foreground font-medium">Promo Credit</div>
-              </div>
-            </div>
 
-            <div className="rounded-2xl bg-muted/40 border border-border/60 p-4 text-xs text-muted-foreground space-y-1.5">
-              <div className="font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-amber-500" /> How G-Spirit Rewards Work
-              </div>
-              <p>
-                Earn 1 Enrich Point for every ₹10 spent on luxury salon services and retail products across any branch. Points can be redeemed for salon treatments or product discounts.
-              </p>
+              <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-foreground">Current Password</label>
+                  <div className="relative">
+                    <input
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter your current password"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                    >
+                      {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-foreground">New Password</label>
+                    <div className="relative">
+                      <input
+                        type={showNewPassword ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="At least 8 characters"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                        required
+                        minLength={8}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                      >
+                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-foreground">Confirm New Password</label>
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                      required
+                      minLength={8}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleSendResetEmail}
+                    disabled={isSendingResetEmail}
+                    className="text-xs text-amber-600 hover:text-amber-700 font-bold hover:underline transition-colors text-left"
+                  >
+                    {isSendingResetEmail ? "Sending recovery email..." : "Forgot current password? Send recovery link"}
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isChangingPassword}
+                    className="py-2.5 px-5 rounded-full bg-black text-white text-xs font-bold hover:bg-stone-800 transition-all shadow-xs active:scale-95 disabled:opacity-50"
+                  >
+                    {isChangingPassword ? "Updating Password..." : "Update Password"}
+                  </button>
+                </div>
+              </form>
             </div>
 
             <div className="pt-2 flex flex-col gap-2.5">

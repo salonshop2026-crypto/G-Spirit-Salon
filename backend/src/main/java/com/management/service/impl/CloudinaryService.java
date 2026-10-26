@@ -26,7 +26,7 @@ public class CloudinaryService {
             "jpg", "jpeg", "png", "webp", "gif", "svg", "avif"
     );
 
-    private static final long MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+    private static final long MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
     private final Cloudinary cloudinary;
 
@@ -43,7 +43,7 @@ public class CloudinaryService {
         }
 
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new BusinessException("Image size exceeds maximum allowed limit of 5MB.", HttpStatus.PAYLOAD_TOO_LARGE);
+            throw new BusinessException("Image size exceeds maximum allowed limit of 10MB.", HttpStatus.PAYLOAD_TOO_LARGE);
         }
 
         String originalFilename = file.getOriginalFilename();

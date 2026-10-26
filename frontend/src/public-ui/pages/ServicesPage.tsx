@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { Link, useSearchParams, useLocation } from "react-router-dom";
 import { 
   Plus, 
   Check, 
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useServices, SalonService } from "@/contexts/ServicesContext";
+import { useServices, SalonService, INITIAL_SALON_SERVICES } from "@/contexts/ServicesContext";
 
 export interface ServiceCardItem {
   id: string;
@@ -41,15 +41,41 @@ const DEFAULT_SERVICE_IMAGE = "https://res.cloudinary.com/wnxreq2w/image/upload/
 
 export function ServicesPage() {
   const { services, isLoading, catalogError } = useServices();
-  const [gender, setGender] = useState<"Men" | "Women">("Men");
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+
+  const selectedParam = searchParams.get("selected") || (location.state as any)?.selectedServiceId || "";
+  const nameParam = searchParams.get("serviceName") || (location.state as any)?.serviceName || "";
+  const genderParam = (searchParams.get("gender") || (location.state as any)?.gender || "") as "Men" | "Women" | "";
+
+  const [gender, setGender] = useState<"Men" | "Women">(() => {
+    if (genderParam === "Women" || genderParam === "Men") {
+      return genderParam;
+    }
+    return "Men";
+  });
+
+  // Keep gender state synchronized if URL navigation changes genderParam
+  useEffect(() => {
+    if (genderParam === "Women" || genderParam === "Men") {
+      setGender(genderParam);
+    }
+  }, [genderParam]);
+
   const [selectedServices, setSelectedServices] = useState<ServiceCardItem[]>([]);
   const [viewAllSection, setViewAllSection] = useState<ServiceCategorySection | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const lastAutoSelectedParamRef = useRef<string | null>(null);
+
+  // Fallback to verified INITIAL_SALON_SERVICES if context has not loaded or empty
+  const sourceServices = useMemo(() => {
+    return services && services.length > 0 ? services : INITIAL_SALON_SERVICES;
+  }, [services]);
 
   // Build dynamic category sections from active services and gender selection
   const currentSections = useMemo<ServiceCategorySection[]>(() => {
     // 1. Only show active services
-    const activeServices = services.filter((s) => s.isActive !== false);
+    const activeServices = sourceServices.filter((s) => s.isActive !== false);
 
     // 2. Filter by gender applicability
     const genderServices = activeServices.filter((s) => {
@@ -151,7 +177,7 @@ export function ServicesPage() {
     });
 
     return sections;
-  }, [services, gender]);
+  }, [sourceServices, gender]);
 
   const toggleSelect = (item: ServiceCardItem) => {
     const isSelected = selectedServices.some((s) => s.id === item.id);
@@ -172,6 +198,178 @@ export function ServicesPage() {
     const payload = selectedServices.map(({ id }) => id);
     sessionStorage.setItem('saloniq_public_booking_service_ids', JSON.stringify(payload));
   };
+
+  // Auto-selection when routed from Home tab 4 small service cards
+  useEffect(() => {
+    if (!selectedParam && !nameParam) {
+      return;
+    }
+
+    const navKey = `${selectedParam}-${nameParam}-${genderParam}`;
+    if (lastAutoSelectedParamRef.current === navKey) {
+      return;
+    }
+
+    // Collect all candidate items across currentSections
+    const candidateMap = new Map<string, ServiceCardItem>();
+    currentSections.forEach((sec) => {
+      sec.items.forEach((it) => {
+        if (!candidateMap.has(it.id)) {
+          candidateMap.set(it.id, it);
+        }
+      });
+    });
+
+    // Fallback: Also index all active sourceServices
+    sourceServices.forEach((s) => {
+      if (!candidateMap.has(s.id)) {
+        candidateMap.set(s.id, {
+          id: s.id,
+          name: s.name,
+          price: s.price,
+          priceMax: s.priceMax,
+          priceType: s.priceType,
+          priceNotes: s.priceNotes,
+          duration: `${s.duration} min`,
+          img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
+          badge: s.badge as ServiceCardItem["badge"],
+          description: s.description,
+          category: s.category,
+        });
+      }
+    });
+
+    const candidates = Array.from(candidateMap.values());
+    if (candidates.length === 0) return;
+
+    const cleanId = (selectedParam || "").trim().toLowerCase();
+    const cleanName = (nameParam || "").trim().toLowerCase();
+
+    // 1. Exact ID Match
+    let matched = candidates.find((c) => c.id.toLowerCase() === cleanId);
+
+    // 2. Exact Name Match (case-insensitive)
+    if (!matched && cleanName) {
+      matched = candidates.find((c) => c.name.trim().toLowerCase() === cleanName);
+    }
+
+    // 3. Known ID and Keyword Mapping
+    if (!matched) {
+      // Haircut
+      if (
+        cleanId === "srv-haircut-men-dry" ||
+        cleanId === "m-cut" ||
+        cleanName.includes("haircut") ||
+        cleanName.includes("hair cut")
+      ) {
+        matched = candidates.find(
+          (c) =>
+            c.id === "srv-haircut-men-dry" ||
+            c.id === "srv-styling-ironing" ||
+            c.name.toLowerCase().includes("hair cut") ||
+            c.name.toLowerCase().includes("haircut")
+        );
+      }
+      // Beard
+      else if (
+        cleanId === "srv-shave-beardshape" ||
+        cleanId === "m-beard" ||
+        cleanName.includes("beard") ||
+        cleanName.includes("shave")
+      ) {
+        matched = candidates.find(
+          (c) =>
+            c.id === "srv-shave-beardshape" ||
+            c.id === "srv-shave-regular" ||
+            c.category === "Beard & Shave" ||
+            c.name.toLowerCase().includes("beard")
+        );
+      }
+      // Detan / Facial
+      else if (
+        cleanId === "srv-cleanup-dtan" ||
+        cleanId === "m-facial" ||
+        cleanId === "srv-skin-facial" ||
+        cleanId === "w-facial" ||
+        cleanName.includes("detan") ||
+        cleanName.includes("d-tan") ||
+        cleanName.includes("facial")
+      ) {
+        matched = candidates.find(
+          (c) =>
+            (gender === "Men" ? c.id === "srv-cleanup-dtan" : c.id === "srv-skin-facial") ||
+            c.id === "srv-cleanup-dtan" ||
+            c.id === "srv-skin-facial" ||
+            c.name.toLowerCase().includes("d-tan") ||
+            c.name.toLowerCase().includes("facial")
+        );
+      }
+      // Head Massage / Spa
+      else if (
+        cleanId === "srv-massage-regular-oil" ||
+        cleanId === "m-spa" ||
+        cleanId === "w-massage" ||
+        cleanName.includes("head massage") ||
+        cleanName.includes("massage") ||
+        cleanName.includes("spa")
+      ) {
+        matched = candidates.find(
+          (c) =>
+            c.id === "srv-massage-regular-oil" ||
+            c.id === "srv-spa-regular" ||
+            c.name.toLowerCase().includes("head massage") ||
+            c.category === "Head Massage"
+        );
+      }
+      // Colour / Balayage
+      else if (
+        cleanId === "srv-color-full" ||
+        cleanId === "w-colour" ||
+        cleanId === "m-colour" ||
+        cleanName.includes("colour") ||
+        cleanName.includes("color") ||
+        cleanName.includes("balayage")
+      ) {
+        matched = candidates.find(
+          (c) =>
+            c.id === "srv-color-full" ||
+            c.category === "Colour" ||
+            c.name.toLowerCase().includes("color") ||
+            c.name.toLowerCase().includes("colour")
+        );
+      }
+    }
+
+    // 4. Substring Match on Name
+    if (!matched && cleanName) {
+      matched = candidates.find(
+        (c) =>
+          c.name.toLowerCase().includes(cleanName) ||
+          cleanName.includes(c.name.toLowerCase())
+      );
+    }
+
+    if (matched) {
+      lastAutoSelectedParamRef.current = navKey;
+      const itemToSelect = matched;
+      setSelectedServices((prev) => {
+        if (prev.some((s) => s.id === itemToSelect.id)) {
+          return prev;
+        }
+        return [...prev, itemToSelect];
+      });
+
+      toast.success(`Selected ${matched.name} (₹${matched.price.toLocaleString("en-IN")})`);
+
+      // Smooth scroll to card
+      setTimeout(() => {
+        const el = document.getElementById(`service-card-${itemToSelect.id}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 150);
+    }
+  }, [selectedParam, nameParam, genderParam, currentSections, sourceServices, gender]);
 
   // Badge icon and styling helper
   const renderBadge = (badge?: string) => {
@@ -304,6 +502,7 @@ export function ServicesPage() {
                 return (
                   <article
                     key={item.id}
+                    id={`service-card-${item.id}`}
                     onClick={() => toggleSelect(item)}
                     role="button"
                     tabIndex={0}

@@ -65,7 +65,7 @@ export default function Store() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
-  // Form state
+  // Form state (Supports up to 3 images per product, 10MB limit each)
   const [formData, setFormData] = useState({
     name: '',
     category: 'Hair Care',
@@ -73,11 +73,14 @@ export default function Store() {
     price: 499,
     stock: 15,
     image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    images: ['https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop'] as string[],
     description: '',
     status: 'active' as 'active' | 'out_of_stock' | 'draft'
   });
 
   const [imagePreview, setImagePreview] = useState<string>('');
+  const [urlInput, setUrlInput] = useState<string>('');
+  const [isUploading, setIsUploading] = useState<boolean>(false);
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
 
@@ -88,27 +91,102 @@ export default function Store() {
   ]));
   const categoriesForFilter = ['All', ...availableCategories];
 
-  // Handle Photo Upload
+  // Handle Photo Upload (Strict 10MB per image, Max 3 images per product)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('Image file size must be less than 5MB.');
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const currentImages = formData.images && formData.images.length > 0 
+      ? formData.images 
+      : (formData.image ? [formData.image] : []);
+
+    const remainingSlots = 3 - currentImages.length;
+    if (remainingSlots <= 0) {
+      toast.error('Maximum 3 images allowed per product. Please remove an existing image before adding a new one.');
+      if (e.target) e.target.value = '';
+      return;
+    }
+
+    const filesToUpload = Array.from(files).slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      toast.warning(`Maximum 3 images allowed. Only the first ${remainingSlots} image${remainingSlots > 1 ? 's' : ''} will be uploaded.`);
+    }
+
+    // Strict 10MB check on all selected files
+    for (const file of filesToUpload) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`Image "${file.name}" exceeds the 10 MB limit. Please select an image under 10MB.`);
+        if (e.target) e.target.value = '';
         return;
       }
-      try {
-        const result = await uploadImageToCloudinary(file, 'saloniq/admin/products', 'product');
-        setImagePreview(result);
-        setFormData(prev => ({ ...prev, image: result }));
-      } catch (error: unknown) {
-        toast.error(error instanceof Error ? error.message : 'Image upload failed.');
-      }
     }
+
+    setIsUploading(true);
+    const uploadedUrls: string[] = [];
+    try {
+      for (const file of filesToUpload) {
+        const result = await uploadImageToCloudinary(file, 'saloniq/admin/products', 'product');
+        uploadedUrls.push(result);
+      }
+      const updated = [...currentImages, ...uploadedUrls].slice(0, 3);
+      setFormData(prev => ({
+        ...prev,
+        images: updated,
+        image: updated[0] || ''
+      }));
+      setImagePreview(updated[0] || '');
+      toast.success(`Uploaded ${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} successfully.`);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Image upload failed.');
+    } finally {
+      setIsUploading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    const currentImages = formData.images && formData.images.length > 0 
+      ? formData.images 
+      : (formData.image ? [formData.image] : []);
+
+    if (currentImages.length >= 3) {
+      toast.error('Maximum 3 images allowed per product.');
+      return;
+    }
+    const updated = [...currentImages, trimmed].slice(0, 3);
+    setFormData(prev => ({
+      ...prev,
+      images: updated,
+      image: updated[0] || ''
+    }));
+    setImagePreview(updated[0] || '');
+    setUrlInput('');
+    toast.success('Image URL added.');
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    const currentImages = formData.images && formData.images.length > 0 
+      ? formData.images 
+      : (formData.image ? [formData.image] : []);
+    const updated = currentImages.filter((_, idx) => idx !== indexToRemove);
+    setFormData(prev => ({
+      ...prev,
+      images: updated,
+      image: updated[0] || ''
+    }));
+    setImagePreview(updated[0] || '');
   };
 
   const openEditModal = (product: StoreProduct) => {
     setSelectedProduct(product);
     const isCustom = !defaultCategories.includes(product.category);
+    // Legacy support: preserve all existing images even if product originally had > 3
+    const initialImgs = product.images && product.images.length > 0 
+      ? product.images 
+      : (product.image ? [product.image] : []);
+
     setFormData({
       name: product.name,
       category: product.category,
@@ -116,29 +194,34 @@ export default function Store() {
       price: product.price,
       stock: product.stock,
       image: product.image,
+      images: initialImgs,
       description: product.description,
       status: product.status
     });
     setIsCustomCategory(isCustom);
     setCustomCategoryInput(isCustom ? product.category : '');
-    setImagePreview(product.image);
+    setImagePreview(product.image || initialImgs[0] || '');
+    setUrlInput('');
     setIsEditModalOpen(true);
   };
 
   const resetForm = () => {
+    const defaultImg = 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
     setFormData({
       name: '',
       category: 'Hair Care',
       brand: 'SalonPro',
       price: 499,
       stock: 15,
-      image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+      image: defaultImg,
+      images: [defaultImg],
       description: '',
       status: 'active'
     });
     setIsCustomCategory(false);
     setCustomCategoryInput('');
     setImagePreview('');
+    setUrlInput('');
   };
 
   const handleAddSubmit = (e: React.FormEvent) => {
@@ -147,13 +230,17 @@ export default function Store() {
       toast.error('Please enter product name.');
       return;
     }
+    const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
+    const primaryImg = currentImgs[0] || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
+
     addProduct({
       name: formData.name.trim(),
       category: formData.category,
       brand: formData.brand.trim() || 'Salon Brand',
       price: Number(formData.price) || 0,
       stock: Number(formData.stock) || 0,
-      image: formData.image || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+      image: primaryImg,
+      images: currentImgs.length > 0 ? currentImgs : [primaryImg],
       description: formData.description.trim(),
       status: formData.status
     });
@@ -166,13 +253,17 @@ export default function Store() {
     e.preventDefault();
     if (!selectedProduct || !formData.name.trim()) return;
 
+    const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
+    const primaryImg = currentImgs[0] || formData.image || '';
+
     updateProduct(selectedProduct.id, {
       name: formData.name.trim(),
       category: formData.category,
       brand: formData.brand.trim(),
       price: Number(formData.price),
       stock: Number(formData.stock),
-      image: formData.image,
+      image: primaryImg,
+      images: currentImgs,
       description: formData.description.trim(),
       status: formData.status
     });
@@ -723,46 +814,96 @@ export default function Store() {
               </div>
             </div>
 
-            {/* Photo Upload Option */}
-            <div className="space-y-2 border-t pt-3 border-border/40">
-              <Label className="text-xs font-bold flex items-center gap-1.5">
-                <ImageIcon className="h-4 w-4 text-amber-500" /> Product Photo (Upload or Link)
-              </Label>
-              <div className="flex items-center gap-3">
-                <div className="w-16 h-16 rounded-lg border bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                  {imagePreview || formData.image ? (
-                    <img src={imagePreview || formData.image} alt="Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                  )}
-                </div>
-
-                <div className="flex-1 space-y-2">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden" 
-                    id="store-product-photo"
-                  />
-                  <label 
-                    htmlFor="store-product-photo" 
-                    className="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-semibold bg-muted/30 hover:bg-muted"
-                  >
-                    <Upload className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Upload Product Image
-                  </label>
-
-                  <Input
-                    placeholder="or paste Image URL..."
-                    value={formData.image}
-                    onChange={e => {
-                      setFormData({ ...formData, image: e.target.value });
-                      setImagePreview(e.target.value);
-                    }}
-                    className="text-xs h-7"
-                  />
-                </div>
+            {/* Photo Upload Option (Max 3 images, Max 10MB each) */}
+            <div className="space-y-3 border-t pt-3 border-border/40">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold flex items-center gap-1.5">
+                  <ImageIcon className="h-4 w-4 text-amber-500" />
+                  Product Images (Max 3, up to 10MB each)
+                </Label>
+                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                  (formData.images?.length || 0) >= 3 
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400' 
+                    : 'bg-muted text-muted-foreground'
+                }`}>
+                  {formData.images?.length || 0} / 3 images
+                </span>
               </div>
+
+              {/* Thumbnail Gallery */}
+              <div className="grid grid-cols-3 gap-2.5">
+                {(formData.images || []).map((imgUrl, idx) => (
+                  <div key={`${imgUrl}-${idx}`} className="relative group rounded-lg border bg-muted/40 aspect-square overflow-hidden flex items-center justify-center">
+                    <img src={imgUrl} alt={`Product ${idx + 1}`} className="w-full h-full object-cover" />
+                    {idx === 0 && (
+                      <span className="absolute top-1 left-1 bg-amber-500 text-slate-950 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                        Primary
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(idx)}
+                      className="absolute top-1 right-1 bg-red-600/90 hover:bg-red-600 text-white p-1 rounded-md opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity shadow-xs"
+                      title="Remove image"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+
+                {/* Upload Slot if less than 3 */}
+                {(formData.images?.length || 0) < 3 && (
+                  <label
+                    htmlFor="store-product-photo-add"
+                    className={`cursor-pointer rounded-lg border-2 border-dashed border-amber-500/40 hover:border-amber-500 bg-amber-500/5 hover:bg-amber-500/10 flex flex-col items-center justify-center aspect-square transition-all ${
+                      isUploading ? 'opacity-50 pointer-events-none' : ''
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-amber-500 mb-1" />
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 text-center px-1">
+                      {isUploading ? 'Uploading...' : `Add Photo (${(formData.images?.length || 0)}/3)`}
+                    </span>
+                    <span className="text-[9px] text-muted-foreground">Max 10MB</span>
+                  </label>
+                )}
+              </div>
+
+              <input 
+                type="file" 
+                accept="image/*"
+                multiple
+                onChange={handleImageUpload}
+                disabled={isUploading || (formData.images?.length || 0) >= 3}
+                className="hidden" 
+                id="store-product-photo-add"
+              />
+
+              {/* Add by URL input */}
+              {(formData.images?.length || 0) < 3 && (
+                <div className="flex gap-2 pt-1">
+                  <Input
+                    placeholder="or paste image URL..."
+                    value={urlInput}
+                    onChange={e => setUrlInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddImageUrl();
+                      }
+                    }}
+                    className="text-xs h-8 flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddImageUrl}
+                    className="text-xs h-8 px-3 font-semibold"
+                  >
+                    Add URL
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div>
@@ -889,39 +1030,98 @@ export default function Store() {
               </div>
             </div>
 
-            {/* Photo Upload in Edit */}
-            <div className="space-y-2 border-t pt-3 border-border/40">
-              <Label className="text-xs font-bold flex items-center gap-1.5">
-                <ImageIcon className="h-4 w-4 text-amber-500" /> Product Image
-              </Label>
-              <div className="flex items-center gap-3">
-                <div className="w-16 h-16 rounded-lg border bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                  <img src={imagePreview || formData.image} alt="Preview" className="w-full h-full object-cover" />
-                </div>
-                <div className="flex-1 space-y-2">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden" 
-                    id="edit-store-photo"
-                  />
-                  <label 
-                    htmlFor="edit-store-photo" 
-                    className="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-semibold bg-muted/30 hover:bg-muted"
-                  >
-                    <Upload className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Upload New Photo
-                  </label>
-                  <Input
-                    value={formData.image}
-                    onChange={e => {
-                      setFormData({ ...formData, image: e.target.value });
-                      setImagePreview(e.target.value);
-                    }}
-                    className="text-xs h-7"
-                  />
-                </div>
+            {/* Photo Upload in Edit (Max 3 images, Max 10MB each) */}
+            <div className="space-y-3 border-t pt-3 border-border/40">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold flex items-center gap-1.5">
+                  <ImageIcon className="h-4 w-4 text-amber-500" />
+                  Product Images (Max 3, up to 10MB each)
+                </Label>
+                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                  (formData.images?.length || 0) >= 3 
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400' 
+                    : 'bg-muted text-muted-foreground'
+                }`}>
+                  {(formData.images?.length || 0) > 3 
+                    ? `Legacy: ${formData.images?.length} images` 
+                    : `${formData.images?.length || 0} / 3 images`}
+                </span>
               </div>
+
+              {/* Thumbnail Gallery */}
+              <div className="grid grid-cols-3 gap-2.5">
+                {(formData.images || []).map((imgUrl, idx) => (
+                  <div key={`${imgUrl}-${idx}`} className="relative group rounded-lg border bg-muted/40 aspect-square overflow-hidden flex items-center justify-center">
+                    <img src={imgUrl} alt={`Product ${idx + 1}`} className="w-full h-full object-cover" />
+                    {idx === 0 && (
+                      <span className="absolute top-1 left-1 bg-amber-500 text-slate-950 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                        Primary
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(idx)}
+                      className="absolute top-1 right-1 bg-red-600/90 hover:bg-red-600 text-white p-1 rounded-md opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity shadow-xs"
+                      title="Remove image"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+
+                {/* Upload Slot if less than 3 */}
+                {(formData.images?.length || 0) < 3 && (
+                  <label
+                    htmlFor="edit-store-photo"
+                    className={`cursor-pointer rounded-lg border-2 border-dashed border-amber-500/40 hover:border-amber-500 bg-amber-500/5 hover:bg-amber-500/10 flex flex-col items-center justify-center aspect-square transition-all ${
+                      isUploading ? 'opacity-50 pointer-events-none' : ''
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-amber-500 mb-1" />
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 text-center px-1">
+                      {isUploading ? 'Uploading...' : `Add Photo (${(formData.images?.length || 0)}/3)`}
+                    </span>
+                    <span className="text-[9px] text-muted-foreground">Max 10MB</span>
+                  </label>
+                )}
+              </div>
+
+              <input 
+                type="file" 
+                accept="image/*"
+                multiple
+                onChange={handleImageUpload}
+                disabled={isUploading || (formData.images?.length || 0) >= 3}
+                className="hidden" 
+                id="edit-store-photo"
+              />
+
+              {/* Add by URL input */}
+              {(formData.images?.length || 0) < 3 && (
+                <div className="flex gap-2 pt-1">
+                  <Input
+                    placeholder="or paste image URL..."
+                    value={urlInput}
+                    onChange={e => setUrlInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddImageUrl();
+                      }
+                    }}
+                    className="text-xs h-8 flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddImageUrl}
+                    className="text-xs h-8 px-3 font-semibold"
+                  >
+                    Add URL
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div>

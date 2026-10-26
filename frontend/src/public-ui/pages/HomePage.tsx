@@ -31,7 +31,8 @@ import {
   Droplets,
   ShoppingBag,
   MapPin,
-  Sparkles
+  Sparkles,
+  Navigation
 } from "lucide-react";
 import { products } from "../data";
 import { ProductCard } from "../components/ProductCard";
@@ -99,7 +100,7 @@ export interface FeaturedServiceItem {
 // 4 Primary Featured Service Cards for Women (matching reference image)
 const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
   {
-    id: "w-colour",
+    id: "srv-color-full",
     name: "Hair Colour & Balayage",
     subtitle: "Trendy shades, expert application",
     price: "From ₹1,200",
@@ -107,10 +108,10 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Popular",
     tagType: "popular",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754512/saloniq/public/general/gen_1522337360788-8.jpg",
-    to: "/services",
+    to: "/services?selected=srv-color-full&serviceName=Hair%20Colour%20%26%20Balayage&gender=Women",
   },
   {
-    id: "w-cut",
+    id: "srv-styling-ironing",
     name: "Haircut & Styling",
     subtitle: "Precision cut, perfect style",
     price: "From ₹400",
@@ -118,10 +119,10 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Essential",
     tagType: "essential",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754514/saloniq/public/general/gen_1562322140-8bae.jpg",
-    to: "/services",
+    to: "/services?selected=srv-styling-ironing&serviceName=Haircut%20%26%20Styling&gender=Women",
   },
   {
-    id: "w-facial",
+    id: "srv-skin-facial",
     name: "Facial & Skin Care",
     subtitle: "Healthy, glowing skin",
     price: "From ₹800",
@@ -129,10 +130,10 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Skin Glow",
     tagType: "skinglow",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754516/saloniq/public/general/gen_1570172619644-d.jpg",
-    to: "/services",
+    to: "/services?selected=srv-skin-facial&serviceName=Facial%20%26%20Skin%20Care&gender=Women",
   },
   {
-    id: "w-massage",
+    id: "srv-massage-regular-oil",
     name: "Head Massage & Spa",
     subtitle: "Deep relaxation, stress relief",
     price: "From ₹500",
@@ -140,14 +141,14 @@ const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Relax",
     tagType: "relax",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
-    to: "/services",
+    to: "/services?selected=srv-massage-regular-oil&serviceName=Head%20Massage%20%26%20Spa&gender=Women",
   },
 ];
 
 // 4 Primary Featured Service Cards for Men
 const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
   {
-    id: "m-cut",
+    id: "srv-haircut-men-dry",
     name: "Haircut & Styling",
     subtitle: "Precision cut, perfect style",
     price: "From ₹400",
@@ -155,10 +156,10 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Popular",
     tagType: "popular",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754518/saloniq/public/general/gen_1622286342621-4.jpg",
-    to: "/services",
+    to: "/services?selected=srv-haircut-men-dry&serviceName=Haircut%20%26%20Styling&gender=Men",
   },
   {
-    id: "m-beard",
+    id: "srv-shave-beardshape",
     name: "Beard Sculpt & Trim",
     subtitle: "Razor-sharp lines & hot towel",
     price: "From ₹300",
@@ -166,10 +167,10 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Essential",
     tagType: "essential",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754520/saloniq/public/general/gen_1621605815971-f.jpg",
-    to: "/services",
+    to: "/services?selected=srv-shave-beardshape&serviceName=Beard%20Sculpt%20%26%20Trim&gender=Men",
   },
   {
-    id: "m-facial",
+    id: "srv-cleanup-dtan",
     name: "Men's Detan Facial",
     subtitle: "Deep pore cleanse & detox",
     price: "From ₹750",
@@ -177,10 +178,10 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Skin Glow",
     tagType: "skinglow",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754522/saloniq/public/general/gen_1540555700478-4.jpg",
-    to: "/services",
+    to: "/services?selected=srv-cleanup-dtan&serviceName=Men%27s%20Detan%20Facial&gender=Men",
   },
   {
-    id: "m-spa",
+    id: "srv-massage-regular-oil",
     name: "Head Massage & Spa",
     subtitle: "Deep relaxation, stress relief",
     price: "From ₹500",
@@ -188,7 +189,7 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
     tag: "Relax",
     tagType: "relax",
     img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
-    to: "/services",
+    to: "/services?selected=srv-massage-regular-oil&serviceName=Head%20Massage%20%26%20Spa&gender=Men",
   },
 ];
 
@@ -281,12 +282,74 @@ export function HomePage() {
     return SALON_SPACES;
   }, [activeSalonSpaces]);
 
-  // Store products from Admin Context (Dynamic with Safe Fallback)
-  const { products: storeProducts } = useStore();
+  // Store products & orders from Admin Context (Data-driven sales ranking)
+  const { products: storeProducts, orders } = useStore();
   const displayProducts = useMemo(() => {
     const published = storeProducts.filter(p => p.status !== 'draft');
     return published.length > 0 ? published : products;
   }, [storeProducts]);
+
+  // Bestsellers Sales Ranking Engine (Issue 2A)
+  // Ranks products by confirmed completed orders (units sold -> revenue -> order count)
+  const bestsellerProducts = useMemo(() => {
+    // 1. Eligible orders: confirmed & completed status and completed payment
+    const eligibleOrders = (orders || []).filter(
+      (o) => o.orderStatus === 'completed' && o.paymentStatus === 'completed'
+    );
+
+    // 2. Sales aggregation per product ID
+    const salesStats = new Map<string, { unitsSold: number; revenue: number; orderCount: number }>();
+    eligibleOrders.forEach((order) => {
+      const uniqueProductsInOrder = new Set<string>();
+      (order.items || []).forEach((item) => {
+        if (!item.productId) return;
+        const current = salesStats.get(item.productId) || { unitsSold: 0, revenue: 0, orderCount: 0 };
+        current.unitsSold += Number(item.quantity) || 1;
+        current.revenue += (Number(item.price) || 0) * (Number(item.quantity) || 1);
+        if (!uniqueProductsInOrder.has(item.productId)) {
+          current.orderCount += 1;
+          uniqueProductsInOrder.add(item.productId);
+        }
+        salesStats.set(item.productId, current);
+      });
+    });
+
+    // 3. Pool of active, published products (non-draft)
+    const activeProducts = storeProducts.filter((p) => p.status !== 'draft');
+    const catalogPool = activeProducts.length > 0 ? activeProducts : products;
+
+    // 4. Products with verified sales ranked by volume -> revenue -> order count
+    const productsWithSales = catalogPool
+      .filter((p) => salesStats.has(p.id) && (salesStats.get(p.id)?.unitsSold || 0) > 0)
+      .sort((a, b) => {
+        const statsA = salesStats.get(a.id)!;
+        const statsB = salesStats.get(b.id)!;
+        if (statsB.unitsSold !== statsA.unitsSold) return statsB.unitsSold - statsA.unitsSold;
+        if (statsB.revenue !== statsA.revenue) return statsB.revenue - statsA.revenue;
+        return statsB.orderCount - statsA.orderCount;
+      });
+
+    // 5. If fewer than 4 have sales, backfill with active, in-stock catalog products
+    if (productsWithSales.length < 4) {
+      const soldIds = new Set(productsWithSales.map((p) => p.id));
+      const remainingCandidates = catalogPool
+        .filter((p) => !soldIds.has(p.id) && (!('status' in p) || (p as { status?: string }).status === 'active'))
+        .sort((a, b) => {
+          const stockA = 'stock' in a && typeof (a as { stock?: number }).stock === 'number' ? (a as { stock: number }).stock : 10;
+          const stockB = 'stock' in b && typeof (b as { stock?: number }).stock === 'number' ? (b as { stock: number }).stock : 10;
+          return stockB - stockA;
+        });
+
+      const backfilled = [...productsWithSales, ...remainingCandidates];
+      if (backfilled.length >= 4) return backfilled.slice(0, 4);
+
+      // Ultimate fallback if active in-stock pool is small
+      const allOthers = catalogPool.filter((p) => !soldIds.has(p.id));
+      return [...productsWithSales, ...allOthers].slice(0, 4);
+    }
+
+    return productsWithSales.slice(0, 4);
+  }, [storeProducts, orders]);
 
   // Live salon services from ServicesContext (reconciled against Tanmay Surse Hair.pdf)
   const { services: liveServices, catalogError } = useServices();
@@ -330,7 +393,7 @@ export function HomePage() {
         tag: s.badge || (s.isFeatured ? 'Featured' : s.category),
         tagType,
         img: s.imageUrl || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-        to: `/services?selected=${s.id}`,
+        to: `/services?selected=${encodeURIComponent(s.id)}&serviceName=${encodeURIComponent(s.name)}&gender=${encodeURIComponent(g)}`,
       };
     });
   }, [liveServices, g]);
@@ -360,17 +423,65 @@ export function HomePage() {
     return () => observer.disconnect();
   }, []);
 
-  // Auto-slide Hero Banners
+  // Hero Carousel Touch Swiping & Autoplay Management
+  const heroTouchStartX = useRef<number | null>(null);
+  const heroTouchStartY = useRef<number | null>(null);
+  const heroAutoplayTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const resetHeroAutoplay = () => {
+    if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
+    if (bannersList.length > 1) {
+      heroAutoplayTimerRef.current = setInterval(() => {
+        setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
+      }, 5000);
+    }
+  };
+
+  // Auto-slide Hero Banners (Preserved 5s feature)
   useEffect(() => {
     if (bannersList.length <= 1) return;
-    const interval = setInterval(() => {
+    heroAutoplayTimerRef.current = setInterval(() => {
       setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
     }, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
+    };
   }, [bannersList.length]);
 
   const handleNextBanner = () => {
     setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
+    resetHeroAutoplay();
+  };
+
+  const handlePrevBanner = () => {
+    setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length);
+    resetHeroAutoplay();
+  };
+
+  const handleHeroTouchStart = (e: React.TouchEvent) => {
+    heroTouchStartX.current = e.touches[0].clientX;
+    heroTouchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleHeroTouchEnd = (e: React.TouchEvent) => {
+    if (heroTouchStartX.current === null || heroTouchStartY.current === null) return;
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    const diffX = heroTouchStartX.current - endX;
+    const diffY = heroTouchStartY.current - endY;
+
+    // Minimum swipe threshold of 45px, predominantly horizontal
+    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+      if (diffX > 0) {
+        // Swiped Left -> Next Slide
+        handleNextBanner();
+      } else {
+        // Swiped Right -> Previous Slide
+        handlePrevBanner();
+      }
+    }
+    heroTouchStartX.current = null;
+    heroTouchStartY.current = null;
   };
 
   const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
@@ -379,7 +490,6 @@ export function HomePage() {
   const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : (currentBanner.subhead !== undefined ? currentBanner.subhead : (bannerMeta?.subhead ?? ""));
   const tag = currentBanner.tag !== undefined ? currentBanner.tag : (bannerMeta?.tag ?? "");
   const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
-  const ctaTo = currentBanner.to || bannerMeta?.to || "/services";
 
   // Services filtering from verified catalog
   const fallbackFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
@@ -405,20 +515,22 @@ export function HomePage() {
       }
     >
       <div
+        onTouchStart={handleHeroTouchStart}
+        onTouchEnd={handleHeroTouchEnd}
         className={
           isDesktop
             ? "relative w-full h-full flex-1 overflow-hidden"
-            : "relative w-full aspect-[9/10] sm:aspect-[21/9] min-h-[350px] max-h-[460px] sm:min-h-[420px] sm:max-h-none overflow-hidden"
+            : "relative w-full aspect-[9/10] sm:aspect-[21/9] min-h-[350px] max-h-[460px] sm:min-h-[420px] sm:max-h-none overflow-hidden touch-pan-y"
         }
       >
-        {/* Full-bleed Promotional Image (Clickable to service / membership) */}
-        <Link to={ctaTo || "/services"} className="block w-full h-full relative cursor-pointer">
+        {/* Full-bleed Promotional Image (Non-navigational per Issue 5) */}
+        <div className="block w-full h-full relative select-none">
           <img
             src={currentBanner.src}
             alt="G-Spirit Saloon Banner"
             className="h-full w-full object-cover object-[center_24%] transition-all duration-700 ease-out group-hover:scale-103"
           />
-        </Link>
+        </div>
 
         {/* Carousel Slide Indicators */}
         {bannersList.length > 1 && (
@@ -430,6 +542,7 @@ export function HomePage() {
                 onClick={(e) => {
                   e.stopPropagation();
                   setActiveBannerIndex(idx);
+                  resetHeroAutoplay();
                 }}
                 aria-label={`Go to slide ${idx + 1}`}
                 className={`transition-all rounded-full cursor-pointer shadow-xs ${
@@ -449,7 +562,7 @@ export function HomePage() {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length);
+                handlePrevBanner();
               }}
               aria-label="Previous Slide"
               className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md cursor-pointer"
@@ -576,34 +689,41 @@ export function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 flex-1">
-              {displayedServices.slice(0, 4).map((s) => (
-                <Link
-                  key={s.id || s.name}
-                  to={s.to || "/services"}
-                  className="relative h-[142px] sm:h-[155px] lg:h-auto lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
-                >
-                  <img
-                    src={s.img}
-                    alt={s.name}
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
-                  <div className="relative z-10 p-2.5 sm:p-3 flex items-end justify-between pointer-events-none">
-                    <div className="min-w-0 pr-1">
-                      <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-2">
-                        {s.name}
+              {displayedServices.slice(0, 4).map((s) => {
+                const targetUrl = s.to && s.to.startsWith("/services") && s.to.includes("?")
+                  ? s.to
+                  : `/services?selected=${encodeURIComponent(s.id)}&serviceName=${encodeURIComponent(s.name)}&gender=${encodeURIComponent(g)}`;
+
+                return (
+                  <Link
+                    key={s.id || s.name}
+                    to={targetUrl}
+                    state={{ selectedServiceId: s.id, serviceName: s.name, gender: g }}
+                    className="relative h-[142px] sm:h-[155px] lg:h-auto lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
+                  >
+                    <img
+                      src={s.img}
+                      alt={s.name}
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
+                    <div className="relative z-10 p-2.5 sm:p-3 flex items-end justify-between pointer-events-none">
+                      <div className="min-w-0 pr-1">
+                        <div className="font-bold text-white text-xs sm:text-sm leading-snug drop-shadow-xs line-clamp-2">
+                          {s.name}
+                        </div>
+                        <div className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
+                          {s.price}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-[11px] sm:text-xs font-bold text-[#F4CF74] drop-shadow-xs">
-                        {s.price}
-                      </div>
+                      <span className="shrink-0 w-6 h-6 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ArrowRight className="h-3 w-3 text-[#F4CF74]" />
+                      </span>
                     </div>
-                    <span className="shrink-0 w-6 h-6 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ArrowRight className="h-3 w-3 text-[#F4CF74]" />
-                    </span>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
@@ -661,9 +781,9 @@ export function HomePage() {
           </Link>
         </div>
 
-        {/* 2x2 Grid of Compact Product Cards */}
+        {/* 2x2 Grid of Compact Product Cards (Ranked by Sales) */}
         <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mt-2 flex-1">
-          {displayProducts.slice(0, 4).map((p) => (
+          {bestsellerProducts.map((p) => (
             <ProductCard key={p.id} p={p} variant="compact" />
           ))}
         </div>
@@ -1040,13 +1160,16 @@ export function HomePage() {
                 Explore our signature salon and barber lounges
               </p>
             </div>
-            <Link
-              to="/stores"
-              className="text-xs sm:text-sm font-semibold text-[#8C6219] hover:text-[#704E12] flex items-center gap-1 transition-colors group"
+            <a
+              href="https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs sm:text-sm font-bold text-[#8C6219] hover:text-[#704E12] flex items-center gap-1.5 transition-colors group cursor-pointer"
             >
-              <span>View all</span>
+              <Navigation className="h-3.5 w-3.5 text-[#8C6219]" />
+              <span>Get Direction</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </Link>
+            </a>
           </div>
 
           {/* Salon Spaces Grid: 2 cols on mobile, 4 cols on md+ */}
@@ -1136,18 +1259,6 @@ export function HomePage() {
             <div className="p-4 sm:p-6">
               <h3 className="text-lg font-bold text-stone-900 font-serif">{selectedShopImg.title}</h3>
               <p className="mt-1 text-xs sm:text-sm text-stone-600 font-medium">{selectedShopImg.subtitle}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-[#ECE5D8] pt-3">
-                <span className="text-[11px] sm:text-xs text-stone-500 font-medium flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-[#A8792F]" /> G-Spirit Unisex Salon Branches
-                </span>
-                <Link
-                  to="/stores"
-                  onClick={() => setSelectedShopImg(null)}
-                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#D4A33B] to-[#B8872B] text-white font-bold text-xs hover:opacity-90 transition-opacity"
-                >
-                  Locate Salon
-                </Link>
-              </div>
             </div>
           </DialogContent>
         )}

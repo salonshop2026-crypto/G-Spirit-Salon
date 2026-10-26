@@ -1,20 +1,192 @@
+import { useState, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { 
   Crown, 
   MapPin, 
-  Phone, 
-  Mail, 
   Clock, 
   ArrowRight, 
   Instagram, 
   Facebook, 
-  Linkedin, 
   Youtube, 
   MessageCircle,
-  Sparkles 
+  Sparkles,
+  ExternalLink,
+  X 
 } from "lucide-react";
+import { useOverlayHistory } from "../../hooks/useOverlayHistory";
+
+interface SocialModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+function SocialContactModal({ isOpen, onClose }: SocialModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="contact-modal-title"
+    >
+      <div 
+        className="relative w-full max-w-md rounded-2xl bg-[#FAF8F5] border border-[#E7D09C] p-6 shadow-2xl space-y-5 text-stone-800"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF2DE] border border-[#E7D09C] text-[#8C6219] text-[10px] font-bold uppercase tracking-wider mb-1.5">
+              <Sparkles className="h-3 w-3 text-[#A8792F]" />
+              Official Channels
+            </span>
+            <h3 id="contact-modal-title" className="font-serif text-xl font-bold text-stone-900">
+              Connect With Us
+            </h3>
+            <p className="text-xs text-stone-600 mt-0.5">
+              Reach our concierge directly through our verified social networks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition-colors cursor-pointer"
+            aria-label="Close dialog"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* 4 Social Media Links */}
+        <div className="space-y-2.5">
+          {/* WhatsApp */}
+          <a
+            href="https://wa.me/918408018194"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center justify-between p-3.5 rounded-xl bg-white border border-[#DACFBD]/70 hover:border-[#25D366] hover:shadow-xs transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#25D366]/10 flex items-center justify-center text-[#25D366] group-hover:scale-105 transition-transform">
+                <MessageCircle className="h-5 w-5 fill-[#25D366]" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-stone-900 group-hover:text-[#25D366] transition-colors">
+                  WhatsApp Concierge
+                </div>
+                <div className="text-[11px] text-stone-500">
+                  +91 84080 18194 • Quick consultations & appointments
+                </div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-stone-400 group-hover:text-[#25D366] shrink-0" />
+          </a>
+
+          {/* Instagram */}
+          <a
+            href="https://www.instagram.com/g_spirit_unisex_salon_?vrfl=YjlqYW9vZXc1dnA1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center justify-between p-3.5 rounded-xl bg-white border border-[#DACFBD]/70 hover:border-[#E1306C] hover:shadow-xs transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#E1306C]/10 flex items-center justify-center text-[#E1306C] group-hover:scale-105 transition-transform">
+                <Instagram className="h-5 w-5 text-[#E1306C]" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-stone-900 group-hover:text-[#E1306C] transition-colors">
+                  Instagram
+                </div>
+                <div className="text-[11px] text-stone-500">
+                  @g_spirit_unisex_salon_ • Styles, looks & transformations
+                </div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-stone-400 group-hover:text-[#E1306C] shrink-0" />
+          </a>
+
+          {/* Facebook */}
+          <a
+            href="https://www.facebook.com/share/1Dvy9FmXJs/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center justify-between p-3.5 rounded-xl bg-white border border-[#DACFBD]/70 hover:border-[#1877F2] hover:shadow-xs transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#1877F2]/10 flex items-center justify-center text-[#1877F2] group-hover:scale-105 transition-transform">
+                <Facebook className="h-5 w-5 text-[#1877F2]" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-stone-900 group-hover:text-[#1877F2] transition-colors">
+                  Facebook
+                </div>
+                <div className="text-[11px] text-stone-500">
+                  G-Spirit Salon • Salon updates, events & community
+                </div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-stone-400 group-hover:text-[#1877F2] shrink-0" />
+          </a>
+
+          {/* YouTube */}
+          <a
+            href="https://youtube.com/@gspiritunisexsalon1737?si=35YObzzTzMtbh4-0"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center justify-between p-3.5 rounded-xl bg-white border border-[#DACFBD]/70 hover:border-[#FF0000] hover:shadow-xs transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#FF0000]/10 flex items-center justify-center text-[#FF0000] group-hover:scale-105 transition-transform">
+                <Youtube className="h-5 w-5 text-[#FF0000]" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-stone-900 group-hover:text-[#FF0000] transition-colors">
+                  YouTube Channel
+                </div>
+                <div className="text-[11px] text-stone-500">
+                  @gspiritunisexsalon1737 • Tutorials, hair rituals & masterclasses
+                </div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-stone-400 group-hover:text-[#FF0000] shrink-0" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Footer() {
+  const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
+
+  const handlePopStateClose = useCallback((overlayId: string) => {
+    if (overlayId === 'social_contact') {
+      setIsSocialModalOpen(false);
+    }
+  }, []);
+
+  const { closeProgrammatically } = useOverlayHistory({
+    activeOverlay: isSocialModalOpen ? 'social_contact' : null,
+    onPopStateClose: handlePopStateClose,
+  });
+
+  const handleCloseModal = useCallback(() => {
+    closeProgrammatically('social_contact', () => setIsSocialModalOpen(false));
+  }, [closeProgrammatically]);
+
+  useEffect(() => {
+    if (!isSocialModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCloseModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSocialModalOpen, handleCloseModal]);
+
   return (
     <footer className="mt-16 sm:mt-24 border-t border-[#EAE4D9] bg-gradient-to-b from-[#FAF8F5] via-[#F5EFEB] to-[#ECE4D8] text-stone-800 font-sans">
       {/* Top Banner: Brand Statement & Booking CTA */}
@@ -191,41 +363,42 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Column 4: Salon Hours & Concierge */}
+          {/* Column 4: Salon Hours & Location */}
           <div>
             <h4 className="font-serif font-bold text-sm tracking-wide text-stone-900 uppercase mb-4">
               Salon Concierge
             </h4>
-            <div className="space-y-3 text-xs text-stone-600">
+            <div className="space-y-4 text-xs text-stone-600">
               <div className="flex items-start gap-2.5">
                 <Clock className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-stone-800">Opening Hours</div>
-                  <div className="mt-0.5 text-stone-600">Monday – Sunday: 9:00 AM – 9:00 PM</div>
+                <div className="space-y-1">
+                  <div className="font-semibold text-stone-800">Opening Hours: 9:00 AM – 11:00 PM</div>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-red-100 text-red-700 border border-red-200">
+                      Monday: Closed
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Tuesday – Sunday: Open
+                    </span>
+                  </div>
                 </div>
               </div>
+
               <div className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-stone-800">Flagship Locations</div>
-                  <div className="mt-0.5 text-stone-600">Bandra West & Vikhroli, Mumbai</div>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Phone className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-stone-800">Direct Enquiries</div>
-                  <a href="tel:+919876543210" className="mt-0.5 text-stone-700 hover:text-[#B38328] font-medium block">
-                    +91 98765 43210
-                  </a>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Mail className="h-4 w-4 text-[#A8792F] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-stone-800">Email Concierge</div>
-                  <a href="mailto:concierge@gspiritsalon.com" className="mt-0.5 text-stone-700 hover:text-[#B38328] font-medium block">
-                    concierge@gspiritsalon.com
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-stone-800">Main Branch Location</div>
+                  <p className="text-stone-600 leading-relaxed">
+                    Koregaon Park, Pune, Maharashtra 411001
+                  </p>
+                  <a
+                    href="https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-semibold text-[11px] transition-colors"
+                  >
+                    <span>View on Google Maps</span>
+                    <ExternalLink className="h-3 w-3 text-[#A8792F]" />
                   </a>
                 </div>
               </div>
@@ -241,14 +414,26 @@ export function Footer() {
             © {new Date().getFullYear()} G-SPIRIT SALON. All rights reserved. Crafted for luxury & distinction.
           </div>
           <div className="flex items-center gap-4 text-stone-600">
-            <Link to="/services" className="hover:text-stone-900 transition-colors">Privacy Policy</Link>
-            <span>•</span>
-            <Link to="/services" className="hover:text-stone-900 transition-colors">Terms of Service</Link>
-            <span>•</span>
-            <Link to="/contact" className="hover:text-stone-900 transition-colors">Contact Us</Link>
+            <span className="text-stone-500 cursor-default select-none">Privacy Policy</span>
+            <span className="select-none">•</span>
+            <span className="text-stone-500 cursor-default select-none">Terms of Service</span>
+            <span className="select-none">•</span>
+            <button
+              type="button"
+              onClick={() => setIsSocialModalOpen(true)}
+              className="text-stone-600 hover:text-[#B38328] font-medium transition-colors cursor-pointer"
+            >
+              Contact Us
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Social Media Popup Modal */}
+      <SocialContactModal
+        isOpen={isSocialModalOpen}
+        onClose={handleCloseModal}
+      />
     </footer>
   );
 }

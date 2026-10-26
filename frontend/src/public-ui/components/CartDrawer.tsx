@@ -14,7 +14,12 @@ import {
 } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 
-export function CartDrawer() {
+export interface CartDrawerProps {
+  onClose?: () => void;
+  onNavigate?: (to: string) => void;
+}
+
+export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
   const { 
     cartItems, 
     totalItemsCount, 
@@ -27,12 +32,29 @@ export function CartDrawer() {
     clearCart 
   } = useCart();
 
+  const handleClose = () => {
+    if (onClose) {
+      onClose();
+    } else {
+      setIsCartOpen(false);
+    }
+  };
+
+  const handleLinkNavigate = (e: React.MouseEvent, to: string) => {
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(to);
+    } else {
+      setIsCartOpen(false);
+    }
+  };
+
   if (!isCartOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={() => setIsCartOpen(false)}
+      onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="Shopping Bag"
@@ -70,7 +92,7 @@ export function CartDrawer() {
 
           <button
             type="button"
-            onClick={() => setIsCartOpen(false)}
+            onClick={handleClose}
             aria-label="Close Shopping Bag"
             className="grid h-9 w-9 place-items-center rounded-2xl bg-white dark:bg-zinc-800 border border-[#EAE4D9] dark:border-zinc-700 text-stone-700 dark:text-stone-200 hover:bg-[#F4EFE6] transition-all active:scale-95 shadow-2xs shrink-0 ml-2"
           >
@@ -93,7 +115,7 @@ export function CartDrawer() {
               </p>
               <Link
                 to="/products"
-                onClick={() => setIsCartOpen(false)}
+                onClick={(e) => handleLinkNavigate(e, "/products")}
                 className="mt-5 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-bold text-xs shadow-md hover:brightness-105 active:scale-95 transition-all"
               >
                 <span>Browse Salon Store</span>
@@ -247,7 +269,7 @@ export function CartDrawer() {
 
               <Link
                 to="/account?tab=orders"
-                onClick={() => setIsCartOpen(false)}
+                onClick={(e) => handleLinkNavigate(e, "/account?tab=orders")}
                 className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-extrabold text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-[0.98] transition-all"
               >
                 <span>Checkout</span>

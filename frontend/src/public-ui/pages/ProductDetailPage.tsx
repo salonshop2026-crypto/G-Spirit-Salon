@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "@/contexts/StoreContext";
 import { products as staticProducts, productImg, inr } from "../data";
@@ -51,6 +51,7 @@ export function ProductDetailPage() {
         price: storeItem.price,
         stock: storeItem.stock !== undefined ? storeItem.stock : 12,
         image: storeItem.image || productImg(storeItem.id),
+        images: storeItem.images,
         description: storeItem.description || "",
         status: storeItem.status || "active",
         cashback: storeItem.cashback !== undefined ? storeItem.cashback : (storeItem.price > 3000 ? 3000 : storeItem.price),
@@ -72,6 +73,7 @@ export function ProductDetailPage() {
         price: staticItem.price,
         stock: 15,
         image: productImg(staticItem.id),
+        images: [productImg(staticItem.id)],
         description: `Premium professional salon ${staticItem.category.toLowerCase()} material by ${staticItem.brand}. Formulated with salon-grade active ingredients to provide visible restoration, superior protection, and enduring luster.`,
         status: "active" as const,
         cashback: staticItem.cashback,
@@ -82,36 +84,73 @@ export function ProductDetailPage() {
     return null;
   }, [id, storeProducts]);
 
-  // 3-4 High-resolution images for this product
+  // Up to 3 High-resolution images for this product (Max 3 per product)
   const productImages = useMemo(() => {
     if (!product) return [];
+
+    // If product has explicit custom images array, prioritize up to 3 images
+    if (product.images && Array.isArray(product.images) && product.images.length > 0) {
+      const labels = ["Front Bottle", "Formula & Texture", "Salon Ritual"];
+      return product.images.slice(0, 3).map((url, idx) => ({
+        id: `img-${idx + 1}`,
+        url,
+        label: labels[idx] || `View ${idx + 1}`,
+      }));
+    }
+
     const primary = product.image || productImg(product.id);
     const cat = (product.category || "").toLowerCase();
 
     let sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754537/saloniq/public/general/gen_1535585209827-a.jpg";
     let sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754449/saloniq/public/general/gen_1522337360788-8.jpg";
-    let sec3 = "https://images.unsplash.com/photo-1608248597359-4e782a5c2f30?w=800&auto=format&fit=crop&q=80";
 
     if (cat.includes("skin") || cat.includes("facial")) {
       sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754540/saloniq/public/general/gen_1556228720-195a.jpg";
       sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754542/saloniq/public/general/gen_1570172619644-d.jpg";
-      sec3 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754544/saloniq/public/general/gen_1598440947619-2.jpg";
     } else if (cat.includes("styling") || cat.includes("oil")) {
       sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754546/saloniq/public/general/gen_1527799820374-d.jpg";
       sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754548/saloniq/public/general/gen_1560066984-138d.jpg";
-      sec3 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754449/saloniq/public/general/gen_1522337360788-8.jpg";
     }
 
     return [
       { id: "img-1", url: primary, label: "Front Bottle" },
       { id: "img-2", url: sec1, label: "Formula & Swatch" },
       { id: "img-3", url: sec2, label: "Salon Ritual" },
-      { id: "img-4", url: sec3, label: "Packaging" },
     ];
   }, [product]);
 
   // Selected image index
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  // Mobile Touch Swiping for Product Image Gallery (Issue 1)
+  const galleryTouchStartX = useRef<number | null>(null);
+  const galleryTouchStartY = useRef<number | null>(null);
+
+  const handleGalleryTouchStart = (e: React.TouchEvent) => {
+    galleryTouchStartX.current = e.touches[0].clientX;
+    galleryTouchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleGalleryTouchEnd = (e: React.TouchEvent) => {
+    if (galleryTouchStartX.current === null || galleryTouchStartY.current === null) return;
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    const diffX = galleryTouchStartX.current - endX;
+    const diffY = galleryTouchStartY.current - endY;
+
+    // Minimum swipe threshold of 45px and predominantly horizontal
+    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY) && productImages.length > 1) {
+      if (diffX > 0) {
+        // Swiped Left -> Next Image
+        setSelectedImageIndex((prev) => (prev + 1) % productImages.length);
+      } else {
+        // Swiped Right -> Previous Image
+        setSelectedImageIndex((prev) => (prev - 1 + productImages.length) % productImages.length);
+      }
+    }
+    galleryTouchStartX.current = null;
+    galleryTouchStartY.current = null;
+  };
 
   // Wishlist / Like status
   const [isLiked, setIsLiked] = useState<boolean>(false);
@@ -232,49 +271,114 @@ export function ProductDetailPage() {
     }
   };
 
-  // Similar Products (same category or brand, excluding current)
+  // Similar Products & Ritual Pairings (Weighted Relevance Algorithm per Issue 2B)
   const similarProducts = useMemo(() => {
     if (!product) return [];
     
-    // Combine both store and static products for a rich catalog
-    const all = [
-      ...storeProducts.filter((p) => p.status !== "draft"),
-      ...staticProducts.map((sp) => ({
-        id: sp.id,
-        name: sp.name,
-        brand: sp.brand,
-        category: sp.category,
-        price: sp.price,
-        stock: 12,
-        image: productImg(sp.id),
-        description: "",
-        status: "active" as const,
-        createdDate: "",
-        cashback: sp.cashback,
-      })),
+    // Candidate pool: published active store products
+    const liveItems = storeProducts.filter((p) => p.status !== "draft");
+    const sourceList = liveItems.length > 0 ? liveItems : staticProducts.map((sp) => ({
+      id: sp.id,
+      name: sp.name,
+      brand: sp.brand,
+      category: sp.category,
+      price: sp.price,
+      stock: 12,
+      image: productImg(sp.id),
+      description: "",
+      status: "active" as const,
+      createdDate: "",
+      cashback: sp.cashback,
+    }));
+
+    // Deduplicate by ID and strictly exclude the currently viewed product
+    const candidateMap = new Map();
+    sourceList.forEach((item) => {
+      const cleanId = String(item.id).toLowerCase();
+      if (cleanId !== String(product.id).toLowerCase() && !candidateMap.has(cleanId)) {
+        candidateMap.set(cleanId, item);
+      }
+    });
+
+    const candidates = Array.from(candidateMap.values());
+    if (candidates.length === 0) return [];
+
+    const curCat = (product.category || "").toLowerCase();
+    const curBrand = (product.brand || "").toLowerCase();
+    const curName = product.name.toLowerCase();
+    const curDesc = (product.description || "").toLowerCase();
+    const curFull = `${curName} ${curDesc}`;
+
+    // Target concern keywords for salon treatments
+    const CONCERN_KEYWORDS = [
+      "repair", "colour", "color", "frizz", "dandruff", "keratin", "hydrating",
+      "nourishing", "serum", "masque", "mask", "scalp", "shine", "detan", "oil",
+      "botox", "curl", "smoothening", "smooth"
     ];
 
-    // Deduplicate by ID
-    const uniqueMap = new Map();
-    all.forEach((item) => {
-      if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
+    // Routine pairings: complementary categories/products
+    const isShampoo = curFull.includes("shampoo") || curFull.includes("wash") || curFull.includes("cleanser");
+    const isMasque = curFull.includes("masque") || curFull.includes("mask") || curFull.includes("conditioner");
+    const isSerum = curFull.includes("serum") || curFull.includes("oil") || curFull.includes("elixir");
+
+    const scored = candidates.map((cand) => {
+      let score = 0;
+      const candCat = (cand.category || "").toLowerCase();
+      const candBrand = (cand.brand || "").toLowerCase();
+      const candName = cand.name.toLowerCase();
+      const candDesc = (cand.description || "").toLowerCase();
+      const candFull = `${candName} ${candDesc}`;
+
+      // 1. Same Category (+50 pts)
+      if (candCat && curCat && candCat === curCat) {
+        score += 50;
+      }
+
+      // 2. Same Brand (+25 pts)
+      if (candBrand && curBrand && candBrand === curBrand) {
+        score += 25;
+      }
+
+      // 3. Routine Ritual Complementarity (+20 pts)
+      if (isShampoo && (candFull.includes("masque") || candFull.includes("mask") || candFull.includes("conditioner") || candFull.includes("serum") || candFull.includes("oil"))) {
+        score += 20;
+      } else if (isMasque && (candFull.includes("shampoo") || candFull.includes("serum") || candFull.includes("oil") || candFull.includes("leave-in"))) {
+        score += 20;
+      } else if (isSerum && (candFull.includes("shampoo") || candFull.includes("masque") || candFull.includes("mask"))) {
+        score += 20;
+      }
+
+      // 4. Shared Treatment Concern Keywords (+15 pts per match, max +30)
+      let concernMatches = 0;
+      CONCERN_KEYWORDS.forEach((kw) => {
+        if (curFull.includes(kw) && candFull.includes(kw)) {
+          concernMatches++;
+        }
+      });
+      score += Math.min(concernMatches * 15, 30);
+
+      // 5. Price Tier Proximity (+10 pts)
+      if (product.price > 0 && cand.price > 0) {
+        const ratio = Math.abs(cand.price - product.price) / product.price;
+        if (ratio <= 0.35) {
+          score += 10;
+        }
+      }
+
+      return { ...cand, relevanceScore: score };
     });
-    const uniqueProducts = Array.from(uniqueMap.values());
 
-    const filtered = uniqueProducts.filter(
-      (p) =>
-        p.id !== product.id &&
-        (p.category?.toLowerCase() === product.category?.toLowerCase() ||
-          p.brand?.toLowerCase() === product.brand?.toLowerCase())
-    );
+    // Sort descending by relevance score
+    scored.sort((a, b) => b.relevanceScore - a.relevanceScore);
 
-    if (filtered.length >= 4) return filtered.slice(0, 8);
+    // Return the top 4 to 8 most relevant products
+    const relevantMatches = scored.filter((s) => s.relevanceScore > 0);
+    if (relevantMatches.length >= 4) {
+      return relevantMatches.slice(0, 8);
+    }
 
-    // Fallback: fill up to 8 with other products
-    const remaining = uniqueProducts.filter(
-      (p) => p.id !== product.id && !filtered.some((f) => f.id === p.id)
-    );
-    return [...filtered, ...remaining].slice(0, 8);
+    // Safe fallback if fewer than 4 scored items: fill remaining from same catalog (never self)
+    return scored.slice(0, 8);
   }, [product, storeProducts]);
 
   // Product not found fallback
@@ -331,8 +435,12 @@ export function ProductDetailPage() {
         {/* LEFT COLUMN: 3-4 Images Gallery with Like Button             */}
         {/* ============================================================ */}
         <div className="lg:col-span-6 space-y-3">
-          {/* Main Large Image Container (Square on mobile, 4:3 on tablet/desktop for optimal fitting) */}
-          <div className="relative aspect-square sm:aspect-[4/3] md:h-80 w-full rounded-2xl sm:rounded-3xl bg-[#F6F8FA] dark:bg-zinc-900 border border-[#EDE7DC] dark:border-zinc-800 p-2 sm:p-3 flex items-center justify-center overflow-hidden shadow-xs group">
+          {/* Main Large Image Container (Square on mobile, 4:3 on tablet/desktop with mobile swipe) */}
+          <div
+            onTouchStart={handleGalleryTouchStart}
+            onTouchEnd={handleGalleryTouchEnd}
+            className="relative aspect-square sm:aspect-[4/3] md:h-80 w-full rounded-2xl sm:rounded-3xl bg-[#F6F8FA] dark:bg-zinc-900 border border-[#EDE7DC] dark:border-zinc-800 p-2 sm:p-3 flex items-center justify-center overflow-hidden shadow-xs group touch-pan-y select-none"
+          >
             
             {/* Top Left: Bestseller / Authentic Badge */}
             <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 flex flex-col gap-1.5">
@@ -362,11 +470,27 @@ export function ProductDetailPage() {
             <img
               src={activeImage.url}
               alt={product.name}
-              className="max-h-full max-w-full object-contain transition-all duration-300 group-hover:scale-105"
+              className="max-h-full max-w-full object-contain transition-all duration-300 group-hover:scale-105 pointer-events-none"
               onError={(e) => {
                 e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754550/saloniq/public/general/gen_1556228578-0d85.jpg";
               }}
             />
+
+            {/* Mobile Image Slide Counter Dots */}
+            {productImages.length > 1 && (
+              <div className="absolute bottom-2 inset-x-0 z-20 flex sm:hidden items-center justify-center gap-1.5 pointer-events-none">
+                {productImages.map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`transition-all rounded-full ${
+                      selectedImageIndex === idx
+                        ? "w-4 h-1.5 bg-[#C9982E]"
+                        : "w-1.5 h-1.5 bg-stone-400/50"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 3-4 Landscape Thumbnail Selectors (Compact Fixed Dimensions) */}

@@ -55,7 +55,7 @@ export default function StylesManagement() {
   const [formData, setFormData] = useState({
     title: '',
     category: 'Colour',
-    price: 499,
+    price: 0,
     serviceId: '1',
     beforeImage: '',
     afterImage: '',
@@ -74,7 +74,7 @@ export default function StylesManagement() {
     setFormData({
       title: '',
       category: allCategories[0] || 'Colour',
-      price: 499,
+      price: 0,
       serviceId: services[0]?.id || '1',
       beforeImage: '',
       afterImage: '',
@@ -304,16 +304,13 @@ export default function StylesManagement() {
                       Category: <span className="font-semibold text-foreground">{style.category}</span>
                     </CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {style.videoUrl && (
+                  {style.videoUrl && (
+                    <div className="flex items-center gap-2">
                       <Badge className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] gap-1 px-2 py-0.5 shadow-xs">
                         <Youtube className="h-3 w-3" /> Shorts
                       </Badge>
-                    )}
-                    <Badge className="bg-primary text-white font-bold">
-                      ₹{style.price}
-                    </Badge>
-                  </div>
+                    </div>
+                  )}
                 </div>
               </CardHeader>
 
@@ -434,63 +431,49 @@ export default function StylesManagement() {
               />
             </div>
 
-            {/* Category & Price */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
-                {isCustomCategoryMode ? (
-                  <div className="space-y-1.5">
-                    <Input
-                      placeholder="Enter custom category name..."
-                      value={customCategoryInput}
-                      onChange={(e) => setCustomCategoryInput(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomCategoryMode(false)}
-                      className="text-[11px] text-primary hover:underline font-semibold"
-                    >
-                      ← Select existing category
-                    </button>
-                  </div>
-                ) : (
-                  <Select
-                    value={formData.category}
-                    onValueChange={(val) => {
-                      if (val === '__custom__') {
-                        setIsCustomCategoryMode(true);
-                      } else {
-                        setFormData({ ...formData, category: val });
-                      }
-                    }}
+            {/* Category */}
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              {isCustomCategoryMode ? (
+                <div className="space-y-1.5">
+                  <Input
+                    placeholder="Enter custom category name..."
+                    value={customCategoryInput}
+                    onChange={(e) => setCustomCategoryInput(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomCategoryMode(false)}
+                    className="text-[11px] text-primary hover:underline font-semibold"
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select Category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {allCategories.map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                      ))}
-                      <SelectItem value="__custom__" className="font-bold text-primary">
-                        + Add Custom Category...
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="price">Service Price (₹)</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
-                  placeholder="1299"
-                  required
-                />
-              </div>
+                    ← Select existing category
+                  </button>
+                </div>
+              ) : (
+                <Select
+                  value={formData.category}
+                  onValueChange={(val) => {
+                    if (val === '__custom__') {
+                      setIsCustomCategoryMode(true);
+                    } else {
+                      setFormData({ ...formData, category: val });
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allCategories.map(cat => (
+                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    ))}
+                    <SelectItem value="__custom__" className="font-bold text-primary">
+                      + Add Custom Category...
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {/* Image Mode Switcher: Single Style Photo vs Before & After */}

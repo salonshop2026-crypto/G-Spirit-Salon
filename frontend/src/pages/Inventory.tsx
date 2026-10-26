@@ -88,8 +88,8 @@ export default function Inventory() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('File size too large. Please select an image smaller than 5MB.');
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('File size too large. Please select an image smaller than 10MB.');
         return;
       }
       try {
