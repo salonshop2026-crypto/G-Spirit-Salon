@@ -196,17 +196,17 @@ const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
 // Complete Catalog for Live Search Fallback
 const WOMEN_CATALOG = [
   ...FEATURED_WOMEN_SERVICES,
-  { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From ₹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services" },
-  { id: "w-kerastase", name: "Kérastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From ₹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services" },
-  { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From ₹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services" },
-  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754524/saloniq/public/general/gen_1570172619644-d.jpg", to: "/services" },
+  { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From ₹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services?selected=w-wash" },
+  { id: "w-kerastase", name: "Kérastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From ₹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services?selected=w-kerastase" },
+  { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From ₹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services?selected=w-smooth" },
+  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754524/saloniq/public/general/gen_1570172619644-d.jpg", to: "/services?selected=w-hydra" },
 ];
 
 const MEN_CATALOG = [
   ...FEATURED_MEN_SERVICES,
-  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754526/saloniq/public/general/gen_1503951914875-4.jpg", to: "/services" },
-  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754528/saloniq/public/general/gen_1582095133179-b.jpg", to: "/services" },
-  { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services" },
+  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754526/saloniq/public/general/gen_1503951914875-4.jpg", to: "/services?selected=m-colour" },
+  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754528/saloniq/public/general/gen_1582095133179-b.jpg", to: "/services?selected=m-scalp" },
+  { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services?selected=m-beardspa" },
 ];
 
 // High-resolution Salon Spaces

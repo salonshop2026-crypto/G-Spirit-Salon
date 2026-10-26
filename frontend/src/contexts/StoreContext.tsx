@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, getActiveShopId, isUuid, reportPersistenceError } from '@/services/salonDataService';
+import { createId, getActiveShopIdSync, isUuid, reportPersistenceError, subscribeToActiveShop } from '@/services/salonDataService';
+import { resolvePublicCatalogShopId } from '@/contexts/StylesContext';
 
 export interface StoreProduct {
   id: string;
@@ -25,6 +27,17 @@ export interface StoreOrderItem {
   quantity: number;
 }
 
+export interface StoreTaxFeeConfig {
+  id: string;
+  shopId?: number | null;
+  name: string;
+  type: 'tax_percentage' | 'fixed_fee';
+  rate: number;
+  appliesTo: 'all' | 'delivery' | 'pickup';
+  isActive: boolean;
+  createdAt?: string;
+}
+
 export interface StoreOrder {
   id: string;
   orderNumber: string;
@@ -33,12 +46,26 @@ export interface StoreOrder {
   deliveryType: 'pickup' | 'delivery';
   address?: string;
   items: StoreOrderItem[];
+  subtotalAmount?: number;
+  taxAmount?: number;
+  feeAmount?: number;
+  taxDetails?: Array<{ name: string; rate?: number; amount: number }>;
+  feeDetails?: Array<{ name: string; amount: number }>;
   totalAmount: number;
   paymentMethod: 'cash' | 'card' | 'upi';
   paymentStatus: 'pending' | 'completed';
-  orderStatus: 'pending' | 'processing' | 'completed' | 'cancelled';
+  orderStatus: 'pending' | 'accepted' | 'processing' | 'ready_for_pickup' | 'completed' | 'cancelled';
   orderDate: string;
   notes?: string;
+}
+
+export interface StoreOrderBreakdown {
+  subtotal: number;
+  taxAmount: number;
+  feeAmount: number;
+  totalAmount: number;
+  taxDetails: Array<{ name: string; rate: number; amount: number }>;
+  feeDetails: Array<{ name: string; amount: number }>;
 }
 
 interface StoreProductRow {
@@ -55,6 +82,8 @@ interface StoreOrderItemRow {
 interface StoreOrderRow {
   id: string | number; order_number: string; customer_name: string; customer_phone: string;
   delivery_type: StoreOrder['deliveryType']; address?: string; store_order_items?: StoreOrderItemRow[];
+  subtotal_amount?: number | string; tax_amount?: number | string; fee_amount?: number | string;
+  tax_details?: any; fee_details?: any;
   total_amount?: number | string; payment_method: StoreOrder['paymentMethod'];
   payment_status: StoreOrder['paymentStatus']; order_status: StoreOrder['orderStatus'];
   created_at: string; notes?: string;
@@ -63,17 +92,43 @@ interface StoreOrderRow {
 interface StoreContextType {
   products: StoreProduct[];
   orders: StoreOrder[];
+  taxFeeConfigs: StoreTaxFeeConfig[];
   addProduct: (product: Omit<StoreProduct, 'id' | 'createdDate'>) => void;
   updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
   deleteProduct: (id: string) => void;
-  placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => StoreOrder;
+  placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => Promise<StoreOrder>;
   updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => void;
   refetchProducts: () => Promise<void>;
+  refetchOrders: () => Promise<void>;
+  addTaxFeeConfig: (config: Omit<StoreTaxFeeConfig, 'id'>) => Promise<void>;
+  updateTaxFeeConfig: (id: string, updates: Partial<StoreTaxFeeConfig>) => Promise<void>;
+  deleteTaxFeeConfig: (id: string) => Promise<void>;
+  toggleTaxFeeConfig: (id: string, isActive: boolean) => Promise<void>;
+  calculateOrderBreakdown: (items: Array<{ price: number; quantity: number }>, deliveryType: 'pickup' | 'delivery') => StoreOrderBreakdown;
+  cancelCustomerOrder: (orderId: string, phone: string) => Promise<{ success: boolean; message: string }>;
+  fetchCustomerOrders: (phone: string) => Promise<StoreOrder[]>;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
-const IMG_PREFIX = "https://storage.googleapis.com/media.enrichbeauty.com/products";
+export const initialTaxFeeConfigs: StoreTaxFeeConfig[] = [
+  {
+    id: 'cfg-gst-18',
+    name: 'GST',
+    type: 'tax_percentage',
+    rate: 18,
+    appliesTo: 'all',
+    isActive: true,
+  },
+  {
+    id: 'cfg-delivery-fee-50',
+    name: 'Delivery Fee',
+    type: 'fixed_fee',
+    rate: 50,
+    appliesTo: 'delivery',
+    isActive: true,
+  },
+];
 
 export const initialStoreProducts: StoreProduct[] = [
   {
@@ -147,212 +202,108 @@ export const initialStoreProducts: StoreProduct[] = [
     category: 'Hair Care',
     brand: 'Kérastase',
     price: 3400,
-    stock: 14,
-    image: `${IMG_PREFIX}/RFG26QYTYM/SEARCH.webp`,
-    description: 'Colour Protection, Sulphate Free, Shine Shampoo',
+    stock: 12,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg',
+    description: 'Color-protecting hydrating shampoo for color-treated hair.',
     status: 'active',
-    createdDate: '2026-01-01',
+    createdDate: new Date().toISOString().split('T')[0],
     cashback: 3000,
   },
   {
     id: '11111111-1111-4111-8111-111111111107',
-    name: 'Chroma Absolu Masque Chroma Filler 200 ml',
+    name: 'Elixir Ultime L\'Huile Original Hair Oil 100 ml',
     category: 'Hair Care',
     brand: 'Kérastase',
-    price: 4600,
-    stock: 12,
-    image: `${IMG_PREFIX}/RB4J1XE6KI/SEARCH.webp`,
-    description: 'Colour Care, Deep Nourishing masque',
+    price: 4900,
+    stock: 15,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754420/saloniq/public/general/gen_1571781926291-c.jpg',
+    description: 'Versatile nourishing hair oil for all hair types with long-lasting shine.',
     status: 'active',
-    createdDate: '2026-01-01',
+    createdDate: new Date().toISOString().split('T')[0],
     cashback: 3000,
   },
   {
     id: '11111111-1111-4111-8111-111111111108',
-    name: 'Discipline Bain Fluidealiste Shampoo Sulphate Free 250 ml',
+    name: 'Genesis Bain Hydra-Fortifiant 250 ml',
     category: 'Hair Care',
     brand: 'Kérastase',
-    price: 2960,
-    stock: 18,
-    image: `${IMG_PREFIX}/RVSHJDWNBH/SEARCH.webp`,
-    description: 'Frizz Control, Smoothening gentle shampoo',
+    price: 3400,
+    stock: 10,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754425/saloniq/public/general/gen_1620916566398-3.jpg',
+    description: 'Anti hair-fall fortifying shampoo for weakened hair prone to falling.',
     status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 2960,
+    createdDate: new Date().toISOString().split('T')[0],
+    cashback: 3000,
   },
   {
     id: '11111111-1111-4111-8111-111111111109',
-    name: 'Discipline Maskeratine Hair Mask 200 Ml',
+    name: 'Serie Expert Absolut Repair Molecular Shampoo 300 ml',
     category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 3950,
-    stock: 9,
-    image: `${IMG_PREFIX}/RR8Y53K66V/SEARCH.webp`,
-    description: 'Smoothens Hair, 72H Frizz Control, Anti-Humidity',
+    brand: 'L\'Oréal Professionnel',
+    price: 1350,
+    stock: 18,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1556228720-195a.jpg',
+    description: 'Patented peptide bond repair technology for severely damaged hair.',
     status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
+    createdDate: new Date().toISOString().split('T')[0],
+    cashback: 1350,
   },
   {
     id: '11111111-1111-4111-8111-111111111110',
-    name: "Elixir Ultime L'Huile Originale Hair Oil 75 ml",
+    name: 'Serie Expert Scalp Advanced Anti-Dandruff Dermo-Clarifier 300 ml',
     category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 5900,
-    stock: 15,
-    image: `${IMG_PREFIX}/RYCY6TEZ2D/SEARCH.webp`,
-    description: '2X Shinier Hair, Heat Protection 230ºC, 96 Hours Anti-Frizz',
+    brand: 'L\'Oréal Professionnel',
+    price: 1400,
+    stock: 14,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754435/saloniq/public/general/gen_1556228578-0d85.jpg',
+    description: 'Targeted anti-dandruff clarifying shampoo with Piroctone Olamine.',
     status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
+    createdDate: new Date().toISOString().split('T')[0],
+    cashback: 1400,
   },
   {
     id: '11111111-1111-4111-8111-111111111111',
-    name: 'Genesis Bain Nutri-Fortifiant Shampoo 250 Ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 2960,
-    stock: 20,
-    image: `${IMG_PREFIX}/RAKFA2DRMH/SEARCH.webp`,
-    description: 'Nourishing, Healthy Hair, Reduces Hair Breakage',
+    name: 'Skin Radiance Vitamin C + E Treatment Fluid 50 ml',
+    category: 'Skin Care',
+    brand: 'Dermalogica',
+    price: 4500,
+    stock: 9,
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754440/saloniq/public/general/gen_1620916566398-3.jpg',
+    description: 'Clinical grade dual antioxidant fluid defending against environmental aging.',
     status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 2960,
+    createdDate: new Date().toISOString().split('T')[0],
+    cashback: 3000,
   },
   {
     id: '11111111-1111-4111-8111-111111111112',
-    name: 'Genesis Masque Reconstituant Hair Mask 200 Ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 3950,
-    stock: 10,
-    image: `${IMG_PREFIX}/R7U7I9LJKG/SEARCH.webp`,
-    description: 'Nourishing, Detangles Hair, Reduces Breakage',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111113',
-    name: 'Genesis Serum Anti-Chute Fortifiant 90 Ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 5100,
-    stock: 7,
-    image: `${IMG_PREFIX}/RHOT132XCD/SEARCH.webp`,
-    description: 'Nourishing, Healthy Hair, Silicone Free scalp serum',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111114',
-    name: 'Scalp Advanced Anti Dandruff Shampoo 300 ml',
-    category: 'Hair Care',
-    brand: "L'Oréal Professionnel",
-    price: 990,
-    stock: 24,
-    image: `${IMG_PREFIX}/RZ5XAJFM8J/SEARCH.webp`,
-    description: 'Soothing, Anti-bacterial, Instant Dandruff Control',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 990,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111115',
-    name: 'Serie Expert Absolut Repair Masque 250 Gm',
-    category: 'Hair Care',
-    brand: "L'Oréal Professionnel",
-    price: 999,
+    name: 'Special Cleansing Gel 250 ml',
+    category: 'Skin Care',
+    brand: 'Dermalogica',
+    price: 2900,
     stock: 16,
-    image: `${IMG_PREFIX}/RVP9LUYJZU/SEARCH.webp`,
-    description: 'Hydrating, Deep Nourishing, Damage Repair Masque',
+    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754445/saloniq/public/general/gen_1556228720-195a.jpg',
+    description: 'Soap-free foaming cleanser gently washes away impurities.',
     status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 999,
+    createdDate: new Date().toISOString().split('T')[0],
+    cashback: 2900,
   },
-  {
-    id: '11111111-1111-4111-8111-111111111116',
-    name: 'Serie Expert Absolut Repair Shampoo 300 Ml',
-    category: 'Hair Care',
-    brand: "L'Oréal Professionnel",
-    price: 795,
-    stock: 30,
-    image: `${IMG_PREFIX}/RC6UULU3WT/SEARCH.webp`,
-    description: 'Repairing, Adds Glossy Shine, Moisturising',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 795,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111117',
-    name: 'Acidic Bonding Concentrate Shampoo 300 ml',
-    category: 'Hair Care',
-    brand: 'Redken',
-    price: 2500,
-    stock: 14,
-    image: `${IMG_PREFIX}/RB9Z7UAKG3/SEARCH.webp`,
-    description: 'Ultimate bond repair, Intense conditioning, Colour fade protection',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 2500,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111118',
-    name: 'Aesthetics Vita-Toning Collagen Mask 24 gm',
-    category: 'Skin Care',
-    brand: 'The Face Shop',
-    price: 399,
-    stock: 40,
-    image: `${IMG_PREFIX}/RVZIVXOR2R/SEARCH.webp`,
-    description: 'Hydrating Sheet Mask with Collagen and vitamins',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 399,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111119',
-    name: 'Source Marine Hydrating Cream 50 ml',
-    category: 'Skin Care',
-    brand: 'Thalgo',
-    price: 5200,
-    stock: 6,
-    image: `${IMG_PREFIX}/R8UNAIRZ8Q/SEARCH.webp`,
-    description: 'Hydrating cream with active marine minerals',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111120',
-    name: 'Moroccanoil Treatment Original 100 ml',
-    category: 'Hair Care',
-    brand: 'Moroccanoil',
-    price: 3990,
-    stock: 11,
-    image: `${IMG_PREFIX}/R3KG4MPRAF/SEARCH.webp`,
-    description: 'Pure Argan Oil, High Shine, Frizz Control Formula',
-    status: 'active',
-    createdDate: '2026-01-01',
-    cashback: 3000,
-  }
 ];
 
-const initialOrdersData: StoreOrder[] = [
+export const initialOrdersData: StoreOrder[] = [
   {
-    id: '11111111-1111-4111-8111-222222222201',
-    orderNumber: 'ORD-8921',
-    customerName: 'Ananya Gupta',
-    customerPhone: '+91 99887 76655',
+    id: 'ord-101',
+    orderNumber: 'ORD-9821',
+    customerName: 'Priya Sharma',
+    customerPhone: '+91 98765 43210',
     deliveryType: 'delivery',
-    address: 'Flat 402, Koregaon Park, Pune',
+    address: 'Flat 402, Sunshine Heights, Bandra West, Mumbai',
     items: [
       {
         productId: '11111111-1111-4111-8111-111111111101',
         productName: 'Professional Shampoo & Haircare Kit',
         productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
         price: 850,
-        quantity: 1
+        quantity: 2
       },
       {
         productId: '11111111-1111-4111-8111-111111111103',
@@ -362,18 +313,23 @@ const initialOrdersData: StoreOrder[] = [
         quantity: 1
       }
     ],
-    totalAmount: 2700,
+    subtotalAmount: 3550,
+    taxAmount: 639,
+    feeAmount: 50,
+    taxDetails: [{ name: 'GST', rate: 18, amount: 639 }],
+    feeDetails: [{ name: 'Delivery Fee', amount: 50 }],
+    totalAmount: 4239,
     paymentMethod: 'upi',
     paymentStatus: 'completed',
-    orderStatus: 'processing',
-    orderDate: new Date().toISOString().split('T')[0],
-    notes: 'Please call before delivery'
+    orderStatus: 'accepted',
+    orderDate: '2026-04-12',
+    notes: 'Please deliver after 6 PM.'
   },
   {
-    id: '11111111-1111-4111-8111-222222222202',
-    orderNumber: 'ORD-8922',
-    customerName: 'Rahul Deshpande',
-    customerPhone: '+91 98765 43210',
+    id: 'ord-102',
+    orderNumber: 'ORD-9822',
+    customerName: 'Aarav Patel',
+    customerPhone: '+91 91234 56789',
     deliveryType: 'pickup',
     items: [
       {
@@ -384,32 +340,36 @@ const initialOrdersData: StoreOrder[] = [
         quantity: 1
       }
     ],
-    totalAmount: 1200,
+    subtotalAmount: 1200,
+    taxAmount: 216,
+    feeAmount: 0,
+    taxDetails: [{ name: 'GST', rate: 18, amount: 216 }],
+    feeDetails: [],
+    totalAmount: 1416,
     paymentMethod: 'cash',
     paymentStatus: 'pending',
     orderStatus: 'pending',
-    orderDate: new Date().toISOString().split('T')[0],
-    notes: 'Will pick up during appointment'
+    orderDate: '2026-04-14',
+    notes: 'Will pick up during Saturday salon visit.'
   }
 ];
 
-export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const StoreProvider = ({ children }: { children: ReactNode }) => {
+  const location = useLocation();
+  const isPublicStore = !location.pathname.startsWith('/admin') &&
+                        !location.pathname.startsWith('/store') &&
+                        !location.pathname.startsWith('/schedule') &&
+                        !location.pathname.startsWith('/staff') &&
+                        !location.pathname.startsWith('/booking');
+
+  const [scopedShopId, setScopedShopId] = useState<number | null>(null);
+
   const [products, setProducts] = useState<StoreProduct[]>(() => {
     try {
       const saved = localStorage.getItem('saloniq_products');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // If previous storage only had old 5 items, merge default catalog
-          if (parsed.length <= 5) {
-            const existingNames = new Set((parsed as StoreProduct[]).map((p) => p.name?.toLowerCase()));
-            const missing = initialStoreProducts.filter(p => !existingNames.has(p.name?.toLowerCase()));
-            const merged = [...parsed, ...missing];
-            localStorage.setItem('saloniq_products', JSON.stringify(merged));
-            return merged;
-          }
-          return parsed;
-        }
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {
       console.warn('Failed parsing saloniq_products', e);
@@ -430,14 +390,108 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return initialOrdersData;
   });
 
-  const fetchProductsFromSupabase = async () => {
+  const [taxFeeConfigs, setTaxFeeConfigs] = useState<StoreTaxFeeConfig[]>(() => {
+    try {
+      const saved = localStorage.getItem('saloniq_tax_fee_configs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed parsing saloniq_tax_fee_configs', e);
+    }
+    return initialTaxFeeConfigs;
+  });
+
+  // Calculate order price breakdown dynamically using active tax and fee configs
+  const calculateOrderBreakdown = useCallback((
+    items: Array<{ price: number; quantity: number }>,
+    deliveryType: 'pickup' | 'delivery'
+  ): StoreOrderBreakdown => {
+    const subtotal = items.reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.quantity) || 0), 0);
+    let taxAmount = 0;
+    let feeAmount = 0;
+    const taxDetails: Array<{ name: string; rate: number; amount: number }> = [];
+    const feeDetails: Array<{ name: string; amount: number }> = [];
+
+    taxFeeConfigs
+      .filter(cfg => cfg.isActive && (cfg.appliesTo === 'all' || cfg.appliesTo === deliveryType))
+      .forEach(cfg => {
+        if (cfg.type === 'tax_percentage') {
+          const amt = Math.round((subtotal * (cfg.rate / 100)) * 100) / 100;
+          taxAmount += amt;
+          taxDetails.push({ name: cfg.name, rate: cfg.rate, amount: amt });
+        } else if (cfg.type === 'fixed_fee') {
+          const amt = Math.round(cfg.rate * 100) / 100;
+          feeAmount += amt;
+          feeDetails.push({ name: cfg.name, amount: amt });
+        }
+      });
+
+    const totalAmount = Math.round((subtotal + taxAmount + feeAmount) * 100) / 100;
+    return {
+      subtotal,
+      taxAmount,
+      feeAmount,
+      totalAmount,
+      taxDetails,
+      feeDetails,
+    };
+  }, [taxFeeConfigs]);
+
+  const fetchTaxFeeConfigs = useCallback(async (requestedShopId?: number) => {
     if (!isSupabaseConfigured || !supabase) return;
     try {
-      const shopId = await getActiveShopId();
-      const [{ data: productRows, error: productError }, { data: orderRows, error: orderError }] = await Promise.all([
-        supabase.from('store_products').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
-        supabase.from('store_orders').select('*, store_order_items(*)').eq('shop_id', shopId).order('created_at', { ascending: false }),
-      ]);
+      if (isPublicStore) {
+        const { data, error } = await supabase.rpc('get_public_store_tax_fee_configs');
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const mapped: StoreTaxFeeConfig[] = data.map((row: any) => ({
+            id: String(row.id),
+            name: row.name,
+            type: row.type,
+            rate: Number(row.rate || 0),
+            appliesTo: row.applies_to,
+            isActive: Boolean(row.is_active),
+          }));
+          setTaxFeeConfigs(mapped);
+          localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(mapped));
+          return;
+        }
+      } else {
+        const shopId = requestedShopId ?? scopedShopId;
+        const query = supabase.from('store_tax_fee_configs').select('*').order('created_at', { ascending: true });
+        if (shopId) query.or(`shop_id.is.null,shop_id.eq.${shopId}`);
+        const { data, error } = await query;
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const mapped: StoreTaxFeeConfig[] = data.map((row: any) => ({
+            id: String(row.id),
+            shopId: row.shop_id ? Number(row.shop_id) : null,
+            name: row.name,
+            type: row.type,
+            rate: Number(row.rate || 0),
+            appliesTo: row.applies_to,
+            isActive: Boolean(row.is_active),
+            createdAt: row.created_at,
+          }));
+          setTaxFeeConfigs(mapped);
+          localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(mapped));
+        }
+      }
+    } catch (err) {
+      console.warn('Error fetching store tax fee configs:', err);
+    }
+  }, [isPublicStore, scopedShopId]);
+
+  const fetchProductsFromSupabase = useCallback(async (requestedShopId?: number) => {
+    if (!isSupabaseConfigured || !supabase) return;
+    try {
+      const shopId = requestedShopId ?? scopedShopId;
+      if (!shopId) throw new Error('No authoritative shop scope is available for the store.');
+      const productQuery = supabase.from('store_products').select('*').eq('shop_id', shopId).order('created_at', { ascending: false });
+      const orderQuery = isPublicStore
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from('store_orders').select('*, store_order_items(*)').eq('shop_id', shopId).order('created_at', { ascending: false });
+      const [{ data: productRows, error: productError }, { data: orderRows, error: orderError }] = await Promise.all([productQuery, orderQuery]);
 
       if (productError) throw productError;
       if (orderError) throw orderError;
@@ -491,11 +545,16 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             price: Number(item.price || 0),
             quantity: item.quantity,
           })),
+          subtotalAmount: Number(row.subtotal_amount ?? row.total_amount ?? 0),
+          taxAmount: Number(row.tax_amount ?? 0),
+          feeAmount: Number(row.fee_amount ?? 0),
+          taxDetails: Array.isArray(row.tax_details) ? row.tax_details : [],
+          feeDetails: Array.isArray(row.fee_details) ? row.fee_details : [],
           totalAmount: Number(row.total_amount || 0),
           paymentMethod: row.payment_method,
           paymentStatus: row.payment_status,
           orderStatus: row.order_status,
-          orderDate: row.created_at?.split('T')[0],
+          orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           notes: row.notes || undefined,
         }));
         setOrders(fetchedOrders);
@@ -503,44 +562,121 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     } catch (error) {
       reportPersistenceError('store.load', error);
+      if (isPublicStore) setProducts([]);
     }
-  };
+  }, [isPublicStore, scopedShopId]);
+
+  const refetchOrders = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase || isPublicStore || !scopedShopId) return;
+    try {
+      const { data: orderRows, error: orderError } = await supabase
+        .from('store_orders')
+        .select('*, store_order_items(*)')
+        .eq('shop_id', scopedShopId)
+        .order('created_at', { ascending: false });
+
+      if (orderError) throw orderError;
+      if (orderRows) {
+        const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
+          id: String(row.id),
+          orderNumber: row.order_number,
+          customerName: row.customer_name,
+          customerPhone: row.customer_phone,
+          deliveryType: row.delivery_type,
+          address: row.address || undefined,
+          items: (row.store_order_items || []).map((item: StoreOrderItemRow) => ({
+            productId: item.product_id || '',
+            productName: item.product_name,
+            productImage: item.product_image || '',
+            price: Number(item.price || 0),
+            quantity: item.quantity,
+          })),
+          subtotalAmount: Number(row.subtotal_amount ?? row.total_amount ?? 0),
+          taxAmount: Number(row.tax_amount ?? 0),
+          feeAmount: Number(row.fee_amount ?? 0),
+          taxDetails: Array.isArray(row.tax_details) ? row.tax_details : [],
+          feeDetails: Array.isArray(row.fee_details) ? row.fee_details : [],
+          totalAmount: Number(row.total_amount || 0),
+          paymentMethod: row.payment_method,
+          paymentStatus: row.payment_status,
+          orderStatus: row.order_status,
+          orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+          notes: row.notes || undefined,
+        }));
+        setOrders(fetchedOrders);
+        localStorage.setItem('saloniq_orders', JSON.stringify(fetchedOrders));
+      }
+    } catch (err) {
+      console.warn('Error refetching store orders:', err);
+    }
+  }, [isPublicStore, scopedShopId]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
     void (async () => {
-      if (active) {
-        await fetchProductsFromSupabase();
-      }
+      const shopId = isPublicStore ? await resolvePublicCatalogShopId() : getActiveShopIdSync();
+      if (!active) return;
+      setScopedShopId(shopId);
+      await fetchProductsFromSupabase(shopId);
+      await fetchTaxFeeConfigs(shopId);
     })();
 
-    // Listen to real-time Postgres changes on store_products
-    const channel = supabase
+    const unsubscribe = isPublicStore ? () => undefined : subscribeToActiveShop((shopId) => {
+      setScopedShopId(shopId);
+      void fetchProductsFromSupabase(shopId);
+      void fetchTaxFeeConfigs(shopId);
+    });
+
+    // Realtime Postgres changes subscriptions
+    const productsChannel = supabase
       .channel('store_products_realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'store_products' },
-        () => {
-          if (active) {
-            void fetchProductsFromSupabase();
-          }
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_products' }, () => {
+        if (active) void fetchProductsFromSupabase();
+      })
       .subscribe();
+
+    const ordersChannel = isPublicStore ? null : supabase
+      .channel('store_orders_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_orders' }, () => {
+        if (active) void refetchOrders();
+      })
+      .subscribe();
+
+    const taxFeeChannel = supabase
+      .channel('store_tax_fee_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_tax_fee_configs' }, () => {
+        if (active) void fetchTaxFeeConfigs();
+      })
+      .subscribe();
+
+    // Cross-tab / Window event listeners
+    const handleOrderCreated = () => { if (active) void refetchOrders(); };
+    const handleOrderStatusUpdated = () => { if (active) void refetchOrders(); };
+    const handleOrderCancelled = () => { if (active) void refetchOrders(); };
+
+    window.addEventListener('saloniq_order_created', handleOrderCreated);
+    window.addEventListener('saloniq_order_status_updated', handleOrderStatusUpdated);
+    window.addEventListener('saloniq_order_cancelled', handleOrderCancelled);
 
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      unsubscribe();
+      void supabase.removeChannel(productsChannel);
+      if (ordersChannel) void supabase.removeChannel(ordersChannel);
+      void supabase.removeChannel(taxFeeChannel);
+      window.removeEventListener('saloniq_order_created', handleOrderCreated);
+      window.removeEventListener('saloniq_order_status_updated', handleOrderStatusUpdated);
+      window.removeEventListener('saloniq_order_cancelled', handleOrderCancelled);
     };
-  }, []);
+  }, [fetchProductsFromSupabase, fetchTaxFeeConfigs, refetchOrders, isPublicStore]);
 
   const addProduct = (product: Omit<StoreProduct, 'id' | 'createdDate'>) => {
+    if (isPublicStore) throw new Error('Products cannot be managed from the public storefront.');
     const initialImages = product.images && product.images.length > 0
       ? product.images
       : (product.image ? [product.image] : []);
-
     const newProduct: StoreProduct = {
       ...product,
       id: createId(),
@@ -560,7 +696,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     void (async () => {
       try {
-        const shopId = await getActiveShopId();
+        if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed from the public storefront.');
+        const shopId = scopedShopId;
         const payload: Record<string, unknown> = {
           shop_id: shopId,
           name: newProduct.name,
@@ -584,6 +721,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateProduct = (id: string, updates: Partial<StoreProduct>) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed outside an authorized shop scope.');
     setProducts(prev => {
       const updated = prev.map(p => {
         if (p.id === id) {
@@ -615,13 +753,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
 
     if (isUuid(id)) {
-      void supabase.from('store_products').update(payload).eq('id', id).then(({ error }) => {
+      void supabase.from('store_products').update(payload).eq('id', id).eq('shop_id', scopedShopId).then(({ error }) => {
         if (error) reportPersistenceError('store.product.update', error);
       });
     }
   };
 
   const deleteProduct = (id: string) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed outside an authorized shop scope.');
     setProducts(prev => {
       const updated = prev.filter(p => p.id !== id);
       localStorage.setItem('saloniq_products', JSON.stringify(updated));
@@ -631,22 +770,34 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!isSupabaseConfigured || !supabase) return;
 
     if (isUuid(id)) {
-      void supabase.from('store_products').delete().eq('id', id).then(({ error }) => {
+      void supabase.from('store_products').delete().eq('id', id).eq('shop_id', scopedShopId).then(({ error }) => {
         if (error) reportPersistenceError('store.product.delete', error);
       });
     }
   };
 
-  // Public customer places order -> deducts stock & creates order in Admin Panel
-  const placeOrder = (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>): StoreOrder => {
-    const newOrder: StoreOrder = {
+  // Place order with transparent breakdown and server-authoritative persistence
+  const placeOrder = async (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>): Promise<StoreOrder> => {
+    const breakdown = calculateOrderBreakdown(
+      orderData.items.map(it => ({ price: it.price, quantity: it.quantity })),
+      orderData.deliveryType
+    );
+
+    let newOrder: StoreOrder = {
       ...orderData,
       id: createId(),
       orderNumber: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-      orderDate: new Date().toISOString().split('T')[0]
+      orderDate: new Date().toISOString().split('T')[0],
+      subtotalAmount: orderData.subtotalAmount ?? breakdown.subtotal,
+      taxAmount: orderData.taxAmount ?? breakdown.taxAmount,
+      feeAmount: orderData.feeAmount ?? breakdown.feeAmount,
+      taxDetails: orderData.taxDetails ?? breakdown.taxDetails,
+      feeDetails: orderData.feeDetails ?? breakdown.feeDetails,
+      totalAmount: orderData.totalAmount || breakdown.totalAmount,
+      orderStatus: 'pending'
     };
 
-    // Deduct stock for each purchased item
+    // Deduct stock for each purchased item locally
     setProducts(prev => {
       const updated = prev.map(prod => {
         const purchasedItem = orderData.items.find(i => i.productId === prod.id);
@@ -664,61 +815,87 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return updated;
     });
 
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const shopId = isPublicStore ? await resolvePublicCatalogShopId() : scopedShopId;
+        if (!shopId) throw new Error('No authoritative shop scope is available for this order.');
+
+        if (isPublicStore) {
+          const { data, error } = await supabase.rpc('create_public_store_order', {
+            p_customer_name: newOrder.customerName,
+            p_customer_phone: newOrder.customerPhone,
+            p_delivery_type: newOrder.deliveryType,
+            p_address: newOrder.address || null,
+            p_payment_method: newOrder.paymentMethod,
+            p_notes: newOrder.notes || null,
+            p_items: newOrder.items.map(item => ({ product_id: item.productId, quantity: item.quantity })),
+          });
+          if (error) throw error;
+          const persisted = Array.isArray(data) ? data[0] : data;
+          if (persisted?.order_id) {
+            newOrder = {
+              ...newOrder,
+              id: String(persisted.order_id),
+              orderNumber: persisted.order_number || newOrder.orderNumber,
+              subtotalAmount: Number(persisted.subtotal_amount ?? newOrder.subtotalAmount),
+              taxAmount: Number(persisted.tax_amount ?? newOrder.taxAmount),
+              feeAmount: Number(persisted.fee_amount ?? newOrder.feeAmount),
+              totalAmount: Number(persisted.total_amount ?? newOrder.totalAmount),
+            };
+          }
+        } else {
+          const { error: orderError } = await supabase.from('store_orders').insert({
+            id: newOrder.id,
+            shop_id: shopId,
+            order_number: newOrder.orderNumber,
+            customer_name: newOrder.customerName,
+            customer_phone: newOrder.customerPhone,
+            delivery_type: newOrder.deliveryType,
+            address: newOrder.address || null,
+            subtotal_amount: newOrder.subtotalAmount,
+            tax_amount: newOrder.taxAmount,
+            fee_amount: newOrder.feeAmount,
+            tax_details: newOrder.taxDetails || [],
+            fee_details: newOrder.feeDetails || [],
+            total_amount: newOrder.totalAmount,
+            payment_method: newOrder.paymentMethod,
+            payment_status: newOrder.paymentStatus,
+            order_status: newOrder.orderStatus,
+            notes: newOrder.notes || null,
+          });
+          if (orderError) throw orderError;
+
+          const { error: itemsError } = await supabase.from('store_order_items').insert(newOrder.items.map(item => ({
+            id: createId(),
+            order_id: newOrder.id,
+            product_id: isUuid(item.productId) ? item.productId : null,
+            product_name: item.productName,
+            product_image: item.productImage || null,
+            price: item.price,
+            quantity: item.quantity,
+          })));
+          if (itemsError) throw itemsError;
+        }
+      } catch (error) {
+        reportPersistenceError('store.order.add', error);
+      }
+    }
+
     setOrders(prev => {
-      const updated = [newOrder, ...prev];
+      const updated = [newOrder, ...prev.filter(o => o.id !== newOrder.id)];
       localStorage.setItem('saloniq_orders', JSON.stringify(updated));
       return updated;
     });
 
-    if (!isSupabaseConfigured || !supabase) return newOrder;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('saloniq_order_created', { detail: { order: newOrder } }));
+    }
 
-    void (async () => {
-      try {
-        const shopId = await getActiveShopId();
-        const { error: orderError } = await supabase.from('store_orders').insert({
-          id: newOrder.id,
-          shop_id: shopId,
-          order_number: newOrder.orderNumber,
-          customer_name: newOrder.customerName,
-          customer_phone: newOrder.customerPhone,
-          delivery_type: newOrder.deliveryType,
-          address: newOrder.address || null,
-          total_amount: newOrder.totalAmount,
-          payment_method: newOrder.paymentMethod,
-          payment_status: newOrder.paymentStatus,
-          order_status: newOrder.orderStatus,
-          notes: newOrder.notes || null,
-        });
-        if (orderError) throw orderError;
-
-        const { error: itemsError } = await supabase.from('store_order_items').insert(newOrder.items.map(item => ({
-          id: createId(),
-          order_id: newOrder.id,
-          product_id: isUuid(item.productId) ? item.productId : null,
-          product_name: item.productName,
-          product_image: item.productImage || null,
-          price: item.price,
-          quantity: item.quantity,
-        })));
-        if (itemsError) throw itemsError;
-
-        await Promise.all(newOrder.items.map(item => {
-          const product = products.find(entry => entry.id === item.productId);
-          if (!product || !isUuid(product.id)) return Promise.resolve();
-          const stock = Math.max(0, product.stock - item.quantity);
-          return supabase
-            .from('store_products')
-            .update({ stock, status: stock === 0 ? 'out_of_stock' : product.status, updated_at: new Date().toISOString() })
-            .eq('id', product.id);
-        }));
-      } catch (error) {
-        reportPersistenceError('store.order.add', error);
-      }
-    })();
     return newOrder;
   };
 
   const updateOrderStatus = (orderId: string, status: StoreOrder['orderStatus']) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Orders cannot be managed outside an authorized shop scope.');
     setOrders(prev => prev.map(ord => {
       if (ord.id === orderId) {
         return {
@@ -737,10 +914,229 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         order_status: status,
         payment_status: status === 'completed' ? 'completed' : undefined,
         updated_at: new Date().toISOString(),
-      }).eq('id', orderId).then(({ error }) => {
+      }).eq('id', orderId).eq('shop_id', scopedShopId).then(({ error }) => {
         if (error) reportPersistenceError('store.order.update', error);
       });
     }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('saloniq_order_status_updated', { detail: { orderId, status } }));
+    }
+  };
+
+  // Customer cancellation of store order (allowed ONLY when pending)
+  const cancelCustomerOrder = async (orderId: string, phone: string): Promise<{ success: boolean; message: string }> => {
+    const targetOrder = orders.find(o => o.id === orderId);
+    if (targetOrder && targetOrder.orderStatus !== 'pending') {
+      return {
+        success: false,
+        message: 'Order cannot be cancelled because it has already been accepted or processed by the salon.'
+      };
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.rpc('cancel_public_store_order', {
+          p_order_id: orderId,
+          p_customer_phone: phone
+        });
+        if (error) {
+          return {
+            success: false,
+            message: error.message || 'Failed to cancel order.'
+          };
+        }
+      } catch (err: unknown) {
+        return {
+          success: false,
+          message: err instanceof Error ? err.message : 'Failed to cancel order.'
+        };
+      }
+    }
+
+    // Update local orders state
+    setOrders(prev => {
+      const updated = prev.map(ord => ord.id === orderId ? { ...ord, orderStatus: 'cancelled' as const } : ord);
+      localStorage.setItem('saloniq_orders', JSON.stringify(updated));
+      return updated;
+    });
+
+    // Restore inventory locally
+    if (targetOrder) {
+      setProducts(prev => {
+        const updated = prev.map(prod => {
+          const item = targetOrder.items.find(i => i.productId === prod.id);
+          if (item) {
+            const newStock = prod.stock + item.quantity;
+            return {
+              ...prod,
+              stock: newStock,
+              status: prod.status === 'out_of_stock' && newStock > 0 ? ('active' as const) : prod.status
+            };
+          }
+          return prod;
+        });
+        localStorage.setItem('saloniq_products', JSON.stringify(updated));
+        return updated;
+      });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('saloniq_order_cancelled', { detail: { orderId } }));
+    }
+
+    return {
+      success: true,
+      message: 'Order cancelled successfully.'
+    };
+  };
+
+  // Query customer orders by phone number via RPC
+  const fetchCustomerOrders = useCallback(async (phone: string): Promise<StoreOrder[]> => {
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!cleanPhone || cleanPhone.length < 10) return [];
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.rpc('get_public_customer_orders', {
+          p_customer_phone: cleanPhone
+        });
+        if (!error && Array.isArray(data)) {
+          return data.map((row: any) => ({
+            id: String(row.id),
+            orderNumber: row.order_number,
+            customerName: row.customer_name,
+            customerPhone: row.customer_phone,
+            deliveryType: row.delivery_type,
+            address: row.address || undefined,
+            items: (row.items || []).map((item: any) => ({
+              productId: item.product_id || '',
+              productName: item.product_name,
+              productImage: item.product_image || '',
+              price: Number(item.price || 0),
+              quantity: Number(item.quantity || 1),
+            })),
+            subtotalAmount: Number(row.subtotal_amount ?? row.total_amount ?? 0),
+            taxAmount: Number(row.tax_amount ?? 0),
+            feeAmount: Number(row.fee_amount ?? 0),
+            taxDetails: Array.isArray(row.tax_details) ? row.tax_details : [],
+            feeDetails: Array.isArray(row.fee_details) ? row.fee_details : [],
+            totalAmount: Number(row.total_amount || 0),
+            paymentMethod: row.payment_method,
+            paymentStatus: row.payment_status,
+            orderStatus: row.order_status,
+            orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+            notes: row.notes || undefined,
+          }));
+        }
+      } catch (err) {
+        console.warn('Error fetching customer orders via RPC:', err);
+      }
+    }
+
+    const saved = localStorage.getItem('saloniq_orders');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((o: StoreOrder) => {
+            const oPhone = (o.customerPhone || '').replace(/\D/g, '').slice(-10);
+            return oPhone === cleanPhone;
+          });
+        }
+      } catch {}
+    }
+    return [];
+  }, []);
+
+  // Admin Tax & Fee Management
+  const addTaxFeeConfig = async (config: Omit<StoreTaxFeeConfig, 'id'>) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Tax and fees cannot be managed outside an authorized shop scope.');
+    if (!config.name.trim()) throw new Error('Config name is required.');
+    if (Number(config.rate) < 0 || isNaN(Number(config.rate))) throw new Error('Rate must be a non-negative number.');
+
+    const newConfig: StoreTaxFeeConfig = {
+      ...config,
+      id: createId(),
+      shopId: scopedShopId,
+      rate: Number(config.rate),
+      createdAt: new Date().toISOString(),
+    };
+
+    setTaxFeeConfigs(prev => {
+      const updated = [...prev, newConfig];
+      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const payload: Record<string, unknown> = {
+          shop_id: scopedShopId,
+          name: newConfig.name.trim(),
+          type: newConfig.type,
+          rate: newConfig.rate,
+          applies_to: newConfig.appliesTo,
+          is_active: newConfig.isActive,
+        };
+        if (isUuid(newConfig.id)) payload.id = newConfig.id;
+        const { error } = await supabase.from('store_tax_fee_configs').insert(payload);
+        if (error) reportPersistenceError('store.tax_fee.add', error);
+      } catch (err) {
+        reportPersistenceError('store.tax_fee.add', err);
+      }
+    }
+  };
+
+  const updateTaxFeeConfig = async (id: string, updates: Partial<StoreTaxFeeConfig>) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Tax and fees cannot be managed outside an authorized shop scope.');
+    if (updates.rate !== undefined && (Number(updates.rate) < 0 || isNaN(Number(updates.rate)))) {
+      throw new Error('Rate must be a non-negative number.');
+    }
+
+    setTaxFeeConfigs(prev => {
+      const updated = prev.map(cfg => cfg.id === id ? { ...cfg, ...updates } : cfg);
+      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase && isUuid(id)) {
+      try {
+        const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (updates.name !== undefined) payload.name = updates.name.trim();
+        if (updates.rate !== undefined) payload.rate = Number(updates.rate);
+        if (updates.type !== undefined) payload.type = updates.type;
+        if (updates.appliesTo !== undefined) payload.applies_to = updates.appliesTo;
+        if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+
+        const { error } = await supabase.from('store_tax_fee_configs').update(payload).eq('id', id);
+        if (error) reportPersistenceError('store.tax_fee.update', error);
+      } catch (err) {
+        reportPersistenceError('store.tax_fee.update', err);
+      }
+    }
+  };
+
+  const deleteTaxFeeConfig = async (id: string) => {
+    if (isPublicStore || !scopedShopId) throw new Error('Tax and fees cannot be managed outside an authorized shop scope.');
+    setTaxFeeConfigs(prev => {
+      const updated = prev.filter(cfg => cfg.id !== id);
+      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase && isUuid(id)) {
+      try {
+        const { error } = await supabase.from('store_tax_fee_configs').delete().eq('id', id);
+        if (error) reportPersistenceError('store.tax_fee.delete', error);
+      } catch (err) {
+        reportPersistenceError('store.tax_fee.delete', err);
+      }
+    }
+  };
+
+  const toggleTaxFeeConfig = async (id: string, isActive: boolean) => {
+    await updateTaxFeeConfig(id, { isActive });
   };
 
   return (
@@ -748,12 +1144,21 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       value={{
         products,
         orders,
+        taxFeeConfigs,
         addProduct,
         updateProduct,
         deleteProduct,
         placeOrder,
         updateOrderStatus,
-        refetchProducts: fetchProductsFromSupabase
+        refetchProducts: fetchProductsFromSupabase,
+        refetchOrders,
+        addTaxFeeConfig,
+        updateTaxFeeConfig,
+        deleteTaxFeeConfig,
+        toggleTaxFeeConfig,
+        calculateOrderBreakdown,
+        cancelCustomerOrder,
+        fetchCustomerOrders,
       }}
     >
       {children}

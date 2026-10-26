@@ -290,15 +290,17 @@ assert(
 );
 
 // ---------------------------------------------------------------------
-// 3. Canonical Migration File Verification
+// 3. Database Schema & Migration Verification
 // ---------------------------------------------------------------------
 console.log('\n--- 3. Database Schema & Migration Verification ---');
 
-const migrationPath = path.join(projectRoot, 'supabase', 'migrations', '20261024_add_video_url_to_styles_showcase.sql');
-assert(fs.existsSync(migrationPath), 'Canonical migration file exists: supabase/migrations/20261024_add_video_url_to_styles_showcase.sql');
+const migrationPathV1 = path.join(projectRoot, 'supabase', 'migrations', '20261024_add_video_url_to_styles_showcase.sql');
+const migrationPathV2 = path.join(projectRoot, 'supabase', 'migrations', '20261028_styles_video_showcase_format.sql');
+assert(fs.existsSync(migrationPathV1), 'Canonical migration file v1 exists: supabase/migrations/20261024_add_video_url_to_styles_showcase.sql');
+assert(fs.existsSync(migrationPathV2), 'Three upload formats migration v2 exists: supabase/migrations/20261028_styles_video_showcase_format.sql');
 
-if (fs.existsSync(migrationPath)) {
-  const migrationContent = fs.readFileSync(migrationPath, 'utf8');
+if (fs.existsSync(migrationPathV2)) {
+  const migrationContent = fs.readFileSync(migrationPathV2, 'utf8');
   assert(
     migrationContent.includes('add column if not exists video_url text'),
     'Migration idempotently adds nullable video_url text column'
@@ -306,6 +308,10 @@ if (fs.existsSync(migrationPath)) {
   assert(
     migrationContent.includes('alter table public.styles_showcase'),
     'Migration targets public.styles_showcase table'
+  );
+  assert(
+    migrationContent.includes("'single', 'before_after', 'video'"),
+    'Migration updates image_mode check constraint to allow single, before_after, and video'
   );
 }
 
@@ -326,9 +332,13 @@ if (fs.existsSync(stylesContextFile)) {
   const content = fs.readFileSync(stylesContextFile, 'utf8');
   assert(content.includes('videoUrl?: string;'), 'StyleItem interface declares optional videoUrl');
   assert(content.includes('video_url?: string;'), 'StyleRow interface declares video_url column');
+  assert(content.includes('StyleUploadFormat'), 'StylesContext exports StyleUploadFormat type');
   assert(content.includes('resolve_public_catalog_shop_id'), 'Invokes resolve_public_catalog_shop_id RPC for authoritative public shop');
   assert(content.includes('publicShopId'), 'Provides publicShopId in StylesContextValue');
-  assert(content.includes('20261024_add_video_url_to_styles_showcase.sql'), 'Explicitly references canonical migration in database error messages');
+  assert(
+    content.includes('20261028_styles_video_showcase_format.sql') || content.includes('20261024_add_video_url_to_styles_showcase.sql'),
+    'Explicitly references canonical migration in database error messages'
+  );
 }
 
 // StylesManagement.tsx checks
@@ -337,7 +347,10 @@ assert(fs.existsSync(stylesMgmtFile), 'StylesManagement.tsx exists');
 
 if (fs.existsSync(stylesMgmtFile)) {
   const content = fs.readFileSync(stylesMgmtFile, 'utf8');
-  assert(content.includes('YouTube Shorts URL'), 'Add/Edit modal includes YouTube Shorts URL label');
+  assert(content.includes('YouTube Video URL'), 'Add/Edit modal includes YouTube Video URL label for Video Showcase');
+  assert(content.includes('Video Showcase'), 'Form includes Video Showcase format option');
+  assert(content.includes('Single Photo') || content.includes('Single Style Photo'), 'Form includes Single Photo format option');
+  assert(content.includes('Before & After'), 'Form includes Before & After format option');
   assert(content.includes('extractYouTubeVideoId'), 'Live URL format validation is wired');
   assert(content.includes('getYouTubeThumbnailUrl'), 'Live thumbnail preview is wired');
   assert(content.includes('videoUrl:'), 'videoUrl is persisted in form state and style payload');
@@ -353,6 +366,8 @@ if (fs.existsSync(stylesPageFile)) {
   assert(content.includes('selectedCategory'), 'Supports category filtering in public feed');
   assert(content.includes('selectedVideoPost'), 'Maintains in-app video modal state');
   assert(content.includes('getYouTubeEmbedUrl'), 'Embeds official YouTube player via getYouTubeEmbedUrl');
+  assert(content.includes('isYouTubeShorts'), 'Dynamically adapts in-app player for 9:16 Shorts vs 16:9 standard video');
+  assert(content.includes('Play Video'), 'Renders Play Video badge on Video Showcase items');
   const youtubeTsFile = path.join(frontendRoot, 'src', 'lib', 'youtube.ts');
   if (fs.existsSync(youtubeTsFile)) {
     const ytContent = fs.readFileSync(youtubeTsFile, 'utf8');

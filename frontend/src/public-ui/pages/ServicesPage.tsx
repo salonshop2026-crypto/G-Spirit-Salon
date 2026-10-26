@@ -62,7 +62,18 @@ export function ServicesPage() {
     }
   }, [genderParam]);
 
-  const [selectedServices, setSelectedServices] = useState<ServiceCardItem[]>([]);
+  const [selectedServices, setSelectedServices] = useState<ServiceCardItem[]>(() => {
+    try {
+      const stored = sessionStorage.getItem('saloniq_public_booking_services_cache');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [viewAllSection, setViewAllSection] = useState<ServiceCategorySection | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const lastAutoSelectedParamRef = useRef<string | null>(null);
@@ -71,6 +82,112 @@ export function ServicesPage() {
   const sourceServices = useMemo(() => {
     return services && services.length > 0 ? services : INITIAL_SALON_SERVICES;
   }, [services]);
+
+  // Helper: Map SalonService to ServiceCardItem
+  const mapToCardItem = (s: SalonService): ServiceCardItem => ({
+    id: s.id,
+    name: s.name,
+    price: s.price,
+    priceMax: s.priceMax,
+    priceType: s.priceType,
+    priceNotes: s.priceNotes,
+    duration: `${s.duration} min`,
+    img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
+    badge: s.badge as ServiceCardItem["badge"],
+    description: s.description,
+    category: s.category,
+  });
+
+  // Always keep sessionStorage in sync whenever selected services change
+  useEffect(() => {
+    const ids = selectedServices.map((s) => s.id);
+    sessionStorage.setItem('saloniq_public_booking_service_ids', JSON.stringify(ids));
+    sessionStorage.setItem('saloniq_public_booking_services_cache', JSON.stringify(selectedServices));
+  }, [selectedServices]);
+
+  // Restore selected services from sessionStorage IDs if cache was empty on initial mount
+  const hasHydratedRef = useRef(false);
+  useEffect(() => {
+    if (services.length === 0) return;
+    try {
+      const rawStoredIds = sessionStorage.getItem('saloniq_public_booking_service_ids');
+      if (rawStoredIds && selectedServices.length === 0 && !hasHydratedRef.current) {
+        hasHydratedRef.current = true;
+        const ids: string[] = JSON.parse(rawStoredIds);
+        if (Array.isArray(ids) && ids.length > 0) {
+          const matched = services
+            .filter((s) => s.isActive !== false && ids.includes(s.id))
+            .map(mapToCardItem);
+          if (matched.length > 0) {
+            setSelectedServices(matched);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [services, selectedServices.length]);
+
+  // Handle ?selected=<id_or_slug> URL query param from Home page service cards
+  const handledParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedParam || services.length === 0) return;
+    if (handledParamRef.current === selectedParam) return;
+
+    // 1. Exact ID match (database numeric ID or string ID)
+    let found = services.find(
+      (s) => s.isActive !== false && (s.id === selectedParam || String(s.id) === String(selectedParam))
+    );
+
+    // 2. If not found by exact ID, try slug / category heuristic for fallback cards
+    if (!found) {
+      const paramLower = selectedParam.toLowerCase();
+      if (paramLower === 'm-cut') {
+        found = services.find(
+          (s) => s.isActive !== false && (s.name.includes('Dry hair Cut') || s.name.includes('Hair Cut')) && (s.genderApplicable === 'Men' || s.genderApplicable === 'Unisex')
+        );
+      } else if (paramLower === 'm-beard') {
+        found = services.find((s) => s.isActive !== false && s.category === 'Beard & Shave');
+      } else if (paramLower === 'm-facial') {
+        found = services.find(
+          (s) => s.isActive !== false && (s.category === 'Skin & Facial' || s.name.includes('Facial') || s.name.includes('D-TAN'))
+        );
+      } else if (paramLower === 'm-spa') {
+        found = services.find((s) => s.isActive !== false && (s.category === 'Hair Spa' || s.category === 'Head Massage'));
+      } else if (paramLower === 'w-colour') {
+        found = services.find((s) => s.isActive !== false && s.category === 'Colour');
+      } else if (paramLower === 'w-cut') {
+        found = services.find(
+          (s) => s.isActive !== false && (s.name.includes('Female') || s.category === 'Hair Cut') && (s.genderApplicable === 'Women' || s.genderApplicable === 'Unisex')
+        );
+      } else if (paramLower === 'w-facial') {
+        found = services.find((s) => s.isActive !== false && (s.category === 'Skin & Facial' || s.name.includes('Facial')));
+      } else if (paramLower === 'w-massage') {
+        found = services.find((s) => s.isActive !== false && (s.category === 'Head Massage' || s.category === 'Hair Spa'));
+      } else {
+        found = services.find((s) => s.isActive !== false && s.name.toLowerCase().includes(paramLower));
+      }
+    }
+
+    if (found) {
+      handledParamRef.current = selectedParam;
+      const cardItem = mapToCardItem(found);
+
+      // Auto-switch gender tab if service specifies gender
+      if (found.genderApplicable === 'Women') {
+        setGender('Women');
+      } else if (found.genderApplicable === 'Men') {
+        setGender('Men');
+      }
+
+      // Add to selectedServices if not already selected
+      setSelectedServices((prev) => {
+        if (prev.some((s) => s.id === cardItem.id)) return prev;
+        toast.success(`Selected ${cardItem.name} (₹${cardItem.price.toLocaleString("en-IN")})`);
+        return [...prev, cardItem];
+      });
+    }
+  }, [selectedParam, services]);
 
   // Build dynamic category sections from active services and gender selection
   const currentSections = useMemo<ServiceCategorySection[]>(() => {
@@ -92,21 +209,6 @@ export function ServicesPage() {
     });
 
     const sections: ServiceCategorySection[] = [];
-
-    // Helper: Map SalonService to ServiceCardItem
-    const mapToCardItem = (s: SalonService): ServiceCardItem => ({
-      id: s.id,
-      name: s.name,
-      price: s.price,
-      priceMax: s.priceMax,
-      priceType: s.priceType,
-      priceNotes: s.priceNotes,
-      duration: `${s.duration} min`,
-      img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
-      badge: s.badge as ServiceCardItem["badge"],
-      description: s.description,
-      category: s.category,
-    });
 
     // 4. Featured Section
     const featuredItems = sortedServices

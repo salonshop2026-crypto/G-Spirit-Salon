@@ -7,8 +7,8 @@
  * 1. Migration 20261026_customer_registration_sync.sql:
  *    - Database trigger handle_customer_auth_sync on auth.users
  *    - Authenticated, self-scoped security-definer RPC sync_customer_signup_profile
- *    - Hardened upsert_current_customer_profile with email fallback
- *    - Backfill of existing customer accounts into Shop 1
+ *    - Hardened ownership-only customer synchronization
+ *    - Conflict-safe backfill into the configured Main Branch
  *    - Realtime publication on public.customers
  * 2. CustomerAuthContext:
  *    - Signup defers synchronization to the auth.users trigger
@@ -23,7 +23,7 @@
  * 4. Customers.tsx UI:
  *    - Email display on both grid and list customer cards
  *    - Search filter across name, phone, and email
- *    - Shop 1 public catalog alignment
+ *    - Configured Main Branch public catalog alignment
  */
 
 import fs from 'node:fs';
@@ -84,6 +84,73 @@ assert(
 );
 
 assert(
+  !migrationSql.includes('and auth_user_id is null') &&
+  !migrationSql.includes('and c.auth_user_id is null') &&
+  !/lower\([^\n]*email[^\n]*\)\s*=\s*(user_email|normalized_email|current_email|lower\(u\.email\))/i.test(migrationSql),
+  'Does not link an unowned historical customer by matching email'
+);
+
+assert(
+  !/regexp_replace\([^\n]*phone[^\n]*\)\s*=\s*(normalized_phone|c_norm_phone)/i.test(migrationSql),
+  'Does not link an unowned historical customer by matching phone'
+);
+
+assert(
+  migrationSql.includes('where auth_user_id = new.id') &&
+  migrationSql.includes('where c.auth_user_id = auth.uid()') &&
+  migrationSql.includes('where c.auth_user_id = current_user_id') &&
+  migrationSql.includes('where auth_user_id = u.id'),
+  'Reuses customer rows only through an exact Auth user ownership match'
+);
+
+assert(
+  migrationSql.includes('from auth.users where id = auth.uid()') &&
+  migrationSql.includes('auth.uid() <> p_auth_user_id'),
+  'Derives RPC identity and email from the authenticated Auth user'
+);
+
+assert(
+  migrationSql.includes('exception when unique_violation') &&
+  migrationSql.includes('requires manual reconciliation'),
+  'Handles concurrent retries idempotently and fails contact conflicts closed'
+);
+
+assert(
+  !migrationSql.includes('auth_user_id <>') &&
+  !migrationSql.includes('auth_user_id !=') &&
+  migrationSql.includes('and auth_user_id = auth.uid()'),
+  'Cannot reassign a customer already owned by another Auth user'
+);
+
+assert(
+  migrationSql.includes('Historical rows with') &&
+  migrationSql.includes('left') &&
+  migrationSql.includes('manual reconciliation'),
+  'Preserves ambiguous historical records for manual reconciliation'
+);
+
+assert(
+  migrationSql.includes('insert into public.customers') &&
+  migrationSql.includes('target_shop_id := public.resolve_public_catalog_shop_id()') &&
+  !migrationSql.includes('target_shop_id := 1'),
+  'Creates missing profiles only in the authoritative configured Main Branch'
+);
+
+assert(
+  !migrationSql.includes('delete from public.customers') &&
+  !migrationSql.includes('update public.appointments') &&
+  !migrationSql.includes('update public.store_orders'),
+  'Does not delete historical customers or rewrite appointment/order ownership'
+);
+
+assert(
+  !migrationSql.includes('p_shop_id') &&
+  migrationSql.includes('auth.uid() <> p_auth_user_id') &&
+  migrationSql.includes('Internal team accounts cannot create customer profiles'),
+  'Rejects caller-selected shops, foreign identities, and internal role identities'
+);
+
+assert(
   migrationSql.includes('resolve_public_catalog_shop_id()'),
   'Resolves target shop via resolve_public_catalog_shop_id()'
 );
@@ -91,8 +158,10 @@ assert(
 assert(
   migrationSql.includes('auth.users') &&
   migrationSql.includes('public.customers') &&
+  migrationSql.includes("raw_user_meta_data->>'account_type'") &&
+  migrationSql.includes("= 'customer'") &&
   migrationSql.includes('target_shop'),
-  'Includes idempotent backfill block for unlinked auth.users to Shop 1'
+  'Backfills only explicit customer Auth identities into the configured Main Branch'
 );
 
 assert(

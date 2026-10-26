@@ -187,8 +187,8 @@ export function UpcomingAppointmentsView({
 
         const customer = customers.find((c) => c.id === apt.customerId);
         const customerName =
-          customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Walk-in Customer';
-        const customerPhone = customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
+          apt.customerName || customer?.name || apt.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim() || 'Walk-in Customer';
+        const customerPhone = apt.phone || customer?.phone || apt.notes?.match(/\(([^)]+)\)/)?.[1]?.trim() || '';
 
         // Text search
         if (searchQuery.trim()) {

@@ -99,13 +99,22 @@ export function getYouTubeThumbnailUrl(videoIdOrUrl: string): string | null {
 }
 
 /**
+ * Detects whether an input YouTube URL is specifically a YouTube Shorts video (typically 9:16 portrait).
+ */
+export function isYouTubeShorts(input: string | null | undefined): boolean {
+  if (!input || typeof input !== 'string') return false;
+  return /\/shorts\/[a-zA-Z0-9_-]{11}/.test(input.trim());
+}
+
+/**
  * Generates a privacy-enhanced YouTube embed URL suitable for responsive iframes.
  * Enforces playsinline and autoplay options safely.
  */
-export function getYouTubeEmbedUrl(videoIdOrUrl: string, autoplay = true): string | null {
+export function getYouTubeEmbedUrl(videoIdOrUrl: string, autoplay = true, mute = false): string | null {
   const videoId = extractYouTubeVideoId(videoIdOrUrl);
   if (!videoId) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&playsinline=1&rel=0&modestbranding=1`;
+  const muteParam = mute ? '&mute=1' : '';
+  return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}${muteParam}&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`;
 }
 
 /**

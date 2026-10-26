@@ -25,6 +25,7 @@
     "test:manager-booking": "node scripts/verify-manager-booking-flow.mjs",
     "test:customer-visibility": "node scripts/verify-customer-visibility.mjs",
     "test:customer-account-fixes": "node scripts/verify-customer-account-fixes.mjs",
+    "test:multi-shop": "node scripts/verify-multi-shop-architecture.mjs",
     "test:dob": "node scripts/verify-dob-flow.mjs",
     "start": "node dist/server.js",
     "lint": "eslint .",

@@ -1,6 +1,6 @@
 -- SALONIQ Customer Registration and Admin Visibility Sync Migration
 -- Ensures every public customer registration immediately synchronizes to public.customers
--- and is visible in the Admin/Manager dashboard under Shop 1 (Public Catalog Shop).
+-- and is visible in the Admin/Manager dashboard under the configured Public Catalog Shop.
 
 begin;
 
@@ -25,6 +25,12 @@ begin
   -- Determine account type from metadata
   meta_account_type := lower(coalesce(new.raw_user_meta_data->>'account_type', ''));
 
+  -- Only public customer signups belong in public.customers. Internal identities
+  -- are provisioned through profiles/staff_members and must never be inferred.
+  if meta_account_type <> 'customer' then
+    return new;
+  end if;
+
   -- Prevent internal staff/admin profiles from being synced as customers
   if exists (select 1 from public.profiles p where p.id = new.id) then
     return new;
@@ -35,15 +41,9 @@ begin
     return new;
   end if;
 
-  -- Default to Shop 1 (Public Catalog Shop)
-  begin
-    target_shop_id := public.resolve_public_catalog_shop_id();
-  exception when others then
-    target_shop_id := 1;
-  end;
-  if target_shop_id is null or target_shop_id <= 0 then
-    target_shop_id := 1;
-  end if;
+  -- Fail closed when the Main Branch is not configured. Never attach a public
+  -- customer to a guessed branch.
+  target_shop_id := public.resolve_public_catalog_shop_id();
 
   cust_name := trim(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(user_email, '@', 1)));
   if length(cust_name) < 2 then
@@ -52,13 +52,10 @@ begin
 
   cust_phone := coalesce(new.raw_user_meta_data->>'phone', '');
   normalized_phone := regexp_replace(cust_phone, '\D', '', 'g');
-  if length(normalized_phone) >= 10 then
-    normalized_phone := right(normalized_phone, 10);
-    cust_phone := '+91' || normalized_phone;
-  else
-    cust_phone := '+919999999999';
-    normalized_phone := '9999999999';
+  if normalized_phone !~ '^[6-9][0-9]{9}$' then
+    raise exception 'Customer signup requires a valid 10-digit Indian mobile number';
   end if;
+  cust_phone := '+91' || normalized_phone;
 
   cust_gender := lower(coalesce(new.raw_user_meta_data->>'gender', 'female'));
   if cust_gender not in ('male', 'female', 'other') then
@@ -74,19 +71,11 @@ begin
     cust_dob := null;
   end;
 
-  -- Check if customer row already exists for this auth_user_id or email/phone match
+  -- Auth ownership is the only automatic identity link. Historical rows with
+  -- matching contact data remain unlinked for manual reconciliation.
   select id into existing_id
   from public.customers
   where auth_user_id = new.id
-     or (
-       shop_id = target_shop_id
-       and auth_user_id is null
-       and (
-         lower(email) = user_email
-         or regexp_replace(phone, '\D', '', 'g') = normalized_phone
-       )
-     )
-  order by (auth_user_id = new.id) desc, created_at asc
   limit 1
   for update;
 
@@ -101,13 +90,24 @@ begin
         updated_at = now()
     where id = existing_id;
   else
-    insert into public.customers (
-      shop_id, auth_user_id, name, email, phone, gender, dob,
-      visit_count, total_spent, pending_amount, preferred_services
-    ) values (
-      target_shop_id, new.id, cust_name, user_email, cust_phone, cust_gender, cust_dob,
-      0, 0, 0, '{}'
-    );
+    begin
+      insert into public.customers (
+        shop_id, auth_user_id, name, email, phone, gender, dob,
+        visit_count, total_spent, pending_amount, preferred_services
+      ) values (
+        target_shop_id, new.id, cust_name, user_email, cust_phone, cust_gender, cust_dob,
+        0, 0, 0, '{}'
+      );
+    exception when unique_violation then
+      -- A concurrent retry may already have created the exact auth-owned row.
+      -- Any other conflict (including a historical phone collision) must fail
+      -- closed instead of claiming the conflicting customer.
+      if not exists (
+        select 1 from public.customers c where c.auth_user_id = new.id
+      ) then
+        raise exception 'Customer profile conflicts with an existing record and requires manual reconciliation';
+      end if;
+    end;
   end if;
 
   return new;
@@ -136,7 +136,7 @@ security definer
 set search_path = public, auth
 as $$
 declare
-  normalized_email text := lower(nullif(trim(p_email), ''));
+  normalized_email text;
   normalized_phone text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   target_shop_id bigint;
   result_row public.customers;
@@ -161,56 +161,50 @@ begin
     raise exception 'Internal team accounts cannot create customer profiles';
   end if;
 
+  -- Email is read from the authenticated identity, never trusted from RPC input.
+  select lower(nullif(trim(email), '')) into normalized_email
+  from auth.users where id = auth.uid();
   if normalized_email is null then
-    select lower(email) into normalized_email from auth.users where id = p_auth_user_id;
+    raise exception 'A verified email is required';
   end if;
 
   if length(clean_name) < 2 then
     clean_name := coalesce(split_part(normalized_email, '@', 1), 'Customer');
   end if;
 
-  if length(normalized_phone) >= 10 then
-    normalized_phone := right(normalized_phone, 10);
-  else
-    normalized_phone := '9999999999';
+  if normalized_phone !~ '^[6-9][0-9]{9}$' then
+    raise exception 'Customer signup requires a valid 10-digit Indian mobile number';
   end if;
 
   if clean_gender not in ('male', 'female', 'other') then
     clean_gender := 'female';
   end if;
 
-  begin
-    target_shop_id := public.resolve_public_catalog_shop_id();
-  exception when others then
-    target_shop_id := 1;
-  end;
-  if target_shop_id is null or target_shop_id <= 0 then
-    target_shop_id := 1;
-  end if;
+  target_shop_id := public.resolve_public_catalog_shop_id();
 
   select c.* into result_row
   from public.customers c
-  where c.auth_user_id = p_auth_user_id
-     or (
-       c.shop_id = target_shop_id
-       and c.auth_user_id is null
-       and (
-         lower(c.email) = normalized_email
-         or regexp_replace(c.phone, '\D', '', 'g') = normalized_phone
-       )
-     )
-  order by (c.auth_user_id = p_auth_user_id) desc, c.created_at asc
+  where c.auth_user_id = auth.uid()
   limit 1
   for update;
 
   if result_row.id is null then
-    insert into public.customers (
-      shop_id, auth_user_id, name, email, phone, gender, dob,
-      visit_count, total_spent, pending_amount, preferred_services
-    ) values (
-      target_shop_id, p_auth_user_id, clean_name, normalized_email,
-      '+91' || normalized_phone, clean_gender, p_dob, 0, 0, 0, '{}'
-    ) returning * into result_row;
+    begin
+      insert into public.customers (
+        shop_id, auth_user_id, name, email, phone, gender, dob,
+        visit_count, total_spent, pending_amount, preferred_services
+      ) values (
+        target_shop_id, auth.uid(), clean_name, normalized_email,
+        '+91' || normalized_phone, clean_gender, p_dob, 0, 0, 0, '{}'
+      ) returning * into result_row;
+    exception when unique_violation then
+      select c.* into result_row
+      from public.customers c
+      where c.auth_user_id = auth.uid();
+      if result_row.id is null then
+        raise exception 'Customer profile conflicts with an existing record and requires manual reconciliation';
+      end if;
+    end;
   else
     update public.customers
     set auth_user_id = p_auth_user_id,
@@ -221,6 +215,7 @@ begin
         dob = coalesce(p_dob, dob),
         updated_at = now()
     where id = result_row.id
+      and auth_user_id = auth.uid()
     returning * into result_row;
   end if;
 
@@ -278,38 +273,31 @@ begin
     raise exception 'Date of birth must be in the past';
   end if;
 
-  begin
-    target_shop_id := public.resolve_public_catalog_shop_id();
-  exception when others then
-    target_shop_id := 1;
-  end;
-  if target_shop_id is null or target_shop_id <= 0 then
-    target_shop_id := 1;
-  end if;
+  target_shop_id := public.resolve_public_catalog_shop_id();
 
   select c.* into result_row
   from public.customers c
   where c.auth_user_id = current_user_id
-     or (
-       c.shop_id = target_shop_id
-       and c.auth_user_id is null
-       and (
-         lower(c.email) = current_email
-         or regexp_replace(c.phone, '\D', '', 'g') = normalized_phone
-       )
-     )
-  order by (c.auth_user_id = current_user_id) desc, c.created_at asc
   limit 1
   for update;
 
   if result_row.id is null then
-    insert into public.customers (
-      shop_id, auth_user_id, name, email, phone, gender, dob,
-      visit_count, total_spent, pending_amount, preferred_services
-    ) values (
-      target_shop_id, current_user_id, trim(p_name), current_email,
-      '+91' || normalized_phone, p_gender, p_dob, 0, 0, 0, '{}'
-    ) returning * into result_row;
+    begin
+      insert into public.customers (
+        shop_id, auth_user_id, name, email, phone, gender, dob,
+        visit_count, total_spent, pending_amount, preferred_services
+      ) values (
+        target_shop_id, current_user_id, trim(p_name), current_email,
+        '+91' || normalized_phone, p_gender, p_dob, 0, 0, 0, '{}'
+      ) returning * into result_row;
+    exception when unique_violation then
+      select c.* into result_row
+      from public.customers c
+      where c.auth_user_id = current_user_id;
+      if result_row.id is null then
+        raise exception 'Customer profile conflicts with an existing record and requires manual reconciliation';
+      end if;
+    end;
   else
     update public.customers
     set auth_user_id = current_user_id,
@@ -320,8 +308,7 @@ begin
         dob = p_dob,
         updated_at = now()
     where id = result_row.id
-      and shop_id = target_shop_id
-      and (auth_user_id is null or auth_user_id = current_user_id)
+      and auth_user_id = current_user_id
     returning * into result_row;
   end if;
 
@@ -348,19 +335,13 @@ declare
   c_dob date;
   existing_id text;
 begin
-  begin
-    target_shop := public.resolve_public_catalog_shop_id();
-  exception when others then
-    target_shop := 1;
-  end;
-  if target_shop is null or target_shop <= 0 then
-    target_shop := 1;
-  end if;
+  target_shop := public.resolve_public_catalog_shop_id();
 
   for u in (
     select id, email, raw_user_meta_data
     from auth.users
     where email is not null
+      and lower(coalesce(raw_user_meta_data->>'account_type', '')) = 'customer'
       and not exists (select 1 from public.profiles p where p.id = auth.users.id)
   ) loop
     c_name := trim(coalesce(u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name', split_part(u.email, '@', 1)));
@@ -370,13 +351,10 @@ begin
 
     c_phone := coalesce(u.raw_user_meta_data->>'phone', '');
     c_norm_phone := regexp_replace(c_phone, '\D', '', 'g');
-    if length(c_norm_phone) >= 10 then
-      c_norm_phone := right(c_norm_phone, 10);
-      c_phone := '+91' || c_norm_phone;
-    else
-      c_phone := '+919999999999';
-      c_norm_phone := '9999999999';
+    if c_norm_phone !~ '^[6-9][0-9]{9}$' then
+      continue;
     end if;
+    c_phone := '+91' || c_norm_phone;
 
     c_gender := lower(coalesce(u.raw_user_meta_data->>'gender', 'female'));
     if c_gender not in ('male', 'female', 'other') then
@@ -392,14 +370,6 @@ begin
     select id into existing_id
     from public.customers
     where auth_user_id = u.id
-       or (
-         shop_id = target_shop
-         and auth_user_id is null
-         and (
-           lower(email) = lower(u.email)
-           or regexp_replace(phone, '\D', '', 'g') = c_norm_phone
-         )
-       )
     limit 1;
 
     if existing_id is not null then
@@ -410,13 +380,20 @@ begin
           updated_at = now()
       where id = existing_id;
     else
-      insert into public.customers (
-        shop_id, auth_user_id, name, email, phone, gender, dob,
-        visit_count, total_spent, pending_amount, preferred_services
-      ) values (
-        target_shop, u.id, c_name, lower(u.email), c_phone, c_gender, c_dob,
-        0, 0, 0, '{}'
-      );
+      begin
+        insert into public.customers (
+          shop_id, auth_user_id, name, email, phone, gender, dob,
+          visit_count, total_spent, pending_amount, preferred_services
+        ) values (
+          target_shop, u.id, c_name, lower(u.email), c_phone, c_gender, c_dob,
+          0, 0, 0, '{}'
+        );
+      exception when unique_violation then
+        -- Preserve ambiguous historical contact matches unchanged. A concurrent
+        -- exact-auth insert is already idempotent; all other conflicts are left
+        -- for explicit manual reconciliation.
+        null;
+      end;
     end if;
   end loop;
 end $$;

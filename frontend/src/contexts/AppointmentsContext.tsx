@@ -11,7 +11,8 @@ import {
   toDisplayTime,
   getTrustedStaffId,
   getTrustedStaffName,
-  isStaffUser
+  isStaffUser,
+  isManagerShopLocked
 } from '@/services/salonDataService';
 
 export interface AppointmentMaterialUsage {
@@ -70,6 +71,7 @@ export interface Appointment {
   customer?: string;
   phone?: string;
   serviceName?: string;
+  serviceNames?: string[];
   service?: string;
 }
 
@@ -87,7 +89,7 @@ interface AppointmentsContextType {
   appointments: Appointment[];
   selectedCustomerId: string | null;
   setSelectedCustomerId: (id: string | null) => void;
-  addAppointment: (appointment: Appointment) => void;
+  addAppointment: (appointment: Appointment) => Promise<Appointment>;
   updateAppointment: (id: string, updates: Partial<Appointment>) => void;
 }
 
@@ -743,17 +745,61 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
       }
     };
     void loadAppointments();
-    return () => { active = false; };
+
+    // 1. Supabase Realtime channel subscription for live appointment synchronization
+    const channel = supabase
+      .channel(`public:appointments:${activeShopId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'appointments' },
+        () => {
+          void loadAppointments();
+        }
+      )
+      .subscribe();
+
+    // 2. Local window event listener for instant same-browser appointment creation and cancellation
+    const handleAppointmentCreated = () => {
+      void loadAppointments();
+    };
+    const handleAppointmentCancelled = () => {
+      void loadAppointments();
+    };
+    window.addEventListener('saloniq_appointment_created', handleAppointmentCreated);
+    window.addEventListener('saloniq_appointment_cancelled', handleAppointmentCancelled);
+    window.addEventListener('saloniq_appointment_updated', handleAppointmentCreated);
+
+    // 3. Auto-refresh on window focus and visibility change
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAppointments();
+      }
+    };
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityChange);
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+      window.removeEventListener('saloniq_appointment_created', handleAppointmentCreated);
+      window.removeEventListener('saloniq_appointment_cancelled', handleAppointmentCancelled);
+      window.removeEventListener('saloniq_appointment_updated', handleAppointmentCreated);
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleVisibilityChange);
+    };
   }, [activeShopId]);
 
-  const addAppointment = (newAppointment: Appointment) => {
+  const addAppointment = async (newAppointment: Appointment): Promise<Appointment> => {
     const isStaff = isStaffUser();
+    const isManager = isManagerShopLocked();
     const trustedStaffId = getTrustedStaffId();
     const targetShopId = newAppointment.shopId || String(activeShopId);
     const safeEmployeeId = isStaff ? (trustedStaffId || newAppointment.employeeId) : newAppointment.employeeId;
 
     // Cross-shop customer relationship validation
-    if (newAppointment.customerId) {
+    // Admin has global operational access across all shops and can book any client.
+    // For Staff and Manager, restrict cross-shop booking if customer belongs to another branch.
+    if ((isStaff || isManager) && newAppointment.customerId) {
       try {
         const storedCustomers = typeof window !== 'undefined' ? localStorage.getItem('saloniq_customers') : null;
         if (storedCustomers) {
@@ -761,7 +807,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
           const matchedCust = parsed.find((c) => c.id === newAppointment.customerId);
           if (matchedCust && matchedCust.shopId && String(matchedCust.shopId) !== String(targetShopId)) {
             console.error('[Security Violation] Cannot link customer from shop', matchedCust.shopId, 'to appointment in shop', targetShopId);
-            throw new Error(`Unauthorized: Customer does not belong to shop ${targetShopId}`);
+            throw new Error(`Unauthorized: Customer belongs to branch ${matchedCust.shopId}, but appointment is in branch ${targetShopId}`);
           }
         }
       } catch (err: unknown) {
@@ -776,63 +822,117 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
       id: isUuid(newAppointment.id) ? newAppointment.id : createId(),
       createdAt: newAppointment.createdAt || new Date().toISOString(),
       bookingMode: newAppointment.bookingMode || 'offline',
-      shopId: targetShopId,
-      employeeId: safeEmployeeId
+      shopId: String(targetShopId),
+      employeeId: safeEmployeeId,
+      customerName: newAppointment.customerName,
+      phone: newAppointment.phone,
+      employeeName: newAppointment.employeeName
     };
+
+    if (isSupabaseConfigured && supabase) {
+      const shopIdNum = Number(targetShopId) || (await getActiveShopId());
+
+      // Safely resolve customer UUID, service names, and staff UUID from database
+      const [{ data: customer }, { data: dbServices }, { data: staffMember }] = await Promise.all([
+        isUuid(appointment.customerId)
+          ? supabase.from('customers').select('id, name, phone, shop_id').eq('id', appointment.customerId).maybeSingle()
+          : Promise.resolve({ data: null }),
+        supabase.from('services').select('id, service_name, total_price').in('id', appointment.serviceIds.map(Number).filter(Number.isFinite)),
+        isUuid(appointment.employeeId)
+          ? supabase.from('staff_members').select('id, name').eq('id', appointment.employeeId).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      // If customerId is not a UUID, check if a customer with the appointment's phone already exists in the database
+      let validCustomerId: string | null = (customer && String(customer.shop_id) === String(shopIdNum))
+        ? customer.id
+        : null;
+
+      if (!validCustomerId && appointment.phone) {
+        try {
+          const cleanPhone = appointment.phone.replace(/\D/g, '');
+          const normPhone = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : cleanPhone;
+          const { data: matchedCust } = await supabase
+            .from('customers')
+            .select('id, name, phone, shop_id')
+            .or(`phone.eq.${appointment.phone},phone.ilike.%${normPhone}%`)
+            .maybeSingle();
+          if (matchedCust?.id && isUuid(matchedCust.id)) {
+            validCustomerId = matchedCust.id;
+          }
+        } catch {
+          // best-effort lookup
+        }
+      }
+
+      const resolvedServiceNames = appointment.serviceIds.map(id =>
+        dbServices?.find((item: { id: string | number; service_name: string }) => String(item.id) === String(id))?.service_name || id
+      );
+      const serviceNames = (appointment.serviceNames && appointment.serviceNames.length > 0)
+        ? appointment.serviceNames
+        : resolvedServiceNames;
+
+      const customerName = appointment.customerName || customer?.name || 'Walk-in Customer';
+      const customerPhone = appointment.phone || customer?.phone || null;
+      const employeeName = appointment.employeeName || staffMember?.name || (isUuid(appointment.employeeId) ? null : appointment.employeeId) || null;
+
+      const dbPayload = {
+        id: appointment.id,
+        shop_id: shopIdNum,
+        customer_id: validCustomerId,
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        staff_member_id: isUuid(appointment.employeeId) ? appointment.employeeId : null,
+        employee_id: appointment.employeeId || null,
+        employee_name: employeeName,
+        staff_name: employeeName,
+        service_ids: appointment.serviceIds.map(Number).filter(Number.isFinite),
+        service_names: serviceNames,
+        service_name: serviceNames.join(', '),
+        appointment_date: appointment.date,
+        appointment_time: toDatabaseTime(appointment.time),
+        status: appointment.status,
+        total: appointment.total,
+        notes: appointment.notes,
+      };
+
+      console.log('[AppointmentCreation] Persisting to Supabase appointments table:', {
+        id: dbPayload.id,
+        shop_id: dbPayload.shop_id,
+        customer_name: dbPayload.customer_name,
+        employee_name: dbPayload.employee_name,
+        date: dbPayload.appointment_date,
+        time: dbPayload.appointment_time,
+        total: dbPayload.total
+      });
+
+      const { data: insertedRow, error: insertError } = await supabase
+        .from('appointments')
+        .insert(dbPayload)
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('[AppointmentCreation] Supabase insert failed:', insertError);
+        reportPersistenceError('appointments.add', insertError);
+        throw new Error(`Failed to save appointment to database: ${insertError.message || 'Database error'}`);
+      }
+
+      console.log('[AppointmentCreation] Successfully persisted to Supabase:', insertedRow?.id);
+    }
+
+    // Now that database persistence has succeeded (or Supabase is unconfigured), update state & localStorage
     setAppointments(prev => {
-      const updated = [appointment, ...prev];
+      const updated = [appointment, ...prev.filter(a => a.id !== appointment.id)];
       localStorage.setItem('saloniq_appointments', JSON.stringify(updated));
       return updated;
     });
 
-    if (!isSupabaseConfigured || !supabase) return;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('saloniq_appointment_created', { detail: appointment }));
+    }
 
-    void (async () => {
-      try {
-        const shopId = await getActiveShopId();
-        const [{ data: customer }, { data: dbServices }, { data: staffMember }] = await Promise.all([
-          isUuid(appointment.customerId)
-            ? supabase.from('customers').select('name, phone, shop_id').eq('id', appointment.customerId).maybeSingle()
-            : Promise.resolve({ data: null }),
-          supabase.from('services').select('id, service_name').in('id', appointment.serviceIds.map(Number).filter(Number.isFinite)),
-          isUuid(appointment.employeeId)
-            ? supabase.from('staff_members').select('name').eq('id', appointment.employeeId).maybeSingle()
-            : Promise.resolve({ data: null }),
-        ]);
-
-        // Cross-shop customer verification at database query level
-        const validCustomerId = (customer && String(customer.shop_id) === String(shopId))
-          ? appointment.customerId
-          : null;
-
-        const serviceNames = appointment.serviceIds.map(id =>
-          dbServices?.find((item: ServiceNameRow) => String(item.id) === id)?.service_name || id
-        );
-        const notesName = appointment.notes?.match(/Public Booking:\s*([^(]+)/)?.[1]?.trim();
-        const notesPhone = appointment.notes?.match(/\(([^)]+)\)/)?.[1]?.trim();
-
-        const { error } = await supabase.from('appointments').insert({
-          id: appointment.id,
-          shop_id: shopId,
-          customer_id: validCustomerId,
-          customer_name: customer?.name || notesName || 'Walk-in Customer',
-          customer_phone: customer?.phone || notesPhone || null,
-          staff_member_id: isUuid(appointment.employeeId) ? appointment.employeeId : null,
-          employee_id: null,
-          employee_name: staffMember?.name || appointment.employeeId || null,
-          service_ids: appointment.serviceIds.map(Number).filter(Number.isFinite),
-          service_names: serviceNames,
-          appointment_date: appointment.date,
-          appointment_time: toDatabaseTime(appointment.time),
-          status: appointment.status,
-          total: appointment.total,
-          notes: appointment.notes,
-        });
-        if (error) throw error;
-      } catch (error) {
-        reportPersistenceError('appointments.add', error);
-      }
-    })();
+    return appointment;
   };
 
   const updateAppointment = (id: string, updates: Partial<Appointment>) => {

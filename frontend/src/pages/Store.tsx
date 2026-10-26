@@ -22,7 +22,11 @@ import {
   ChevronRight,
   BarChart3,
   TrendingUp,
-  CalendarDays
+  CalendarDays,
+  Receipt,
+  Percent,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -36,7 +40,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as ThemeCalendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
-import { useStore, StoreProduct, StoreOrder } from '@/contexts/StoreContext';
+import { useStore, StoreProduct, StoreOrder, StoreTaxFeeConfig } from '@/contexts/StoreContext';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
@@ -48,7 +52,12 @@ export default function Store() {
     addProduct, 
     updateProduct, 
     deleteProduct, 
-    updateOrderStatus 
+    updateOrderStatus,
+    taxFeeConfigs,
+    addTaxFeeConfig,
+    updateTaxFeeConfig,
+    deleteTaxFeeConfig,
+    toggleTaxFeeConfig,
   } = useStore();
 
   const navigate = useNavigate();
@@ -57,15 +66,23 @@ export default function Store() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'cancelled'>('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'ready_for_pickup' | 'processing' | 'completed' | 'cancelled'>('all');
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
   // Form state (Supports up to 3 images per product, 10MB limit each)
+  // Tax/Fee form state
+  const [newTaxName, setNewTaxName] = useState('');
+  const [newTaxType, setNewTaxType] = useState<'tax_percentage' | 'fixed_fee'>('tax_percentage');
+  const [newTaxRate, setNewTaxRate] = useState<number | string>(18);
+  const [newTaxAppliesTo, setNewTaxAppliesTo] = useState<'all' | 'delivery' | 'pickup'>('all');
+  const [newTaxIsActive, setNewTaxIsActive] = useState(true);
+
   const [formData, setFormData] = useState({
     name: '',
     category: 'Hair Care',
@@ -282,6 +299,36 @@ export default function Store() {
     setSelectedProduct(null);
   };
 
+  const handleCreateTaxFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaxName.trim()) {
+      toast.error('Please enter a tax/fee name.');
+      return;
+    }
+    const rateNum = Number(newTaxRate);
+    if (isNaN(rateNum) || rateNum < 0) {
+      toast.error('Rate must be a non-negative number (0 or higher).');
+      return;
+    }
+
+    try {
+      await addTaxFeeConfig({
+        name: newTaxName.trim(),
+        type: newTaxType,
+        rate: rateNum,
+        appliesTo: newTaxAppliesTo,
+        isActive: newTaxIsActive,
+      });
+      toast.success(`Added ${newTaxType === 'tax_percentage' ? 'tax' : 'fee'} "${newTaxName}".`);
+      setNewTaxName('');
+      setNewTaxRate(newTaxType === 'tax_percentage' ? 18 : 50);
+      setNewTaxAppliesTo('all');
+      setNewTaxIsActive(true);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to add tax/fee configuration.');
+    }
+  };
+
   // Filter products
   const filteredProducts = products.filter(prod => {
     const matchesSearch = prod.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -307,7 +354,12 @@ export default function Store() {
     .filter(o => o.orderStatus === 'completed' || o.paymentStatus === 'completed')
     .reduce((sum, o) => sum + o.totalAmount, 0);
 
-  const pendingOrdersCount = orders.filter(o => o.orderStatus === 'pending' || o.orderStatus === 'processing').length;
+  const pendingOrdersCount = orders.filter(o =>
+    o.orderStatus === 'pending' ||
+    o.orderStatus === 'accepted' ||
+    o.orderStatus === 'ready_for_pickup' ||
+    o.orderStatus === 'processing'
+  ).length;
 
   // Analytics filtering logic by Daily, Monthly, Yearly
   const filteredAnalyticsOrders = orders.filter(ord => {
@@ -364,12 +416,21 @@ export default function Store() {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
           <Button
+            onClick={() => setIsTaxModalOpen(true)}
+            variant="outline"
+            className="w-full sm:w-auto justify-center border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-semibold text-xs sm:text-sm hover:bg-indigo-50 dark:hover:bg-indigo-950/30 shrink-0"
+          >
+            <Receipt className="h-4 w-4 mr-1.5 shrink-0" />
+            <span>Taxes & Fees ({taxFeeConfigs.filter(c => c.isActive).length} Active)</span>
+          </Button>
+
+          <Button
             onClick={() => window.open('/products', '_blank')}
             variant="outline"
             className="w-full sm:w-auto justify-center border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30 shrink-0"
           >
             <ExternalLink className="h-4 w-4 mr-1.5 shrink-0" />
-            <span>🌐 View Public Customer Store</span>
+            <span>🌐 View Public Store</span>
           </Button>
 
           <Button
@@ -517,10 +578,12 @@ export default function Store() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Orders</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="processing">Processing</SelectItem>
+                <SelectItem value="pending">Order Pending</SelectItem>
+                <SelectItem value="accepted">Order Accepted</SelectItem>
+                <SelectItem value="ready_for_pickup">Ready for Pickup</SelectItem>
                 <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
+                <SelectItem value="cancelled">Order Cancelled</SelectItem>
+                <SelectItem value="processing">Processing (Legacy)</SelectItem>
               </SelectContent>
             </Select>
           )}
@@ -611,9 +674,19 @@ export default function Store() {
               {filteredOrders.map(order => {
                 const statusBadgeStyle = 
                   order.orderStatus === 'completed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300' :
+                  order.orderStatus === 'accepted' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300' :
+                  order.orderStatus === 'ready_for_pickup' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300' :
                   order.orderStatus === 'processing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300' :
                   order.orderStatus === 'cancelled' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300' :
                   'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300';
+
+                const statusLabel =
+                  order.orderStatus === 'ready_for_pickup' ? 'READY FOR PICKUP' :
+                  order.orderStatus === 'accepted' ? 'ORDER ACCEPTED' :
+                  order.orderStatus === 'completed' ? 'COMPLETED' :
+                  order.orderStatus === 'cancelled' ? 'ORDER CANCELLED' :
+                  order.orderStatus === 'processing' ? 'PROCESSING' :
+                  'ORDER PENDING';
 
                 return (
                   <Card key={order.id} className="border-border/70 shadow-xs bg-card overflow-hidden">
@@ -630,7 +703,7 @@ export default function Store() {
 
                       <div className="flex items-center gap-3">
                         <Badge className={cn('text-xs font-bold px-2.5 py-0.5 border', statusBadgeStyle)}>
-                          {order.orderStatus.toUpperCase()}
+                          {statusLabel}
                         </Badge>
 
                         {/* Order Status Update Dropdown */}
@@ -641,14 +714,16 @@ export default function Store() {
                             toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`);
                           }}
                         >
-                          <SelectTrigger className="h-8 text-xs w-[130px] font-semibold bg-background">
+                          <SelectTrigger className="h-8 text-xs w-[145px] font-semibold bg-background">
                             <SelectValue placeholder="Update status" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="processing">Processing</SelectItem>
+                            <SelectItem value="pending">Order Pending</SelectItem>
+                            <SelectItem value="accepted">Order Accepted</SelectItem>
+                            <SelectItem value="ready_for_pickup">Ready for Pickup</SelectItem>
                             <SelectItem value="completed">Completed</SelectItem>
-                            <SelectItem value="cancelled">Cancelled</SelectItem>
+                            <SelectItem value="cancelled">Order Cancelled</SelectItem>
+                            <SelectItem value="processing">Processing (Legacy)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -671,8 +746,8 @@ export default function Store() {
                         ))}
                       </div>
 
-                      {/* Order Summary & Delivery Details */}
-                      <div className="pt-3 border-t border-border/40 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-muted/20 p-3 rounded-lg">
+                      {/* Order Summary, Breakdown & Delivery Details */}
+                      <div className="pt-3 border-t border-border/40 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs bg-muted/20 p-3 rounded-lg">
                         <div>
                           <span className="text-[10px] text-muted-foreground block font-medium">Delivery Method</span>
                           <span className="font-semibold text-foreground flex items-center gap-1 mt-0.5">
@@ -688,11 +763,48 @@ export default function Store() {
                           <Badge variant="outline" className={cn("ml-2 text-[10px] py-0", order.paymentStatus === 'completed' ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-amber-50 text-amber-600 border-amber-200")}>
                             {order.paymentStatus}
                           </Badge>
+                          {order.notes && <p className="text-[10px] text-muted-foreground mt-1 italic">Note: {order.notes}</p>}
                         </div>
 
-                        <div className="text-right">
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-muted-foreground block font-medium">Price Breakdown</span>
+                          <div className="text-[11px] space-y-0.5">
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Subtotal:</span>
+                              <span className="font-semibold">₹{(order.subtotalAmount ?? order.items.reduce((acc, i) => acc + i.price * i.quantity, 0)).toLocaleString('en-IN')}</span>
+                            </div>
+                            {order.taxDetails && order.taxDetails.length > 0 ? (
+                              order.taxDetails.map((t, idx) => (
+                                <div key={idx} className="flex justify-between text-muted-foreground text-[10px]">
+                                  <span>{t.name} ({t.rate}%):</span>
+                                  <span>₹{t.amount.toLocaleString('en-IN')}</span>
+                                </div>
+                              ))
+                            ) : (order.taxAmount ?? 0) > 0 ? (
+                              <div className="flex justify-between text-muted-foreground text-[10px]">
+                                <span>Taxes:</span>
+                                <span>₹{(order.taxAmount ?? 0).toLocaleString('en-IN')}</span>
+                              </div>
+                            ) : null}
+                            {order.feeDetails && order.feeDetails.length > 0 ? (
+                              order.feeDetails.map((f, idx) => (
+                                <div key={idx} className="flex justify-between text-muted-foreground text-[10px]">
+                                  <span>{f.name}:</span>
+                                  <span>₹{f.amount.toLocaleString('en-IN')}</span>
+                                </div>
+                              ))
+                            ) : (order.feeAmount ?? 0) > 0 ? (
+                              <div className="flex justify-between text-muted-foreground text-[10px]">
+                                <span>Fees:</span>
+                                <span>₹{(order.feeAmount ?? 0).toLocaleString('en-IN')}</span>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="text-right flex flex-col justify-end">
                           <span className="text-[10px] text-muted-foreground block font-medium">Total Amount</span>
-                          <span className="font-extrabold text-amber-600 dark:text-amber-400 text-base">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                          <span className="font-extrabold text-amber-600 dark:text-amber-400 text-lg">₹{order.totalAmount.toLocaleString('en-IN')}</span>
                         </div>
                       </div>
                     </CardContent>
@@ -1423,6 +1535,221 @@ export default function Store() {
               className="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl cursor-pointer"
             >
               Close Analytics Report
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 5: Tax & Fee Management Dialog */}
+      <Dialog open={isTaxModalOpen} onOpenChange={setIsTaxModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold flex items-center gap-2">
+              <Receipt className="h-5 w-5 text-indigo-500" />
+              Tax & Fee Management
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Configure percentage-based taxes (e.g. GST) and fixed fees (e.g. delivery fee) applied dynamically to customer store orders.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6 pt-2">
+            {/* Existing Configurations Table/List */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Configured Taxes & Fees ({taxFeeConfigs.length})
+                </h4>
+                <Badge variant="outline" className="text-[10px] text-indigo-600 border-indigo-300">
+                  {taxFeeConfigs.filter(c => c.isActive).length} Active
+                </Badge>
+              </div>
+
+              {taxFeeConfigs.length === 0 ? (
+                <div className="p-6 text-center rounded-xl bg-muted/20 border border-border/40 text-xs text-muted-foreground">
+                  No taxes or fees configured. Orders will have no additional charges.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {taxFeeConfigs.map(config => (
+                    <div
+                      key={config.id}
+                      className={cn(
+                        "flex items-center justify-between p-3 rounded-xl border text-xs transition-colors",
+                        config.isActive ? "bg-card border-border/70" : "bg-muted/30 border-border/40 opacity-70"
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0",
+                          config.type === 'tax_percentage' ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                        )}>
+                          {config.type === 'tax_percentage' ? <Percent className="h-4 w-4" /> : '₹'}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-foreground">{config.name}</span>
+                            <Badge className={cn("text-[9px] px-1.5 py-0", config.type === 'tax_percentage' ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300")}>
+                              {config.type === 'tax_percentage' ? 'Percentage Tax' : 'Fixed Fee'}
+                            </Badge>
+                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 text-muted-foreground">
+                              {config.appliesTo === 'delivery' ? 'Delivery Only' : config.appliesTo === 'pickup' ? 'Pickup Only' : 'All Orders'}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            Rate: <strong className="text-foreground">{config.type === 'tax_percentage' ? `${config.rate}%` : `₹${config.rate}`}</strong>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => toggleTaxFeeConfig(config.id, !config.isActive)}
+                          className={cn("h-8 text-xs font-semibold gap-1", config.isActive ? "text-emerald-600 hover:text-emerald-700" : "text-muted-foreground hover:text-foreground")}
+                          title={config.isActive ? "Disable this tax/fee" : "Enable this tax/fee"}
+                        >
+                          {config.isActive ? (
+                            <>
+                              <ToggleRight className="h-4 w-4 text-emerald-500" />
+                              <span className="hidden sm:inline text-[11px]">Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <ToggleLeft className="h-4 w-4 text-muted-foreground" />
+                              <span className="hidden sm:inline text-[11px]">Disabled</span>
+                            </>
+                          )}
+                        </Button>
+
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            if (window.confirm(`Delete "${config.name}"? Historical orders will retain their saved calculations.`)) {
+                              deleteTaxFeeConfig(config.id);
+                            }
+                          }}
+                          className="h-8 w-8 text-muted-foreground hover:text-rose-600"
+                          title="Delete configuration"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Add New Configuration Form */}
+            <div className="pt-4 border-t border-border/40">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                <Plus className="h-3.5 w-3.5 text-indigo-500" />
+                Add New Tax or Fee
+              </h4>
+
+              <form onSubmit={handleCreateTaxFee} className="space-y-4 bg-muted/20 p-4 rounded-xl border border-border/50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs font-bold">Tax / Fee Name *</Label>
+                    <Input
+                      placeholder="e.g. GST (18%) or Handling Fee"
+                      value={newTaxName}
+                      onChange={e => setNewTaxName(e.target.value)}
+                      className="text-xs mt-1"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-bold">Configuration Type *</Label>
+                    <Select
+                      value={newTaxType}
+                      onValueChange={(val: 'tax_percentage' | 'fixed_fee') => {
+                        setNewTaxType(val);
+                        if (val === 'tax_percentage' && Number(newTaxRate) > 100) {
+                          setNewTaxRate(18);
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="text-xs mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="tax_percentage">Percentage Tax (% on items)</SelectItem>
+                        <SelectItem value="fixed_fee">Fixed Fee (₹ flat charge)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs font-bold">
+                      {newTaxType === 'tax_percentage' ? 'Tax Percentage (%) *' : 'Fixed Fee Amount (₹) *'}
+                    </Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step={newTaxType === 'tax_percentage' ? '0.1' : '1'}
+                      placeholder={newTaxType === 'tax_percentage' ? 'e.g. 18' : 'e.g. 50'}
+                      value={newTaxRate}
+                      onChange={e => setNewTaxRate(e.target.value)}
+                      className="text-xs mt-1 font-bold text-indigo-600 dark:text-indigo-400"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-bold">Applies To *</Label>
+                    <Select
+                      value={newTaxAppliesTo}
+                      onValueChange={(val: 'all' | 'delivery' | 'pickup') => setNewTaxAppliesTo(val)}
+                    >
+                      <SelectTrigger className="text-xs mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Orders</SelectItem>
+                        <SelectItem value="delivery">Home Delivery Only</SelectItem>
+                        <SelectItem value="pickup">Salon Pickup Only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={newTaxIsActive}
+                      onChange={e => setNewTaxIsActive(e.target.checked)}
+                      className="rounded border-border h-4 w-4 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Active Immediately upon creation</span>
+                  </label>
+
+                  <Button
+                    type="submit"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    Save Configuration
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <DialogFooter className="border-t pt-4">
+            <Button
+              variant="outline"
+              onClick={() => setIsTaxModalOpen(false)}
+              className="w-full sm:w-auto text-xs"
+            >
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>

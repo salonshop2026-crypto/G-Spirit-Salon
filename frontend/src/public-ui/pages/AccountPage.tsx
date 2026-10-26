@@ -1,12 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { 
   Sparkles, 
   CheckCircle2, 
-  Wallet, 
   Calendar, 
-  Gift, 
   LogOut, 
   ShoppingBag, 
   Clock, 
@@ -16,33 +14,62 @@ import {
   Package, 
   FileText, 
   RefreshCw, 
-  ShieldCheck,
-  Percent,
   Scissors,
   Bookmark,
   Trash2,
   ExternalLink,
   Heart,
+  ShieldCheck,
   Cake,
   Lock,
   KeyRound,
   Eye,
   EyeOff,
+  Check,
+  X,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { useStyles } from "@/contexts/StylesContext";
-import { useStore } from "@/contexts/StoreContext";
+import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { ProductCard, getLikedProductStorageKey } from "../components/ProductCard";
 import { products as staticProducts, productImg } from "../data";
-import { useServices } from "@/contexts/ServicesContext";
+import { useServices, SalonService } from "@/contexts/ServicesContext";
 import { useAppointments, type Appointment } from "@/contexts/AppointmentsContext";
 import { useCustomers } from "@/contexts/CustomersContext";
 import { useStaff } from "@/contexts/StaffContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { CustomerAuthPanel } from "@/public-ui/components/CustomerAuthPanel";
+import { toDatabaseTime } from "@/services/salonDataService";
 import { formatDateOfBirth } from "@/lib/dateUtils";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
+
+const POPULAR_TIME_SLOTS = [
+  "09:00 AM",
+  "10:00 AM",
+  "11:00 AM",
+  "12:00 PM",
+  "01:00 PM",
+  "02:00 PM",
+  "03:00 PM",
+  "04:00 PM",
+  "05:00 PM",
+  "06:00 PM",
+  "07:00 PM",
+  "08:00 PM",
+];
+
+interface ConfirmedBookingDetails {
+  id: string;
+  name: string;
+  phone: string;
+  date: string;
+  time: string;
+  services: SalonService[];
+  total: number;
+}
 
 export function AccountPage() {
   const customerAuth = useCustomerAuth();
@@ -50,16 +77,24 @@ export function AccountPage() {
   const tabParam = searchParams.get("tab");
 
   const { styles, savedStyleIds, toggleSaveStyle } = useStyles();
-  const { products: storeProducts, orders: allStoreOrders } = useStore();
+  const {
+    products: storeProducts,
+    orders: allStoreOrders,
+    fetchCustomerOrders,
+    cancelCustomerOrder
+  } = useStore();
   const { services, catalogError } = useServices();
   const { appointments: contextAppointments } = useAppointments();
   const { customers } = useCustomers();
   const { employees } = useStaff();
   const [bookingName, setBookingName] = useState('');
+  const [bookingPhone, setBookingPhone] = useState('');
   const [bookingDate, setBookingDate] = useState('');
   const [bookingTime, setBookingTime] = useState('');
   const [bookingNotes, setBookingNotes] = useState('');
   const [isBooking, setIsBooking] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<ConfirmedBookingDetails | null>(null);
+  const [guestTab, setGuestTab] = useState<'book' | 'auth'>('book');
   const [selectedBookingIds, setSelectedBookingIds] = useState<string[]>(() => {
     try {
       const parsed: unknown = JSON.parse(sessionStorage.getItem('saloniq_public_booking_service_ids') || '[]');
@@ -90,14 +125,101 @@ export function AccountPage() {
     }
   }, [customerAuth.profile?.name]);
 
+  useEffect(() => {
+    const defaultPhone = customerAuth.profile?.phone
+      ? customerAuth.profile.phone.replace(/^\+91/, '')
+      : (localStorage.getItem('enrich_customer_phone') || '');
+    if (defaultPhone && !bookingPhone) {
+      setBookingPhone(defaultPhone);
+    }
+  }, [customerAuth.profile?.phone]);
+
+  const isLoggedIn = customerAuth.isCustomer;
+  const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
+  const cleanPhone = (bookingPhone || customerPhone).replace(/\D/g, '').slice(-10);
+  const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
+  const customerInitial = customerName.charAt(0).toLocaleUpperCase();
+  const customerRecord = useMemo(() => {
+    if (!cleanPhone && !customerAuth.profile?.id) return null;
+    return customers.find(c =>
+      (customerAuth.profile?.id && c.id === customerAuth.profile.id) ||
+      (cleanPhone && (c.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone)
+    ) || null;
+  }, [customers, cleanPhone, customerAuth.profile?.id]);
+  const customerTotalSpent = customerRecord?.totalSpent || 0;
+  const customerVisitCount = customerRecord?.visitCount || 0;
+  const customerTier = customerTotalSpent >= 10000
+    ? "VIP Platinum Client"
+    : customerTotalSpent >= 5000
+    ? "VIP Gold Client"
+    : customerTotalSpent >= 1500
+    ? "Silver Member"
+    : "G-Spirit Member";
+
+  // Query genuine customer appointments from database
+  const [dbAppointments, setDbAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState(false);
+
+  const fetchCustomerAppointments = useCallback(async () => {
+    const phoneToFilter = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
+    if (!isLoggedIn || (!phoneToFilter && !customerAuth.profile?.id) || !isSupabaseConfigured || !supabase) {
+      setDbAppointments([]);
+      return;
+    }
+    setLoadingAppointments(true);
+    try {
+      const filterOr = [
+        phoneToFilter ? `customer_phone.ilike.%${phoneToFilter}%` : null,
+        customerAuth.profile?.id ? `customer_id.eq.${customerAuth.profile.id}` : null,
+      ].filter(Boolean).join(',');
+
+      const { data, error } = await supabase
+        .from('appointments')
+        .select('*')
+        .or(filterOr)
+        .order('appointment_date', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        const mapped: Appointment[] = data.map(row => ({
+          id: row.id,
+          customerId: row.customer_id || '',
+          employeeId: row.staff_member_id || '',
+          serviceIds: (row.service_ids || []).map(String),
+          date: row.appointment_date,
+          time: row.appointment_time,
+          status: row.status,
+          total: Number(row.total || 0),
+          notes: row.notes || '',
+          shopId: String(row.shop_id || '1'),
+          customerName: row.customer_name || customerName,
+          phone: row.customer_phone || customerPhone,
+        }));
+        setDbAppointments(mapped);
+      }
+    } catch (err) {
+      console.warn('[AccountPage] Error querying customer appointments:', err);
+    } finally {
+      setLoadingAppointments(false);
+    }
+  }, [isLoggedIn, cleanPhone, customerPhone, customerAuth.profile?.id, customerName]);
+
+  useEffect(() => {
+    void fetchCustomerAppointments();
+  }, [fetchCustomerAppointments]);
+
   const submitPublicBooking = async (event: React.FormEvent) => {
     event.preventDefault();
     if (catalogError || selectedBookingServices.length !== selectedBookingIds.length) {
       toast.error('The selected services are no longer valid for this salon.');
       return;
     }
+    const phoneToUse = (bookingPhone.trim() || customerPhone || '').replace(/\D/g, '');
     if (!isSupabaseConfigured || !bookingName.trim() || !bookingDate || !bookingTime) {
       toast.error('Please complete the booking details.');
+      return;
+    }
+    if (phoneToUse.length < 8) {
+      toast.error('Please enter a valid 10-digit mobile number.');
       return;
     }
     setIsBooking(true);
@@ -106,22 +228,57 @@ export function AccountPage() {
       if (numericIds.some(id => !Number.isInteger(id) || id <= 0)) {
         throw new Error('Selected services have not been published yet.');
       }
-      const { error } = await supabase.rpc('create_public_appointment', {
+      const formattedTime = toDatabaseTime(bookingTime);
+      const { data: newAppointmentId, error } = await supabase.rpc('create_public_appointment', {
         p_service_ids: numericIds,
         p_customer_name: bookingName.trim(),
-        p_customer_phone: customerPhone,
+        p_customer_phone: phoneToUse,
         p_appointment_date: bookingDate,
-        p_appointment_time: bookingTime,
+        p_appointment_time: formattedTime,
         p_notes: bookingNotes.trim() || null,
       });
       if (error) throw error;
+
+      const aptId = String(newAppointmentId || '');
+      const totalAmount = selectedBookingServices.reduce((sum, s) => sum + s.price, 0);
+
+      setConfirmedBooking({
+        id: aptId,
+        name: bookingName.trim(),
+        phone: phoneToUse,
+        date: bookingDate,
+        time: bookingTime,
+        services: [...selectedBookingServices],
+        total: totalAmount,
+      });
+
       sessionStorage.removeItem('saloniq_public_booking_service_ids');
+      sessionStorage.removeItem('saloniq_public_booking_services_cache');
       setSelectedBookingIds([]);
       toast.success('Appointment requested successfully.');
-      setBookingName('');
-      setBookingDate('');
-      setBookingTime('');
+
+      try {
+        localStorage.setItem('enrich_customer_phone', phoneToUse);
+      } catch {
+        // ignore
+      }
+
+      window.dispatchEvent(
+        new CustomEvent('saloniq_appointment_created', {
+          detail: {
+            id: aptId,
+            date: bookingDate,
+            time: bookingTime,
+            customerName: bookingName.trim(),
+            customerPhone: phoneToUse,
+          },
+        })
+      );
+
       setBookingNotes('');
+      if (isLoggedIn) {
+        void fetchCustomerAppointments();
+      }
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Unable to create the appointment.');
     } finally {
@@ -196,82 +353,6 @@ export function AccountPage() {
     return "appointments";
   });
 
-  const isLoggedIn = customerAuth.isCustomer;
-  const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
-  const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
-  const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
-  const customerInitial = customerName.charAt(0).toLocaleUpperCase();
-
-  // Find genuine customer record from CRM database
-  const customerRecord = useMemo(() => {
-    if (!cleanPhone && !customerAuth.profile?.id) return null;
-    return customers.find(c =>
-      (customerAuth.profile?.id && c.id === customerAuth.profile.id) ||
-      (cleanPhone && (c.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone)
-    ) || null;
-  }, [customers, cleanPhone, customerAuth.profile?.id]);
-
-  const customerTotalSpent = customerRecord?.totalSpent || 0;
-  const customerVisitCount = customerRecord?.visitCount || 0;
-  const customerTier = customerTotalSpent >= 10000
-    ? "VIP Platinum Client"
-    : customerTotalSpent >= 5000
-    ? "VIP Gold Client"
-    : customerTotalSpent >= 1500
-    ? "Silver Member"
-    : "G-Spirit Member";
-
-  // Query genuine customer appointments from database
-  const [dbAppointments, setDbAppointments] = useState<Appointment[]>([]);
-  const [loadingAppointments, setLoadingAppointments] = useState(false);
-
-  useEffect(() => {
-    if (!isLoggedIn || (!cleanPhone && !customerAuth.profile?.id) || !isSupabaseConfigured || !supabase) {
-      setDbAppointments([]);
-      return;
-    }
-    let active = true;
-    const fetchCustomerAppointments = async () => {
-      setLoadingAppointments(true);
-      try {
-        const filterOr = [
-          cleanPhone ? `customer_phone.ilike.%${cleanPhone}%` : null,
-          customerAuth.profile?.id ? `customer_id.eq.${customerAuth.profile.id}` : null,
-        ].filter(Boolean).join(',');
-
-        const { data, error } = await supabase
-          .from('appointments')
-          .select('*')
-          .or(filterOr)
-          .order('appointment_date', { ascending: false });
-
-        if (!error && Array.isArray(data) && active) {
-          const mapped: Appointment[] = data.map(row => ({
-            id: row.id,
-            customerId: row.customer_id || '',
-            employeeId: row.staff_member_id || '',
-            serviceIds: (row.service_ids || []).map(String),
-            date: row.appointment_date,
-            time: row.appointment_time,
-            status: row.status,
-            total: Number(row.total || 0),
-            notes: row.notes || '',
-            shopId: String(row.shop_id || '1'),
-            customerName: row.customer_name || customerName,
-            phone: row.customer_phone || customerPhone,
-          }));
-          setDbAppointments(mapped);
-        }
-      } catch (err) {
-        console.warn('[AccountPage] Error querying customer appointments:', err);
-      } finally {
-        if (active) setLoadingAppointments(false);
-      }
-    };
-    void fetchCustomerAppointments();
-    return () => { active = false; };
-  }, [isLoggedIn, cleanPhone, customerAuth.profile?.id, customerName, customerPhone]);
-
   // Combine real database appointments with matching context appointments
   const allCustomerAppointments = useMemo(() => {
     if (!isLoggedIn) return [];
@@ -304,14 +385,133 @@ export function AccountPage() {
     );
   }, [allCustomerAppointments, todayIso]);
 
-  // Filter genuine customer orders
+  // Real database customer store orders
+  const [customerDbOrders, setCustomerDbOrders] = useState<StoreOrder[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+
+  const loadCustomerOrders = useCallback(async () => {
+    const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
+    if (!phoneToUse || phoneToUse.length < 10) {
+      setCustomerDbOrders([]);
+      return;
+    }
+    setLoadingOrders(true);
+    try {
+      const fetched = await fetchCustomerOrders(phoneToUse);
+      setCustomerDbOrders(fetched);
+    } catch (err) {
+      console.warn('Error loading customer orders:', err);
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, [cleanPhone, customerPhone, fetchCustomerOrders]);
+
+  useEffect(() => {
+    void loadCustomerOrders();
+  }, [loadCustomerOrders]);
+
+  useEffect(() => {
+    const handleOrderEvents = () => {
+      void loadCustomerOrders();
+    };
+    window.addEventListener('saloniq_order_created', handleOrderEvents);
+    window.addEventListener('saloniq_order_status_updated', handleOrderEvents);
+    window.addEventListener('saloniq_order_cancelled', handleOrderEvents);
+    return () => {
+      window.removeEventListener('saloniq_order_created', handleOrderEvents);
+      window.removeEventListener('saloniq_order_status_updated', handleOrderEvents);
+      window.removeEventListener('saloniq_order_cancelled', handleOrderEvents);
+    };
+  }, [loadCustomerOrders]);
+
+  // Combine real database orders with local store context orders
   const customerOrders = useMemo(() => {
-    if (!isLoggedIn || !cleanPhone) return [];
-    return allStoreOrders.filter(o => {
+    const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
+    if (!phoneToUse) return [];
+    const map = new Map<string, StoreOrder>();
+    customerDbOrders.forEach(o => map.set(o.id, o));
+    const localFiltered = allStoreOrders.filter(o => {
       const oPhone = (o.customerPhone || '').replace(/\D/g, '').slice(-10);
-      return Boolean(cleanPhone && oPhone === cleanPhone);
+      return phoneToUse && oPhone === phoneToUse;
     });
-  }, [allStoreOrders, isLoggedIn, cleanPhone]);
+    localFiltered.forEach(o => {
+      if (!map.has(o.id)) map.set(o.id, o);
+    });
+    return Array.from(map.values()).sort((a, b) => (b.orderDate || '').localeCompare(a.orderDate || ''));
+  }, [customerDbOrders, allStoreOrders, cleanPhone, customerPhone]);
+
+  // Appointment cancellation dialog state
+  const [aptToCancel, setAptToCancel] = useState<Appointment | null>(null);
+  const [isCancellingApt, setIsCancellingApt] = useState(false);
+
+  const handleConfirmCancelAppointment = async () => {
+    if (!aptToCancel) return;
+    const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
+    if (!phoneToUse || phoneToUse.length < 10) {
+      toast.error('A valid customer phone number is required to cancel an appointment.');
+      return;
+    }
+
+    setIsCancellingApt(true);
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.rpc('cancel_public_appointment', {
+          p_appointment_id: aptToCancel.id,
+          p_customer_phone: phoneToUse,
+        });
+        if (error) throw error;
+      }
+
+      setDbAppointments(prev =>
+        prev.map(a => (a.id === aptToCancel.id ? { ...a, status: 'cancelled' as const } : a))
+      );
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('saloniq_appointment_cancelled', { detail: { appointmentId: aptToCancel.id } })
+        );
+      }
+
+      toast.success('Appointment cancelled successfully.', {
+        description: `Your appointment for ${aptToCancel.date} has been cancelled.`
+      });
+      setAptToCancel(null);
+      void fetchCustomerAppointments();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Unable to cancel this appointment.');
+    } finally {
+      setIsCancellingApt(false);
+    }
+  };
+
+  // Order cancellation dialog state
+  const [orderToCancel, setOrderToCancel] = useState<StoreOrder | null>(null);
+  const [isCancellingOrder, setIsCancellingOrder] = useState(false);
+
+  const handleConfirmCancelOrder = async () => {
+    if (!orderToCancel) return;
+    const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
+    if (!phoneToUse || phoneToUse.length < 10) {
+      toast.error('A valid customer phone number is required to cancel an order.');
+      return;
+    }
+
+    setIsCancellingOrder(true);
+    try {
+      const res = await cancelCustomerOrder(orderToCancel.id, phoneToUse);
+      if (!res.success) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success(res.message);
+      setOrderToCancel(null);
+      await loadCustomerOrders();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Unable to cancel this order.');
+    } finally {
+      setIsCancellingOrder(false);
+    }
+  };
 
   // Sync with searchParams
   useEffect(() => {
@@ -326,6 +526,8 @@ export function AccountPage() {
       setActiveTab("saved");
     } else if (tabParam === "profile" || tabParam === "details") {
       setActiveTab("profile");
+    } else {
+      setActiveTab("appointments");
     }
   }, [tabParam, searchParams]);
 
@@ -594,6 +796,38 @@ export function AccountPage() {
         {/* ============================================================== */}
         {activeTab === "appointments" && (
           <div className="mt-6 space-y-5 animate-in fade-in duration-200">
+            {confirmedBooking && (
+              <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/20 p-5 space-y-3 animate-in fade-in">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-full bg-emerald-500 text-white grid place-items-center shrink-0">
+                      <Check className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-base text-foreground">Appointment Confirmed!</h3>
+                      <p className="text-xs text-muted-foreground">Reference: {confirmedBooking.id.slice(0, 8)}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    Scheduled
+                  </span>
+                </div>
+                <div className="text-xs space-y-1.5 p-3 rounded-xl bg-background/80 border border-border/50">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Customer:</span><span className="font-bold text-foreground">{confirmedBooking.name} ({confirmedBooking.phone})</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Date & Time:</span><span className="font-bold text-foreground">{formatAppointmentDate(confirmedBooking.date)} · {confirmedBooking.time}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Services:</span><span className="font-bold text-foreground text-right">{confirmedBooking.services.map(s => s.name).join(', ')}</span></div>
+                  <div className="flex justify-between border-t border-border/50 pt-1.5"><span className="font-bold text-foreground">Total:</span><span className="font-black text-amber-600 dark:text-amber-400">₹{confirmedBooking.total.toLocaleString('en-IN')}</span></div>
+                </div>
+                <div className="pt-1 flex gap-2">
+                  <Link to="/services" className="px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-xs">
+                    Book Another Service
+                  </Link>
+                  <button type="button" onClick={() => setConfirmedBooking(null)} className="px-4 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold">
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
             {selectedBookingIds.length > 0 && (
               <form onSubmit={submitPublicBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3">
                 <div>
@@ -603,10 +837,31 @@ export function AccountPage() {
                   </p>
                 </div>
                 {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                  <input required type="tel" value={bookingPhone} onChange={e => setBookingPhone(e.target.value)} placeholder="10-digit mobile number" className="rounded-lg border bg-background px-3 py-2 text-sm" />
                   <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
                   <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                </div>
+                {/* Popular Time Slots */}
+                <div className="space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Select Time Slot:</span>
+                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                    {POPULAR_TIME_SLOTS.map((slot) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setBookingTime(slot)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
+                          bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
+                            ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs"
+                            : "bg-background border-border text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
                 <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-slate-950 disabled:opacity-50 w-full md:w-auto">
@@ -715,6 +970,14 @@ export function AccountPage() {
                               </div>
 
                               <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setAptToCancel(apt)}
+                                  className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 text-xs font-bold border border-rose-200 dark:border-rose-800 shadow-xs transition-colors flex items-center gap-1"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                  <span>Cancel</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -861,22 +1124,51 @@ export function AccountPage() {
                       <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold ${
                         order.orderStatus === 'completed'
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          : order.orderStatus === 'ready_for_pickup'
+                          ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
+                          : order.orderStatus === 'accepted'
+                          ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
                           : order.orderStatus === 'cancelled'
                           ? 'bg-destructive/10 text-destructive border-destructive/30'
                           : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
                       }`}>
                         {order.orderStatus === 'completed' ? (
                           <>
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Completed
+                          </>
+                        ) : order.orderStatus === 'ready_for_pickup' ? (
+                          <>
+                            <Package className="h-3.5 w-3.5" /> {order.deliveryType === 'delivery' ? 'Out for Delivery' : 'Ready for Pickup'}
+                          </>
+                        ) : order.orderStatus === 'accepted' ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Order Accepted
                           </>
                         ) : order.orderStatus === 'cancelled' ? (
-                          'Cancelled'
+                          <>
+                            <X className="h-3.5 w-3.5" /> Order Cancelled
+                          </>
                         ) : (
                           <>
-                            <Truck className="h-3.5 w-3.5" /> {order.orderStatus === 'processing' ? 'Processing' : 'Out for Delivery'}
+                            <Clock className="h-3.5 w-3.5" /> Order Pending
                           </>
                         )}
                       </span>
+                    </div>
+
+                    {/* Delivery & Address */}
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground bg-muted/20 p-2.5 rounded-xl border border-border/40">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        {order.deliveryType === 'delivery' ? <Truck className="h-3.5 w-3.5 text-amber-500" /> : <MapPin className="h-3.5 w-3.5 text-blue-500" />}
+                        <span className="text-foreground font-semibold">
+                          {order.deliveryType === 'delivery' ? 'Home Delivery' : 'Salon Counter Pickup'}
+                        </span>
+                      </div>
+                      {order.address && (
+                        <div className="text-[11px] truncate flex-1 min-w-[200px]">
+                          Address: <span className="text-foreground">{order.address}</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Items */}
@@ -893,7 +1185,7 @@ export function AccountPage() {
                             </div>
                             <div>
                               <div className="font-bold text-foreground">{item.productName}</div>
-                              <div className="text-[11px] text-muted-foreground">Qty: {item.quantity}</div>
+                              <div className="text-[11px] text-muted-foreground">Qty: {item.quantity} × ₹{item.price.toLocaleString('en-IN')}</div>
                             </div>
                           </div>
                           <span className="font-bold text-foreground">₹{(item.price * item.quantity).toLocaleString('en-IN')}</span>
@@ -901,10 +1193,58 @@ export function AccountPage() {
                       ))}
                     </div>
 
+                    {/* Transparent Financial Price Breakdown */}
+                    <div className="bg-muted/30 p-3 rounded-xl border border-border/40 space-y-1 text-xs">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Items Subtotal:</span>
+                        <span className="font-medium text-foreground">₹{(order.subtotalAmount || order.totalAmount).toLocaleString('en-IN')}</span>
+                      </div>
+                      {order.taxAmount !== undefined && order.taxAmount > 0 && (
+                        <div className="flex justify-between text-muted-foreground text-[11px]">
+                          <span>
+                            {order.taxDetails && order.taxDetails.length > 0
+                              ? order.taxDetails.map(t => `${t.name} (${t.rate || 18}%)`).join(', ')
+                              : 'Applicable Taxes (GST)'}
+                          </span>
+                          <span className="font-medium text-foreground">+₹{order.taxAmount.toLocaleString('en-IN')}</span>
+                        </div>
+                      )}
+                      {order.feeAmount !== undefined && order.feeAmount > 0 && (
+                        <div className="flex justify-between text-muted-foreground text-[11px]">
+                          <span>
+                            {order.feeDetails && order.feeDetails.length > 0
+                              ? order.feeDetails.map(f => f.name).join(', ')
+                              : 'Delivery & Handling Fees'}
+                          </span>
+                          <span className="font-medium text-foreground">+₹{order.feeAmount.toLocaleString('en-IN')}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-bold text-sm pt-1.5 border-t border-border/40">
+                        <span className="text-foreground">Total Paid:</span>
+                        <span className="font-black text-amber-600 dark:text-amber-400">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                      </div>
+                    </div>
+
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border">
-                      <div className="text-xs">
-                        <span className="text-muted-foreground">Total Paid:</span>{" "}
-                        <span className="text-base font-black text-foreground">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                      <div>
+                        {order.orderStatus === 'pending' ? (
+                          <button
+                            type="button"
+                            onClick={() => setOrderToCancel(order)}
+                            className="px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 text-xs font-bold border border-rose-200 dark:border-rose-800 shadow-2xs transition-colors flex items-center gap-1.5"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            <span>Cancel Order</span>
+                          </button>
+                        ) : order.orderStatus !== 'cancelled' ? (
+                          <span className="text-[11px] text-muted-foreground italic font-medium">
+                            Order accepted by salon. Cannot be cancelled online.
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-rose-600 font-semibold">
+                            Order has been cancelled.
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -1314,6 +1654,7 @@ export function AccountPage() {
             </div>
           </div>
         )}
+
       </main>
     );
   }
@@ -1341,8 +1682,242 @@ export function AccountPage() {
               : "Sign in securely or create a verified customer account."}
           </p>
         </div>
-        <div className="mt-6"><CustomerAuthPanel /></div>
+
+        <div className="mt-6">
+          {confirmedBooking ? (
+            <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/20 p-5 space-y-3 animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-full bg-emerald-500 text-white grid place-items-center shrink-0">
+                  <Check className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-foreground">Appointment Confirmed!</h3>
+                  <p className="text-xs text-muted-foreground">Reference: {confirmedBooking.id.slice(0, 8)}</p>
+                </div>
+              </div>
+              <div className="text-xs space-y-1.5 p-3 rounded-xl bg-background/80 border border-border/50">
+                <div className="flex justify-between"><span className="text-muted-foreground">Customer:</span><span className="font-bold text-foreground">{confirmedBooking.name} ({confirmedBooking.phone})</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Date & Time:</span><span className="font-bold text-foreground">{formatAppointmentDate(confirmedBooking.date)} · {confirmedBooking.time}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Services:</span><span className="font-bold text-foreground text-right">{confirmedBooking.services.map(s => s.name).join(', ')}</span></div>
+                <div className="flex justify-between border-t border-border/50 pt-1.5"><span className="font-bold text-foreground">Total:</span><span className="font-black text-amber-600 dark:text-amber-400">₹{confirmedBooking.total.toLocaleString('en-IN')}</span></div>
+              </div>
+              <div className="pt-2 flex flex-col gap-2">
+                <Link to="/services" className="w-full text-center py-2.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-xs">
+                  Book Another Service
+                </Link>
+                <button type="button" onClick={() => setConfirmedBooking(null)} className="w-full py-1.5 text-xs text-muted-foreground hover:text-foreground font-bold">
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ) : selectedBookingIds.length > 0 ? (
+            <div className="space-y-4">
+              <div className="flex items-center rounded-xl bg-muted/70 p-1 border border-border/60 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setGuestTab("book")}
+                  className={`flex-1 py-1.5 rounded-lg transition-all ${
+                    guestTab === "book" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Book as Guest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGuestTab("auth")}
+                  className={`flex-1 py-1.5 rounded-lg transition-all ${
+                    guestTab === "auth" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Sign In First
+                </button>
+              </div>
+
+              {guestTab === "book" ? (
+                <form onSubmit={submitPublicBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3">
+                  <div>
+                    <h2 className="font-black text-foreground">Complete your appointment request</h2>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedBookingServices.map(service => service.name).join(', ') || 'Validating selected services…'}
+                    </p>
+                  </div>
+                  {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
+                  <div className="space-y-2">
+                    <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                    <input required type="tel" value={bookingPhone} onChange={e => setBookingPhone(e.target.value)} placeholder="10-digit mobile number" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                      <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                    </div>
+                    {/* Time slots */}
+                    <div className="space-y-1">
+                      <span className="text-[10px] uppercase font-bold text-muted-foreground">Select Time Slot:</span>
+                      <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                        {POPULAR_TIME_SLOTS.map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => setBookingTime(slot)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
+                              bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
+                                ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs"
+                                : "bg-background border-border text-foreground hover:bg-muted"
+                            }`}
+                          >
+                            {slot}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                  </div>
+                  <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-slate-950 disabled:opacity-50 w-full md:w-auto">
+                    {isBooking ? 'Requesting…' : 'Confirm Appointment'}
+                  </button>
+                </form>
+              ) : (
+                <CustomerAuthPanel />
+              )}
+            </div>
+          ) : (
+            <CustomerAuthPanel />
+          )}
+        </div>
       </div>
+
+      {/* Appointment Cancellation Confirmation Modal */}
+      {aptToCancel && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-card w-full max-w-md rounded-2xl border-2 border-border shadow-2xl p-5 space-y-4 animate-in zoom-in-95">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-rose-500/15 text-rose-600 grid place-items-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-foreground">Cancel Appointment</h3>
+                <p className="text-xs text-muted-foreground">Are you sure you want to cancel this appointment?</p>
+              </div>
+            </div>
+
+            <div className="text-xs p-3.5 rounded-xl bg-muted/40 border border-border/50 space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Date & Time:</span>
+                <span className="font-bold text-foreground">{aptToCancel.date} · {aptToCancel.time}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Services:</span>
+                <span className="font-bold text-foreground text-right">{getAppointmentServiceNames(aptToCancel.serviceIds)}</span>
+              </div>
+              <div className="flex justify-between border-t border-border/40 pt-1.5">
+                <span className="text-muted-foreground">Total:</span>
+                <span className="font-black text-amber-600 dark:text-amber-400">₹{aptToCancel.total.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Once cancelled, this time slot will be made available for other salon clients.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isCancellingApt}
+                onClick={() => setAptToCancel(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                Keep Appointment
+              </button>
+              <button
+                type="button"
+                disabled={isCancellingApt}
+                onClick={handleConfirmCancelAppointment}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isCancellingApt ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Cancelling…</span>
+                  </>
+                ) : (
+                  <span>Yes, Cancel Appointment</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Order Cancellation Confirmation Modal */}
+      {orderToCancel && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-card w-full max-w-md rounded-2xl border-2 border-border shadow-2xl p-5 space-y-4 animate-in zoom-in-95">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-rose-500/15 text-rose-600 grid place-items-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-foreground">Cancel Store Order</h3>
+                <p className="text-xs text-muted-foreground">
+                  Order #{orderToCancel.orderNumber || orderToCancel.id.slice(-8).toUpperCase()}
+                </p>
+              </div>
+            </div>
+
+            <div className="text-xs p-3.5 rounded-xl bg-muted/40 border border-border/50 space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Items:</span>
+                <span className="font-bold text-foreground">{orderToCancel.items.reduce((s, i) => s + i.quantity, 0)} units</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Fulfillment:</span>
+                <span className="font-bold text-foreground uppercase">{orderToCancel.deliveryType}</span>
+              </div>
+              <div className="flex justify-between border-t border-border/40 pt-1.5">
+                <span className="text-muted-foreground">Refund / Total:</span>
+                <span className="font-black text-amber-600 dark:text-amber-400">₹{orderToCancel.totalAmount.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Are you sure you want to cancel this order? This action will replenish reserved product stock.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isCancellingOrder}
+                onClick={() => setOrderToCancel(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={isCancellingOrder}
+                onClick={handleConfirmCancelOrder}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isCancellingOrder ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Cancelling…</span>
+                  </>
+                ) : (
+                  <span>Yes, Cancel Order</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

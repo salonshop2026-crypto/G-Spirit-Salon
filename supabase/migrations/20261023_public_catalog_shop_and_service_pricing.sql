@@ -97,8 +97,8 @@ begin
     and p.is_active = true
     and sh.is_available = true;
 
-  if matching_admins <> 1 then
-    raise exception 'Public catalog shop must resolve to exactly one active Admin profile';
+  if matching_admins < 1 then
+    raise exception 'Public catalog shop must have at least one active Admin profile';
   end if;
 
   return resolved_shop_id;

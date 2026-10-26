@@ -12,12 +12,13 @@ import {
   Loader2,
   Youtube,
   Play,
+  Film,
   X,
   ExternalLink
 } from "lucide-react";
 import { useStyles, StyleItem } from "@/contexts/StylesContext";
 import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
-import { extractYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeShortsUrl } from "@/lib/youtube";
+import { extractYouTubeVideoId, getYouTubeEmbedUrl, getYouTubeShortsUrl, isYouTubeShorts } from "@/lib/youtube";
 import { toast } from "sonner";
 
 /**
@@ -114,14 +115,14 @@ function BeforeAfterSlider({
       />
 
       {/* BEFORE Badge */}
-      <div className="absolute top-14 left-4 z-20 pointer-events-none">
+      <div className="absolute top-24 left-4 z-20 pointer-events-none">
         <span className="px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold tracking-wider uppercase shadow-md">
           BEFORE
         </span>
       </div>
 
       {/* AFTER Badge */}
-      <div className="absolute top-14 right-4 z-20 pointer-events-none">
+      <div className="absolute top-24 right-4 z-20 pointer-events-none">
         <span className="px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold tracking-wider uppercase shadow-md">
           AFTER
         </span>
@@ -334,9 +335,11 @@ export function StylesPage() {
           style={{ scrollSnapType: "y mandatory", WebkitOverflowScrolling: "touch" }}
         >
           {displayedStyles.map((post, index) => {
-            const isBeforeAfter = post.imageMode === "before_after" && !!post.beforeImage;
+            const isVideo = post.imageMode === "video" || Boolean(post.videoUrl && post.imageMode !== "before_after" && extractYouTubeVideoId(post.videoUrl));
+            const isBeforeAfter = !isVideo && post.imageMode === "before_after" && !!post.beforeImage;
+            const isSingle = !isVideo && !isBeforeAfter;
             const isSaved = isStyleSaved(post.id);
-            const hasValidVideo = Boolean(post.videoUrl && extractYouTubeVideoId(post.videoUrl));
+            const hasValidVideo = isVideo && Boolean(post.videoUrl && extractYouTubeVideoId(post.videoUrl));
 
             return (
               <article
@@ -344,7 +347,7 @@ export function StylesPage() {
                 className="relative w-full h-full snap-start snap-always shrink-0 overflow-hidden flex items-center justify-center bg-black"
                 style={{ height: "100%" }}
               >
-                {/* 1. Full-Screen Visual Layer (Before/After Slider or Single Photo) */}
+                {/* 1. Full-Screen Visual Layer (Before/After Slider or Single Photo / Video Thumbnail) */}
                 {isBeforeAfter ? (
                   <BeforeAfterSlider
                     beforeImg={post.beforeImage}
@@ -356,6 +359,26 @@ export function StylesPage() {
                     img={post.afterImage || post.beforeImage}
                     title={post.title}
                   />
+                )}
+
+                {/* 1b. Centered Accessible Play Button for Video Showcase */}
+                {hasValidVideo && (
+                  <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-auto">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVideoPost(post)}
+                      className="group/play flex flex-col items-center gap-2.5 transition-transform active:scale-90 focus:outline-hidden"
+                      aria-label={`Play video showcase for ${post.title}`}
+                    >
+                      <div className="relative flex items-center justify-center h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-red-600/90 hover:bg-red-600 text-white shadow-[0_0_35px_rgba(220,38,38,0.7)] backdrop-blur-md border-2 border-white/50 transition-all duration-300 group-hover/play:scale-110">
+                        <Play className="h-8 w-8 sm:h-9 sm:w-9 fill-white text-white ml-1 drop-shadow-md" />
+                        <span className="absolute -inset-2 rounded-full border-2 border-red-500/40 animate-ping pointer-events-none" />
+                      </div>
+                      <span className="px-3.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-[11px] font-bold text-white tracking-wider uppercase shadow-lg border border-white/20">
+                        Play Video
+                      </span>
+                    </button>
+                  </div>
                 )}
 
                 {/* 2. Top-Left Category Badge (Positioned safely below category filter) */}
@@ -370,17 +393,17 @@ export function StylesPage() {
                   </div>
                 </div>
 
-                {/* Top-Right In-App Video Play Trigger Badge */}
+                {/* Top-Right Video Showcase Badge */}
                 {hasValidVideo && (
                   <div className={`absolute ${categories.length > 2 ? 'top-14' : 'top-4'} right-4 z-20 pointer-events-auto`}>
                     <button
                       type="button"
                       onClick={() => setSelectedVideoPost(post)}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 border border-white/20 text-white text-xs font-bold shadow-lg backdrop-blur-md transition-all active:scale-95 group"
-                      aria-label={`Watch YouTube Shorts for ${post.title}`}
+                      aria-label={`Watch video showcase for ${post.title}`}
                     >
                       <Youtube className="h-3.5 w-3.5 fill-white" />
-                      <span>Shorts</span>
+                      <span>Video</span>
                     </button>
                   </div>
                 )}
@@ -411,11 +434,10 @@ export function StylesPage() {
                         type="button"
                         onClick={() => setSelectedVideoPost(post)}
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 group"
-                        aria-label={`Watch YouTube video for ${post.title}`}
+                        aria-label={`Watch video for ${post.title}`}
                       >
                         <Play className="h-3 w-3 fill-white" />
-                        <span>Watch Video</span>
-                        <ExternalLink className="h-2.5 w-2.5 opacity-70 group-hover:opacity-100" />
+                        <span>Play Video</span>
                       </button>
                     </div>
                   )}
@@ -501,7 +523,7 @@ export function StylesPage() {
 
               {selectedVideoPost.videoUrl && (
                 <a
-                  href={getYouTubeShortsUrl(selectedVideoPost.videoUrl) || selectedVideoPost.videoUrl}
+                  href={isYouTubeShorts(selectedVideoPost.videoUrl) ? (getYouTubeShortsUrl(selectedVideoPost.videoUrl) || selectedVideoPost.videoUrl) : selectedVideoPost.videoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600/80 hover:bg-red-600 text-white text-xs font-semibold border border-white/20 backdrop-blur-md transition-all active:scale-95"
@@ -514,31 +536,36 @@ export function StylesPage() {
               )}
             </div>
 
-            {/* Responsive 9:16 In-App Video Embed Frame */}
-            <div className="relative w-full max-w-[340px] aspect-[9/16] max-h-[70vh] mx-auto rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 shadow-2xl flex items-center justify-center">
-              {extractYouTubeVideoId(selectedVideoPost.videoUrl) ? (
-                <iframe
-                  src={getYouTubeEmbedUrl(selectedVideoPost.videoUrl, true) || ''}
-                  title={selectedVideoPost.title}
-                  className="w-full h-full border-0 rounded-2xl"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              ) : (
-                <div className="p-6 text-center text-white space-y-3">
-                  <Youtube className="h-10 w-10 text-red-500 mx-auto" />
-                  <p className="text-sm font-bold">Video unavailable for in-app embedding</p>
-                  <a
-                    href={selectedVideoPost.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-600 text-white text-xs font-bold"
-                  >
-                    Watch on YouTube <ExternalLink className="h-3 w-3" />
-                  </a>
+            {/* Responsive In-App Video Embed Frame (Supports both 9:16 Shorts & 16:9 standard YouTube videos) */}
+            {(() => {
+              const isShort = isYouTubeShorts(selectedVideoPost.videoUrl);
+              return (
+                <div className={`relative w-full ${isShort ? 'max-w-[340px] aspect-[9/16]' : 'max-w-2xl aspect-video'} max-h-[72vh] mx-auto my-auto rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 shadow-2xl flex items-center justify-center`}>
+                  {extractYouTubeVideoId(selectedVideoPost.videoUrl) ? (
+                    <iframe
+                      src={getYouTubeEmbedUrl(selectedVideoPost.videoUrl, true, false) || ''}
+                      title={selectedVideoPost.title}
+                      className="w-full h-full border-0 rounded-2xl"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <div className="p-6 text-center text-white space-y-3">
+                      <Youtube className="h-10 w-10 text-red-500 mx-auto" />
+                      <p className="text-sm font-bold">Video unavailable for in-app embedding</p>
+                      <a
+                        href={selectedVideoPost.videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-600 text-white text-xs font-bold"
+                      >
+                        Watch on YouTube <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
 
             {/* Bottom Info Bar: Title, Price, Book This Look CTA */}
             <div className="flex items-center justify-between pt-2 pb-1 border-t border-white/10 z-10">

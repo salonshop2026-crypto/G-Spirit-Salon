@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useSalonLogo } from '@/hooks/useSalonLogo';
 import { Button } from '@/components/ui/button';
@@ -71,6 +71,11 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       navigate('/login', { replace: true });
+      return;
+    }
+
+    if (user?.role === 'STAFF') {
+      navigate('/staff/profile', { replace: true });
       return;
     }
 
@@ -200,6 +205,10 @@ export default function ProfilePage() {
       toast.success('Password changed successfully!');
     }, 800);
   };
+
+  if (user?.role === 'STAFF') {
+    return <Navigate to="/staff/profile" replace />;
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">

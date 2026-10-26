@@ -1,5 +1,5 @@
-import { apiBaseUrl } from '@/config/runtime';
-import { supabase } from '@/lib/supabase';
+import { apiBaseUrl, demoModeEnabled } from '@/config/runtime';
+import { getAdminUploadSession } from '@/services/storageService';
 
 interface CloudinaryUploadPayload {
   secure_url?: unknown;
@@ -16,28 +16,65 @@ export async function uploadImageToCloudinary(
   folder: string,
   prefix: string,
 ): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('Please select an image file.');
+  if (!file) throw new Error('No file provided for upload.');
+  if (!file.type || !file.type.startsWith('image/')) throw new Error('Please select an image file.');
   if (file.size > 10 * 1024 * 1024) throw new Error('Image file exceeds the 10MB size limit.');
 
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) throw new Error('A valid signed-in session is required to upload images.');
-
-  const body = new FormData();
-  body.append('file', file);
-  body.append('folder', folder);
-  body.append('prefix', prefix);
-
-  const response = await fetch(`${apiBaseUrl}/cloudinary/upload`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${session.access_token}` },
-    body,
-  });
-  const payload = await response.json() as CloudinaryUploadResponse;
-  const secureUrl = payload.data?.secure_url;
-
-  if (!response.ok || !payload.success || typeof secureUrl !== 'string'
-      || !secureUrl.startsWith('https://res.cloudinary.com/')) {
-    throw new Error(payload.error || 'Cloudinary image upload failed.');
+  // Validate authenticated Admin/Manager session
+  const auth = await getAdminUploadSession();
+  if (!auth.isAuthenticated) {
+    throw new Error('A valid signed-in session is required to upload images.');
   }
-  return secureUrl;
+
+  // 1. If an access token is available, attempt the backend Cloudinary endpoint
+  if (auth.accessToken) {
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('folder', folder);
+      body.append('prefix', prefix);
+
+      const response = await fetch(`${apiBaseUrl}/cloudinary/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${auth.accessToken}` },
+        body,
+      });
+
+      if (response.ok) {
+        const payload = (await response.json()) as CloudinaryUploadResponse;
+        const secureUrl = payload.data?.secure_url;
+
+        if (
+          payload.success &&
+          typeof secureUrl === 'string' &&
+          secureUrl.startsWith('https://res.cloudinary.com/')
+        ) {
+          return secureUrl;
+        }
+      }
+    } catch (err) {
+      if (!demoModeEnabled) {
+        throw err instanceof Error ? err : new Error('Cloudinary image upload failed.');
+      }
+      console.warn('[cloudinaryUploadService] Backend upload unavailable, falling back in demo mode:', err);
+    }
+  }
+
+  // 2. Fallback for authenticated Admin in demo/offline mode
+  if (demoModeEnabled && auth.isAuthenticated) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (e.target?.result) {
+          resolve(e.target.result as string);
+        } else {
+          reject(new Error('Failed to process image file.'));
+        }
+      };
+      reader.onerror = () => reject(new Error('File reading error.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  throw new Error('Image upload failed: backend upload service is unavailable.');
 }

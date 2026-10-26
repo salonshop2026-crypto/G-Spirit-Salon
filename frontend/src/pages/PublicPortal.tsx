@@ -461,7 +461,7 @@ export default function PublicPortal() {
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   // Store Checkout
-  const handleCheckoutSubmit = (e: React.FormEvent) => {
+  const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkoutData.customerName.trim() || !checkoutData.customerPhone.trim()) {
       toast.error('Please enter name and phone number.');
@@ -472,7 +472,7 @@ export default function PublicPortal() {
       return;
     }
 
-    const createdOrder = placeOrder({
+    const createdOrder = await placeOrder({
       customerName: checkoutData.customerName.trim(),
       customerPhone: checkoutData.customerPhone.trim(),
       deliveryType: checkoutData.deliveryType,

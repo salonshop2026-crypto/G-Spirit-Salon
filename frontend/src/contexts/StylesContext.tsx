@@ -3,13 +3,15 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createId, isUuid, reportPersistenceError, getActiveShopIdSync } from '@/services/salonDataService';
 
+export type StyleUploadFormat = 'single' | 'before_after' | 'video';
+
 export interface StyleItem {
   id: string;
   title: string;
   category: string;
   price: number;
   serviceId?: string;
-  imageMode?: 'single' | 'before_after';
+  imageMode?: StyleUploadFormat;
   beforeImage: string;
   afterImage: string;
   videoUrl?: string;
@@ -28,7 +30,7 @@ export interface StyleItem {
 
 interface StyleRow {
   id: string; title: string; category: string; price?: number | string; service_id?: string;
-  image_mode?: StyleItem['imageMode']; before_image?: string; after_image?: string;
+  image_mode?: StyleUploadFormat; before_image?: string; after_image?: string;
   video_url?: string; videoUrl?: string;
   description?: string; is_published?: boolean; created_at?: string; shop_id?: number;
 }
@@ -49,24 +51,23 @@ interface StylesContextValue {
 
 /**
  * Resolves the authoritative public salon catalog shop ID via database RPC.
- * Fallback to 1 if Supabase is unconfigured or in offline demo mode.
+ * Public data must fail closed when the authoritative Main Branch cannot be
+ * resolved. A dashboard's selected shop is intentionally not a fallback.
  */
 export async function resolvePublicCatalogShopId(): Promise<number> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.rpc('resolve_public_catalog_shop_id');
-      const sid = Number(data);
-      if (!error && Number.isInteger(sid) && sid > 0) {
-        return sid;
-      }
-    } catch (err) {
-      console.warn('[StylesContext] resolve_public_catalog_shop_id error:', err);
-    }
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('The public salon shop is unavailable because Supabase is not configured.');
   }
-  return 1;
+  const { data, error } = await supabase.rpc('resolve_public_catalog_shop_id');
+  const sid = Number(data);
+  if (error || !Number.isInteger(sid) || sid <= 0) {
+    throw new Error('The public salon shop is not configured unambiguously.');
+  }
+  return sid;
 }
 
 export const initialStyles: StyleItem[] = [
+  // Format 2: Before & After Transformation
   {
     id: '11111111-2222-4333-8444-555555555501',
     title: 'Caramel Balayage Transformation',
@@ -79,18 +80,21 @@ export const initialStyles: StyleItem[] = [
     description: 'Seamless hand-painted warm caramel highlights with dimensional root shadow.',
     is_published: true
   },
+  // Format 3: Video Showcase (Thumbnail + YouTube Video)
   {
     id: '11111111-2222-4333-8444-555555555502',
     title: 'Textured Mid Fade & Crop',
     category: 'Men\'s Grooming',
     price: 599,
     serviceId: '1',
-    imageMode: 'before_after',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754374/saloniq/public/general/gen_1503951914875-4.jpg',
+    imageMode: 'video',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
     afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
-    description: 'Crisp blurry mid fade with messy matte texture on crown and razor-sharp edge up.',
+    videoUrl: 'https://www.youtube.com/shorts/6SjDSZjsgF8',
+    description: 'Crisp blurry mid fade haircut transformation with messy matte texture.',
     is_published: true
   },
+  // Format 2: Before & After Transformation
   {
     id: '11111111-2222-4333-8444-555555555503',
     title: 'Keratin Glass Hair Treatment',
@@ -103,6 +107,7 @@ export const initialStyles: StyleItem[] = [
     description: 'Intense anti-frizz smoothing ritual delivering mirror-shine hydration for 4 months.',
     is_published: true
   },
+  // Format 1: Single Style Photo
   {
     id: '11111111-2222-4333-8444-555555555504',
     title: 'Honey Blonde Luminous Waves',
@@ -115,6 +120,7 @@ export const initialStyles: StyleItem[] = [
     description: 'Bouncy, sun-drenched dimensional curls finished with high-gloss Moroccan argan serum.',
     is_published: true
   },
+  // Format 2: Before & After Transformation
   {
     id: '11111111-2222-4333-8444-555555555505',
     title: 'HydraFacial Dewy Skin Radiance',
@@ -127,6 +133,7 @@ export const initialStyles: StyleItem[] = [
     description: 'Vortex deep pore extraction, lactic exfoliation, and multi-peptide antioxidant infusion.',
     is_published: true
   },
+  // Format 1: Single Style Photo
   {
     id: '11111111-2222-4333-8444-555555555506',
     title: 'French Bob & Curtain Fringe',
@@ -139,19 +146,22 @@ export const initialStyles: StyleItem[] = [
     description: 'Effortless Parisian blunt bob sculpted right at the jawline with wispy cheekbone curtain bangs.',
     is_published: true
   },
+  // Format 3: Video Showcase (Thumbnail + YouTube Video)
   {
     id: '11111111-2222-4333-8444-555555555507',
     title: 'Sculpted Beard & Pompadour',
     category: 'Beard & Hair',
     price: 799,
     serviceId: '6',
-    imageMode: 'before_after',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754442/saloniq/public/general/gen_1506794778202-c.jpg',
+    imageMode: 'video',
+    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
     afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
+    videoUrl: 'https://www.youtube.com/shorts/E1I7OdAUFls',
     description: 'Hot towel straight razor beard shaping matched with voluminous matte pompadour.',
     is_published: true
   }
 ];
+
 
 const StylesContext = createContext<StylesContextValue | undefined>(undefined);
 
@@ -159,7 +169,18 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   const [styles, setStyles] = useState<StyleItem[]>(() => {
     try {
       const saved = localStorage.getItem('saloniq_styles_showcase_v3');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed: StyleItem[] = JSON.parse(saved);
+        return parsed.map((item) => {
+          const defaultMatch = initialStyles.find(init => init.id === item.id);
+          const detectedMode: StyleUploadFormat = item.imageMode || (item.videoUrl ? 'video' : (item.beforeImage && item.afterImage && item.beforeImage !== item.afterImage ? 'before_after' : 'single'));
+          return {
+            ...item,
+            imageMode: defaultMatch?.imageMode || detectedMode,
+            videoUrl: item.videoUrl || defaultMatch?.videoUrl
+          };
+        });
+      }
       // Migrate from v2 if exists
       const v2 = localStorage.getItem('saloniq_styles_showcase_v2');
       if (v2) {
@@ -167,7 +188,9 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         return (parsed as StyleItem[]).map((item, idx) => ({
           ...item,
           is_published: item.is_published !== undefined ? item.is_published : true,
-          id: initialStyles[idx]?.id || item.id || createId()
+          id: initialStyles[idx]?.id || item.id || createId(),
+          imageMode: initialStyles[idx]?.imageMode || 'before_after',
+          videoUrl: item.videoUrl || initialStyles[idx]?.videoUrl
         }));
       }
       return initialStyles;
@@ -221,21 +244,26 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       }
 
       if (data && data.length > 0) {
-        const mappedStyles: StyleItem[] = data.map((row: StyleRow) => ({
-          id: row.id,
-          title: row.title,
-          category: row.category,
-          price: Number(row.price || 0),
-          serviceId: row.service_id || '1',
-          imageMode: (row.image_mode as 'single' | 'before_after') || 'before_after',
-          beforeImage: row.before_image || '',
-          afterImage: row.after_image || row.before_image || '',
-          videoUrl: row.video_url || row.videoUrl || undefined,
-          description: row.description || '',
-          is_published: row.is_published !== false,
-          created_at: row.created_at,
-          shop_id: row.shop_id !== undefined ? Number(row.shop_id) : 1
-        }));
+        const mappedStyles: StyleItem[] = data.map((row: StyleRow) => {
+          const rawMode = row.image_mode as StyleUploadFormat | undefined;
+          const detectedMode: StyleUploadFormat = rawMode || (row.video_url || row.videoUrl ? 'video' : (row.before_image && row.after_image && row.before_image !== row.after_image ? 'before_after' : 'single'));
+
+          return {
+            id: row.id,
+            title: row.title,
+            category: row.category,
+            price: Number(row.price || 0),
+            serviceId: row.service_id || '1',
+            imageMode: detectedMode,
+            beforeImage: row.before_image || '',
+            afterImage: row.after_image || row.before_image || '',
+            videoUrl: row.video_url || row.videoUrl || undefined,
+            description: row.description || '',
+            is_published: row.is_published !== false,
+            created_at: row.created_at,
+            shop_id: row.shop_id !== undefined ? Number(row.shop_id) : 1
+          };
+        });
 
         setStyles(mappedStyles);
         localStorage.setItem('saloniq_styles_showcase_v3', JSON.stringify(mappedStyles));
@@ -326,9 +354,17 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   // Add Style
   const addStyle = async (styleData: Omit<StyleItem, 'id' | 'is_published'> & { is_published?: boolean }) => {
     const newId = createId();
+    const resolvedFormat: StyleUploadFormat = styleData.imageMode || (styleData.videoUrl ? 'video' : 'single');
+    const thumbOrBefore = styleData.beforeImage || styleData.afterImage || '';
+    const thumbOrAfter = styleData.afterImage || styleData.beforeImage || '';
+
     const newStyle: StyleItem = {
       ...styleData,
       id: newId,
+      imageMode: resolvedFormat,
+      beforeImage: thumbOrBefore,
+      afterImage: thumbOrAfter,
+      videoUrl: resolvedFormat === 'video' ? styleData.videoUrl : undefined,
       is_published: styleData.is_published !== undefined ? styleData.is_published : true
     };
 
@@ -346,18 +382,26 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         description: newStyle.description,
         price: newStyle.price,
         service_id: newStyle.serviceId || '1',
-        image_mode: newStyle.imageMode || 'before_after',
-        before_image: newStyle.beforeImage,
-        after_image: newStyle.afterImage,
+        image_mode: resolvedFormat,
+        before_image: thumbOrBefore,
+        after_image: thumbOrAfter,
         is_published: newStyle.is_published
       };
 
-      if (newStyle.videoUrl) {
+      if (resolvedFormat === 'video' && newStyle.videoUrl) {
         insertPayload.video_url = newStyle.videoUrl;
       }
 
       try {
-        const { error } = await supabase.from('styles_showcase').insert(insertPayload);
+        let { error } = await supabase.from('styles_showcase').insert(insertPayload);
+
+        // If image_mode check constraint fails on unmigrated database
+        if (error && (error.code === '23514' || error.message?.includes('image_mode'))) {
+          reportPersistenceError('addStyle.image_mode_check', error);
+          insertPayload.image_mode = 'single';
+          const retryMode = await supabase.from('styles_showcase').insert(insertPayload);
+          error = retryMode.error;
+        }
 
         if (error) {
           const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
@@ -370,7 +414,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
               reportPersistenceError('addStyle.retry_failed', retryRes.error);
               throw new Error(retryRes.error.message || 'Failed to save style to database');
             }
-            throw new Error('Database column "video_url" is missing in Supabase. The style was saved, but video URL persistence requires migration 20261024_add_video_url_to_styles_showcase.sql.');
+            throw new Error('Database column "video_url" is missing in Supabase. The style was saved, but video URL persistence requires migration 20261028_styles_video_showcase_format.sql.');
           } else {
             reportPersistenceError('addStyle', error);
             throw new Error(error.message || 'Failed to save style to database');
@@ -385,28 +429,53 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
   // Update Style
   const updateStyle = async (id: string, updates: Partial<StyleItem>) => {
-    setStyles(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+    // If format is not video, clear videoUrl
+    const sanitizedUpdates = { ...updates };
+    if (sanitizedUpdates.imageMode && sanitizedUpdates.imageMode !== 'video') {
+      sanitizedUpdates.videoUrl = undefined;
+    }
+    if (sanitizedUpdates.imageMode === 'single' || sanitizedUpdates.imageMode === 'video') {
+      if (sanitizedUpdates.afterImage && !sanitizedUpdates.beforeImage) {
+        sanitizedUpdates.beforeImage = sanitizedUpdates.afterImage;
+      }
+      if (sanitizedUpdates.beforeImage && !sanitizedUpdates.afterImage) {
+        sanitizedUpdates.afterImage = sanitizedUpdates.beforeImage;
+      }
+    }
+
+    setStyles(prev => prev.map(s => s.id === id ? { ...s, ...sanitizedUpdates } : s));
 
     if (isSupabaseConfigured && supabase && isUuid(id)) {
       try {
         const dbUpdates: Record<string, unknown> = {
           updated_at: new Date().toISOString()
         };
-        if (updates.title !== undefined) dbUpdates.title = updates.title;
-        if (updates.category !== undefined) dbUpdates.category = updates.category;
-        if (updates.description !== undefined) dbUpdates.description = updates.description;
-        if (updates.price !== undefined) dbUpdates.price = updates.price;
-        if (updates.serviceId !== undefined) dbUpdates.service_id = updates.serviceId;
-        if (updates.imageMode !== undefined) dbUpdates.image_mode = updates.imageMode;
-        if (updates.beforeImage !== undefined) dbUpdates.before_image = updates.beforeImage;
-        if (updates.afterImage !== undefined) dbUpdates.after_image = updates.afterImage;
-        if (updates.is_published !== undefined) dbUpdates.is_published = updates.is_published;
-        if (updates.videoUrl !== undefined) dbUpdates.video_url = updates.videoUrl ? updates.videoUrl : null;
+        if (sanitizedUpdates.title !== undefined) dbUpdates.title = sanitizedUpdates.title;
+        if (sanitizedUpdates.category !== undefined) dbUpdates.category = sanitizedUpdates.category;
+        if (sanitizedUpdates.description !== undefined) dbUpdates.description = sanitizedUpdates.description;
+        if (sanitizedUpdates.price !== undefined) dbUpdates.price = sanitizedUpdates.price;
+        if (sanitizedUpdates.serviceId !== undefined) dbUpdates.service_id = sanitizedUpdates.serviceId;
+        if (sanitizedUpdates.imageMode !== undefined) dbUpdates.image_mode = sanitizedUpdates.imageMode;
+        if (sanitizedUpdates.beforeImage !== undefined) dbUpdates.before_image = sanitizedUpdates.beforeImage;
+        if (sanitizedUpdates.afterImage !== undefined) dbUpdates.after_image = sanitizedUpdates.afterImage;
+        if (sanitizedUpdates.is_published !== undefined) dbUpdates.is_published = sanitizedUpdates.is_published;
+        if (sanitizedUpdates.videoUrl !== undefined) {
+          dbUpdates.video_url = sanitizedUpdates.imageMode === 'video' && sanitizedUpdates.videoUrl ? sanitizedUpdates.videoUrl : null;
+        } else if (sanitizedUpdates.imageMode && sanitizedUpdates.imageMode !== 'video') {
+          dbUpdates.video_url = null;
+        }
 
-        const { error } = await supabase
+        let { error } = await supabase
           .from('styles_showcase')
           .update(dbUpdates)
           .eq('id', id);
+
+        if (error && (error.code === '23514' || error.message?.includes('image_mode'))) {
+          reportPersistenceError('updateStyle.image_mode_check', error);
+          dbUpdates.image_mode = 'single';
+          const retryMode = await supabase.from('styles_showcase').update(dbUpdates).eq('id', id);
+          error = retryMode.error;
+        }
 
         if (error) {
           const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
@@ -418,7 +487,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
               reportPersistenceError('updateStyle.retry_failed', retryRes.error);
               throw new Error(retryRes.error.message || 'Failed to update style in database');
             }
-            throw new Error('Database column "video_url" is missing in Supabase. The style was updated, but video URL persistence requires migration 20261024_add_video_url_to_styles_showcase.sql.');
+            throw new Error('Database column "video_url" is missing in Supabase. The style was updated, but video URL persistence requires migration 20261028_styles_video_showcase_format.sql.');
           } else {
             reportPersistenceError('updateStyle', error);
             throw new Error(error.message || 'Failed to update style in database');
@@ -506,7 +575,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.rpc('toggle_customer_saved_style', {
           p_customer_phone: phone,
           p_style_id: styleId,
-          p_shop_id: 1
+          p_shop_id: publicShopId
         });
 
         if (!error && typeof data === 'boolean') {

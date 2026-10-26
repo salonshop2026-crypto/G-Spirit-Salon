@@ -279,6 +279,11 @@ const App = () => {
                                 <Layout><Purchases /></Layout>
                               </ProtectedRoute>
                             } />
+                            <Route path="/manager/profile" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><Profile /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/manager/*" element={<ManagerDashboard />} />
 
                             {/* Staff PWA Routes */}
@@ -290,6 +295,7 @@ const App = () => {
                             } />
                             <Route path="/staff/expenses" element={<StaffDashboard />} />
                             <Route path="/staff/attendance" element={<StaffDashboard />} />
+                            <Route path="/staff/profile" element={<StaffDashboard />} />
                             <Route path="/staff/*" element={<StaffDashboard />} />
                             <Route path="/staff-dashboard" element={<Navigate to="/staff" replace />} />
 

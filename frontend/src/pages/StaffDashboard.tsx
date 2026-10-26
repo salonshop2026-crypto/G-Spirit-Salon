@@ -19,6 +19,7 @@ import Layout from "@/components/Layout";
 import Booking from "@/pages/Booking";
 import StaffExpenses from "@/components/staff/StaffExpenses";
 import StaffAttendance from "@/components/staff/StaffAttendance";
+import StaffProfile from "@/components/staff/StaffProfile";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 
 export default function StaffDashboard() {
@@ -34,6 +35,7 @@ export default function StaffDashboard() {
 
   const isExpensesTab = location.pathname === '/staff/expenses' || searchParams.get('tab') === 'expenses';
   const isAttendanceTab = location.pathname === '/staff/attendance' || searchParams.get('tab') === 'attendance';
+  const isProfileTab = location.pathname === '/staff/profile' || searchParams.get('tab') === 'profile';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,6 +307,8 @@ export default function StaffDashboard() {
         <StaffAttendance />
       ) : isExpensesTab ? (
         <StaffExpenses />
+      ) : isProfileTab ? (
+        <StaffProfile />
       ) : (
         <Booking />
       )}

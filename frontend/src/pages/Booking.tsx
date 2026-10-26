@@ -45,7 +45,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
-import { getActiveShopIdSync } from "@/services/salonDataService";
+import { getActiveShopIdSync, subscribeToActiveShop } from "@/services/salonDataService";
 
 const DEFAULT_SHOPS: Record<string, string> = {
   '1': 'Shop 1 - Pune',
@@ -210,12 +210,20 @@ export default function Booking() {
     description: ''
   });
   
-  const currentStaffShopId = String(user?.shopId || getActiveShopIdSync() || '1');
+  const [activeShopNum, setActiveShopNum] = useState<number>(() => getActiveShopIdSync() || 1);
+
+  useEffect(() => {
+    return subscribeToActiveShop((newId) => {
+      setActiveShopNum(newId);
+    });
+  }, []);
+
+  const currentStaffShopId = String(user?.shopId || activeShopNum || '1');
   const targetShopId = isStaff
     ? currentStaffShopId
     : isManager
-      ? String(user?.shopId || getActiveShopIdSync() || '2')
-      : String(getActiveShopIdSync() || '1');
+      ? String(user?.shopId || activeShopNum || '2')
+      : String(activeShopNum || '1');
 
   // Update selectedCustomer when selectedCustomerId changes
   useEffect(() => {
@@ -326,6 +334,8 @@ export default function Booking() {
   };
 
   const handleBooking = async () => {
+    if (isBooking) return;
+
     if (!selectedEmployeeData || !selectedCustomer || !selectedTime || selectedServices.length === 0) {
       toast.error('Please complete all required fields (customer, staff, time, and at least one service)');
       return;
@@ -350,7 +360,10 @@ export default function Booking() {
       const newAppointment = {
         id: uuidv4(),
         customerId: selectedCustomer.id,
+        customerName: selectedCustomer.name,
+        phone: selectedCustomer.phone,
         employeeId: selectedEmployeeData.id,
+        employeeName: selectedEmployeeData.name,
         serviceIds: selectedServices,
         date: format(selectedDate, 'yyyy-MM-dd'),
         time: selectedTime,
@@ -361,8 +374,8 @@ export default function Booking() {
         shopId: targetShopId
       };
 
-      // Add the new appointment to the context
-      addAppointment(newAppointment);
+      // Add the new appointment to the context and await real database persistence
+      await addAppointment(newAppointment);
       
       toast.success(
         `Booking confirmed for ${selectedCustomer.name} with ${selectedEmployeeData.name} on ${format(selectedDate, 'PPP')} at ${selectedTime}! Total: ${formatPrice(totalPrice)}`
@@ -379,7 +392,8 @@ export default function Booking() {
       handleTabChange(isBookedForToday ? 'today' : 'upcoming');
     } catch (error) {
       console.error('Error creating booking:', error);
-      toast.error('Failed to create booking. Please try again.');
+      const errorMsg = error instanceof Error ? error.message : 'Failed to create booking. Please try again.';
+      toast.error(errorMsg);
     } finally {
       setIsBooking(false);
     }
@@ -1508,8 +1522,13 @@ export default function Booking() {
               createdAt: new Date().toISOString(),
               bookingMode: 'scheduled' as const
             };
-            addAppointment(newApt);
-            toast.success(`Next appointment scheduled for ${selectedPaymentAppointment.customerName} on ${format(new Date(nextData.date), 'dd MMM yyyy')}!`);
+            try {
+              await addAppointment(newApt);
+              toast.success(`Next appointment scheduled for ${selectedPaymentAppointment.customerName} on ${format(new Date(nextData.date), 'dd MMM yyyy')}!`);
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Failed to schedule next appointment';
+              toast.error(msg);
+            }
           }}
           onCancelAppointment={async (): Promise<void> => {
             const appointment = appointments.find((a) => a.id === selectedPaymentAppointment.id);

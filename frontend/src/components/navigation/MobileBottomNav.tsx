@@ -119,7 +119,7 @@ export function MobileBottomNav() {
       href: "/staff",
       icon: Calendar,
       isActive: (p, s) =>
-        (p === "/staff" && !s.includes("tab=expenses") && !s.includes("tab=attendance")) ||
+        (p === "/staff" && !s.includes("tab=expenses") && !s.includes("tab=attendance") && !s.includes("tab=profile")) ||
         p === "/staff/booking" ||
         p === "/booking"
     },
@@ -137,9 +137,9 @@ export function MobileBottomNav() {
     },
     {
       name: "Profile",
-      href: "/profile",
+      href: "/staff/profile",
       icon: UserIcon,
-      isActive: (p) => p === "/profile"
+      isActive: (p, s) => p === "/staff/profile" || (p === "/staff" && s.includes("tab=profile"))
     }
   ];
 

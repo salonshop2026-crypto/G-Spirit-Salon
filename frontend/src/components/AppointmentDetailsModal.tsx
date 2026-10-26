@@ -692,7 +692,7 @@ export function AppointmentDetailsModal({
   };
 
   // Book Next Visit handler
-  const handleConfirmBookNext = () => {
+  const handleConfirmBookNext = async () => {
     if (!nextDate || isNaN(nextDate.getTime())) {
       toast.error('Please select a valid date for the next appointment');
       return;
@@ -735,10 +735,11 @@ export function AppointmentDetailsModal({
         bookingMode: 'scheduled',
       };
 
-      addAppointment(nextAppointmentRecord);
+      await addAppointment(nextAppointmentRecord);
       toast.success(`Next appointment booked for ${safeFormat(nextDate, 'dd MMM yyyy')} at ${nextTime}!`);
-    } catch {
-      toast.error('Failed to book next appointment');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to book next appointment';
+      toast.error(msg);
     } finally {
       setIsBookingNext(false);
     }

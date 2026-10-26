@@ -451,8 +451,8 @@ export default function Layout({ children }: LayoutProps) {
                   (itemHref === '/manager' && location.pathname === '/manager') ||
                   (isStaff && (
                     (item.name === 'Appointments' && (
-                      (location.pathname === '/staff' && !location.search.includes('tab=expenses') && !location.search.includes('tab=attendance')) ||
-                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses' && location.pathname !== '/staff/attendance') ||
+                      (location.pathname === '/staff' && !location.search.includes('tab=expenses') && !location.search.includes('tab=attendance') && !location.search.includes('tab=profile')) ||
+                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses' && location.pathname !== '/staff/attendance' && location.pathname !== '/staff/profile') ||
                       location.pathname === '/booking'
                     )) ||
                     (item.name === 'Add Expenses' && (
@@ -754,7 +754,10 @@ export default function Layout({ children }: LayoutProps) {
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => navigate('/profile')} className="text-xs cursor-pointer">
+                    <DropdownMenuItem
+                      onClick={() => navigate(isStaff ? '/staff/profile' : isManager ? '/manager/profile' : '/profile')}
+                      className="text-xs cursor-pointer"
+                    >
                       <UserIcon className="mr-2 h-3.5 w-3.5" /> Profile Settings
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />

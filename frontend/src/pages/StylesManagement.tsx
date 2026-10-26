@@ -8,6 +8,8 @@ import {
   Image as ImageIcon,
   Layers,
   Camera,
+  Film,
+  Play,
   Eye,
   EyeOff,
   Loader2,
@@ -21,7 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useStyles, StyleItem } from '@/contexts/StylesContext';
+import { useStyles, StyleItem, StyleUploadFormat } from '@/contexts/StylesContext';
 import { useServices } from '@/contexts/ServicesContext';
 import { uploadShowcaseImage } from '@/services/storageService';
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from '@/lib/youtube';
@@ -48,7 +50,7 @@ export default function StylesManagement() {
   const [editingStyle, setEditingStyle] = useState<StyleItem | null>(null);
 
   // Form state
-  const [imageMode, setImageMode] = useState<'single' | 'before_after'>('before_after');
+  const [imageMode, setImageMode] = useState<StyleUploadFormat>('single');
   const [isCustomCategoryMode, setIsCustomCategoryMode] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
 
@@ -68,7 +70,7 @@ export default function StylesManagement() {
 
   const resetForm = () => {
     setEditingStyle(null);
-    setImageMode('before_after');
+    setImageMode('single');
     setIsCustomCategoryMode(false);
     setCustomCategoryInput('');
     setFormData({
@@ -91,7 +93,8 @@ export default function StylesManagement() {
 
   const handleOpenEditModal = (style: StyleItem) => {
     setEditingStyle(style);
-    setImageMode(style.imageMode || (style.beforeImage ? 'before_after' : 'single'));
+    const detectedMode: StyleUploadFormat = style.imageMode || (style.videoUrl ? 'video' : (style.beforeImage && style.afterImage && style.beforeImage !== style.afterImage ? 'before_after' : 'single'));
+    setImageMode(detectedMode);
     setIsCustomCategoryMode(!allCategories.includes(style.category));
     setCustomCategoryInput(!allCategories.includes(style.category) ? style.category : '');
     setFormData({
@@ -99,9 +102,9 @@ export default function StylesManagement() {
       category: style.category,
       price: style.price,
       serviceId: style.serviceId || '1',
-      beforeImage: style.beforeImage || '',
+      beforeImage: style.beforeImage || style.afterImage || '',
       afterImage: style.afterImage || style.beforeImage || '',
-      videoUrl: style.videoUrl || '',
+      videoUrl: detectedMode === 'video' ? (style.videoUrl || '') : '',
       description: style.description,
       isPublished: style.is_published !== false
     });
@@ -123,9 +126,9 @@ export default function StylesManagement() {
       setFormData(prev => ({
         ...prev,
         [targetField]: publicUrl,
-        ...(imageMode === 'single' ? { beforeImage: publicUrl, afterImage: publicUrl } : {})
+        ...(imageMode === 'single' || imageMode === 'video' ? { beforeImage: publicUrl, afterImage: publicUrl } : {})
       }));
-      toast.success('Photo uploaded to storage!');
+      toast.success(imageMode === 'video' ? 'Thumbnail uploaded to storage!' : 'Photo uploaded to storage!');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to upload photo.');
     } finally {
@@ -149,23 +152,31 @@ export default function StylesManagement() {
       return;
     }
 
-    // Validate YouTube Shorts URL if provided
-    const trimmedVideoUrl = formData.videoUrl.trim();
-    if (trimmedVideoUrl !== '' && !extractYouTubeVideoId(trimmedVideoUrl)) {
-      toast.error('Please enter a valid YouTube Shorts or video link, or leave it empty.');
-      return;
-    }
-
-    // Validate genuine image uploads (preserving authentic photos without fabrication)
+    // Validate according to selected format
     if (imageMode === 'single') {
       const singleImg = formData.afterImage || formData.beforeImage;
       if (!singleImg) {
         toast.error('Please upload or provide a photo for the style.');
         return;
       }
-    } else {
+    } else if (imageMode === 'before_after') {
       if (!formData.beforeImage || !formData.afterImage) {
         toast.error('Please upload both Before and After photos for the transformation.');
+        return;
+      }
+    } else if (imageMode === 'video') {
+      const thumb = formData.afterImage || formData.beforeImage;
+      if (!thumb) {
+        toast.error('Please upload or provide a thumbnail image for the video showcase.');
+        return;
+      }
+      const trimmedVideoUrl = formData.videoUrl.trim();
+      if (!trimmedVideoUrl) {
+        toast.error('Please enter a YouTube video URL for the video showcase.');
+        return;
+      }
+      if (!extractYouTubeVideoId(trimmedVideoUrl)) {
+        toast.error('Please enter a valid YouTube Shorts, watch link, or youtu.be URL.');
         return;
       }
     }
@@ -180,15 +191,16 @@ export default function StylesManagement() {
       }
     }
 
+    const thumbOrSingle = formData.afterImage || formData.beforeImage;
     const payload = {
       title: formData.title.trim(),
       category: finalCategory,
       price: formData.price,
       serviceId: formData.serviceId,
       imageMode,
-      beforeImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.beforeImage,
-      afterImage: imageMode === 'single' ? (formData.afterImage || formData.beforeImage) : formData.afterImage,
-      videoUrl: trimmedVideoUrl || undefined,
+      beforeImage: imageMode === 'before_after' ? formData.beforeImage : thumbOrSingle,
+      afterImage: imageMode === 'before_after' ? formData.afterImage : thumbOrSingle,
+      videoUrl: imageMode === 'video' ? formData.videoUrl.trim() : undefined,
       description: formData.description.trim(),
       is_published: formData.isPublished
     };
@@ -205,7 +217,7 @@ export default function StylesManagement() {
       resetForm();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to save style.';
-      if (message.includes('video_url') || message.includes('20261024_add_video_url_to_styles_showcase.sql')) {
+      if (message.includes('video_url') || message.includes('20261028_styles_video_showcase_format.sql') || message.includes('20261024_add_video_url_to_styles_showcase.sql')) {
         toast.warning(message, { duration: 6000 });
         setIsModalOpen(false);
         resetForm();
@@ -291,7 +303,9 @@ export default function StylesManagement() {
       {/* Styles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
         {filteredStyles.map((style) => {
-          const isSingle = style.imageMode === 'single' || !style.beforeImage || style.beforeImage === style.afterImage;
+          const isVideo = style.imageMode === 'video' || (style.videoUrl && style.imageMode !== 'before_after');
+          const isBeforeAfter = style.imageMode === 'before_after';
+          const isSingle = !isVideo && !isBeforeAfter;
           const isPublished = style.is_published !== false;
 
           return (
@@ -304,26 +318,39 @@ export default function StylesManagement() {
                       Category: <span className="font-semibold text-foreground">{style.category}</span>
                     </CardDescription>
                   </div>
-                  {style.videoUrl && (
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
+                    {isVideo ? (
                       <Badge className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] gap-1 px-2 py-0.5 shadow-xs">
-                        <Youtube className="h-3 w-3" /> Shorts
+                        <Youtube className="h-3 w-3 fill-white" /> Video
                       </Badge>
-                    </div>
-                  )}
+                    ) : isBeforeAfter ? (
+                      <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold text-[10px] gap-1 px-2 py-0.5 shadow-xs">
+                        <Layers className="h-3 w-3" /> Before/After
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px] font-bold gap-1 px-2 py-0.5 shadow-xs">
+                        <Camera className="h-3 w-3" /> Photo
+                      </Badge>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
 
               <CardContent className="space-y-4 flex-1 flex flex-col justify-between">
                 {/* Image Display */}
-                {isSingle ? (
-                  <div className="relative rounded-2xl overflow-hidden bg-black/5 aspect-[16/10] border border-border/50">
+                {isVideo ? (
+                  <div className="relative rounded-2xl overflow-hidden bg-black/5 aspect-[16/10] border border-border/50 group">
                     <img src={style.afterImage || style.beforeImage} alt={style.title} className="w-full h-full object-cover" />
-                    <span className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white">
-                      Style Photo
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                      <div className="h-10 w-10 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg backdrop-blur-xs">
+                        <Play className="h-5 w-5 fill-white ml-0.5" />
+                      </div>
+                    </div>
+                    <span className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-red-600/90 backdrop-blur-xs text-[10px] font-bold text-white flex items-center gap-1 shadow-xs">
+                      <Youtube className="h-3 w-3 fill-white" /> Video Showcase
                     </span>
                   </div>
-                ) : (
+                ) : isBeforeAfter ? (
                   <div className="relative rounded-2xl overflow-hidden bg-black/5 aspect-[16/10] grid grid-cols-2 gap-1 p-1 border border-border/50">
                     <div className="relative h-full w-full overflow-hidden rounded-l-xl">
                       <img src={style.beforeImage} alt={`${style.title} before`} className="w-full h-full object-cover" />
@@ -337,6 +364,13 @@ export default function StylesManagement() {
                         After
                       </span>
                     </div>
+                  </div>
+                ) : (
+                  <div className="relative rounded-2xl overflow-hidden bg-black/5 aspect-[16/10] border border-border/50">
+                    <img src={style.afterImage || style.beforeImage} alt={style.title} className="w-full h-full object-cover" />
+                    <span className="absolute top-2 right-2 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white">
+                      Style Photo
+                    </span>
                   </div>
                 )}
 
@@ -476,10 +510,10 @@ export default function StylesManagement() {
               )}
             </div>
 
-            {/* Image Mode Switcher: Single Style Photo vs Before & After */}
+            {/* Upload Format Switcher: Single Style Photo vs Before & After vs Video Showcase */}
             <div className="space-y-3 pt-2 border-t">
               <Label className="font-bold block">Upload Format</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setImageMode('single')}
@@ -490,7 +524,7 @@ export default function StylesManagement() {
                   }`}
                 >
                   <Camera className="h-4 w-4" />
-                  Single Style Photo
+                  <span>Single Photo</span>
                 </button>
                 <button
                   type="button"
@@ -502,13 +536,25 @@ export default function StylesManagement() {
                   }`}
                 >
                   <Layers className="h-4 w-4" />
-                  Before & After Transformation
+                  <span>Before & After</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageMode('video')}
+                  className={`p-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 transition-all ${
+                    imageMode === 'video'
+                      ? 'bg-red-500/10 border-red-500 text-red-600 dark:text-red-400 shadow-xs'
+                      : 'bg-muted/30 border-border text-muted-foreground hover:bg-muted/50'
+                  }`}
+                >
+                  <Film className="h-4 w-4 text-red-500" />
+                  <span>Video Showcase</span>
                 </button>
               </div>
             </div>
 
-            {/* Image Upload Area */}
-            {imageMode === 'single' ? (
+            {/* Format 1: Single Style Photo */}
+            {imageMode === 'single' && (
               <div className="space-y-2">
                 <Label className="font-bold flex items-center justify-between">
                   <span>Style Photo</span>
@@ -555,7 +601,10 @@ export default function StylesManagement() {
                   className="text-xs h-9"
                 />
               </div>
-            ) : (
+            )}
+
+            {/* Format 2: Before & After Transformation */}
+            {imageMode === 'before_after' && (
               <div className="grid grid-cols-2 gap-4">
                 {/* BEFORE Image Upload */}
                 <div className="space-y-2">
@@ -655,70 +704,134 @@ export default function StylesManagement() {
               </div>
             )}
 
-            {/* YouTube Shorts Video Link (Optional) */}
-            <div className="space-y-2 pt-2 border-t">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="youtubeUrl" className="font-bold flex items-center gap-1.5">
-                  <Youtube className="h-4 w-4 text-red-600" />
-                  <span>YouTube Shorts URL</span>
-                  <Badge variant="outline" className="text-[10px] font-normal py-0">Optional</Badge>
-                </Label>
-                {formData.videoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setFormData(prev => ({ ...prev, videoUrl: '' }))}
-                    className="text-[11px] text-muted-foreground hover:text-destructive"
-                  >
-                    Clear link
-                  </button>
-                )}
-              </div>
-              <Input
-                id="youtubeUrl"
-                placeholder="https://www.youtube.com/shorts/VIDEO_ID or youtu.be/VIDEO_ID"
-                value={formData.videoUrl}
-                onChange={(e) => setFormData(prev => ({ ...prev, videoUrl: e.target.value }))}
-                className="text-xs h-9"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Accepts YouTube Shorts, youtu.be links, and standard watch URLs. Enables interactive in-app video playback on the public Styles feed.
-              </p>
+            {/* Format 3: Video Showcase (Thumbnail Image + YouTube Video URL) */}
+            {imageMode === 'video' && (
+              <div className="space-y-4 pt-1">
+                {/* 1. Thumbnail Image Upload */}
+                <div className="space-y-2">
+                  <Label className="font-bold flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <ImageIcon className="h-4 w-4 text-primary" />
+                      <span>Thumbnail Image</span>
+                      <Badge className="bg-primary/20 text-primary text-[10px] font-bold py-0">Required</Badge>
+                    </span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
+                  </Label>
 
-              {/* Live Thumbnail Preview & Video ID confirmation */}
-              {formData.videoUrl.trim() !== '' && (
-                extractYouTubeVideoId(formData.videoUrl) ? (
-                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30">
-                    <div className="relative h-14 w-10 shrink-0 rounded-lg overflow-hidden bg-black border border-red-500/40 shadow-xs">
-                      <img
-                        src={getYouTubeThumbnailUrl(extractYouTubeVideoId(formData.videoUrl)!) || ''}
-                        alt="YouTube Shorts Preview"
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                        <Youtube className="h-4 w-4 text-white drop-shadow" />
+                  <div className="relative aspect-[16/9] rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
+                    {uploadingField === 'afterImage' ? (
+                      <div className="flex flex-col items-center gap-2 p-4">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <p className="text-xs font-bold text-foreground">Uploading thumbnail to storage...</p>
                       </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Badge className="bg-red-600 text-white text-[10px] py-0 px-1.5 font-bold">
-                          Valid YouTube Video
-                        </Badge>
-                        <span className="text-[11px] text-muted-foreground font-mono">
-                          ID: {extractYouTubeVideoId(formData.videoUrl)}
-                        </span>
+                    ) : (formData.afterImage || formData.beforeImage) ? (
+                      <div className="relative w-full h-full group">
+                        <img src={formData.afterImage || formData.beforeImage} alt="Thumbnail preview" className="w-full h-full object-cover rounded-xl" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
+                          <div className="h-12 w-12 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg backdrop-blur-xs">
+                            <Play className="h-6 w-6 fill-white ml-0.5" />
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="destructive"
+                          className="absolute top-2 right-2 h-7 w-7 rounded-full"
+                          onClick={() => setFormData(prev => ({ ...prev, beforeImage: '', afterImage: '' }))}
+                        >
+                          ×
+                        </Button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                        Will embed official responsive player with sound and playback controls on public feed.
-                      </p>
-                    </div>
+                    ) : (
+                      <div className="space-y-2 p-4">
+                        <ImageIcon className="h-10 w-10 mx-auto text-muted-foreground opacity-60" />
+                        <p className="text-xs font-medium text-muted-foreground">Click to upload video thumbnail cover</p>
+                        <p className="text-[10px] text-muted-foreground">Recommended ratio: 9:16 for Shorts or 16:9 for standard video</p>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                          onChange={(e) => handleImageFileUpload(e, 'afterImage')}
+                        />
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                    ⚠️ Invalid YouTube URL. Please enter a valid YouTube Shorts (e.g., https://www.youtube.com/shorts/VIDEO_ID) or watch link.
+
+                  <Input
+                    placeholder="Or paste thumbnail image URL..."
+                    value={formData.afterImage || formData.beforeImage}
+                    onChange={(e) => setFormData({ ...formData, beforeImage: e.target.value, afterImage: e.target.value })}
+                    className="text-xs h-9"
+                  />
+                </div>
+
+                {/* 2. YouTube Video URL */}
+                <div className="space-y-2 pt-1 border-t">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="youtubeUrl" className="font-bold flex items-center gap-1.5">
+                      <Youtube className="h-4 w-4 text-red-600" />
+                      <span>YouTube Video URL</span>
+                      <Badge className="bg-red-600 text-white text-[10px] font-bold py-0">Required</Badge>
+                    </Label>
+                    {formData.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, videoUrl: '' }))}
+                        className="text-[11px] text-muted-foreground hover:text-destructive"
+                      >
+                        Clear link
+                      </button>
+                    )}
                   </div>
-                )
-              )}
-            </div>
+                  <Input
+                    id="youtubeUrl"
+                    placeholder="https://www.youtube.com/shorts/VIDEO_ID, watch?v=ID, or youtu.be/ID"
+                    value={formData.videoUrl}
+                    onChange={(e) => setFormData(prev => ({ ...prev, videoUrl: e.target.value }))}
+                    className="text-xs h-9"
+                    required
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Accepts YouTube Shorts, standard watch URLs, and youtu.be links. Plays seamlessly inside the public website's in-app player.
+                  </p>
+
+                  {/* Live Validation & Preview */}
+                  {formData.videoUrl.trim() !== '' && (
+                    extractYouTubeVideoId(formData.videoUrl) ? (
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30">
+                        <div className="relative h-14 w-10 shrink-0 rounded-lg overflow-hidden bg-black border border-red-500/40 shadow-xs">
+                          <img
+                            src={getYouTubeThumbnailUrl(extractYouTubeVideoId(formData.videoUrl)!) || ''}
+                            alt="YouTube Preview"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                            <Play className="h-4 w-4 fill-white text-white drop-shadow" />
+                          </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <Badge className="bg-red-600 text-white text-[10px] py-0 px-1.5 font-bold">
+                              Valid YouTube Video
+                            </Badge>
+                            <span className="text-[11px] text-muted-foreground font-mono">
+                              ID: {extractYouTubeVideoId(formData.videoUrl)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                            Embeds official in-app player with sound and accessible controls.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                        ⚠️ Invalid YouTube URL. Please enter a valid YouTube Shorts, watch link, or youtu.be URL.
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Description */}
             <div className="space-y-2">
