@@ -823,7 +823,7 @@ export function Navbar() {
                 }
               >
                 <User className="h-4.5 w-4.5 text-slate-700 dark:text-slate-300 shrink-0" />
-                <span>My Profile & Wallet</span>
+                <span>My Profile</span>
               </NavLink>
 
               {customerAuth.isCustomer && (
@@ -839,11 +839,8 @@ export function Navbar() {
             </div>
 
             {/* Bottom Actions */}
-            <div className="mt-auto border-t border-zinc-200 dark:border-zinc-800 pt-3 space-y-2">
+            <div className="mt-auto border-t border-zinc-200 dark:border-zinc-800 pt-3">
               <PwaInstallButton kind="customer" className="w-full justify-center rounded-full text-xs font-bold" />
-              <div className="text-center text-[11px] font-bold text-black/70 dark:text-white/70">
-                G-Spirit Care · +91 1800 266 5300
-              </div>
             </div>
           </aside>
         </div>

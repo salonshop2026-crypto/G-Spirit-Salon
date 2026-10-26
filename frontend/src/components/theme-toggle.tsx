@@ -18,8 +18,8 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
 
   if (!mounted) {
     return (
-      <button className={cn("p-2 rounded-lg hover:bg-accent transition-colors", className)}>
-        <Sun className="h-5 w-5" />
+      <button className={cn("p-1.5 sm:p-2 rounded-lg hover:bg-accent transition-colors flex items-center justify-center shrink-0", className)}>
+        <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5" />
       </button>
     );
   }
@@ -27,13 +27,13 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
   return (
     <button
       onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-      className={cn("p-2 rounded-lg hover:bg-accent transition-colors", className)}
+      className={cn("p-1.5 sm:p-2 rounded-lg hover:bg-accent transition-colors flex items-center justify-center shrink-0", className)}
       aria-label="Toggle theme"
     >
       {theme === 'light' ? (
-        <Moon className="h-5 w-5" />
+        <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5" />
       ) : (
-        <Sun className="h-5 w-5" />
+        <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5" />
       )}
     </button>
   );

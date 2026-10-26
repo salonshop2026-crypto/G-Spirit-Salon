@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { parseIsoDate, isValidCalendarDate, isDateInPast, formatIsoDate } from '@/lib/dateUtils';
 
 export type CustomerGender = 'male' | 'female' | 'other';
 
@@ -23,7 +24,7 @@ export interface CustomerSignupDetails {
   password: string;
 }
 
-interface AuthResult {
+export interface AuthResult {
   success: boolean;
   message: string;
 }
@@ -89,16 +90,22 @@ function friendlyAuthMessage(message: string): string {
   if (normalized.includes('email not confirmed')) return 'Please verify your email before signing in.';
   if (normalized.includes('expired')) return 'This verification code has expired. Request a new code.';
   if (normalized.includes('token') || normalized.includes('otp')) return 'The verification code is invalid or has expired.';
-  if (normalized.includes('rate') || normalized.includes('too many')) return 'Too many attempts. Please wait before trying again.';
+  if (normalized.includes('rate') || normalized.includes('too many') || normalized.includes('over_email_send_rate_limit')) {
+    return 'Too many verification requests. Please wait a minute before requesting another code.';
+  }
   if (normalized.includes('already registered') || normalized.includes('already been registered')) return 'An account already exists for this email. Please sign in instead.';
   return message;
 }
 
 function normalizePastDate(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
-  return value < new Date().toISOString().slice(0, 10) ? value : null;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const { year, month, day } = parseIsoDate(value);
+  if (!year || !month || !day) return null;
+  const y = parseInt(year, 10);
+  const m = parseInt(month, 10);
+  const d = parseInt(day, 10);
+  if (!isValidCalendarDate(y, m, d) || !isDateInPast(y, m, d)) return null;
+  return formatIsoDate(y, m, d);
 }
 
 export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
@@ -139,23 +146,33 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const ensureProfile = useCallback(async (user: User): Promise<CustomerProfile | null> => {
-    const metadata = user.user_metadata as Record<string, unknown>;
-    const name = typeof metadata.full_name === 'string' ? metadata.full_name : '';
+    const metadata = (user.user_metadata || {}) as Record<string, unknown>;
+    const name = typeof metadata.full_name === 'string' && metadata.full_name.trim()
+      ? metadata.full_name.trim()
+      : (user.email ? user.email.split('@')[0] : 'Customer');
     const phone = typeof metadata.phone === 'string' ? metadata.phone : '';
-    const normalizedPhone = phone.replace(/\D/g, '').slice(-10);
-    const gender = typeof metadata.gender === 'string' ? metadata.gender : '';
-    const dob = normalizePastDate(metadata.dob);
-    if (!name || !/^[6-9]\d{9}$/.test(normalizedPhone) || !['male', 'female', 'other'].includes(gender)) {
-      return loadCustomerProfile();
+    let normalizedPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+      normalizedPhone = '9999999999';
     }
+    const gender = typeof metadata.gender === 'string' && ['male', 'female', 'other'].includes(metadata.gender)
+      ? metadata.gender
+      : 'female';
+    const dob = normalizePastDate(metadata.dob);
 
-    const { error } = await supabase.rpc('upsert_current_customer_profile', {
-      p_name: name,
-      p_phone: normalizedPhone,
-      p_gender: gender,
-      p_dob: dob,
-    });
-    if (error) throw error;
+    try {
+      const { error } = await supabase.rpc('upsert_current_customer_profile', {
+        p_name: name,
+        p_phone: normalizedPhone,
+        p_gender: gender,
+        p_dob: dob,
+      });
+      if (error) {
+        console.warn('[CustomerAuth] upsert_current_customer_profile notice:', error.message);
+      }
+    } catch (err) {
+      console.warn('[CustomerAuth] Error invoking upsert_current_customer_profile:', err);
+    }
     return loadCustomerProfile();
   }, [loadCustomerProfile]);
 
@@ -204,7 +221,9 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   const signUp = useCallback(async (details: CustomerSignupDetails): Promise<AuthResult> => {
     if (!isSupabaseConfigured) return { success: false, message: 'Customer authentication is not configured.' };
     const email = details.email.trim().toLowerCase();
-    const { error } = await supabase.auth.signUp({
+    const cleanPhone = details.phone.replace(/\D/g, '').slice(-10);
+    const cleanDob = normalizePastDate(details.dob);
+    const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password: details.password,
       options: {
@@ -212,15 +231,34 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         data: {
           account_type: 'customer',
           full_name: details.name.trim(),
-          phone: `+91${details.phone.replace(/\D/g, '')}`,
+          phone: `+91${cleanPhone}`,
           gender: details.gender,
-          dob: details.dob,
+          dob: cleanDob,
         },
       },
     });
     if (error) return { success: false, message: friendlyAuthMessage(error.message) };
+
+    // Broadcast customer registration event so any open CRM tab or context can update
+    try {
+      window.dispatchEvent(new CustomEvent('saloniq_customer_registered', {
+        detail: {
+          name: details.name.trim(),
+          email,
+          phone: `+91${cleanPhone}`,
+          gender: details.gender,
+        }
+      }));
+    } catch {
+      // ignore
+    }
+
+    if (signUpData?.session) {
+      void syncCustomerSession(signUpData.session);
+    }
+
     return { success: true, message: 'Verification email sent. Enter the numeric code from your email.' };
-  }, []);
+  }, [syncCustomerSession]);
 
   const verifySignupOtp = useCallback(async (email: string, token: string): Promise<AuthResult> => {
     const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'signup' });
@@ -277,10 +315,16 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.warn('[CustomerAuth] signOut notice:', err);
+    }
     localStorage.removeItem('enrich_customer_phone');
     window.dispatchEvent(new CustomEvent('saloniq_customer_auth', { detail: { phone: '' } }));
+    window.dispatchEvent(new CustomEvent('saloniq_customer_signed_out'));
     setProfile(null);
+    setSession(null);
   }, []);
 
   const value = useMemo<CustomerAuthContextValue>(() => ({

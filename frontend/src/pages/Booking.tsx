@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -159,7 +159,10 @@ export default function Booking() {
   };
 
   const { user } = useAuth();
+  const location = useLocation();
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+  const isManager = !isStaff && (user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager')));
+  const isAdmin = !isStaff && !isManager;
   const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
   const currentStaffName = user?.staffName || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? 'Rahul Sharma' : user?.userName?.toLowerCase().includes('deepak') ? 'Deepak Verma' : 'Priyanka Patil') : null);
 
@@ -208,13 +211,18 @@ export default function Booking() {
   });
   
   const currentStaffShopId = String(user?.shopId || getActiveShopIdSync() || '1');
+  const targetShopId = isStaff
+    ? currentStaffShopId
+    : isManager
+      ? String(user?.shopId || getActiveShopIdSync() || '2')
+      : String(getActiveShopIdSync() || '1');
 
   // Update selectedCustomer when selectedCustomerId changes
   useEffect(() => {
     if (selectedCustomerId) {
       const customer = customers.find(c => c.id === selectedCustomerId);
       if (customer) {
-        if (isStaff && customer.shopId && String(customer.shopId) !== currentStaffShopId) {
+        if ((isStaff || isManager) && customer.shopId && String(customer.shopId) !== targetShopId) {
           setSelectedCustomerId(null);
           setSelectedCustomer(null);
           return;
@@ -222,7 +230,7 @@ export default function Booking() {
         setSelectedCustomer(customer);
       }
     }
-  }, [selectedCustomerId, customers, isStaff, currentStaffShopId]);
+  }, [selectedCustomerId, customers, isStaff, isManager, targetShopId]);
 
   // Ensure staff member's own staffId is always locked if user role is STAFF
   useEffect(() => {
@@ -242,11 +250,11 @@ export default function Booking() {
   }, [dateQueryParam]);
   
   const availableCustomers = useMemo(() => {
-    if (isStaff) {
-      return customers.filter(c => String(c.shopId || '1') === currentStaffShopId);
+    if (isStaff || isManager) {
+      return customers.filter(c => String(c.shopId || '1') === targetShopId);
     }
     return customers;
-  }, [customers, isStaff, currentStaffShopId]);
+  }, [customers, isStaff, isManager, targetShopId]);
 
   const filteredCustomers = availableCustomers.filter(customer => 
     customer.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
@@ -323,7 +331,7 @@ export default function Booking() {
       return;
     }
 
-    if (isStaff && selectedCustomer.shopId && String(selectedCustomer.shopId) !== currentStaffShopId) {
+    if ((isStaff || isManager) && selectedCustomer.shopId && String(selectedCustomer.shopId) !== targetShopId) {
       toast.error('Unauthorized: Customer does not belong to your assigned branch.');
       return;
     }
@@ -349,7 +357,8 @@ export default function Booking() {
         status: 'scheduled' as const,
         total: totalPrice,
         notes: `Salon services: ${selectedServicesData.map(s => s.name).join(', ')} (${totalDuration} mins)`,
-        bookingMode: 'offline' as const
+        bookingMode: 'offline' as const,
+        shopId: targetShopId
       };
 
       // Add the new appointment to the context
@@ -509,7 +518,7 @@ export default function Booking() {
 
         <div className="flex items-center gap-2">
           {activeTab === 'book' ? (
-            !isStaff && (
+            isAdmin && (
               <Button
                 variant="outline"
                 size="sm"
@@ -951,6 +960,10 @@ export default function Booking() {
                 selectedTime={selectedTime}
                 onEmployeeSelect={setSelectedEmployee}
                 onTimeSelect={setSelectedTime}
+                onDateChange={(date) => {
+                  setSelectedDate(date);
+                  setSelectedTime(null);
+                }}
                 onBack={() => setStep(1)}
                 onNext={() => setStep(3)}
               />

@@ -102,6 +102,13 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   }
 
   if (!isAuthenticated || !user) {
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (pathname.startsWith('/manager')) {
+      return <Navigate to="/manager" replace />;
+    }
+    if (pathname.startsWith('/staff')) {
+      return <Navigate to="/staff" replace />;
+    }
     return <Navigate to="/admin" replace />;
   }
 
@@ -145,6 +152,26 @@ const PublicOnlyRoute = ({ children }: { children: React.ReactNode }) => {
   }
 
   return <>{children}</>;
+};
+
+// Dispatcher for shared /booking route to preserve Manager and Staff workflows
+const BookingRouteDispatcher = () => {
+  const { user } = useAuth();
+  const location = useLocation();
+
+  if (user?.role === 'MANAGER') {
+    return <Navigate to={`/manager/booking${location.search}${location.hash}`} replace />;
+  }
+
+  if (user?.role === 'STAFF') {
+    return <Navigate to={`/staff/booking${location.search}${location.hash}`} replace />;
+  }
+
+  return (
+    <Layout>
+      <Booking />
+    </Layout>
+  );
 };
 
 const App = () => {
@@ -301,7 +328,7 @@ const App = () => {
                             } />
                             <Route path="/booking" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
-                                <Layout><Booking /></Layout>
+                                <BookingRouteDispatcher />
                               </ProtectedRoute>
                             } />
                             <Route path="/index/booking" element={

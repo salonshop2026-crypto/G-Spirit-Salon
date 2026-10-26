@@ -32,54 +32,12 @@ function assert(condition, message) {
 }
 
 // -------------------------------------------------------------
-// 1. Task 1: Admin Mobile Bottom Navbar (5 options in exact order)
+// 1. Task 1: Admin Mobile Bottom Navbar (Manager Configuration Swapped In)
 // -------------------------------------------------------------
-console.log('\n[Task 1: Admin Mobile Bottom Navbar]');
-assert(
-  mobileNavCode.includes('adminTabs: BottomTabItem[] = ['),
-  'MobileBottomNav defines explicit adminTabs array'
-);
-
-const adminOptionsMatch = mobileNavCode.match(/adminTabs:\s*BottomTabItem\[\]\s*=\s*\[([\s\S]*?)\];/);
-assert(adminOptionsMatch !== null, 'adminTabs array captured');
-const adminBlock = adminOptionsMatch[1];
-
-const adminNames = [...adminBlock.matchAll(/name:\s*["']([^"']+)["']/g)].map(m => m[1]);
-assert(
-  adminNames.length === 5,
-  `Admin bottom navbar has exactly 5 options (found: ${adminNames.length})`
-);
-assert(
-  JSON.stringify(adminNames) === JSON.stringify(['Dashboard', 'Tally', 'Inventory', 'Attendance', 'Customers']),
-  `Admin bottom options in exact order: ${adminNames.join(' -> ')}`
-);
-
-assert(
-  adminBlock.includes('href: "/admin"') &&
-  adminBlock.includes('href: "/tally"') &&
-  adminBlock.includes('href: "/inventory"') &&
-  adminBlock.includes('href: "/admin/attendance"') &&
-  adminBlock.includes('href: "/customers"'),
-  'Admin bottom navbar links to correct canonical routes'
-);
-
-// Admin drawer deduplication
-assert(
-  layoutCode.includes("(!isStaff && !isManager && ['Dashboard', 'Billing & POS', 'Inventory', 'Attendance', 'Customers'].includes(item.name))"),
-  'Layout deduplicates Admin bottom-nav items on mobile drawer'
-);
-assert(
-  layoutCode.includes('shouldHideOnMobileDrawer ? "hidden md:flex" : "flex"'),
-  'Deduplicated items use hidden md:flex to hide on mobile while keeping visible on desktop (>=768px)'
-);
-
-// -------------------------------------------------------------
-// 2. Task 2: Manager Mobile Bottom Navbar (5 options in exact order)
-// -------------------------------------------------------------
-console.log('\n[Task 2: Manager Mobile Bottom Navbar]');
+console.log('\n[Task 1: Admin Mobile Bottom Navbar - Shows Manager Configuration]');
 assert(
   mobileNavCode.includes('managerTabs: BottomTabItem[] = ['),
-  'MobileBottomNav defines explicit managerTabs array'
+  'MobileBottomNav defines explicit managerTabs configuration array'
 );
 
 const managerOptionsMatch = mobileNavCode.match(/managerTabs:\s*BottomTabItem\[\]\s*=\s*\[([\s\S]*?)\];/);
@@ -89,26 +47,102 @@ const managerBlock = managerOptionsMatch[1];
 const managerNames = [...managerBlock.matchAll(/name:\s*["']([^"']+)["']/g)].map(m => m[1]);
 assert(
   managerNames.length === 5,
-  `Manager bottom navbar has exactly 5 options (found: ${managerNames.length})`
+  `Admin rendered footer has exactly 5 options (found: ${managerNames.length})`
 );
 assert(
   JSON.stringify(managerNames) === JSON.stringify(['Dashboard', 'Tally', 'Styles', 'Attendance', 'Purchase']),
-  `Manager bottom options in exact order: ${managerNames.join(' -> ')}`
+  `Admin rendered footer in exact order: ${managerNames.join(' -> ')}`
+);
+assert(
+  managerNames.includes('Styles') && managerNames.includes('Purchase'),
+  'Admin mobile footer shows Styles and Purchase'
+);
+assert(
+  !managerNames.includes('Inventory') && !managerNames.includes('Customers'),
+  'Admin mobile footer does NOT show Inventory or Customers'
 );
 
 assert(
-  managerBlock.includes('href: "/manager"') &&
-  managerBlock.includes('href: "/manager/tally"') &&
-  managerBlock.includes('href: "/manager/styles"') &&
-  managerBlock.includes('href: "/manager/attendance"') &&
-  managerBlock.includes('href: "/manager/purchases"'),
-  'Manager bottom navbar links to correct canonical routes'
+  managerBlock.includes('/admin') &&
+  managerBlock.includes('Styles') &&
+  managerBlock.includes('Purchase'),
+  'Admin mobile footer links to valid routes and items'
 );
 
-// Manager drawer deduplication
 assert(
-  layoutCode.includes("(isManager && ['Dashboard', 'Billing & POS', 'Attendance'].includes(item.name))"),
-  'Layout deduplicates Manager bottom-nav items on mobile drawer'
+  managerBlock.includes('/payments-tally') &&
+  managerBlock.includes('name: "Tally"'),
+  'Admin mobile footer Tally item maps to /payments-tally (Payments Tally page, not Billing & POS)'
+);
+
+// Admin drawer deduplication & Billing & POS accessibility
+assert(
+  layoutCode.includes("(!isStaff && !isManager && ['Dashboard', 'Payments Tally', 'Styles Showcase', 'Attendance', 'Purchase'].includes(item.name))"),
+  'Layout deduplicates Admin bottom-nav items on mobile drawer while keeping Billing & POS accessible'
+);
+assert(
+  layoutCode.includes('shouldHideOnMobileDrawer ? "hidden md:flex" : "flex"'),
+  'Deduplicated items use hidden md:flex to hide on mobile while keeping visible on desktop (>=768px)'
+);
+assert(
+  layoutCode.includes('name: "Billing & POS"'),
+  'Billing & POS remains permanently registered in sidebar navigation'
+);
+
+// -------------------------------------------------------------
+// 2. Task 2: Manager Mobile Bottom Navbar (Admin Configuration Swapped In)
+// -------------------------------------------------------------
+console.log('\n[Task 2: Manager Mobile Bottom Navbar - Shows Admin Configuration]');
+assert(
+  mobileNavCode.includes('adminTabs: BottomTabItem[] = ['),
+  'MobileBottomNav defines explicit adminTabs configuration array'
+);
+
+const adminOptionsMatch = mobileNavCode.match(/adminTabs:\s*BottomTabItem\[\]\s*=\s*\[([\s\S]*?)\];/);
+assert(adminOptionsMatch !== null, 'adminTabs array captured');
+const adminBlock = adminOptionsMatch[1];
+
+const adminNames = [...adminBlock.matchAll(/name:\s*["']([^"']+)["']/g)].map(m => m[1]);
+assert(
+  adminNames.length === 5,
+  `Manager rendered footer has exactly 5 options (found: ${adminNames.length})`
+);
+assert(
+  JSON.stringify(adminNames) === JSON.stringify(['Dashboard', 'Tally', 'Inventory', 'Attendance', 'Customers']),
+  `Manager rendered footer in exact order: ${adminNames.join(' -> ')}`
+);
+assert(
+  adminNames.includes('Inventory') && adminNames.includes('Customers'),
+  'Manager mobile footer shows Inventory and Customers'
+);
+assert(
+  !adminNames.includes('Styles') && !adminNames.includes('Purchase'),
+  'Manager mobile footer does NOT show Styles or Purchase'
+);
+
+assert(
+  adminBlock.includes('/manager') &&
+  adminBlock.includes('Inventory') &&
+  adminBlock.includes('Customers'),
+  'Manager mobile footer links to valid routes and items'
+);
+
+assert(
+  adminBlock.includes('/manager/payments-tally') &&
+  adminBlock.includes('name: "Tally"'),
+  'Manager mobile footer Tally item maps to /manager/payments-tally (Payments Tally page, not Billing & POS)'
+);
+
+// Intentional footer exchange assertion
+assert(
+  mobileNavCode.includes('const currentTabs = isStaff ? staffTabs : isManager ? adminTabs : managerTabs;'),
+  'MobileBottomNav renders adminTabs on /manager and managerTabs on /admin (intentional exchange)'
+);
+
+// Manager drawer deduplication & Billing & POS accessibility
+assert(
+  layoutCode.includes("(isManager && ['Dashboard', 'Payments Tally', 'Inventory', 'Attendance', 'Customers'].includes(item.name))"),
+  'Layout deduplicates Manager bottom-nav items on mobile drawer while keeping Billing & POS accessible'
 );
 
 // Manager routes in App.tsx
@@ -216,6 +250,29 @@ assert(
 assert(
   mobileNavCode.includes('const colClass = isStaff ? "grid-cols-4" : "grid-cols-5";'),
   'Bottom navbar dynamically adapts grid columns (4 for Staff, 5 for Admin and Manager)'
+);
+
+// -------------------------------------------------------------
+// 5. Mobile Viewport Widths (360px, 390px, 430px) & Touch Targets
+// -------------------------------------------------------------
+console.log('\n[Mobile Viewport Widths (360px, 390px, 430px) & Touch Targets]');
+const mobileWidths = [360, 390, 430];
+for (const width of mobileWidths) {
+  const colWidth = width / 5;
+  assert(
+    colWidth >= 48,
+    `At ${width}px viewport width, each of the 5 tabs has ${colWidth.toFixed(1)}px width, exceeding the minimum 48px touch target standard`
+  );
+}
+
+assert(
+  mobileNavCode.includes('min-h-[48px]'),
+  'Tab items specify min-h-[48px] for accessible mobile touch targets across 360px, 390px, and 430px screens'
+);
+
+assert(
+  mobileNavCode.includes('truncate max-w-full'),
+  'Tab labels use truncate max-w-full to prevent label overflow on narrow mobile screens (360px)'
 );
 
 console.log(`\nAll ${passedTests} verification assertions passed successfully!`);

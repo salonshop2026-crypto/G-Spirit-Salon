@@ -23,7 +23,8 @@ import {
   Store,
   UserCheck,
   RotateCcw,
-  X
+  X,
+  Mail
 } from "lucide-react";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { CustomerProfileModal } from "@/components/CustomerProfileModal";
@@ -76,7 +77,8 @@ export default function Customers() {
   const { employees } = useStaff();
   const { tallyItems } = useTally();
 
-  const isManager = user?.role === 'MANAGER' || location.pathname.startsWith('/manager') || isManagerShopLocked();
+  const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
+  const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager') || isManagerShopLocked());
   const managerShopId = String(user?.shopId || getActiveShopIdSync());
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -127,7 +129,7 @@ export default function Customers() {
     // Set the selected customer in the appointments context
     setSelectedCustomerId(customerId);
     // Navigate to the booking page
-    navigate('/booking');
+    navigate(isManager ? '/manager/booking' : isStaff ? '/staff/booking' : '/booking');
   };
 
   // Format phone number to Indian format
@@ -637,9 +639,17 @@ export default function Customers() {
                             {getCustomerShopName(customer.shopId)}
                           </Badge>
                         </div>
-                        <div className="flex items-center text-xs sm:text-sm text-muted-foreground mt-0.5">
-                          <Phone className="h-3 w-3 mr-1 text-amber-500 shrink-0" />
-                          <span>{formatPhoneNumber(customer.phone)}</span>
+                        <div className="flex items-center flex-wrap gap-x-3 text-xs sm:text-sm text-muted-foreground mt-0.5">
+                          <span className="flex items-center">
+                            <Phone className="h-3 w-3 mr-1 text-amber-500 shrink-0" />
+                            <span>{formatPhoneNumber(customer.phone)}</span>
+                          </span>
+                          {customer.email && (
+                            <span className="flex items-center truncate max-w-[220px]">
+                              <Mail className="h-3 w-3 mr-1 text-blue-500 shrink-0" />
+                              <span className="truncate">{customer.email}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -717,6 +727,12 @@ export default function Customers() {
                           <Phone className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1 shrink-0" />
                           <span className="truncate">{customer.phone}</span>
                         </span>
+                        {customer.email && (
+                          <span className="flex items-center text-[10px] sm:text-xs text-muted-foreground truncate max-w-[130px] sm:max-w-[200px]">
+                            <Mail className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1 text-blue-500 shrink-0" />
+                            <span className="truncate">{customer.email}</span>
+                          </span>
+                        )}
                         <Badge variant="outline" className="text-[8px] sm:text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 px-1 sm:px-1.5 py-0 truncate max-w-full">
                           <Store className="h-2 w-2 sm:h-2.5 sm:w-2.5 mr-0.5 shrink-0" />
                           <span className="truncate">{getCustomerShopName(customer.shopId)}</span>

@@ -20,7 +20,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useNotifications, NotificationItem } from '@/contexts/NotificationsContext';
 import { cn } from '@/lib/utils';
 
-export const NotificationPopover: React.FC = () => {
+export interface NotificationPopoverProps {
+  triggerClassName?: string;
+}
+
+export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ triggerClassName }) => {
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useNotifications();
   const [filter, setFilter] = useState<'all' | 'unread' | 'alerts' | 'appointments'>('all');
   const [isOpen, setIsOpen] = useState(false);
@@ -73,12 +77,15 @@ export const NotificationPopover: React.FC = () => {
         <Button 
           variant="ghost" 
           size="icon" 
-          className="relative h-9 w-9 rounded-full hover:bg-muted transition-colors"
+          className={cn(
+            "relative h-8 w-8 sm:h-9 sm:w-9 rounded-full hover:bg-muted transition-colors shrink-0",
+            triggerClassName
+          )}
           aria-label="Notifications"
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-rose-500 text-[10px] font-extrabold text-white flex items-center justify-center animate-pulse shadow-xs">
+            <span className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 md:top-1.5 md:right-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-rose-500 text-[9px] sm:text-[10px] font-extrabold text-white flex items-center justify-center animate-pulse shadow-xs">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}

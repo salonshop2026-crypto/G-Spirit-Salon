@@ -255,6 +255,7 @@ const Dashboard = () => {
   const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
   const navigate = useNavigate();
+  const bookingBasePath = isManagerView ? '/manager/booking' : (isStaff ? '/staff/booking' : '/booking');
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
@@ -866,7 +867,7 @@ const Dashboard = () => {
                       variant="ghost" 
                       size="sm" 
                       className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-8 px-2.5" 
-                      onClick={() => navigate('/booking')}
+                      onClick={() => navigate(bookingBasePath)}
                     >
                       View All →
                     </Button>
@@ -1251,7 +1252,7 @@ const Dashboard = () => {
                           <Button 
                             size="sm" 
                             className="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold" 
-                            onClick={() => navigate(`/booking?date=${selectedDateKey}`)}
+                            onClick={() => navigate(`${bookingBasePath}?date=${selectedDateKey}`)}
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" /> Add Appointment
                           </Button>
@@ -1283,7 +1284,7 @@ const Dashboard = () => {
                       variant="ghost" 
                       size="sm" 
                       className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-8 px-2" 
-                      onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                      onClick={() => navigate(`${bookingBasePath}?date=${tomorrowDateKey}`)}
                     >
                       Book for {isTodaySelected ? 'Tomorrow' : format(tomorrow, 'dd MMM')} +
                     </Button>
@@ -1651,7 +1652,7 @@ const Dashboard = () => {
                           <Button 
                             size="sm" 
                             className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold" 
-                            onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                            onClick={() => navigate(`${bookingBasePath}?date=${tomorrowDateKey}`)}
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" /> Schedule for {isTodaySelected ? 'Tomorrow' : format(tomorrow, 'dd MMM')}
                           </Button>
@@ -1752,7 +1753,7 @@ const Dashboard = () => {
                           variant="ghost" 
                           size="sm" 
                           className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
-                          onClick={() => navigate('/booking')}
+                          onClick={() => navigate(bookingBasePath)}
                         >
                           View All →
                         </Button>
@@ -1964,7 +1965,7 @@ const Dashboard = () => {
                           <Button 
                             size="sm" 
                             className="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold" 
-                            onClick={() => navigate(`/booking?date=${selectedDateKey}`)}
+                            onClick={() => navigate(`${bookingBasePath}?date=${selectedDateKey}`)}
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" /> Add Appointment
                           </Button>
@@ -1992,7 +1993,7 @@ const Dashboard = () => {
                           variant="ghost" 
                           size="sm" 
                           className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
-                          onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                          onClick={() => navigate(`${bookingBasePath}?date=${tomorrowDateKey}`)}
                         >
                           Book +
                         </Button>
@@ -2153,7 +2154,7 @@ const Dashboard = () => {
                           <Button 
                             size="sm" 
                             className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold" 
-                            onClick={() => navigate(`/booking?date=${tomorrowDateKey}`)}
+                            onClick={() => navigate(`${bookingBasePath}?date=${tomorrowDateKey}`)}
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" /> Schedule Appointment
                           </Button>
@@ -2181,7 +2182,7 @@ const Dashboard = () => {
                           variant="ghost" 
                           size="sm" 
                           className="text-xs text-primary font-bold hover:bg-muted shrink-0 h-7 px-2" 
-                          onClick={() => navigate('/booking')}
+                          onClick={() => navigate(bookingBasePath)}
                         >
                           View Full →
                         </Button>
@@ -2291,7 +2292,7 @@ const Dashboard = () => {
                               variant="outline"
                               size="sm"
                               className="w-full text-xs font-bold text-primary mt-2"
-                              onClick={() => navigate('/booking')}
+                              onClick={() => navigate(bookingBasePath)}
                             >
                               View All {historyAppointments.length} History Appointments →
                             </Button>
@@ -2352,7 +2353,7 @@ const Dashboard = () => {
               {/* Right Column (1/3 width on desktop): Quick Actions, Alerts, Retention & Business Summary */}
               <div className="space-y-6">
                 <QuickActions 
-                  onNewAppointment={() => navigate('/booking')} 
+                  onNewAppointment={() => navigate(bookingBasePath)}
                 />
                 <AlertsWidget />
                 <CustomerRetentionWidget />

@@ -98,6 +98,8 @@ export function TodaysAppointmentsView({
   const { tallyItems } = useTally();
   const { user } = useAuth();
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
+  const isManager = !isStaff && (user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager')));
+  const managerShopId = String(user?.shopId || '2');
   const currentStaffId = user?.staffId || (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1');
   const currentStaffName = user?.staffName || (user?.userName?.toLowerCase().includes('rahul') ? 'Rahul Sharma' : user?.userName?.toLowerCase().includes('deepak') ? 'Deepak Verma' : 'Priyanka Patil');
 
@@ -125,13 +127,18 @@ export function TodaysAppointmentsView({
           if (!matchId && !matchName) return false;
         }
 
+        // On manager dashboard, filter strictly by managerShopId
+        if (isManager && apt.shopId && String(apt.shopId) !== managerShopId) {
+          return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
         // Earliest time slot first
         return (a.time || '').localeCompare(b.time || '');
       });
-  }, [appointments, todayStr, isStaff, currentStaffId, currentStaffName]);
+  }, [appointments, todayStr, isStaff, currentStaffId, currentStaffName, isManager, managerShopId]);
 
   // Filtered today's appointments based on user selection
   const filteredAppointments = useMemo(() => {

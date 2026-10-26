@@ -304,7 +304,16 @@ export function ServicesPage() {
                 return (
                   <article
                     key={item.id}
-                    className={`group relative flex flex-col justify-between rounded-xl bg-white border transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md ${
+                    onClick={() => toggleSelect(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleSelect(item);
+                      }
+                    }}
+                    className={`group relative flex flex-col justify-between rounded-xl bg-white border transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer select-none ${
                       selected
                         ? "border-[#B38328] ring-2 ring-[#B38328]/25 bg-[#FFFDF8]"
                         : "border-[#EDE7DC] hover:border-[#DACFBD]"
@@ -363,7 +372,10 @@ export function ServicesPage() {
                         <button
                           type="button"
                           aria-label={selected ? `Remove ${item.name}` : `Add ${item.name}`}
-                          onClick={() => toggleSelect(item)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSelect(item);
+                          }}
                           className={`grid h-5 w-5 place-items-center rounded-full transition-all active:scale-90 cursor-pointer ${
                             selected
                               ? "bg-[#B38328] text-white shadow-xs"
@@ -449,7 +461,20 @@ export function ServicesPage() {
                 return (
                   <div
                     key={it.id}
-                    className="flex items-center justify-between p-2.5 rounded-xl border border-border/80 bg-background/60 hover:bg-muted/40 transition-colors"
+                    onClick={() => toggleSelect(it)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleSelect(it);
+                      }
+                    }}
+                    className={`flex items-center justify-between p-2.5 rounded-xl border transition-colors cursor-pointer select-none ${
+                      selected
+                        ? "border-[#B38328] ring-1 ring-[#B38328]/30 bg-[#FFFDF8] dark:bg-zinc-800/80"
+                        : "border-border/80 bg-background/60 hover:bg-muted/40"
+                    }`}
                   >
                     <div className="flex items-center gap-3">
                       <img
@@ -477,7 +502,10 @@ export function ServicesPage() {
 
                     <button
                       type="button"
-                      onClick={() => toggleSelect(it)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelect(it);
+                      }}
                       className={`h-7 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
                         selected
                           ? "bg-[#B38328] text-white"

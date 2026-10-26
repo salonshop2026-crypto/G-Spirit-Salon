@@ -1,7 +1,8 @@
 import React from 'react';
 import { CalendarPlus, FileText, UserPlus, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { AddCustomerButton } from '@/components/AddCustomerButton';
 
 interface QuickActionsProps {
@@ -14,6 +15,12 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
   onAddCustomer,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
+  const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
+  const bookingBasePath = isManager ? '/manager/booking' : isStaff ? '/staff/booking' : '/booking';
+  const tallyBasePath = isManager ? '/manager/payments-tally' : '/payments-tally';
 
   const actions = [
     {
@@ -24,7 +31,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
       iconBg: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400',
       onClick: () => {
         if (onNewAppointment) onNewAppointment();
-        else navigate('/booking');
+        else navigate(bookingBasePath);
       },
     },
     {
@@ -33,7 +40,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
       icon: FileText,
       bgClass: 'bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-2 border-blue-400 dark:border-blue-700',
       iconBg: 'bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400',
-      onClick: () => navigate('/tally'),
+      onClick: () => navigate(tallyBasePath),
     },
     {
       id: 'add-customer',
@@ -49,7 +56,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
       icon: Users,
       bgClass: 'bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-2 border-amber-400 dark:border-amber-700',
       iconBg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400',
-      onClick: () => navigate('/booking'),
+      onClick: () => navigate(bookingBasePath),
     },
   ];
 

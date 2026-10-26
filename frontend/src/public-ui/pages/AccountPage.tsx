@@ -22,16 +22,21 @@ import {
   Bookmark,
   Trash2,
   ExternalLink,
-  Heart
+  Heart,
+  Cake,
 } from "lucide-react";
 import { useStyles } from "@/contexts/StylesContext";
 import { useStore } from "@/contexts/StoreContext";
-import { ProductCard } from "../components/ProductCard";
+import { ProductCard, getLikedProductStorageKey } from "../components/ProductCard";
 import { products as staticProducts, productImg } from "../data";
 import { useServices } from "@/contexts/ServicesContext";
+import { useAppointments, type Appointment } from "@/contexts/AppointmentsContext";
+import { useCustomers } from "@/contexts/CustomersContext";
+import { useStaff } from "@/contexts/StaffContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { CustomerAuthPanel } from "@/public-ui/components/CustomerAuthPanel";
+import { formatDateOfBirth } from "@/lib/dateUtils";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
 
@@ -41,8 +46,11 @@ export function AccountPage() {
   const tabParam = searchParams.get("tab");
 
   const { styles, savedStyleIds, toggleSaveStyle } = useStyles();
-  const { products: storeProducts } = useStore();
+  const { products: storeProducts, orders: allStoreOrders } = useStore();
   const { services, catalogError } = useServices();
+  const { appointments: contextAppointments } = useAppointments();
+  const { customers } = useCustomers();
+  const { employees } = useStaff();
   const [bookingName, setBookingName] = useState('');
   const [bookingDate, setBookingDate] = useState('');
   const [bookingTime, setBookingTime] = useState('');
@@ -119,7 +127,8 @@ export function AccountPage() {
 
   const [likedProductIds, setLikedProductIds] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem("gspirit_liked_products");
+      const key = getLikedProductStorageKey();
+      const saved = localStorage.getItem(key);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -129,7 +138,8 @@ export function AccountPage() {
   useEffect(() => {
     const syncLikes = () => {
       try {
-        const saved = localStorage.getItem("gspirit_liked_products");
+        const key = getLikedProductStorageKey();
+        const saved = localStorage.getItem(key);
         setLikedProductIds(saved ? JSON.parse(saved) : []);
       } catch {
         setLikedProductIds([]);
@@ -137,7 +147,13 @@ export function AccountPage() {
     };
 
     window.addEventListener("gspirit_liked_updated", syncLikes);
-    return () => window.removeEventListener("gspirit_liked_updated", syncLikes);
+    window.addEventListener("saloniq_customer_auth", syncLikes);
+    window.addEventListener("saloniq_customer_signed_out", syncLikes);
+    return () => {
+      window.removeEventListener("gspirit_liked_updated", syncLikes);
+      window.removeEventListener("saloniq_customer_auth", syncLikes);
+      window.removeEventListener("saloniq_customer_signed_out", syncLikes);
+    };
   }, []);
 
   const favoriteProducts = useMemo(() => {
@@ -178,8 +194,120 @@ export function AccountPage() {
 
   const isLoggedIn = customerAuth.isCustomer;
   const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
+  const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
   const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
   const customerInitial = customerName.charAt(0).toLocaleUpperCase();
+
+  // Find genuine customer record from CRM database
+  const customerRecord = useMemo(() => {
+    if (!cleanPhone && !customerAuth.profile?.id) return null;
+    return customers.find(c =>
+      (customerAuth.profile?.id && c.id === customerAuth.profile.id) ||
+      (cleanPhone && (c.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone)
+    ) || null;
+  }, [customers, cleanPhone, customerAuth.profile?.id]);
+
+  const customerTotalSpent = customerRecord?.totalSpent || 0;
+  const customerVisitCount = customerRecord?.visitCount || 0;
+  const customerTier = customerTotalSpent >= 10000
+    ? "VIP Platinum Client"
+    : customerTotalSpent >= 5000
+    ? "VIP Gold Client"
+    : customerTotalSpent >= 1500
+    ? "Silver Member"
+    : "G-Spirit Member";
+
+  // Query genuine customer appointments from database
+  const [dbAppointments, setDbAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState(false);
+
+  useEffect(() => {
+    if (!isLoggedIn || (!cleanPhone && !customerAuth.profile?.id) || !isSupabaseConfigured || !supabase) {
+      setDbAppointments([]);
+      return;
+    }
+    let active = true;
+    const fetchCustomerAppointments = async () => {
+      setLoadingAppointments(true);
+      try {
+        const filterOr = [
+          cleanPhone ? `customer_phone.ilike.%${cleanPhone}%` : null,
+          customerAuth.profile?.id ? `customer_id.eq.${customerAuth.profile.id}` : null,
+        ].filter(Boolean).join(',');
+
+        const { data, error } = await supabase
+          .from('appointments')
+          .select('*')
+          .or(filterOr)
+          .order('appointment_date', { ascending: false });
+
+        if (!error && Array.isArray(data) && active) {
+          const mapped: Appointment[] = data.map(row => ({
+            id: row.id,
+            customerId: row.customer_id || '',
+            employeeId: row.staff_member_id || '',
+            serviceIds: (row.service_ids || []).map(String),
+            date: row.appointment_date,
+            time: row.appointment_time,
+            status: row.status,
+            total: Number(row.total || 0),
+            notes: row.notes || '',
+            shopId: String(row.shop_id || '1'),
+            customerName: row.customer_name || customerName,
+            phone: row.customer_phone || customerPhone,
+          }));
+          setDbAppointments(mapped);
+        }
+      } catch (err) {
+        console.warn('[AccountPage] Error querying customer appointments:', err);
+      } finally {
+        if (active) setLoadingAppointments(false);
+      }
+    };
+    void fetchCustomerAppointments();
+    return () => { active = false; };
+  }, [isLoggedIn, cleanPhone, customerAuth.profile?.id, customerName, customerPhone]);
+
+  // Combine real database appointments with matching context appointments
+  const allCustomerAppointments = useMemo(() => {
+    if (!isLoggedIn) return [];
+    const map = new Map<string, Appointment>();
+
+    dbAppointments.forEach(apt => map.set(apt.id, apt));
+
+    contextAppointments.forEach(apt => {
+      const aptPhone = (apt.phone || apt.notes || '').replace(/\D/g, '').slice(-10);
+      const matchesPhone = Boolean(cleanPhone && aptPhone === cleanPhone);
+      const matchesCustId = Boolean(customerAuth.profile?.id && apt.customerId === customerAuth.profile.id);
+      if (matchesPhone || matchesCustId) {
+        map.set(apt.id, apt);
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
+  }, [dbAppointments, contextAppointments, isLoggedIn, cleanPhone, customerAuth.profile?.id]);
+
+  const todayIso = new Date().toISOString().split('T')[0];
+  const upcomingAppointments = useMemo(() => {
+    return allCustomerAppointments.filter(apt =>
+      apt.status !== 'cancelled' && (apt.date >= todayIso || apt.status === 'scheduled')
+    );
+  }, [allCustomerAppointments, todayIso]);
+
+  const pastAppointments = useMemo(() => {
+    return allCustomerAppointments.filter(apt =>
+      apt.status === 'completed' || apt.date < todayIso
+    );
+  }, [allCustomerAppointments, todayIso]);
+
+  // Filter genuine customer orders
+  const customerOrders = useMemo(() => {
+    if (!isLoggedIn || !cleanPhone) return [];
+    return allStoreOrders.filter(o => {
+      const oPhone = (o.customerPhone || '').replace(/\D/g, '').slice(-10);
+      return Boolean(cleanPhone && oPhone === cleanPhone);
+    });
+  }, [allStoreOrders, isLoggedIn, cleanPhone]);
 
   // Sync with searchParams
   useEffect(() => {
@@ -203,6 +331,15 @@ export function AccountPage() {
   };
 
   const handleSignOut = async () => {
+    setLikedProductIds([]);
+    setDbAppointments([]);
+    try {
+      const key = getLikedProductStorageKey();
+      localStorage.removeItem(key);
+      localStorage.removeItem('enrich_customer_phone');
+    } catch {
+      // ignore
+    }
     await customerAuth.signOut();
     toast.info("Signed out of your customer account.");
   };
@@ -213,6 +350,30 @@ export function AccountPage() {
   };
 
   const savedPosts = styles.filter((s) => savedStyleIds.includes(s.id));
+
+  const getAppointmentServiceNames = (serviceIds: string[]) => {
+    if (!serviceIds || serviceIds.length === 0) return 'Salon Service';
+    const names = serviceIds
+      .map(id => services.find(s => s.id === id || String(s.id) === String(id))?.name)
+      .filter(Boolean);
+    return names.length > 0 ? names.join(' & ') : 'Salon Service';
+  };
+
+  const getStylistName = (employeeId?: string) => {
+    if (!employeeId) return null;
+    const emp = employees.find(e => e.id === employeeId || String(e.id) === String(employeeId));
+    return emp ? emp.name : null;
+  };
+
+  const formatAppointmentDate = (dateStr: string, timeStr?: string) => {
+    try {
+      const d = new Date(dateStr);
+      const formatted = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      return timeStr ? `${formatted} · ${timeStr}` : formatted;
+    } catch {
+      return dateStr;
+    }
+  };
 
   if (isLoggedIn) {
     return (
@@ -227,7 +388,7 @@ export function AccountPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    VIP Gold Client
+                    {customerTier}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/20">
                     <ShieldCheck className="h-3 w-3" /> Verified
@@ -237,7 +398,7 @@ export function AccountPage() {
                   {customerName}
                 </h1>
                 <p className="text-[11px] sm:text-xs text-muted-foreground">
-                  +91 {customerPhone} · Valid across all 7 Flagship Salons · Expiry Oct 2027
+                  {customerPhone ? `+91 ${customerPhone}` : (customerAuth.profile?.email || customerAuth.user?.email || "")} · {customerVisitCount > 0 ? `${customerVisitCount} Salon ${customerVisitCount === 1 ? 'Visit' : 'Visits'}` : 'New Member'} · Valid across all 7 Flagship Salons
                 </p>
               </div>
             </div>
@@ -264,9 +425,11 @@ export function AccountPage() {
             >
               <Calendar className="h-4 w-4 text-amber-500" />
               <span>Appointments</span>
-              <span className="hidden sm:inline-block text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded-full font-bold">
-                1
-              </span>
+              {upcomingAppointments.length > 0 && (
+                <span className="hidden sm:inline-block text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded-full font-bold">
+                  {upcomingAppointments.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -279,9 +442,11 @@ export function AccountPage() {
             >
               <ShoppingBag className="h-4 w-4 text-brand" />
               <span>Orders</span>
-              <span className="hidden sm:inline-block text-[10px] bg-brand/15 text-brand px-1.5 py-0.5 rounded-full font-bold">
-                2
-              </span>
+              {customerOrders.length > 0 && (
+                <span className="hidden sm:inline-block text-[10px] bg-brand/15 text-brand px-1.5 py-0.5 rounded-full font-bold">
+                  {customerOrders.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -374,126 +539,173 @@ export function AccountPage() {
               </Link>
             </div>
 
-            {/* Upcoming Appointment Card */}
-            <div className="rounded-2xl border-2 border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-3 pb-3 border-b border-amber-500/20">
-                <div className="flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-                  </span>
-                  <span className="text-xs font-extrabold text-foreground tracking-wide uppercase">
-                    Upcoming Appointment
-                  </span>
+            {/* Real Appointments or Empty State */}
+            {allCustomerAppointments.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center space-y-3">
+                <div className="h-14 w-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 grid place-items-center mx-auto">
+                  <Calendar className="h-7 w-7 text-amber-500" />
                 </div>
-                <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
-                  #GS-APT-8421
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-base sm:text-lg font-black text-foreground">
-                  Master Haircut & Kérastase Fusio-Dose Ritual
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2 font-medium">
-                    <Clock className="h-4 w-4 text-amber-500 shrink-0" />
-                    <span className="text-foreground font-semibold">Tomorrow, 20 Oct · 11:30 AM (45m)</span>
-                  </div>
-                  <div className="flex items-center gap-2 font-medium">
-                    <User className="h-4 w-4 text-amber-500 shrink-0" />
-                    <span>Stylist: <strong className="text-foreground">Tejas K. (Master Stylist)</strong></span>
-                  </div>
-                  <div className="flex items-center gap-2 font-medium sm:col-span-2">
-                    <MapPin className="h-4 w-4 text-amber-500 shrink-0" />
-                    <span>G-Spirit Flagship Salon, Bandra West, Mumbai</span>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-amber-500/20 flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs">
-                    <span className="text-muted-foreground">Total Payable:</span>{" "}
-                    <span className="text-base font-black text-foreground">₹2,467</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() =>
-                        toast.success("Reschedule request initiated", {
-                          description: "Our salon concierge will contact you to select a new time slot."
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-full bg-background hover:bg-muted text-foreground text-xs font-bold border border-border shadow-xs transition-colors"
-                    >
-                      Reschedule
-                    </button>
-                    <Link
-                      to="/stores"
-                      className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs transition-colors"
-                    >
-                      Get Directions
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Past Appointments Section */}
-            <div className="pt-2">
-              <h3 className="text-sm font-bold text-foreground mb-3">Past Appointments</h3>
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground font-semibold">12 Oct 2026</span>
-                      <span className="inline-block h-1 w-1 rounded-full bg-muted-foreground/60" />
-                      <span className="font-bold text-success flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Completed
-                      </span>
-                    </div>
-                    <div className="font-bold text-foreground text-sm mt-1">
-                      Global Colour & Balayage Glow
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      Vikhroli Branch · Stylist: Rahul S. · ₹3,780
-                    </div>
-                  </div>
-
+                <h3 className="font-bold text-base text-foreground">
+                  No Appointments Booked Yet
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  You haven't booked any salon appointments yet. Explore our bespoke haircare and grooming services to schedule your next visit.
+                </p>
+                <div className="pt-2">
                   <Link
                     to="/services"
-                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition-colors"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-maroon text-maroon-foreground font-bold text-xs shadow-sm hover:bg-maroon/90 active:scale-95 transition-all"
                   >
-                    <RefreshCw className="h-3 w-3 text-amber-500" /> Re-book Service
-                  </Link>
-                </div>
-
-                <div className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground font-semibold">28 Sep 2026</span>
-                      <span className="inline-block h-1 w-1 rounded-full bg-muted-foreground/60" />
-                      <span className="font-bold text-success flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Completed
-                      </span>
-                    </div>
-                    <div className="font-bold text-foreground text-sm mt-1">
-                      Hydrating Facial & Scalp Therapy
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      Powai Salon · Stylist: Priya M. · ₹1,850
-                    </div>
-                  </div>
-
-                  <Link
-                    to="/services"
-                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition-colors"
-                  >
-                    <RefreshCw className="h-3 w-3 text-amber-500" /> Re-book Service
+                    <Scissors className="h-3.5 w-3.5" />
+                    <span>Book a Service</span>
                   </Link>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Upcoming Appointments Section */}
+                {upcomingAppointments.length > 0 ? (
+                  <div className="space-y-4">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                      Upcoming ({upcomingAppointments.length})
+                    </h3>
+                    {upcomingAppointments.map((apt) => {
+                      const serviceNames = getAppointmentServiceNames(apt.serviceIds);
+                      const stylist = getStylistName(apt.employeeId);
+                      return (
+                        <div
+                          key={apt.id}
+                          className="rounded-2xl border-2 border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent p-5 shadow-xs"
+                        >
+                          <div className="flex items-center justify-between mb-3 pb-3 border-b border-amber-500/20">
+                            <div className="flex items-center gap-2">
+                              <span className="relative flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                              </span>
+                              <span className="text-xs font-extrabold text-foreground tracking-wide uppercase">
+                                Upcoming Appointment
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                              #GS-APT-{apt.id.slice(-4).toUpperCase()}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="text-base sm:text-lg font-black text-foreground">
+                              {serviceNames}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground">
+                              <div className="flex items-center gap-2 font-medium">
+                                <Clock className="h-4 w-4 text-amber-500 shrink-0" />
+                                <span className="text-foreground font-semibold">
+                                  {formatAppointmentDate(apt.date, apt.time)}
+                                </span>
+                              </div>
+                              {stylist && (
+                                <div className="flex items-center gap-2 font-medium">
+                                  <User className="h-4 w-4 text-amber-500 shrink-0" />
+                                  <span>Stylist: <strong className="text-foreground">{stylist}</strong></span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2 font-medium sm:col-span-2">
+                                <MapPin className="h-4 w-4 text-amber-500 shrink-0" />
+                                <span>G-Spirit Flagship Salon</span>
+                              </div>
+                            </div>
+
+                            <div className="mt-4 pt-3 border-t border-amber-500/20 flex flex-wrap items-center justify-between gap-3">
+                              <div className="text-xs">
+                                <span className="text-muted-foreground">Total Payable:</span>{" "}
+                                <span className="text-base font-black text-foreground">₹{apt.total.toLocaleString('en-IN')}</span>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toast.success("Reschedule request initiated", {
+                                      description: "Our salon concierge will contact you to select a new time slot."
+                                    })
+                                  }
+                                  className="px-3 py-1.5 rounded-full bg-background hover:bg-muted text-foreground text-xs font-bold border border-border shadow-xs transition-colors"
+                                >
+                                  Reschedule
+                                </button>
+                                <Link
+                                  to="/stores"
+                                  className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs transition-colors"
+                                >
+                                  Get Directions
+                                </Link>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-border bg-card/60 p-5 text-center text-xs text-muted-foreground">
+                    No upcoming appointments scheduled.
+                  </div>
+                )}
+
+                {/* Past Appointments Section */}
+                {pastAppointments.length > 0 && (
+                  <div className="pt-2">
+                    <h3 className="text-sm font-bold text-foreground mb-3">Past Appointments</h3>
+                    <div className="space-y-3">
+                      {pastAppointments.map((apt) => {
+                        const serviceNames = getAppointmentServiceNames(apt.serviceIds);
+                        const stylist = getStylistName(apt.employeeId);
+                        return (
+                          <div
+                            key={apt.id}
+                            className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2 text-xs">
+                                <span className="text-muted-foreground font-semibold">
+                                  {formatAppointmentDate(apt.date)}
+                                </span>
+                                <span className="inline-block h-1 w-1 rounded-full bg-muted-foreground/60" />
+                                <span className={`font-bold flex items-center gap-1 ${
+                                  apt.status === 'cancelled' ? 'text-destructive' : 'text-success'
+                                }`}>
+                                  {apt.status === 'cancelled' ? (
+                                    'Cancelled'
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="h-3 w-3" /> Completed
+                                    </>
+                                  )}
+                                </span>
+                              </div>
+                              <div className="font-bold text-foreground text-sm mt-1">
+                                {serviceNames}
+                              </div>
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                G-Spirit Salon {stylist ? `· Stylist: ${stylist}` : ''} · ₹{apt.total.toLocaleString('en-IN')}
+                              </div>
+                            </div>
+
+                            <Link
+                              to="/services"
+                              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition-colors"
+                            >
+                              <RefreshCw className="h-3 w-3 text-amber-500" /> Re-book Service
+                            </Link>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -519,120 +731,119 @@ export function AccountPage() {
               </Link>
             </div>
 
-            {/* Active Order in Transit */}
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <div>
-                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                    Order #GS-ORD-9104
-                  </span>
-                  <div className="text-[11px] text-muted-foreground">Placed on 18 Oct 2026</div>
+            {/* Real Orders or Empty State */}
+            {customerOrders.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center space-y-3">
+                <div className="h-14 w-14 rounded-2xl bg-brand/10 text-brand grid place-items-center mx-auto">
+                  <ShoppingBag className="h-7 w-7 text-brand" />
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold">
-                  <Truck className="h-3.5 w-3.5" /> Out for Delivery
-                </span>
-              </div>
-
-              {/* Items */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-10 w-10 rounded-xl bg-muted grid place-items-center shrink-0">
-                      <Package className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-foreground">Kérastase Chroma Absolu Bain Respect (250 ml)</div>
-                      <div className="text-[11px] text-muted-foreground">Qty: 1 · Brand: Kérastase</div>
-                    </div>
-                  </div>
-                  <span className="font-bold text-foreground">₹3,400</span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-10 w-10 rounded-xl bg-muted grid place-items-center shrink-0">
-                      <Package className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <div className="font-bold text-foreground">Redken Acidic Bonding Concentrate Conditioner</div>
-                      <div className="text-[11px] text-muted-foreground">Qty: 1 · Brand: Redken</div>
-                    </div>
-                  </div>
-                  <span className="font-bold text-foreground">₹2,500</span>
-                </div>
-              </div>
-
-              {/* Promo Cashback alert */}
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                <Percent className="h-4 w-4 shrink-0 text-emerald-500" />
-                <span>100% Product Cashback applied: ₹5,000 salon service voucher active in your wallet!</span>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border">
-                <div className="text-xs">
-                  <span className="text-muted-foreground">Total Paid:</span>{" "}
-                  <span className="text-base font-black text-foreground">₹5,900</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      toast.info("Shipment Tracking", {
-                        description: "Package dispatched from Mumbai Central Hub. Delivery expected today by 6:00 PM."
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-full bg-foreground text-background text-xs font-bold shadow-xs hover:bg-foreground/90 transition-colors"
+                <h3 className="font-bold text-base text-foreground">
+                  No Retail Orders Yet
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  You haven't placed any retail product orders yet. Explore our professional haircare, styling, and skincare treatments.
+                </p>
+                <div className="pt-2">
+                  <Link
+                    to="/products"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-stone-900 text-white dark:bg-white dark:text-stone-950 font-bold text-xs shadow-sm hover:opacity-90 active:scale-95 transition-all"
                   >
-                    Track Delivery
-                  </button>
-                  <button
-                    onClick={() =>
-                      toast.success("Invoice Ready", {
-                        description: "Invoice #GS-ORD-9104 sent to your registered WhatsApp & Email."
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition-colors flex items-center gap-1"
-                  >
-                    <FileText className="h-3.5 w-3.5" /> Invoice
-                  </button>
+                    <ShoppingBag className="h-3.5 w-3.5" />
+                    <span>Browse Salon Store</span>
+                  </Link>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-4">
+                {customerOrders.map((order) => (
+                  <div key={order.id} className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-border">
+                      <div>
+                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                          Order #{order.orderNumber || order.id.slice(-8).toUpperCase()}
+                        </span>
+                        <div className="text-[11px] text-muted-foreground">
+                          Placed on {order.orderDate}
+                        </div>
+                      </div>
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold ${
+                        order.orderStatus === 'completed'
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          : order.orderStatus === 'cancelled'
+                          ? 'bg-destructive/10 text-destructive border-destructive/30'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                      }`}>
+                        {order.orderStatus === 'completed' ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
+                          </>
+                        ) : order.orderStatus === 'cancelled' ? (
+                          'Cancelled'
+                        ) : (
+                          <>
+                            <Truck className="h-3.5 w-3.5" /> {order.orderStatus === 'processing' ? 'Processing' : 'Out for Delivery'}
+                          </>
+                        )}
+                      </span>
+                    </div>
 
-            {/* Past Delivered Order */}
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <div>
-                  <span className="text-xs font-bold text-foreground">Order #GS-ORD-8422</span>
-                  <div className="text-[11px] text-muted-foreground">Delivered on 04 Oct 2026</div>
-                </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Delivered
-                </span>
-              </div>
+                    {/* Items */}
+                    <div className="space-y-3">
+                      {order.items.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-10 w-10 rounded-xl bg-muted grid place-items-center shrink-0 overflow-hidden">
+                              {item.productImage ? (
+                                <img src={item.productImage} alt={item.productName} className="h-full w-full object-cover" />
+                              ) : (
+                                <Package className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                            <div>
+                              <div className="font-bold text-foreground">{item.productName}</div>
+                              <div className="text-[11px] text-muted-foreground">Qty: {item.quantity}</div>
+                            </div>
+                          </div>
+                          <span className="font-bold text-foreground">₹{(item.price * item.quantity).toLocaleString('en-IN')}</span>
+                        </div>
+                      ))}
+                    </div>
 
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-xl bg-muted grid place-items-center shrink-0">
-                    <Package className="h-5 w-5 text-muted-foreground" />
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border">
+                      <div className="text-xs">
+                        <span className="text-muted-foreground">Total Paid:</span>{" "}
+                        <span className="text-base font-black text-foreground">₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toast.info("Shipment Tracking", {
+                              description: `Order #${order.orderNumber || order.id.slice(-8).toUpperCase()} status: ${order.orderStatus}.`
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-full bg-foreground text-background text-xs font-bold shadow-xs hover:bg-foreground/90 transition-colors"
+                        >
+                          Track Delivery
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toast.success("Invoice Ready", {
+                              description: `Invoice for order #${order.orderNumber || order.id.slice(-8).toUpperCase()} is ready.`
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold border border-border transition-colors flex items-center gap-1"
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Invoice
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <div className="font-bold text-foreground">Moroccanoil Treatment Original (100 ml)</div>
-                    <div className="text-[11px] text-muted-foreground">Qty: 1 · Brand: Moroccanoil</div>
-                  </div>
-                </div>
-                <span className="font-bold text-foreground">₹3,990</span>
+                ))}
               </div>
-
-              <div className="pt-2 flex items-center justify-end">
-                <Link
-                  to="/products"
-                  className="px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold transition-colors"
-                >
-                  Buy Again
-                </Link>
-              </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -817,7 +1028,81 @@ export function AccountPage() {
         {/* TAB 4: WALLET & PERKS                                          */}
         {/* ============================================================== */}
         {activeTab === "profile" && (
-          <div className="mt-6 space-y-5 animate-in fade-in duration-200">
+          <div className="mt-6 space-y-6 animate-in fade-in duration-200">
+            {/* Personal Profile Details Card */}
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-border/60">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+                    <User className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-foreground">
+                      Personal Details
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Your registered account and membership information
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  Verified Member
+                </span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                    Full Name
+                  </span>
+                  <span className="font-bold text-foreground text-sm">
+                    {customerAuth.profile?.name || "Customer"}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                    Indian Mobile Number
+                  </span>
+                  <span className="font-bold text-foreground text-sm">
+                    {customerAuth.profile?.phone || (customerPhone ? `+91 ${customerPhone}` : "Not provided")}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                    Email Address
+                  </span>
+                  <span className="font-bold text-foreground text-sm truncate block">
+                    {customerAuth.profile?.email || customerAuth.user?.email || "Not provided"}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-muted/40 border border-border/50">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                    Gender
+                  </span>
+                  <span className="font-bold text-foreground text-sm capitalize">
+                    {customerAuth.profile?.gender || "Not specified"}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-muted/40 border border-border/50 sm:col-span-2">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                      Date of Birth
+                    </span>
+                    <span className="font-bold text-foreground text-sm flex items-center gap-1.5">
+                      <Cake className="h-4 w-4 text-amber-500 shrink-0" />
+                      {customerAuth.profile?.dob
+                        ? formatDateOfBirth(customerAuth.profile.dob)
+                        : "Not provided (Special birthday rewards unlock once added)"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div>
               <h2 className="text-lg sm:text-xl font-black text-foreground">
                 Wallet Balance & VIP Benefits
@@ -830,19 +1115,32 @@ export function AccountPage() {
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
                 <Wallet className="h-5 w-5 mx-auto text-brand mb-1.5" />
-                <div className="text-xl font-black text-foreground">₹1,500</div>
+                <div className="text-xl font-black text-foreground">
+                  ₹{(customerRecord?.pendingAmount && customerRecord.pendingAmount > 0 ? customerRecord.pendingAmount : 0).toLocaleString('en-IN')}
+                </div>
                 <div className="text-[11px] text-muted-foreground font-medium">Wallet Cash</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
                 <Gift className="h-5 w-5 mx-auto text-amber-500 mb-1.5" />
-                <div className="text-xl font-black text-foreground">450</div>
+                <div className="text-xl font-black text-foreground">
+                  {Math.floor(customerTotalSpent / 10)}
+                </div>
                 <div className="text-[11px] text-muted-foreground font-medium">Enrich Points</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-xs">
                 <Percent className="h-5 w-5 mx-auto text-emerald-500 mb-1.5" />
-                <div className="text-xl font-black text-foreground">₹5,000</div>
+                <div className="text-xl font-black text-foreground">₹0</div>
                 <div className="text-[11px] text-muted-foreground font-medium">Promo Credit</div>
               </div>
+            </div>
+
+            <div className="rounded-2xl bg-muted/40 border border-border/60 p-4 text-xs text-muted-foreground space-y-1.5">
+              <div className="font-bold text-foreground flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-amber-500" /> How G-Spirit Rewards Work
+              </div>
+              <p>
+                Earn 1 Enrich Point for every ₹10 spent on luxury salon services and retail products across any branch. Points can be redeemed for salon treatments or product discounts.
+              </p>
             </div>
 
             <div className="pt-2 flex flex-col gap-2.5">

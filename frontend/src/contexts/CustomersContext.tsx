@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 
@@ -8,6 +8,7 @@ export interface Customer {
   phone: string;
   email: string;
   gender: 'male' | 'female';
+  dob?: string | null;
   visitCount: number;
   totalSpent: number;
   pendingAmount?: number;
@@ -21,6 +22,7 @@ export interface Customer {
 
 interface CustomerRow {
   id: string; name: string; phone: string; email?: string; gender?: Customer['gender'];
+  dob?: string | null;
   visit_count?: number; total_spent?: number | string; pending_amount?: number | string;
   last_visit?: string; created_at: string; preferred_services?: string[];
   notes?: string; photo?: string; shop_id?: string | number;
@@ -33,6 +35,7 @@ interface CustomersContextType {
   deleteCustomer: (id: string) => void;
   addPendingAmount: (idOrPhone: string, amount: number) => void;
   checkDuplicateCustomer: (phone?: string | null, email?: string | null, shopId?: string | number) => Promise<Customer | null>;
+  refreshCustomers: () => Promise<void>;
 }
 
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);
@@ -174,36 +177,176 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  useEffect(() => {
+  const loadCustomers = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) return;
-    let active = true;
-    const loadCustomers = async () => {
-      try {
-        const isLocked = isManagerShopLocked();
-        // If locked (Manager or Staff), query only that shop; if Admin/unlocked, query across all shops!
-        let query = supabase.from('customers').select('*');
-        if (isLocked) {
-          query = query.eq('shop_id', activeShopId);
+    try {
+      const isLocked = isManagerShopLocked();
+      // If locked (Manager or Staff), query only that shop; if Admin/unlocked, query across all shops!
+      let query = supabase.from('customers').select('*');
+      if (isLocked) {
+        query = query.eq('shop_id', activeShopId);
+      }
+      const { data, error } = await query.order('created_at', { ascending: false });
+      if (error) throw error;
+      const fetched = (data || []).map((row: CustomerRow) => ({
+        id: row.id,
+        name: row.name,
+        phone: row.phone,
+        email: row.email || '',
+        gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
+        dob: row.dob || null,
+        visitCount: row.visit_count || 0,
+        totalSpent: Number(row.total_spent || 0),
+        pendingAmount: Number(row.pending_amount || 0),
+        lastVisit: row.last_visit || row.created_at,
+        preferredServices: row.preferred_services || [],
+        notes: row.notes || '',
+        photo: row.photo || '',
+        createdAt: row.created_at,
+        shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
+      }));
+
+      setCustomers(prev => {
+        const fetchedIds = new Set(fetched.map(c => String(c.id)));
+        const fetchedPhones = new Set(fetched.map(c => (c.phone || '').replace(/\D/g, '').slice(-10)).filter(Boolean));
+        const fetchedEmails = new Set(fetched.map(c => (c.email || '').trim().toLowerCase()).filter(Boolean));
+
+        const nonCollidingPrev = prev.filter(c => {
+          if (fetchedIds.has(String(c.id))) return false;
+          const pPhone = (c.phone || '').replace(/\D/g, '').slice(-10);
+          if (pPhone && fetchedPhones.has(pPhone)) return false;
+          const pEmail = (c.email || '').trim().toLowerCase();
+          if (pEmail && fetchedEmails.has(pEmail)) return false;
+          return true;
+        });
+
+        const combined = [...fetched, ...nonCollidingPrev];
+        try {
+          localStorage.setItem('saloniq_customers', JSON.stringify(combined));
+        } catch {
+          // ignore
         }
-        const { data, error } = await query.order('created_at', { ascending: false });
-        if (error) throw error;
-        if (!active) return;
-        const fetched = (data || []).map((row: CustomerRow) => ({
-          id: row.id, name: row.name, phone: row.phone, email: row.email || '', gender: row.gender || 'female',
-          visitCount: row.visit_count || 0, totalSpent: Number(row.total_spent || 0), pendingAmount: Number(row.pending_amount || 0),
-          lastVisit: row.last_visit || row.created_at, preferredServices: row.preferred_services || [], notes: row.notes || '', photo: row.photo || '',
-          createdAt: row.created_at,
-          shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
-        }));
-        setCustomers(fetched);
-        localStorage.setItem('saloniq_customers', JSON.stringify(fetched));
-      } catch (error) {
-        reportPersistenceError('customers.load', error);
+        return combined;
+      });
+    } catch (error) {
+      reportPersistenceError('customers.load', error);
+    }
+  }, [activeShopId]);
+
+  useEffect(() => {
+    void loadCustomers();
+
+    if (!isSupabaseConfigured || !supabase) return;
+
+    // Supabase Realtime channel subscription for instant live customer visibility
+    const channel = supabase
+      .channel('saloniq_customers_realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'customers',
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = payload.new as CustomerRow;
+            const newCust: Customer = {
+              id: row.id,
+              name: row.name,
+              phone: row.phone,
+              email: row.email || '',
+              gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
+              dob: row.dob || null,
+              visitCount: row.visit_count || 0,
+              totalSpent: Number(row.total_spent || 0),
+              pendingAmount: Number(row.pending_amount || 0),
+              lastVisit: row.last_visit || row.created_at,
+              preferredServices: row.preferred_services || [],
+              notes: row.notes || '',
+              photo: row.photo || '',
+              createdAt: row.created_at,
+              shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
+            };
+            setCustomers(prev => {
+              const cleanPhone = (newCust.phone || '').replace(/\D/g, '').slice(-10);
+              const cleanEmail = (newCust.email || '').trim().toLowerCase();
+              const filtered = prev.filter(c => {
+                if (c.id === newCust.id) return false;
+                const cPhone = (c.phone || '').replace(/\D/g, '').slice(-10);
+                if (cleanPhone && cPhone === cleanPhone) return false;
+                const cEmail = (c.email || '').trim().toLowerCase();
+                if (cleanEmail && cEmail === cleanEmail) return false;
+                return true;
+              });
+              const next = [newCust, ...filtered];
+              try {
+                localStorage.setItem('saloniq_customers', JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          } else if (payload.eventType === 'UPDATE') {
+            const row = payload.new as CustomerRow;
+            setCustomers(prev => {
+              const next = prev.map(c => {
+                if (c.id === row.id) {
+                  return {
+                    ...c,
+                    name: row.name || c.name,
+                    phone: row.phone || c.phone,
+                    email: row.email || c.email,
+                    gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : c.gender) as Customer['gender'],
+                    dob: row.dob !== undefined ? (row.dob || null) : c.dob,
+                    visitCount: row.visit_count !== undefined ? row.visit_count : c.visitCount,
+                    totalSpent: row.total_spent !== undefined ? Number(row.total_spent) : c.totalSpent,
+                    pendingAmount: row.pending_amount !== undefined ? Number(row.pending_amount) : c.pendingAmount,
+                    lastVisit: row.last_visit || c.lastVisit,
+                    preferredServices: row.preferred_services || c.preferredServices,
+                    notes: row.notes !== undefined ? row.notes : c.notes,
+                    shopId: row.shop_id ? String(row.shop_id) : c.shopId,
+                  };
+                }
+                return c;
+              });
+              try {
+                localStorage.setItem('saloniq_customers', JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          } else if (payload.eventType === 'DELETE') {
+            const oldId = payload.old && 'id' in payload.old ? (payload.old as { id: string }).id : null;
+            if (oldId) {
+              setCustomers(prev => {
+                const next = prev.filter(c => c.id !== oldId);
+                try {
+                  localStorage.setItem('saloniq_customers', JSON.stringify(next));
+                } catch {
+                  // ignore
+                }
+                return next;
+              });
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    const handleCustomerRegistered = () => {
+      void loadCustomers();
+    };
+    window.addEventListener('saloniq_customer_registered', handleCustomerRegistered);
+
+    return () => {
+      window.removeEventListener('saloniq_customer_registered', handleCustomerRegistered);
+      if (channel) {
+        void supabase.removeChannel(channel);
       }
     };
-    void loadCustomers();
-    return () => { active = false; };
-  }, [activeShopId]);
+  }, [loadCustomers]);
 
   const addCustomer = (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => {
     let resultCustomer: Customer;
@@ -409,7 +552,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     : customers;
 
   return (
-    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer }}>
+    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer, refreshCustomers: loadCustomers }}>
       {children}
     </CustomersContext.Provider>
   );

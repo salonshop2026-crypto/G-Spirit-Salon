@@ -12,6 +12,24 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
   ) {
     return 'staff';
   }
+  if (pathname === '/booking' || pathname.startsWith('/booking/')) {
+    try {
+      if (typeof window !== 'undefined') {
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          if (parsed.role === 'MANAGER') {
+            return 'manager';
+          }
+          if (parsed.role === 'STAFF') {
+            return 'staff';
+          }
+        }
+      }
+    } catch {
+      // Fallback to admin
+    }
+  }
   if (
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||

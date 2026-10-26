@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Eye, EyeOff, Loader2, LockKeyhole, Mail, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
-import { useCustomerAuth, type CustomerGender, type CustomerSignupDetails } from '@/contexts/CustomerAuthContext';
+import { useCustomerAuth, type CustomerGender, type CustomerSignupDetails, type AuthResult } from '@/contexts/CustomerAuthContext';
+import { DobPicker } from '@/public-ui/components/DobPicker';
+import { parseIsoDate, isValidCalendarDate, isDateInPast } from '@/lib/dateUtils';
 
 type Mode = 'login' | 'signup' | 'verify' | 'forgot';
 
@@ -24,8 +26,10 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(0);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -37,12 +41,26 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
     setSignup(current => ({ ...current, [field]: value }));
   };
 
+  const passwordsBothFilled = Boolean(signup.password && confirmPassword);
+  const passwordMismatch = Boolean(passwordsBothFilled && signup.password !== confirmPassword);
+  const passwordMatch = Boolean(passwordsBothFilled && signup.password === confirmPassword);
+
   const validateSignup = (): string | null => {
     if (signup.name.trim().length < 2) return 'Enter your full name.';
     if (!/^\S+@\S+\.\S+$/.test(signup.email.trim())) return 'Enter a valid email address.';
     if (!/^[6-9]\d{9}$/.test(signup.phone.replace(/\D/g, ''))) return 'Enter a valid 10-digit Indian mobile number.';
-    if (!signup.dob) return 'Select your date of birth.';
-    if (new Date(signup.dob) >= new Date()) return 'Date of birth must be in the past.';
+    if (signup.dob) {
+      const { year, month, day } = parseIsoDate(signup.dob);
+      const y = parseInt(year, 10);
+      const m = parseInt(month, 10);
+      const d = parseInt(day, 10);
+      if (!isValidCalendarDate(y, m, d)) {
+        return 'Please enter a valid calendar date of birth.';
+      }
+      if (!isDateInPast(y, m, d)) {
+        return 'Date of birth must be in the past.';
+      }
+    }
     if (signup.password.length < 8 || !/[A-Za-z]/.test(signup.password) || !/\d/.test(signup.password)) {
       return 'Password must contain at least 8 characters, including a letter and number.';
     }
@@ -52,15 +70,40 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
 
   const submitSignup = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSubmittingRef.current || busy) return;
+    if (passwordMismatch) {
+      toast.error('Passwords do not match.');
+      return;
+    }
     const validation = validateSignup();
     if (validation) return toast.error(validation);
+
+    isSubmittingRef.current = true;
     setBusy(true);
-    const result = await auth.signUp({ ...signup, phone: signup.phone.replace(/\D/g, '') });
-    setBusy(false);
-    result.success ? toast.success(result.message) : toast.error(result.message);
-    if (result.success) {
-      setMode('verify');
-      setResendSeconds(60);
+
+    try {
+      // 15-second timeout safeguard to ensure clear feedback if network hangs
+      const timeoutPromise = new Promise<AuthResult>((_, reject) => {
+        window.setTimeout(() => reject(new Error('Request timed out. Please check your internet connection and try again.')), 15000);
+      });
+
+      const result = await Promise.race([
+        auth.signUp({ ...signup, phone: signup.phone.replace(/\D/g, '') }),
+        timeoutPromise,
+      ]);
+
+      if (result.success) {
+        toast.success(result.message);
+        setMode('verify');
+        setResendSeconds(60);
+      } else {
+        toast.error(result.message);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Unable to send verification code. Please try again.');
+    } finally {
+      isSubmittingRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -128,14 +171,98 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Full name</span><input className={fieldClass} autoComplete="name" value={signup.name} onChange={e => setSignupField('name', e.target.value)} required /></label>
             <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Email address</span><input className={fieldClass} type="email" autoComplete="email" value={signup.email} onChange={e => setSignupField('email', e.target.value)} required /></label>
-            <label className="block space-y-1"><span className="text-xs font-semibold">Indian mobile number</span><input className={fieldClass} type="tel" inputMode="numeric" maxLength={10} autoComplete="tel-national" value={signup.phone} onChange={e => setSignupField('phone', e.target.value.replace(/\D/g, ''))} required /></label>
-            <label className="block space-y-1"><span className="text-xs font-semibold">Date of birth</span><input className={fieldClass} type="date" max={new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)} value={signup.dob} onChange={e => setSignupField('dob', e.target.value)} required /></label>
+            <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Indian mobile number</span><input className={fieldClass} type="tel" inputMode="numeric" maxLength={10} autoComplete="tel-national" value={signup.phone} onChange={e => setSignupField('phone', e.target.value.replace(/\D/g, ''))} required /></label>
+            <div className="block space-y-1 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold">Date of birth</span>
+                <span className="text-[10px] text-muted-foreground font-medium">Optional</span>
+              </div>
+              <DobPicker
+                value={signup.dob || ''}
+                onChange={val => setSignupField('dob', val)}
+              />
+            </div>
           </div>
           <fieldset className="space-y-1.5"><legend className="text-xs font-semibold">Gender</legend><div className="grid grid-cols-3 gap-2">{(['male', 'female', 'other'] as CustomerGender[]).map(gender => <button key={gender} type="button" onClick={() => setSignupField('gender', gender)} className={`rounded-full border px-3 py-2 text-xs font-bold capitalize ${signup.gender === gender ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>{gender}</button>)}</div></fieldset>
-          <label className="block space-y-1"><span className="text-xs font-semibold">Password</span><span className="relative block"><input className={`${fieldClass} pr-11`} type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={signup.password} onChange={e => setSignupField('password', e.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-0 px-3 text-muted-foreground" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></span></label>
-          <label className="block space-y-1"><span className="text-xs font-semibold">Confirm password</span><input className={fieldClass} type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required /></label>
-          <p className="flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-[11px] text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Credentials are secured by Supabase Auth. SALONIQ never stores your password.</p>
-          <button disabled={busy} className="flex h-11 w-full items-center justify-center rounded-xl bg-maroon text-sm font-bold text-maroon-foreground disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send email verification'}</button>
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">Password</span>
+            <span className="relative block">
+              <input
+                className={`${fieldClass} pr-11`}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={signup.password}
+                onChange={e => setSignupField('password', e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(value => !value)}
+                className="absolute inset-y-0 right-0 px-3 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </span>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">Confirm password</span>
+            <span className="relative block">
+              <input
+                className={`${fieldClass} pr-11 ${
+                  passwordMismatch
+                    ? 'border-destructive focus:border-destructive focus:ring-destructive/20 text-foreground'
+                    : passwordMatch
+                    ? 'border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/20'
+                    : ''
+                }`}
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(value => !value)}
+                className="absolute inset-y-0 right-0 px-3 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              >
+                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </span>
+            {passwordMismatch && (
+              <p className="text-[11px] font-semibold text-destructive mt-1" role="alert">
+                Passwords do not match.
+              </p>
+            )}
+            {passwordMatch && (
+              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                Passwords match.
+              </p>
+            )}
+          </label>
+
+          <p className="flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-[11px] text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            Credentials are secured by Supabase Auth. SALONIQ never stores your password.
+          </p>
+
+          <button
+            type="submit"
+            disabled={busy || passwordMismatch}
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-maroon text-sm font-bold text-maroon-foreground disabled:opacity-60 transition-all active:scale-[0.99]"
+          >
+            {busy ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Sending verification code…
+              </span>
+            ) : (
+              'Send verification code'
+            )}
+          </button>
         </form>
       )}
 

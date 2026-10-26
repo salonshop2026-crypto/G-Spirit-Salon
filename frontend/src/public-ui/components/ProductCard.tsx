@@ -19,6 +19,16 @@ export interface ProductDisplayItem {
   cashback?: number;
 }
 
+export function getLikedProductStorageKey(): string {
+  try {
+    const phone = localStorage.getItem('enrich_customer_phone');
+    if (phone) return `gspirit_liked_products_${phone.replace(/\D/g, '').slice(-10)}`;
+  } catch {
+    // ignore
+  }
+  return 'gspirit_liked_products_guest';
+}
+
 export function ProductCard({ 
   p, 
   badge,
@@ -59,7 +69,8 @@ export function ProductCard({
 
   const [isLiked, setIsLiked] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem("gspirit_liked_products");
+      const key = getLikedProductStorageKey();
+      const saved = localStorage.getItem(key);
       if (saved) {
         const list = JSON.parse(saved);
         return Array.isArray(list) && list.includes(p.id);
@@ -73,7 +84,8 @@ export function ProductCard({
   useEffect(() => {
     const syncLike = () => {
       try {
-        const saved = localStorage.getItem("gspirit_liked_products");
+        const key = getLikedProductStorageKey();
+        const saved = localStorage.getItem(key);
         if (saved) {
           const list = JSON.parse(saved);
           if (Array.isArray(list)) {
@@ -88,14 +100,21 @@ export function ProductCard({
     };
 
     window.addEventListener("gspirit_liked_updated", syncLike);
-    return () => window.removeEventListener("gspirit_liked_updated", syncLike);
+    window.addEventListener("saloniq_customer_auth", syncLike);
+    window.addEventListener("saloniq_customer_signed_out", syncLike);
+    return () => {
+      window.removeEventListener("gspirit_liked_updated", syncLike);
+      window.removeEventListener("saloniq_customer_auth", syncLike);
+      window.removeEventListener("saloniq_customer_signed_out", syncLike);
+    };
   }, [p.id]);
 
   const handleToggleLike = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     try {
-      const saved = localStorage.getItem("gspirit_liked_products");
+      const key = getLikedProductStorageKey();
+      const saved = localStorage.getItem(key);
       let list: string[] = saved ? JSON.parse(saved) : [];
       if (!Array.isArray(list)) list = [];
 
@@ -110,7 +129,7 @@ export function ProductCard({
           description: `${p.name} saved in your favorites.`,
         });
       }
-      localStorage.setItem("gspirit_liked_products", JSON.stringify(list));
+      localStorage.setItem(key, JSON.stringify(list));
       window.dispatchEvent(new Event("gspirit_liked_updated"));
     } catch {
       setIsLiked(!isLiked);

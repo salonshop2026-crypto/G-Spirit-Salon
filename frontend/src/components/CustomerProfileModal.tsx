@@ -6,9 +6,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Customer } from '@/contexts/CustomersContext';
 import { useTally } from '@/contexts/TallyContext';
 import { useAppointments } from '@/contexts/AppointmentsContext';
-import { TallyItem } from '@/data/mockData';
-import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText, Store } from 'lucide-react';
+import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText, Store, Cake } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatDateOfBirth } from '@/lib/dateUtils';
 
 const DEFAULT_SHOPS: Record<string, string> = {
   '1': 'Shop 1 - Glow & Style Salon (Pune)',
@@ -108,13 +108,18 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                   {DEFAULT_SHOPS[String(customer.shopId || '1')] || `Shop ${customer.shopId}`}
                 </Badge>
               </DialogTitle>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
+              <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mt-1">
                 <span className="flex items-center gap-1">
                   <Phone className="h-3 w-3 text-amber-500" /> {customer.phone}
                 </span>
                 {customer.email && (
                   <span className="flex items-center gap-1">
                     <Mail className="h-3 w-3 text-amber-500" /> {customer.email}
+                  </span>
+                )}
+                {customer.dob && (
+                  <span className="flex items-center gap-1 text-foreground font-medium">
+                    <Cake className="h-3 w-3 text-amber-500" /> {formatDateOfBirth(customer.dob)}
                   </span>
                 )}
               </div>
@@ -252,6 +257,16 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
           {/* Customer Info & Notes */}
           <TabsContent value="info" className="pt-3 space-y-3 text-xs">
+            <div>
+              <h4 className="font-bold mb-1 flex items-center gap-1.5 text-foreground">
+                <Cake className="h-3.5 w-3.5 text-amber-500" /> Date of Birth & Gender
+              </h4>
+              <div className="p-3 bg-muted/30 rounded-xl border flex items-center justify-between text-muted-foreground">
+                <span>DOB: <strong className="text-foreground">{customer.dob ? formatDateOfBirth(customer.dob) : 'Not provided'}</strong></span>
+                <span className="capitalize">Gender: <strong className="text-foreground">{customer.gender || 'Not specified'}</strong></span>
+              </div>
+            </div>
+
             <div>
               <h4 className="font-bold mb-1 flex items-center gap-1.5 text-foreground">
                 <Star className="h-3.5 w-3.5 text-amber-500" /> Preferred Services

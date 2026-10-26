@@ -20,6 +20,7 @@ import {
   Bell,
   Search,
   MapPin,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -216,6 +217,18 @@ export default function Layout({ children }: LayoutProps) {
   const { user, isAuthenticated, logout } = useAuth();
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
+  const isAdmin = !isStaff && !isManager;
+  const isDarkNavRole = isAdmin || isManager;
+
+  const managerAssignedShopName = (() => {
+    const targetShopId = user?.shopId ? String(user.shopId) : (isManager ? String(getActiveShopIdSync() || '2') : null);
+    if (!targetShopId) return selectedBranch;
+    const matched = branches.find(b => String(b.id) === targetShopId);
+    if (matched) return matched.name;
+    if (targetShopId === '2') return 'Bandra West Branch';
+    if (targetShopId === '3') return 'Andheri East Branch';
+    return 'Glow & Style Salon';
+  })();
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
   const [mounted, setMounted] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -463,8 +476,8 @@ export default function Layout({ children }: LayoutProps) {
                     (item.name === 'Attendance' && (location.pathname === '/manager/attendance' || location.pathname === '/attendance'))
                   ));
                 const shouldHideOnMobileDrawer =
-                  (!isStaff && !isManager && ['Dashboard', 'Billing & POS', 'Inventory', 'Attendance', 'Customers'].includes(item.name)) ||
-                  (isManager && ['Dashboard', 'Billing & POS', 'Attendance'].includes(item.name));
+                  (!isStaff && !isManager && ['Dashboard', 'Payments Tally', 'Styles Showcase', 'Attendance', 'Purchase'].includes(item.name)) ||
+                  (isManager && ['Dashboard', 'Payments Tally', 'Inventory', 'Attendance', 'Customers'].includes(item.name));
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -529,21 +542,35 @@ export default function Layout({ children }: LayoutProps) {
         isCollapsed ? "lg:pl-20" : "lg:pl-64"
       )}>
         {/* Top Header Bar */}
-        <header className="bg-background/95 backdrop-blur-md border-b border-border/60 px-4 py-2.5 sticky top-0 z-40 shadow-xs">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center space-x-3 flex-1 min-w-0">
+        <header className={cn(
+          "sticky top-0 z-40 shadow-xs backdrop-blur-md transition-colors",
+          isDarkNavRole
+            ? "bg-[#111827] border-b border-gray-800 text-white px-2.5 sm:px-4 py-2 sm:py-2.5 md:bg-background/95 md:border-border/60 md:text-foreground md:px-4 md:py-2.5"
+            : "bg-background/95 border-b border-border/60 text-foreground px-4 py-2.5"
+        )}>
+          <div className={cn(
+            "flex items-center justify-between",
+            isDarkNavRole ? "gap-1 sm:gap-2 md:gap-4" : "gap-4"
+          )}>
+            <div className={cn(
+              "flex items-center flex-1 min-w-0",
+              isDarkNavRole ? "space-x-1.5 sm:space-x-2.5 md:space-x-3" : "space-x-3"
+            )}>
               <Button
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "shrink-0 h-9 w-9 text-foreground hover:bg-muted cursor-pointer",
+                  "shrink-0 h-8 w-8 sm:h-9 sm:w-9 cursor-pointer",
+                  isDarkNavRole
+                    ? "text-gray-300 hover:text-white hover:bg-gray-800/80 md:text-foreground md:hover:bg-muted"
+                    : "text-foreground hover:bg-muted",
                   isStaff ? "hidden md:flex lg:hidden" : "lg:hidden"
                 )}
                 onClick={() => setSidebarOpen(!sidebarOpen)}
                 aria-label="Toggle navigation menu"
                 aria-expanded={sidebarOpen}
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-4 w-4 sm:h-5 sm:w-5 md:h-5 md:w-5" />
               </Button>
 
               {/* Outlet Dropdown or Manager/Staff Assigned Shop Badge */}
@@ -556,37 +583,75 @@ export default function Layout({ children }: LayoutProps) {
                   <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned</span>
                 </div>
               ) : isManager ? (
-                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
-                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
-                  <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
-                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
+                <div
+                  className={cn(
+                    "flex items-center gap-1 sm:gap-1.5 text-xs font-semibold h-8 sm:h-9 px-2 sm:px-2.5 md:px-3 rounded-lg shrink min-w-0 md:shrink-0 transition-all select-none",
+                    "bg-[#1f2937]/90 text-white border border-amber-500/40 shadow-xs",
+                    "md:bg-amber-500/10 md:border-amber-500/30 md:text-amber-400"
+                  )}
+                  title={`Assigned Branch: ${managerAssignedShopName}`}
+                >
+                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-3.5 md:w-3.5 text-amber-400 md:text-amber-500 shrink-0" />
+                  <span className="truncate min-w-0 text-[11px] sm:text-xs max-w-[80px] min-[360px]:max-w-[105px] min-[390px]:max-w-[130px] min-[430px]:max-w-[160px] sm:max-w-[180px] md:max-w-none">
+                    {managerAssignedShopName}
                   </span>
-                  <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Branch</span>
+                  <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1 shrink-0">
+                    Branch
+                  </span>
                 </div>
               ) : (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 px-2 sm:px-3 shrink-0">
-                      <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
-                      <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[140px]">{selectedBranch}</span>
-                      <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={cn(
+                        "flex items-center gap-1 sm:gap-1.5 md:gap-1.5 text-xs font-semibold h-8 sm:h-9 px-2 sm:px-2.5 md:px-3 rounded-lg transition-all cursor-pointer shrink min-w-0 md:shrink-0",
+                        "bg-[#1f2937]/90 text-white border-amber-500/40 hover:bg-[#283548] hover:border-amber-400 focus-visible:ring-amber-500/50",
+                        "md:bg-background md:text-foreground md:border-input md:hover:bg-accent md:hover:text-accent-foreground"
+                      )}
+                    >
+                      <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-3.5 md:w-3.5 text-amber-400 md:text-amber-500 shrink-0" />
+                      <span className="truncate min-w-0 text-[11px] sm:text-xs md:text-xs max-w-[68px] min-[360px]:max-w-[88px] min-[390px]:max-w-[110px] min-[430px]:max-w-[135px] sm:max-w-[160px] md:max-w-[180px]">{selectedBranch}</span>
+                      <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 md:h-3 md:w-3 text-amber-400/80 md:text-muted-foreground shrink-0" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    <DropdownMenuLabel className="text-xs">Select Salon Branch</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {branches.map(branch => (
-                      <DropdownMenuItem
-                        key={branch.id}
-                        onClick={() => {
-                          setSelectedBranch(branch.name);
-                          setActiveShopId(branch.id);
-                        }}
-                        className="text-xs cursor-pointer"
-                      >
-                        {branch.name}
-                      </DropdownMenuItem>
-                    ))}
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-64 bg-[#111827] text-white border border-gray-800 shadow-2xl p-1.5 rounded-xl z-50 md:bg-popover md:text-popover-foreground md:border-border"
+                  >
+                    <div className="flex items-center justify-between px-2.5 py-1.5">
+                      <DropdownMenuLabel className="text-[11px] font-bold uppercase tracking-wider text-amber-400 p-0">
+                        Select Salon Branch
+                      </DropdownMenuLabel>
+                      <span className="text-[10px] text-gray-400 font-medium">({branches.length} available)</span>
+                    </div>
+                    <DropdownMenuSeparator className="bg-gray-800 md:bg-border my-1" />
+                    <div className="max-h-64 overflow-y-auto space-y-0.5">
+                      {branches.map(branch => {
+                        const isSelected = branch.name === selectedBranch || branch.id === getActiveShopIdSync();
+                        return (
+                          <DropdownMenuItem
+                            key={branch.id}
+                            onClick={() => {
+                              setSelectedBranch(branch.name);
+                              setActiveShopId(branch.id);
+                            }}
+                            className={cn(
+                              "text-xs px-2.5 py-2.5 rounded-lg cursor-pointer flex items-center justify-between gap-2 transition-colors",
+                              isSelected
+                                ? "bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30"
+                                : "text-gray-300 hover:text-white hover:bg-gray-800/80 md:text-foreground md:hover:bg-accent"
+                            )}
+                          >
+                            <span className="truncate flex-1">{branch.name}</span>
+                            {isSelected && (
+                              <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                            )}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </div>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -604,21 +669,30 @@ export default function Layout({ children }: LayoutProps) {
             </div>
 
             {/* Header Right Controls */}
-            <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 shrink-0">
-              {/* Mobile Search Toggle */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-                className="h-8 w-8 sm:h-9 sm:w-9 md:hidden text-muted-foreground hover:text-foreground cursor-pointer"
-                title="Search"
-                aria-label="Toggle mobile search"
-              >
-                <Search className="h-4 w-4" />
-              </Button>
+            <div className={cn(
+              "flex items-center shrink-0",
+              isDarkNavRole
+                ? "gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-3"
+                : "space-x-1 sm:space-x-2 md:space-x-3"
+            )}>
+              {/* Mobile Search Toggle (Hidden for Admin and Manager on mobile per design requirement) */}
+              {!isAdmin && !isManager && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+                  className="h-8 w-8 sm:h-9 sm:w-9 md:hidden text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Search"
+                  aria-label="Toggle mobile search"
+                >
+                  <Search className="h-4 w-4" />
+                </Button>
+              )}
 
               {/* Notifications */}
-              <NotificationPopover />
+              <div className={cn(isDarkNavRole && "text-gray-300 [&_button]:hover:bg-gray-800/80 [&_button]:hover:text-white md:text-foreground md:[&_button]:hover:bg-muted")}>
+                <NotificationPopover triggerClassName="shrink-0" />
+              </div>
 
               {/* Real-time Clock */}
               <div className="hidden xl:flex items-center text-xs text-muted-foreground bg-muted/30 px-3 py-1.5 rounded-lg border border-border/40">
@@ -632,7 +706,7 @@ export default function Layout({ children }: LayoutProps) {
                 size="icon"
                 onClick={toggleAdminTheme}
                 className={cn(
-                  "h-8 w-8 sm:h-9 sm:w-9 rounded-full transition-colors cursor-pointer",
+                  "h-8 w-8 sm:h-9 sm:w-9 rounded-full transition-colors cursor-pointer shrink-0",
                   adminTheme === 'classic-gold'
                     ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
                     : "text-indigo-500 hover:text-indigo-400 hover:bg-indigo-500/10"
@@ -643,14 +717,25 @@ export default function Layout({ children }: LayoutProps) {
               </Button>
 
               {/* Theme Toggle */}
-              <ThemeToggle className="h-8 w-8 sm:h-9 sm:w-9" />
+              <ThemeToggle className={cn(
+                "h-8 w-8 sm:h-9 sm:w-9 shrink-0",
+                isDarkNavRole && "text-gray-300 hover:text-white hover:bg-gray-800/80 md:text-foreground md:hover:bg-accent"
+              )} />
 
               {/* Profile Menu */}
               {isAuthenticated && user && mounted ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 rounded-full hover:bg-muted">
-                      <Avatar className="h-6 w-6 sm:h-7 sm:w-7 bg-amber-500 text-slate-950 font-bold">
+                    <Button
+                      variant="ghost"
+                      className={cn(
+                        "relative h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 rounded-full cursor-pointer shrink-0",
+                        isDarkNavRole
+                          ? "p-0 sm:px-2 hover:bg-gray-800/80 text-white md:hover:bg-muted md:text-foreground"
+                          : "px-1.5 sm:px-2 hover:bg-muted"
+                      )}
+                    >
+                      <Avatar className="h-7 w-7 sm:h-7 sm:w-7 bg-amber-500 text-slate-950 font-bold shrink-0">
                         <AvatarFallback className="bg-amber-500 text-slate-950 font-bold text-xs">
                           {(user.staffName || user.userName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
                         </AvatarFallback>
