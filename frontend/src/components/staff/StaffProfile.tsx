@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { PwaInstallButton } from '@/components/PwaInstallButton';
 
 export default function StaffProfile() {
   const { user, changePassword, logout } = useAuth();
@@ -169,6 +170,34 @@ export default function StaffProfile() {
           </Button>
         </div>
       </div>
+
+      {/* PWA Installation Card for Stylist & Staff App */}
+      <Card className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500/40 shadow-lg rounded-2xl overflow-hidden p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+              <Scissors className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                SALONIQ Staff App
+                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">
+                  PWA
+                </span>
+              </h3>
+              <p className="text-xs text-slate-300">
+                Install on your Android home screen for one-tap access to your daily appointments, schedule and clients
+              </p>
+            </div>
+          </div>
+          <div className="w-full sm:w-auto shrink-0">
+            <PwaInstallButton
+              kind="staff"
+              className="w-full sm:w-auto h-10 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/25 cursor-pointer"
+            />
+          </div>
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Stylist Info Card */}

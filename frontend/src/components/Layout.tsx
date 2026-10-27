@@ -778,6 +778,10 @@ export default function Layout({ children }: LayoutProps) {
                       <UserIcon className="mr-2 h-3.5 w-3.5" /> Profile Settings
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <div className="p-1">
+                      <PwaInstallButton kind={isStaff ? 'staff' : isManager ? 'manager' : 'admin'} compact className="w-full" />
+                    </div>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="text-xs text-red-600 cursor-pointer">
                       <LogOut className="mr-2 h-3.5 w-3.5" /> Logout
                     </DropdownMenuItem>

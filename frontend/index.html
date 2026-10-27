@@ -98,39 +98,12 @@
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.register('/sw.js').catch(function() {});
         }
-      })();
-    </script>
-    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-public-192.png" />
-    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-public-180.png" />
-    <link id="app-manifest" rel="manifest" href="/manifest-public.webmanifest" />
-    <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
-    <script>
-      (function() {
-        var pwaKind = document.documentElement.dataset.pwaKind || 'public';
-        var themeColors = {
-          public: '#FAF8F5',
-          admin: '#071827',
-          manager: '#1e1b4b',
-          staff: '#064e3b'
-        };
-        var themeColor = themeColors[pwaKind] || '#FAF8F5';
-        var targetManifest = '/manifest-' + pwaKind + '.webmanifest';
-        var manifest = document.getElementById('app-manifest');
-        if (manifest) {
-          manifest.setAttribute('href', targetManifest);
-        }
-        var favicon = document.getElementById('app-favicon');
-        if (favicon) {
-          favicon.setAttribute('href', '/pwa-' + pwaKind + '-192.png');
-        }
-        var appleIcon = document.getElementById('apple-touch-icon');
-        if (appleIcon) {
-          appleIcon.setAttribute('href', '/pwa-' + pwaKind + '-180.png');
-        }
-        var themeMeta = document.getElementById('app-theme-color');
-        if (themeMeta) {
-          themeMeta.setAttribute('content', themeColor);
-        }
+
+        // Dynamically inject the exact manifest link and icons synchronously into HTML stream
+        document.write('<link id="app-favicon" rel="icon" type="image/png" href="/pwa-' + pwaKind + '-192.png">');
+        document.write('<link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-' + pwaKind + '-180.png">');
+        document.write('<link id="app-manifest" rel="manifest" href="/manifest-' + pwaKind + '.webmanifest">');
+        document.write('<meta id="app-theme-color" name="theme-color" content="' + themeColor + '">');
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
