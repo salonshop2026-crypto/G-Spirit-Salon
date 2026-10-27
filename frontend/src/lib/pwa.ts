@@ -1,6 +1,13 @@
 export type PwaAppKind = 'customer' | 'admin' | 'manager' | 'staff' | 'public';
 
 export const getPwaAppKind = (pathname: string): PwaAppKind => {
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname.toLowerCase();
+    if (hostname === 'admin.gspiritsalon.com') return 'admin';
+    if (hostname === 'manager.gspiritsalon.com') return 'manager';
+    if (hostname === 'staff.gspiritsalon.com') return 'staff';
+  }
+
   if (pathname === '/manager' || pathname.startsWith('/manager/')) {
     return 'manager';
   }

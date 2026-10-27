@@ -925,7 +925,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   };
 
   // Customer cancellation of store order (allowed ONLY when pending)
-  const cancelCustomerOrder = async (orderId: string, phone: string): Promise<{ success: boolean; message: string }> => {
+  const cancelCustomerOrder = async (orderId: string, _phone: string): Promise<{ success: boolean; message: string }> => {
     const targetOrder = orders.find(o => o.id === orderId);
     if (targetOrder && targetOrder.orderStatus !== 'pending') {
       return {
@@ -936,9 +936,8 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase.rpc('cancel_public_store_order', {
-          p_order_id: orderId,
-          p_customer_phone: phone
+        const { error } = await supabase.rpc('cancel_current_customer_order', {
+          p_order_id: orderId
         });
         if (error) {
           return {
@@ -991,16 +990,16 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
-  // Query customer orders by phone number via RPC
+  // Query orders owned by the currently authenticated customer. The phone
+  // parameter is retained in the public context contract for UI compatibility,
+  // but is never used as authorization evidence.
   const fetchCustomerOrders = useCallback(async (phone: string): Promise<StoreOrder[]> => {
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     if (!cleanPhone || cleanPhone.length < 10) return [];
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const { data, error } = await supabase.rpc('get_public_customer_orders', {
-          p_customer_phone: cleanPhone
-        });
+        const { data, error } = await supabase.rpc('get_current_customer_orders');
         if (!error && Array.isArray(data)) {
           return data.map((row: any) => ({
             id: String(row.id),

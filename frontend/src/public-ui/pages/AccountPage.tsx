@@ -213,13 +213,13 @@ export function AccountPage() {
       toast.error('The selected services are no longer valid for this salon.');
       return;
     }
-    const phoneToUse = (bookingPhone.trim() || customerPhone || '').replace(/\D/g, '');
+    const phoneToUse = bookingPhone.trim() || customerPhone || '';
     if (!isSupabaseConfigured || !bookingName.trim() || !bookingDate || !bookingTime) {
       toast.error('Please complete the booking details.');
       return;
     }
-    if (phoneToUse.length < 8) {
-      toast.error('Please enter a valid 10-digit mobile number.');
+    if (!/^[6-9][0-9]{9}$/.test(phoneToUse)) {
+      toast.error('Enter a 10-digit Indian mobile number without +91.');
       return;
     }
     setIsBooking(true);
@@ -455,9 +455,8 @@ export function AccountPage() {
     setIsCancellingApt(true);
     try {
       if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.rpc('cancel_public_appointment', {
+        const { error } = await supabase.rpc('cancel_current_customer_appointment', {
           p_appointment_id: aptToCancel.id,
-          p_customer_phone: phoneToUse,
         });
         if (error) throw error;
       }

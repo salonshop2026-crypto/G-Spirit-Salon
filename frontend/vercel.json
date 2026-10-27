@@ -20,7 +20,78 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/admin/:path*",
+      "has": [{ "type": "host", "value": "www.gspiritsalon.com" }],
+      "destination": "https://admin.gspiritsalon.com/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/manager/:path*",
+      "has": [{ "type": "host", "value": "www.gspiritsalon.com" }],
+      "destination": "https://manager.gspiritsalon.com/manager/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/staff/:path*",
+      "has": [{ "type": "host", "value": "www.gspiritsalon.com" }],
+      "destination": "https://staff.gspiritsalon.com/staff/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/admin/:path*",
+      "has": [{ "type": "host", "value": "gspiritsalon.com" }],
+      "destination": "https://admin.gspiritsalon.com/admin/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/manager/:path*",
+      "has": [{ "type": "host", "value": "gspiritsalon.com" }],
+      "destination": "https://manager.gspiritsalon.com/manager/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/staff/:path*",
+      "has": [{ "type": "host", "value": "gspiritsalon.com" }],
+      "destination": "https://staff.gspiritsalon.com/staff/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "admin.gspiritsalon.com" }],
+      "destination": "/admin",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "manager.gspiritsalon.com" }],
+      "destination": "/manager",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "staff.gspiritsalon.com" }],
+      "destination": "/staff",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "admin.gspiritsalon.com" }],
+      "destination": "/index-admin.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "manager.gspiritsalon.com" }],
+      "destination": "/index-manager.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "staff.gspiritsalon.com" }],
+      "destination": "/index-staff.html"
+    },
     {
       "source": "/admin(.*)",
       "destination": "/index-admin.html"
