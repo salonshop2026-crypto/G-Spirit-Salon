@@ -6,6 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDir = path.resolve(__dirname, '..');
 const publicDir = path.join(frontendDir, 'public');
+const distDir = path.join(frontendDir, 'dist');
 
 console.log('=== SALONIQ PWA CONFIGURATION & REGRESSION TEST SUITE ===\n');
 
@@ -95,17 +96,23 @@ for (const [key, manifest] of Object.entries(parsedManifests)) {
 const swPath = path.join(publicDir, 'sw.js');
 assert(fs.existsSync(swPath), 'sw.js exists on disk');
 const swContent = fs.readFileSync(swPath, 'utf-8');
-assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v10'"), 'sw.js uses CACHE_NAME = gspirit-shell-v10');
+assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v11'"), 'sw.js uses CACHE_NAME = gspirit-shell-v11');
+assert(swContent.includes('/index-admin.html'), 'sw.js APP_SHELL includes /index-admin.html');
+assert(swContent.includes('/index-manager.html'), 'sw.js APP_SHELL includes /index-manager.html');
+assert(swContent.includes('/index-staff.html'), 'sw.js APP_SHELL includes /index-staff.html');
 assert(swContent.includes('/manifest-admin.webmanifest'), 'sw.js APP_SHELL includes manifest-admin.webmanifest');
 assert(swContent.includes('/manifest-public.webmanifest'), 'sw.js APP_SHELL includes manifest-public.webmanifest');
 assert(swContent.includes('/manifest-manager.webmanifest'), 'sw.js APP_SHELL includes manifest-manager.webmanifest');
 assert(swContent.includes('/manifest-staff.webmanifest'), 'sw.js APP_SHELL includes manifest-staff.webmanifest');
+assert(swContent.includes('caches.match(\'/index-manager.html\')'), 'sw.js navigate fallback matches /index-manager.html');
+assert(swContent.includes('caches.match(\'/index-staff.html\')'), 'sw.js navigate fallback matches /index-staff.html');
+assert(swContent.includes('caches.match(\'/index-admin.html\')'), 'sw.js navigate fallback matches /index-admin.html');
 
-// 3. Audit Vercel Cache Headers
+// 3. Audit Vercel Cache Headers & Rewrites
 const frontendVercel = JSON.parse(fs.readFileSync(path.join(frontendDir, 'vercel.json'), 'utf-8'));
 const codeVercel = JSON.parse(fs.readFileSync(path.join(frontendDir, '..', 'vercel.json'), 'utf-8'));
 
-function checkVercelHeaders(config, label) {
+function checkVercelConfig(config, label) {
   const headers = config.headers || [];
   const manifestHeader = headers.find(h => h.source.includes('webmanifest'));
   assert(Boolean(manifestHeader), `${label} contains webmanifest headers`);
@@ -120,16 +127,26 @@ function checkVercelHeaders(config, label) {
     const cacheControl = swHeader.headers.find(kv => kv.key.toLowerCase() === 'cache-control');
     assert(cacheControl && cacheControl.value.includes('no-cache'), `${label} sw.js uses no-cache`);
   }
+
+  const rewrites = config.rewrites || [];
+  const adminRewrite = rewrites.find(r => r.source.includes('/admin'));
+  assert(adminRewrite && adminRewrite.destination === '/index-admin.html', `${label} rewrites /admin to /index-admin.html`);
+  const mgrRewrite = rewrites.find(r => r.source.includes('/manager'));
+  assert(mgrRewrite && mgrRewrite.destination === '/index-manager.html', `${label} rewrites /manager to /index-manager.html`);
+  const staffRewrite = rewrites.find(r => r.source.includes('/staff'));
+  assert(staffRewrite && staffRewrite.destination === '/index-staff.html', `${label} rewrites /staff to /index-staff.html`);
 }
 
-checkVercelHeaders(frontendVercel, 'frontend/vercel.json');
-checkVercelHeaders(codeVercel, 'code/vercel.json');
+checkVercelConfig(frontendVercel, 'frontend/vercel.json');
+checkVercelConfig(codeVercel, 'code/vercel.json');
 
 // 4. Audit index.html boot script
 const indexPath = path.join(frontendDir, 'index.html');
 const indexContent = fs.readFileSync(indexPath, 'utf-8');
 assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores active PWA session token');
 assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initializes role-keyed prompt store');
+assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');
+assert(indexContent.includes('id="app-manifest"'), 'index.html declares static manifest link element');
 
 // 5. Audit usePwaInstall hook
 const hookPath = path.join(frontendDir, 'src', 'hooks', 'usePwaInstall.ts');
@@ -137,6 +154,9 @@ const hookContent = fs.readFileSync(hookPath, 'utf-8');
 assert(!hookContent.includes('useState(() => isStandalone())'), 'usePwaInstall does NOT use raw isStandalone() for initial installed state');
 assert(hookContent.includes('activeSessionRole === role'), 'usePwaInstall verifies session launch role for standalone mode');
 assert(hookContent.includes('window.__saloniq_role_prompts'), 'usePwaInstall consumes role-isolated prompt store');
+assert(!hookContent.includes('candidateRoles'), 'usePwaInstall does NOT fall back to other role prompt slots');
+assert(!hookContent.includes('setTimeout'), 'usePwaInstall does NOT use asynchronous setTimeout before prompt execution');
+assert(hookContent.includes('promptToUse.__consumed = true'), 'usePwaInstall marks prompt as consumed to prevent reuse');
 
 // 6. Audit App.tsx Scoped Routes
 const appPath = path.join(frontendDir, 'src', 'App.tsx');
@@ -148,6 +168,40 @@ assert(appContent.includes('path="/admin/tally"'), 'App.tsx contains /admin/tall
 assert(appContent.includes('path="/admin/reports"'), 'App.tsx contains /admin/reports route');
 assert(appContent.includes('path="/admin/settings"'), 'App.tsx contains /admin/settings route');
 assert(appContent.includes('RoleRouteRedirect'), 'App.tsx defines RoleRouteRedirect for legacy root routes');
+
+// 7. Audit StaffProfile.tsx PWA Card
+const staffProfilePath = path.join(frontendDir, 'src', 'components', 'staff', 'StaffProfile.tsx');
+const staffProfileContent = fs.readFileSync(staffProfilePath, 'utf-8');
+assert(staffProfileContent.includes('SALONIQ Staff App'), 'StaffProfile.tsx contains SALONIQ Staff App card title');
+assert(staffProfileContent.includes('Install the Staff App for quick access to appointments, attendance, expenses, and your profile.'), 'StaffProfile.tsx contains exact prompt description');
+assert(staffProfileContent.includes('PwaInstallButton'), 'StaffProfile.tsx contains PwaInstallButton');
+
+// 8. Audit Layout.tsx Avatar Dropdown Install Button
+const layoutPath = path.join(frontendDir, 'src', 'components', 'Layout.tsx');
+const layoutContent = fs.readFileSync(layoutPath, 'utf-8');
+assert(layoutContent.includes('<PwaInstallButton kind={isStaff ? \'staff\' : isManager ? \'manager\' : \'admin\'} compact className="w-full" />'), 'Layout.tsx contains PwaInstallButton in avatar dropdown');
+
+// 9. Audit dist role-specific HTML files (if dist directory exists)
+if (fs.existsSync(distDir)) {
+  const distRoleFiles = [
+    { file: 'index.html', manifest: '/manifest-public.webmanifest', role: 'public', title: 'G-Spirit Salon — Public' },
+    { file: 'index-admin.html', manifest: '/manifest-admin.webmanifest', role: 'admin', title: 'SALONIQ Admin' },
+    { file: 'index-manager.html', manifest: '/manifest-manager.webmanifest', role: 'manager', title: 'SALONIQ Manager' },
+    { file: 'index-staff.html', manifest: '/manifest-staff.webmanifest', role: 'staff', title: 'SALONIQ Staff' },
+  ];
+
+  for (const item of distRoleFiles) {
+    const filePath = path.join(distDir, item.file);
+    if (fs.existsSync(filePath)) {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      assert(content.includes(`href="${item.manifest}"`), `dist/${item.file} includes static manifest ${item.manifest}`);
+      assert(content.includes(`<title>${item.title}</title>`), `dist/${item.file} has title ${item.title}`);
+      assert(content.includes(`data-pwa-kind="${item.role}"`), `dist/${item.file} has data-pwa-kind="${item.role}"`);
+    } else {
+      console.log(`ℹ️ dist/${item.file} not yet generated (run npm run build)`);
+    }
+  }
+}
 
 console.log('\n=========================================================');
 if (failed) {

@@ -186,7 +186,7 @@ export default function StaffProfile() {
                 </span>
               </h3>
               <p className="text-xs text-slate-300">
-                Install on your Android home screen for one-tap access to your daily appointments, schedule and clients
+                Install the Staff App for quick access to appointments, attendance, expenses, and your profile.
               </p>
             </div>
           </div>

@@ -83,14 +83,13 @@
           staff: null
         };
 
-        // Capture deferred install prompt at earliest lifecycle
+        // Capture deferred install prompt at earliest lifecycle with strict role association
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
           var currentKind = document.documentElement.dataset.pwaKind || pwaKind || 'public';
           if (currentKind === 'customer') currentKind = 'public';
           e.__pwaRole = currentKind;
           window.__saloniq_role_prompts[currentKind] = e;
-          window.__saloniq_deferred_prompt = e;
           window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready', { detail: { kind: currentKind } }));
         });
 
@@ -99,13 +98,30 @@
           navigator.serviceWorker.register('/sw.js').catch(function() {});
         }
 
-        // Dynamically inject the exact manifest link and icons synchronously into HTML stream
-        document.write('<link id="app-favicon" rel="icon" type="image/png" href="/pwa-' + pwaKind + '-192.png">');
-        document.write('<link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-' + pwaKind + '-180.png">');
-        document.write('<link id="app-manifest" rel="manifest" href="/manifest-' + pwaKind + '.webmanifest">');
-        document.write('<meta id="app-theme-color" name="theme-color" content="' + themeColor + '">');
+        // Synchronize head elements if not already matching pwaKind
+        var manifestEl = document.querySelector('#app-manifest');
+        var faviconEl = document.querySelector('#app-favicon');
+        var appleIconEl = document.querySelector('#apple-touch-icon');
+        var themeColorEl = document.querySelector('#app-theme-color');
+
+        if (manifestEl && manifestEl.getAttribute('href') !== '/manifest-' + pwaKind + '.webmanifest') {
+          manifestEl.setAttribute('href', '/manifest-' + pwaKind + '.webmanifest');
+        }
+        if (faviconEl && faviconEl.getAttribute('href') !== '/pwa-' + pwaKind + '-192.png') {
+          faviconEl.setAttribute('href', '/pwa-' + pwaKind + '-192.png');
+        }
+        if (appleIconEl && appleIconEl.getAttribute('href') !== '/pwa-' + pwaKind + '-180.png') {
+          appleIconEl.setAttribute('href', '/pwa-' + pwaKind + '-180.png');
+        }
+        if (themeColorEl && themeColorEl.getAttribute('content') !== themeColor) {
+          themeColorEl.setAttribute('content', themeColor);
+        }
       })();
     </script>
+    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-public-192.png" />
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-public-180.png" />
+    <link id="app-manifest" rel="manifest" href="/manifest-public.webmanifest" />
+    <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap" rel="stylesheet" />

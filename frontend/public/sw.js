@@ -1,7 +1,10 @@
-const CACHE_NAME = 'gspirit-shell-v10';
+const CACHE_NAME = 'gspirit-shell-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/index-admin.html',
+  '/index-manager.html',
+  '/index-staff.html',
   '/manifest-customer.webmanifest',
   '/manifest-public.webmanifest',
   '/manifest-admin.webmanifest',
@@ -70,10 +73,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation mode (SPA): Network first, falling back to cached /index.html
+  // Navigation mode (SPA): Network first, falling back to role-specific entry HTML
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/index.html'))
+      fetch(event.request).catch(async () => {
+        const path = url.pathname;
+        if (path === '/manager' || path.startsWith('/manager/')) {
+          return (await caches.match('/index-manager.html')) || caches.match('/index.html');
+        }
+        if (path === '/staff' || path.startsWith('/staff/') || path === '/staff-dashboard' || path.startsWith('/staff-dashboard/')) {
+          return (await caches.match('/index-staff.html')) || caches.match('/index.html');
+        }
+        if (
+          path === '/admin' || path.startsWith('/admin/') ||
+          path === '/admiin' || path.startsWith('/admiin/') ||
+          path === '/login'
+        ) {
+          return (await caches.match('/index-admin.html')) || caches.match('/index.html');
+        }
+        return caches.match('/index.html');
+      })
     );
     return;
   }

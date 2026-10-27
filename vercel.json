@@ -22,6 +22,30 @@
   ],
   "rewrites": [
     {
+      "source": "/admin(.*)",
+      "destination": "/index-admin.html"
+    },
+    {
+      "source": "/admiin(.*)",
+      "destination": "/index-admin.html"
+    },
+    {
+      "source": "/login(.*)",
+      "destination": "/index-admin.html"
+    },
+    {
+      "source": "/manager(.*)",
+      "destination": "/index-manager.html"
+    },
+    {
+      "source": "/staff(.*)",
+      "destination": "/index-staff.html"
+    },
+    {
+      "source": "/staff-dashboard(.*)",
+      "destination": "/index-staff.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

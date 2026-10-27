@@ -3,18 +3,6 @@ import { ThemeProvider } from '@/components/theme-provider'
 import App from './App.tsx'
 import './index.css'
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-  __pwaRole?: string;
-}
-
-declare global {
-  interface Window {
-    __saloniq_role_prompts?: Record<string, BeforeInstallPromptEvent | null>;
-    __saloniq_deferred_prompt?: BeforeInstallPromptEvent | null;
-  }
-}
 
 
 if ('serviceWorker' in navigator) {
