@@ -6,21 +6,16 @@ import './index.css'
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+  __pwaRole?: string;
 }
 
 declare global {
   interface Window {
-    __saloniq_deferred_prompt?: BeforeInstallPromptEvent;
+    __saloniq_role_prompts?: Record<string, BeforeInstallPromptEvent | null>;
+    __saloniq_deferred_prompt?: BeforeInstallPromptEvent | null;
   }
 }
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (e: Event) => {
-    e.preventDefault();
-    window.__saloniq_deferred_prompt = e as BeforeInstallPromptEvent;
-    window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready'));
-  });
-}
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch((error) => {

@@ -32,6 +32,13 @@ concurrent exact-auth retries reuse the unique owned row, while historical conta
 collisions remain untouched for manual reconciliation. This revision has only been
 statically tested and has not been executed against Supabase.
 
+Final hardening explicitly revokes the live `anon` RPC privilege, keeps the auth
+trigger function non-public, removes the frontend `9999999999` fallback, and
+prevents OTP verification from reporting account readiness when the customer
+profile RPC failed. Migration `20261026_customer_registration_sync.sql` was
+applied to project `poplkfmtyfwtabjkohnu` and these function privileges were
+verified afterward.
+
 Updated: 2026-10-23
 
 ## Verified in this pre-deployment audit

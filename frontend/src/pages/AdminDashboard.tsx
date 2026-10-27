@@ -177,7 +177,7 @@ export default function AdminDashboard() {
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
-                    onClick={() => navigate("/forgot-password")}
+                    onClick={() => navigate("/admin/forgot-password")}
                     className="text-[11px] text-amber-400 hover:text-amber-300 transition-colors cursor-pointer font-medium"
                   >
                     Forgot Password?

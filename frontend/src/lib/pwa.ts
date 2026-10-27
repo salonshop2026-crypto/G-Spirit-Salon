@@ -60,40 +60,40 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
   ) {
     return 'admin';
   }
-  return 'customer';
+  return 'public';
 };
 
 const config = {
   customer: {
-    name: 'G-Spirit Saloon',
-    manifest: '/manifest-customer.webmanifest',
-    icon: '/pwa-customer-192.png',
-    appleIcon: '/pwa-customer-180.png',
+    name: 'G-Spirit Salon — Public',
+    manifest: '/manifest-public.webmanifest',
+    icon: '/pwa-public-192.png',
+    appleIcon: '/pwa-public-180.png',
     themeColor: '#FAF8F5',
   },
   public: {
-    name: 'G-Spirit Saloon',
+    name: 'G-Spirit Salon — Public',
     manifest: '/manifest-public.webmanifest',
     icon: '/pwa-public-192.png',
     appleIcon: '/pwa-public-180.png',
     themeColor: '#FAF8F5',
   },
   admin: {
-    name: 'G-Spirit Admin',
+    name: 'SALONIQ Admin',
     manifest: '/manifest-admin.webmanifest',
     icon: '/pwa-admin-192.png',
     appleIcon: '/pwa-admin-180.png',
     themeColor: '#071827',
   },
   manager: {
-    name: 'G-Spirit Manager',
+    name: 'SALONIQ Manager',
     manifest: '/manifest-manager.webmanifest',
     icon: '/pwa-manager-192.png',
     appleIcon: '/pwa-manager-180.png',
     themeColor: '#1e1b4b',
   },
   staff: {
-    name: 'G-Spirit Staff',
+    name: 'SALONIQ Staff',
     manifest: '/manifest-staff.webmanifest',
     icon: '/pwa-staff-192.png',
     appleIcon: '/pwa-staff-180.png',
@@ -105,7 +105,8 @@ const config = {
 >;
 
 export function configurePwaIdentity(kind: PwaAppKind) {
-  const selected = config[kind] || config.customer;
+  const normalizedKind = kind === 'customer' ? 'public' : kind;
+  const selected = config[normalizedKind] || config.public;
   const manifest = document.querySelector<HTMLLinkElement>('#app-manifest');
   const favicon = document.querySelector<HTMLLinkElement>('#app-favicon');
   const appleIcon = document.querySelector<HTMLLinkElement>('#apple-touch-icon');
@@ -123,11 +124,7 @@ export function configurePwaIdentity(kind: PwaAppKind) {
   if (themeColor && themeColor.getAttribute('content') !== selected.themeColor) {
     themeColor.setAttribute('content', selected.themeColor);
   }
-  if (document.documentElement.dataset.pwaKind !== kind) {
-    document.documentElement.dataset.pwaKind = kind;
-  }
-  if (!document.title.includes(selected.name)) {
-    document.title = `${selected.name} - G-Spirit Luxury Saloon`;
+  if (document.documentElement.dataset.pwaKind !== normalizedKind) {
+    document.documentElement.dataset.pwaKind = normalizedKind;
   }
 }
-

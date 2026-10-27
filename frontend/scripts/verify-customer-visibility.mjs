@@ -79,6 +79,13 @@ assert(
 );
 
 assert(
+  migrationSql.includes('revoke all on function public.handle_customer_auth_sync() from anon, authenticated') &&
+  migrationSql.includes('revoke all on function public.sync_customer_signup_profile(uuid, text, text, text, text, date) from anon') &&
+  migrationSql.includes('revoke all on function public.upsert_current_customer_profile(text, text, text, date) from anon'),
+  'Explicitly removes anonymous execution from customer synchronization functions'
+);
+
+assert(
   migrationSql.includes('coalesce(auth.jwt() ->> \'email\', (select email from auth.users where id = current_user_id))'),
   'Hardens upsert_current_customer_profile to fallback to auth.users.email'
 );
@@ -189,9 +196,10 @@ assert(
 
 assert(
   customerAuthCode.includes('ensureProfile') &&
-  customerAuthCode.includes('Customer') &&
-  customerAuthCode.includes('normalizedPhone'),
-  'ensureProfile provides resilient fallbacks for partial user metadata'
+  customerAuthCode.includes('normalizedPhone') &&
+  !customerAuthCode.includes("normalizedPhone = '9999999999'") &&
+  customerAuthCode.includes('if (!customerProfile)'),
+  'Profile synchronization rejects invalid phones and OTP success requires a real profile'
 );
 
 // 3. CustomersContext Live Data & Realtime Verification

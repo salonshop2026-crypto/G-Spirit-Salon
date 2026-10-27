@@ -217,10 +217,8 @@ export default function StylesManagement() {
       resetForm();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to save style.';
-      if (message.includes('video_url') || message.includes('20261028_styles_video_showcase_format.sql') || message.includes('20261024_add_video_url_to_styles_showcase.sql')) {
-        toast.warning(message, { duration: 6000 });
-        setIsModalOpen(false);
-        resetForm();
+      if (message.includes('Video showcases are not enabled') || message.includes('video_url') || message.includes('20261028_styles_video_showcase_format.sql') || message.includes('20261024_add_video_url_to_styles_showcase.sql')) {
+        toast.error(message, { duration: 8000 });
       } else {
         toast.error(message);
       }

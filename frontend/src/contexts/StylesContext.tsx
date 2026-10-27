@@ -243,7 +243,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (data && data.length > 0) {
+      if (data) {
         const mappedStyles: StyleItem[] = data.map((row: StyleRow) => {
           const rawMode = row.image_mode as StyleUploadFormat | undefined;
           const detectedMode: StyleUploadFormat = rawMode || (row.video_url || row.videoUrl ? 'video' : (row.before_image && row.after_image && row.before_image !== row.after_image ? 'before_after' : 'single'));
@@ -368,10 +368,9 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       is_published: styleData.is_published !== undefined ? styleData.is_published : true
     };
 
-    // Optimistic state update
-    setStyles(prev => [newStyle, ...prev]);
-
-    // Supabase persist
+    // Supabase is the shared source of truth. Do not show a style as published
+    // until the database accepts it; otherwise it only exists in this browser's
+    // localStorage and disappears on every other device.
     if (isSupabaseConfigured && supabase) {
       const currentShop = getActiveShopIdSync();
       const insertPayload: Record<string, unknown> = {
@@ -393,28 +392,14 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        let { error } = await supabase.from('styles_showcase').insert(insertPayload);
-
-        // If image_mode check constraint fails on unmigrated database
-        if (error && (error.code === '23514' || error.message?.includes('image_mode'))) {
-          reportPersistenceError('addStyle.image_mode_check', error);
-          insertPayload.image_mode = 'single';
-          const retryMode = await supabase.from('styles_showcase').insert(insertPayload);
-          error = retryMode.error;
-        }
+        const { error } = await supabase.from('styles_showcase').insert(insertPayload);
 
         if (error) {
           const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
-          if (isMissingVideoCol) {
+          const isUnsupportedVideoMode = error.code === '23514' || error.message?.includes('image_mode');
+          if (isMissingVideoCol || isUnsupportedVideoMode) {
             reportPersistenceError('addStyle.missing_video_url', error);
-            // Retry inserting the base style record so core style data is not lost
-            delete insertPayload.video_url;
-            const retryRes = await supabase.from('styles_showcase').insert(insertPayload);
-            if (retryRes.error) {
-              reportPersistenceError('addStyle.retry_failed', retryRes.error);
-              throw new Error(retryRes.error.message || 'Failed to save style to database');
-            }
-            throw new Error('Database column "video_url" is missing in Supabase. The style was saved, but video URL persistence requires migration 20261028_styles_video_showcase_format.sql.');
+            throw new Error('Video showcases are not enabled in the shared database yet. Apply migration 20261028_styles_video_showcase_format.sql, then publish this style again. Nothing was published only to this browser.');
           } else {
             reportPersistenceError('addStyle', error);
             throw new Error(error.message || 'Failed to save style to database');
@@ -425,6 +410,8 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     }
+
+    setStyles(prev => [newStyle, ...prev]);
   };
 
   // Update Style
@@ -442,8 +429,6 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         sanitizedUpdates.afterImage = sanitizedUpdates.beforeImage;
       }
     }
-
-    setStyles(prev => prev.map(s => s.id === id ? { ...s, ...sanitizedUpdates } : s));
 
     if (isSupabaseConfigured && supabase && isUuid(id)) {
       try {
@@ -465,29 +450,17 @@ export function StylesProvider({ children }: { children: ReactNode }) {
           dbUpdates.video_url = null;
         }
 
-        let { error } = await supabase
+        const { error } = await supabase
           .from('styles_showcase')
           .update(dbUpdates)
           .eq('id', id);
 
-        if (error && (error.code === '23514' || error.message?.includes('image_mode'))) {
-          reportPersistenceError('updateStyle.image_mode_check', error);
-          dbUpdates.image_mode = 'single';
-          const retryMode = await supabase.from('styles_showcase').update(dbUpdates).eq('id', id);
-          error = retryMode.error;
-        }
-
         if (error) {
           const isMissingVideoCol = error.code === '42703' || (error.message && error.message.toLowerCase().includes('video_url'));
-          if (isMissingVideoCol) {
+          const isUnsupportedVideoMode = error.code === '23514' || error.message?.includes('image_mode');
+          if (isMissingVideoCol || isUnsupportedVideoMode) {
             reportPersistenceError('updateStyle.missing_video_url', error);
-            delete dbUpdates.video_url;
-            const retryRes = await supabase.from('styles_showcase').update(dbUpdates).eq('id', id);
-            if (retryRes.error) {
-              reportPersistenceError('updateStyle.retry_failed', retryRes.error);
-              throw new Error(retryRes.error.message || 'Failed to update style in database');
-            }
-            throw new Error('Database column "video_url" is missing in Supabase. The style was updated, but video URL persistence requires migration 20261028_styles_video_showcase_format.sql.');
+            throw new Error('Video showcases are not enabled in the shared database yet. Apply migration 20261028_styles_video_showcase_format.sql, then save this style again. The existing shared style was not changed.');
           } else {
             reportPersistenceError('updateStyle', error);
             throw new Error(error.message || 'Failed to update style in database');
@@ -498,6 +471,8 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     }
+
+    setStyles(prev => prev.map(s => s.id === id ? { ...s, ...sanitizedUpdates } : s));
   };
 
   // Delete Style

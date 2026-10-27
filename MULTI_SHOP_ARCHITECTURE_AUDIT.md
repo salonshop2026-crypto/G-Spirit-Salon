@@ -47,6 +47,14 @@ constraint) fails closed or is skipped by the backfill, leaving that record and 
 appointments/orders untouched for manual reconciliation. These are static migration
 properties only; the revised migration remains unapplied.
 
+The final pre-execution review found an explicit live `anon` EXECUTE grant on the
+existing customer-profile RPC. Migration `20261026_customer_registration_sync.sql`
+was subsequently applied to project `poplkfmtyfwtabjkohnu`: it revokes `anon`
+from both customer RPCs and removes direct `anon`/`authenticated` execution from
+the trigger function. The resulting privileges were verified. The frontend no
+longer substitutes a fake phone and reports OTP completion only after a real
+customer profile is returned.
+
 ## Remaining data decisions
 
 - Confirm the actual Main Branch ID; never infer it from `min(id)`, Shop 1, or Admin UI state.

@@ -46,19 +46,21 @@ export function MobileBottomNav() {
     },
     {
       name: "Tally",
-      href: isManager ? "/manager/payments-tally" : "/payments-tally",
+      href: isManager ? "/manager/payments-tally" : "/admin/payments-tally",
       icon: Receipt,
       isActive: (p) =>
         p === "/manager/payments-tally" ||
         p.startsWith("/manager/payments-tally/") ||
+        p === "/admin/payments-tally" ||
+        p.startsWith("/admin/payments-tally/") ||
         p === "/payments-tally" ||
         p.startsWith("/payments-tally/")
     },
     {
       name: "Inventory",
-      href: isManager ? "/manager/inventory" : "/inventory",
+      href: isManager ? "/manager/inventory" : "/admin/inventory",
       icon: Package,
-      isActive: (p) => p === "/inventory" || p.startsWith("/inventory/") || p === "/manager/inventory"
+      isActive: (p) => p === "/inventory" || p.startsWith("/inventory/") || p === "/admin/inventory" || p.startsWith("/admin/inventory/") || p === "/manager/inventory"
     },
     {
       name: "Attendance",
@@ -68,9 +70,9 @@ export function MobileBottomNav() {
     },
     {
       name: "Customers",
-      href: isManager ? "/manager/customers" : "/customers",
+      href: isManager ? "/manager/customers" : "/admin/customers",
       icon: Users,
-      isActive: (p) => p === "/customers" || p.startsWith("/customers/") || p === "/manager/customers"
+      isActive: (p) => p === "/customers" || p.startsWith("/customers/") || p === "/admin/customers" || p.startsWith("/admin/customers/") || p === "/manager/customers"
     }
   ];
 
@@ -84,11 +86,13 @@ export function MobileBottomNav() {
     },
     {
       name: "Tally",
-      href: isManager ? "/manager/payments-tally" : "/payments-tally",
+      href: isManager ? "/manager/payments-tally" : "/admin/payments-tally",
       icon: Receipt,
       isActive: (p) =>
         p === "/payments-tally" ||
         p.startsWith("/payments-tally/") ||
+        p === "/admin/payments-tally" ||
+        p.startsWith("/admin/payments-tally/") ||
         p === "/manager/payments-tally" ||
         p.startsWith("/manager/payments-tally/")
     },
@@ -106,9 +110,9 @@ export function MobileBottomNav() {
     },
     {
       name: "Purchase",
-      href: isManager ? "/manager/purchases" : "/purchases",
+      href: isManager ? "/manager/purchases" : "/admin/purchases",
       icon: ShoppingBag,
-      isActive: (p) => p === "/manager/purchases" || p === "/purchases"
+      isActive: (p) => p === "/manager/purchases" || p === "/admin/purchases" || p === "/purchases"
     }
   ];
 

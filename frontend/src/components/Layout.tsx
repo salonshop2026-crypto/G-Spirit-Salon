@@ -69,6 +69,7 @@ interface NavItemDef {
   name: string;
   href: string;
   managerHref?: string;
+  adminHref?: string;
   icon: LucideIcon;
   adminOnly?: boolean;
 }
@@ -242,7 +243,7 @@ export default function Layout({ children }: LayoutProps) {
     if (!globalSearchQuery.trim()) return;
     const targetRoute = isManager 
       ? `/manager/customers?search=${encodeURIComponent(globalSearchQuery.trim())}` 
-      : `/customers?search=${encodeURIComponent(globalSearchQuery.trim())}`;
+      : `/admin/customers?search=${encodeURIComponent(globalSearchQuery.trim())}`;
     navigate(targetRoute);
     setMobileSearchOpen(false);
   };
@@ -444,11 +445,27 @@ export default function Layout({ children }: LayoutProps) {
                       ? '/staff/attendance'
                       : isManager && item.managerHref
                         ? item.managerHref
-                        : item.href;
+                        : isAdmin
+                          ? (item.adminHref || (item.href.startsWith('/admin') ? item.href : `/admin${item.href}`))
+                          : item.href;
                 const isActive = location.pathname === itemHref ||
                   (itemHref !== '/admin' && itemHref !== '/manager' && itemHref !== '/staff' && location.pathname.startsWith(itemHref + '/')) ||
                   (itemHref === '/admin' && (location.pathname === '/admin' || location.pathname === '/index')) ||
                   (itemHref === '/manager' && location.pathname === '/manager') ||
+                  (isAdmin && (
+                    (item.name === 'Appointments' && (location.pathname === '/admin/booking' || location.pathname === '/booking')) ||
+                    (item.name === 'Customers' && (location.pathname === '/admin/customers' || location.pathname === '/customers')) ||
+                    (item.name === 'Billing & POS' && (location.pathname === '/admin/tally' || location.pathname === '/tally')) ||
+                    (item.name === 'Payments Tally' && (location.pathname === '/admin/payments-tally' || location.pathname === '/payments-tally')) ||
+                    (item.name === 'Inventory' && (location.pathname === '/admin/inventory' || location.pathname === '/inventory')) ||
+                    (item.name === 'Purchase' && (location.pathname === '/admin/purchases' || location.pathname === '/purchases')) ||
+                    (item.name === 'Shops' && (location.pathname === '/admin/shops' || location.pathname.startsWith('/admin/shops/') || location.pathname === '/shops' || location.pathname.startsWith('/shops/'))) ||
+                    (item.name === 'Reports' && (location.pathname === '/admin/reports' || location.pathname === '/reports')) ||
+                    (item.name === 'Expenses' && (location.pathname === '/admin/expenses' || location.pathname === '/expenses')) ||
+                    (item.name === 'Staff' && (location.pathname === '/admin/schedule' || location.pathname === '/schedule')) ||
+                    (item.name === 'Store' && (location.pathname === '/admin/store' || location.pathname === '/store')) ||
+                    (item.name === 'Settings' && (location.pathname === '/admin/settings' || location.pathname === '/settings' || location.pathname === '/admin/profile' || location.pathname === '/profile'))
+                  )) ||
                   (isStaff && (
                     (item.name === 'Appointments' && (
                       (location.pathname === '/staff' && !location.search.includes('tab=expenses') && !location.search.includes('tab=attendance') && !location.search.includes('tab=profile')) ||
@@ -755,7 +772,7 @@ export default function Layout({ children }: LayoutProps) {
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      onClick={() => navigate(isStaff ? '/staff/profile' : isManager ? '/manager/profile' : '/profile')}
+                      onClick={() => navigate(isStaff ? '/staff/profile' : isManager ? '/manager/profile' : '/admin/profile')}
                       className="text-xs cursor-pointer"
                     >
                       <UserIcon className="mr-2 h-3.5 w-3.5" /> Profile Settings
@@ -768,7 +785,7 @@ export default function Layout({ children }: LayoutProps) {
                 </DropdownMenu>
               ) : (
                 <div className="flex items-center space-x-1.5">
-                  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => navigate('/login')}>
+                  <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => navigate('/admin')}>
                     <LogIn className="h-3.5 w-3.5 mr-1" /> Login
                   </Button>
                 </div>

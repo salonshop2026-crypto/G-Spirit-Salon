@@ -1,0 +1,159 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDir = path.resolve(__dirname, '..');
+const publicDir = path.join(frontendDir, 'public');
+
+console.log('=== SALONIQ PWA CONFIGURATION & REGRESSION TEST SUITE ===\n');
+
+let failed = false;
+function assert(condition, message) {
+  if (!condition) {
+    console.error(`❌ FAIL: ${message}`);
+    failed = true;
+  } else {
+    console.log(`✅ PASS: ${message}`);
+  }
+}
+
+// 1. Audit Manifests
+const manifests = {
+  public: 'manifest-public.webmanifest',
+  customer: 'manifest-customer.webmanifest',
+  admin: 'manifest-admin.webmanifest',
+  manager: 'manifest-manager.webmanifest',
+  staff: 'manifest-staff.webmanifest',
+};
+
+const parsedManifests = {};
+for (const [key, filename] of Object.entries(manifests)) {
+  const filePath = path.join(publicDir, filename);
+  assert(fs.existsSync(filePath), `Manifest file exists: ${filename}`);
+  try {
+    const content = fs.readFileSync(filePath, 'utf-8');
+    parsedManifests[key] = JSON.parse(content);
+    assert(true, `Valid JSON: ${filename}`);
+  } catch (err) {
+    assert(false, `Failed to parse ${filename}: ${err.message}`);
+  }
+}
+
+// Check IDs
+assert(parsedManifests.public.id === '/saloniq-public-pwa', 'Public manifest ID is /saloniq-public-pwa');
+assert(parsedManifests.admin.id === '/saloniq-admin-pwa', 'Admin manifest ID is /saloniq-admin-pwa');
+assert(parsedManifests.manager.id === '/saloniq-manager-pwa', 'Manager manifest ID is /saloniq-manager-pwa');
+assert(parsedManifests.staff.id === '/saloniq-staff-pwa', 'Staff manifest ID is /saloniq-staff-pwa');
+
+// Check distinct IDs across roles
+const roleIds = [
+  parsedManifests.public.id,
+  parsedManifests.admin.id,
+  parsedManifests.manager.id,
+  parsedManifests.staff.id,
+];
+const uniqueIds = new Set(roleIds);
+assert(uniqueIds.size === 4, `All 4 role manifest IDs are globally unique (${uniqueIds.size}/4)`);
+
+// Check Scopes
+assert(parsedManifests.public.scope === '/', 'Public manifest scope is "/"');
+assert(parsedManifests.customer.scope === '/', 'Customer manifest scope is "/"');
+assert(parsedManifests.admin.scope === '/admin', 'Admin manifest scope is "/admin"');
+assert(parsedManifests.manager.scope === '/manager', 'Manager manifest scope is "/manager"');
+assert(parsedManifests.staff.scope === '/staff', 'Staff manifest scope is "/staff"');
+
+// Check Start URLs and tracking tokens
+assert(parsedManifests.public.start_url === '/?source=pwa-public', 'Public start_url is /?source=pwa-public');
+assert(parsedManifests.admin.start_url === '/admin?source=pwa-admin', 'Admin start_url is /admin?source=pwa-admin');
+assert(parsedManifests.manager.start_url === '/manager?source=pwa-manager', 'Manager start_url is /manager?source=pwa-manager');
+assert(parsedManifests.staff.start_url === '/staff?source=pwa-staff', 'Staff start_url is /staff?source=pwa-staff');
+
+// Check Names
+assert(parsedManifests.public.name === 'G-Spirit Salon — Public', 'Public name is "G-Spirit Salon — Public"');
+assert(parsedManifests.admin.name === 'SALONIQ Admin', 'Admin name is "SALONIQ Admin"');
+assert(parsedManifests.manager.name === 'SALONIQ Manager', 'Manager name is "SALONIQ Manager"');
+assert(parsedManifests.staff.name === 'SALONIQ Staff', 'Staff name is "SALONIQ Staff"');
+
+// Check Short Names
+assert(parsedManifests.public.short_name === 'G-Spirit', 'Public short_name is "G-Spirit"');
+assert(parsedManifests.admin.short_name === 'Admin', 'Admin short_name is "Admin"');
+assert(parsedManifests.manager.short_name === 'Manager', 'Manager short_name is "Manager"');
+assert(parsedManifests.staff.short_name === 'Staff', 'Staff short_name is "Staff"');
+
+// Check Icons existence on disk
+for (const [key, manifest] of Object.entries(parsedManifests)) {
+  for (const icon of manifest.icons || []) {
+    const iconRelPath = icon.src.replace(/^\//, '');
+    const iconAbsPath = path.join(publicDir, iconRelPath);
+    assert(fs.existsSync(iconAbsPath), `Icon on disk for ${key} [${icon.sizes}]: ${icon.src}`);
+  }
+}
+
+// 2. Audit sw.js
+const swPath = path.join(publicDir, 'sw.js');
+assert(fs.existsSync(swPath), 'sw.js exists on disk');
+const swContent = fs.readFileSync(swPath, 'utf-8');
+assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v10'"), 'sw.js uses CACHE_NAME = gspirit-shell-v10');
+assert(swContent.includes('/manifest-admin.webmanifest'), 'sw.js APP_SHELL includes manifest-admin.webmanifest');
+assert(swContent.includes('/manifest-public.webmanifest'), 'sw.js APP_SHELL includes manifest-public.webmanifest');
+assert(swContent.includes('/manifest-manager.webmanifest'), 'sw.js APP_SHELL includes manifest-manager.webmanifest');
+assert(swContent.includes('/manifest-staff.webmanifest'), 'sw.js APP_SHELL includes manifest-staff.webmanifest');
+
+// 3. Audit Vercel Cache Headers
+const frontendVercel = JSON.parse(fs.readFileSync(path.join(frontendDir, 'vercel.json'), 'utf-8'));
+const codeVercel = JSON.parse(fs.readFileSync(path.join(frontendDir, '..', 'vercel.json'), 'utf-8'));
+
+function checkVercelHeaders(config, label) {
+  const headers = config.headers || [];
+  const manifestHeader = headers.find(h => h.source.includes('webmanifest'));
+  assert(Boolean(manifestHeader), `${label} contains webmanifest headers`);
+  if (manifestHeader) {
+    const cacheControl = manifestHeader.headers.find(kv => kv.key.toLowerCase() === 'cache-control');
+    assert(cacheControl && cacheControl.value.includes('no-cache'), `${label} webmanifest uses no-cache`);
+  }
+
+  const swHeader = headers.find(h => h.source.includes('sw.js'));
+  assert(Boolean(swHeader), `${label} contains sw.js headers`);
+  if (swHeader) {
+    const cacheControl = swHeader.headers.find(kv => kv.key.toLowerCase() === 'cache-control');
+    assert(cacheControl && cacheControl.value.includes('no-cache'), `${label} sw.js uses no-cache`);
+  }
+}
+
+checkVercelHeaders(frontendVercel, 'frontend/vercel.json');
+checkVercelHeaders(codeVercel, 'code/vercel.json');
+
+// 4. Audit index.html boot script
+const indexPath = path.join(frontendDir, 'index.html');
+const indexContent = fs.readFileSync(indexPath, 'utf-8');
+assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores active PWA session token');
+assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initializes role-keyed prompt store');
+
+// 5. Audit usePwaInstall hook
+const hookPath = path.join(frontendDir, 'src', 'hooks', 'usePwaInstall.ts');
+const hookContent = fs.readFileSync(hookPath, 'utf-8');
+assert(!hookContent.includes('useState(() => isStandalone())'), 'usePwaInstall does NOT use raw isStandalone() for initial installed state');
+assert(hookContent.includes('activeSessionRole === role'), 'usePwaInstall verifies session launch role for standalone mode');
+assert(hookContent.includes('window.__saloniq_role_prompts'), 'usePwaInstall consumes role-isolated prompt store');
+
+// 6. Audit App.tsx Scoped Routes
+const appPath = path.join(frontendDir, 'src', 'App.tsx');
+const appContent = fs.readFileSync(appPath, 'utf-8');
+assert(appContent.includes('path="/admin/booking"'), 'App.tsx contains /admin/booking route');
+assert(appContent.includes('path="/admin/customers"'), 'App.tsx contains /admin/customers route');
+assert(appContent.includes('path="/admin/inventory"'), 'App.tsx contains /admin/inventory route');
+assert(appContent.includes('path="/admin/tally"'), 'App.tsx contains /admin/tally route');
+assert(appContent.includes('path="/admin/reports"'), 'App.tsx contains /admin/reports route');
+assert(appContent.includes('path="/admin/settings"'), 'App.tsx contains /admin/settings route');
+assert(appContent.includes('RoleRouteRedirect'), 'App.tsx defines RoleRouteRedirect for legacy root routes');
+
+console.log('\n=========================================================');
+if (failed) {
+  console.error('❌ ONE OR MORE PWA VERIFICATION TESTS FAILED.');
+  process.exit(1);
+} else {
+  console.log('🎉 ALL PWA CONFIGURATION & REGRESSION TESTS PASSED (100%).');
+  process.exit(0);
+}

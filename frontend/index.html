@@ -19,6 +19,17 @@
       (function() {
         var path = window.location.pathname;
 
+        // Record launch provenance if launched via PWA start_url parameter
+        try {
+          var urlParams = new URLSearchParams(window.location.search);
+          var source = urlParams.get('source');
+          if (source && source.indexOf('pwa-') === 0) {
+            var launchedRole = source.replace('pwa-', '');
+            if (launchedRole === 'customer') launchedRole = 'public';
+            sessionStorage.setItem('saloniq_active_pwa_session', launchedRole);
+          }
+        } catch (e) {}
+
         // Enforce light theme color-scheme on root immediately for public app
         try {
           var isAdmin = (
@@ -41,14 +52,27 @@
           }
         } catch (e) {}
 
-        // Capture deferred install prompt at earliest lifecycle
+        // Initialize role-keyed install prompt store
+        window.__saloniq_role_prompts = window.__saloniq_role_prompts || {
+          public: null,
+          customer: null,
+          admin: null,
+          manager: null,
+          staff: null
+        };
+
+        // Capture deferred install prompt at earliest lifecycle tagged with role
         window.addEventListener('beforeinstallprompt', function(e) {
           e.preventDefault();
+          var kind = document.documentElement.dataset.pwaKind || 'public';
+          if (kind === 'customer') kind = 'public';
+          e.__pwaRole = kind;
+          window.__saloniq_role_prompts[kind] = e;
           window.__saloniq_deferred_prompt = e;
-          window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready'));
+          window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready', { detail: { kind: kind } }));
         });
 
-        var pwaKind = 'customer';
+        var pwaKind = 'public';
         var themeColor = '#FAF8F5';
 
         if (path === '/manager' || path.startsWith('/manager/')) {
@@ -70,7 +94,7 @@
           pwaKind = 'admin';
           themeColor = '#071827';
         } else {
-          pwaKind = 'customer';
+          pwaKind = 'public';
           themeColor = '#FAF8F5';
         }
 

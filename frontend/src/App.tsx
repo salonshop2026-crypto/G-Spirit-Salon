@@ -69,16 +69,18 @@ const PwaIdentitySync = () => {
 
   useEffect(() => {
     const kind = getPwaAppKind(location.pathname);
+    const normalizedKind = kind === 'customer' ? 'public' : kind;
     const initialKind = document.documentElement.dataset.pwaKind;
+    const normalizedInitial = initialKind === 'customer' ? 'public' : initialKind;
 
     // Crossing from one SPA to the other needs a fresh document so Chromium
     // creates the install prompt from the newly selected manifest.
-    if (initialKind && initialKind !== kind) {
+    if (normalizedInitial && normalizedInitial !== normalizedKind) {
       window.location.replace(`${location.pathname}${location.search}${location.hash}`);
       return;
     }
 
-    configurePwaIdentity(kind);
+    configurePwaIdentity(normalizedKind);
   }, [location.pathname, location.search, location.hash]);
 
   return null;
@@ -154,7 +156,7 @@ const PublicOnlyRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-// Dispatcher for shared /booking route to preserve Manager and Staff workflows
+// Dispatcher for shared /booking route to preserve Manager, Staff, and Admin workflows
 const BookingRouteDispatcher = () => {
   const { user } = useAuth();
   const location = useLocation();
@@ -167,11 +169,39 @@ const BookingRouteDispatcher = () => {
     return <Navigate to={`/staff/booking${location.search}${location.hash}`} replace />;
   }
 
+  if (user?.role === 'ADMIN' || (user?.role as string) === 'SUPER_ADMIN') {
+    return <Navigate to={`/admin/booking${location.search}${location.hash}`} replace />;
+  }
+
   return (
     <Layout>
       <Booking />
     </Layout>
   );
+};
+
+// Dispatcher to preserve Admin and Manager scoped URL patterns for root routes
+const RoleRouteRedirect = ({
+  adminTo,
+  managerTo,
+  children
+}: {
+  adminTo?: string;
+  managerTo?: string;
+  children: React.ReactNode;
+}) => {
+  const { user } = useAuth();
+  const location = useLocation();
+
+  if ((user?.role === 'ADMIN' || (user?.role as string) === 'SUPER_ADMIN') && adminTo) {
+    return <Navigate to={`${adminTo}${location.search}${location.hash}`} replace />;
+  }
+
+  if (user?.role === 'MANAGER' && managerTo) {
+    return <Navigate to={`${managerTo}${location.search}${location.hash}`} replace />;
+  }
+
+  return <>{children}</>;
 };
 
 const App = () => {
@@ -299,103 +329,46 @@ const App = () => {
                             <Route path="/staff/*" element={<StaffDashboard />} />
                             <Route path="/staff-dashboard" element={<Navigate to="/staff" replace />} />
 
-                            {/* Canonical Admin Dashboard Route */}
+                            {/* Canonical Admin PWA Scoped Routes */}
                             <Route path="/admin" element={<AdminDashboard />} />
-                            <Route path="/admin/*" element={<AdminDashboard />} />
-
-                            {/* Redirect misspelled admin routes */}
-                            <Route path="/admiin" element={<Navigate to="/admin" replace />} />
-                            <Route path="/admiin/*" element={<Navigate to="/admin" replace />} />
-
-                            {/* Legacy /index route redirecting to canonical /admin */}
-                            <Route path="/index" element={
-                              <Navigate to="/admin" replace />
-                            } />
-
-                            {/* Admin Login Routes redirecting to canonical /admin */}
-                            <Route path="/login" element={<Navigate to="/admin" replace />} />
-                            <Route path="/admin/login" element={<Navigate to="/admin" replace />} />
-                            <Route path="/forgot-password" element={
-                              <PublicOnlyRoute>
-                                <ForgotPasswordPage />
-                              </PublicOnlyRoute>
-                            } />
-                            <Route path="/admin/register" element={
-                              <Navigate to="/admin" replace />
-                            } />
-                            <Route path="/change-password" element={<ChangePassword />} />
-                            <Route path="/reset-password" element={<ChangePassword />} />
-                            {/* Super Admin Legacy Redirects to Canonical Admin Views */}
-                            <Route path="/admin/dashboard" element={
-                              <Navigate to="/admin" replace />
-                            } />
-                            <Route path="/admin/inventory" element={
-                              <Navigate to="/inventory" replace />
-                            } />
-                            <Route path="/booking" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
-                                <BookingRouteDispatcher />
+                            <Route path="/admin/booking" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><Booking /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/booking" element={
-                              <Navigate to="/booking" replace />
+                            <Route path="/admin/customers" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><Customers /></Layout>
+                              </ProtectedRoute>
                             } />
-                            <Route path="/inventory" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/inventory" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Inventory /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/inventory" element={
-                              <Navigate to="/inventory" replace />
-                            } />
-                            <Route path="/purchases" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/purchases" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Purchases /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/purchases" element={
-                              <Navigate to="/purchases" replace />
-                            } />
-                            <Route path="/store" element={
+                            <Route path="/admin/store" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Store /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/store" element={
-                              <Navigate to="/store" replace />
-                            } />
-                            <Route path="/customers" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
-                                <Layout><Customers /></Layout>
-                              </ProtectedRoute>
-                            } />
-                            <Route path="/index/customers" element={
-                              <Navigate to="/customers" replace />
-                            } />
-                            <Route path="/shops" element={
+                            <Route path="/admin/shops" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Shops /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/shops" element={
-                              <Navigate to="/shops" replace />
-                            } />
-                            <Route path="/shops/:shopId" element={
+                            <Route path="/admin/shops/:shopId" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Shops /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/schedule" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/schedule" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Schedule /></Layout>
-                              </ProtectedRoute>
-                            } />
-                            <Route path="/index/schedule" element={
-                              <Navigate to="/schedule" replace />
-                            } />
-                            <Route path="/attendance" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
-                                <Layout><AttendanceManagement /></Layout>
                               </ProtectedRoute>
                             } />
                             <Route path="/admin/attendance" element={
@@ -403,62 +376,40 @@ const App = () => {
                                 <Layout><AttendanceManagement /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/attendance" element={
-                              <Navigate to="/admin/attendance" replace />
-                            } />
-                            <Route path="/tally" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/tally" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Tally /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/tally" element={
-                              <Navigate to="/tally" replace />
-                            } />
-                            <Route path="/payments-tally" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/payments-tally" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><PaymentsTally /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/payments-tally" element={
-                              <Navigate to="/payments-tally" replace />
-                            } />
-                            <Route path="/reports" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/reports" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Reports /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/reports" element={
-                              <Navigate to="/reports" replace />
-                            } />
-                            <Route path="/expenses" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                            <Route path="/admin/expenses" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Expenses /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/expenses" element={
-                              <Navigate to="/expenses" replace />
-                            } />
-                            <Route path="/plans" element={
-                              <Navigate to="/admin" replace />
-                            } />
-                            <Route path="/index/plans" element={
-                              <Navigate to="/admin" replace />
-                            } />
-                            <Route path="/settings" element={
+                            <Route path="/admin/settings" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><Profile /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/settings" element={
-                              <Navigate to="/settings" replace />
+                            <Route path="/admin/profile" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><Profile /></Layout>
+                              </ProtectedRoute>
                             } />
-                             <Route path="/admin/styles" element={
+                            <Route path="/admin/styles" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><StylesManagement /></Layout>
                               </ProtectedRoute>
-                            } />
-                            <Route path="/index/styles" element={
-                              <Navigate to="/admin/styles" replace />
                             } />
                             <Route path="/admin/homepage-content" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -470,31 +421,182 @@ const App = () => {
                                 <Layout><HomepageContentManagement /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/hero" element={
-                              <Navigate to="/admin/homepage-content" replace />
-                            } />
-                            <Route path="/index/homepage-content" element={
-                              <Navigate to="/admin/homepage-content" replace />
-                            } />
                             <Route path="/admin/notifications" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><PushNotificationsManagement /></Layout>
                               </ProtectedRoute>
-                            } />
-                            <Route path="/index/notifications" element={
-                              <Navigate to="/admin/notifications" replace />
                             } />
                             <Route path="/admin/services" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><ServicesManagement /></Layout>
                               </ProtectedRoute>
                             } />
-                            <Route path="/index/services" element={
-                              <Navigate to="/admin/services" replace />
+                            <Route path="/admin/forgot-password" element={
+                              <PublicOnlyRoute>
+                                <ForgotPasswordPage />
+                              </PublicOnlyRoute>
                             } />
+                            <Route path="/admin/change-password" element={<ChangePassword />} />
+                            <Route path="/admin/reset-password" element={<ChangePassword />} />
+                            <Route path="/admin/login" element={<Navigate to="/admin" replace />} />
+                            <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
+                            <Route path="/admin/register" element={<Navigate to="/admin" replace />} />
+                            <Route path="/admin/*" element={<AdminDashboard />} />
+
+                            {/* Redirect misspelled admin routes */}
+                            <Route path="/admiin" element={<Navigate to="/admin" replace />} />
+                            <Route path="/admiin/*" element={<Navigate to="/admin" replace />} />
+
+                            {/* Legacy /index route redirecting to canonical /admin */}
+                            <Route path="/index" element={<Navigate to="/admin" replace />} />
+
+                            {/* Legacy Admin Login Routes redirecting to canonical /admin */}
+                            <Route path="/login" element={<Navigate to="/admin" replace />} />
+                            <Route path="/forgot-password" element={
+                              <PublicOnlyRoute>
+                                <ForgotPasswordPage />
+                              </PublicOnlyRoute>
+                            } />
+                            <Route path="/change-password" element={<ChangePassword />} />
+                            <Route path="/reset-password" element={<ChangePassword />} />
+
+                            {/* Root routes with automatic role redirection for Admin and Manager */}
+                            <Route path="/booking" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
+                                <BookingRouteDispatcher />
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/booking" element={<Navigate to="/booking" replace />} />
+
+                            <Route path="/inventory" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/inventory" managerTo="/manager/inventory">
+                                  <Layout><Inventory /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/inventory" element={<Navigate to="/inventory" replace />} />
+
+                            <Route path="/purchases" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/purchases" managerTo="/manager/purchases">
+                                  <Layout><Purchases /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/purchases" element={<Navigate to="/purchases" replace />} />
+
+                            <Route path="/store" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <RoleRouteRedirect adminTo="/admin/store">
+                                  <Layout><Store /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/store" element={<Navigate to="/store" replace />} />
+
+                            <Route path="/customers" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/customers" managerTo="/manager/customers">
+                                  <Layout><Customers /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/customers" element={<Navigate to="/customers" replace />} />
+
+                            <Route path="/shops" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <RoleRouteRedirect adminTo="/admin/shops">
+                                  <Layout><Shops /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/shops" element={<Navigate to="/shops" replace />} />
+                            <Route path="/shops/:shopId" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <RoleRouteRedirect adminTo="/admin/shops">
+                                  <Layout><Shops /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+
+                            <Route path="/schedule" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/schedule" managerTo="/manager/schedule">
+                                  <Layout><Schedule /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/schedule" element={<Navigate to="/schedule" replace />} />
+
+                            <Route path="/attendance" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/attendance" managerTo="/manager/attendance">
+                                  <Layout><AttendanceManagement /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/attendance" element={<Navigate to="/admin/attendance" replace />} />
+
+                            <Route path="/tally" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/tally" managerTo="/manager/tally">
+                                  <Layout><Tally /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/tally" element={<Navigate to="/tally" replace />} />
+
+                            <Route path="/payments-tally" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/payments-tally" managerTo="/manager/payments-tally">
+                                  <Layout><PaymentsTally /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/payments-tally" element={<Navigate to="/payments-tally" replace />} />
+
+                            <Route path="/reports" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/reports" managerTo="/manager/reports">
+                                  <Layout><Reports /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/reports" element={<Navigate to="/reports" replace />} />
+
+                            <Route path="/expenses" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <RoleRouteRedirect adminTo="/admin/expenses" managerTo="/manager/expenses">
+                                  <Layout><Expenses /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/expenses" element={<Navigate to="/expenses" replace />} />
+
+                            <Route path="/plans" element={<Navigate to="/admin" replace />} />
+                            <Route path="/index/plans" element={<Navigate to="/admin" replace />} />
+
+                            <Route path="/settings" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <RoleRouteRedirect adminTo="/admin/settings">
+                                  <Layout><Profile /></Layout>
+                                </RoleRouteRedirect>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/index/settings" element={<Navigate to="/settings" replace />} />
+
+                            <Route path="/index/styles" element={<Navigate to="/admin/styles" replace />} />
+                            <Route path="/index/hero" element={<Navigate to="/admin/homepage-content" replace />} />
+                            <Route path="/index/homepage-content" element={<Navigate to="/admin/homepage-content" replace />} />
+                            <Route path="/index/notifications" element={<Navigate to="/admin/notifications" replace />} />
+                            <Route path="/index/services" element={<Navigate to="/admin/services" replace />} />
+
                             <Route path="/profile" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
-                                <Layout><Profile /></Layout>
+                                <RoleRouteRedirect adminTo="/admin/profile" managerTo="/manager/profile">
+                                  <Layout><Profile /></Layout>
+                                </RoleRouteRedirect>
                               </ProtectedRoute>
                             } />
                             <Route path="*" element={<NotFound />} />

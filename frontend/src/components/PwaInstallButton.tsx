@@ -22,17 +22,18 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   }
 
   const resolvedKind = kind || getPwaAppKind(locationPath);
-  const { install, installed, isIos } = usePwaInstall(resolvedKind);
+  const normalizedKind = resolvedKind === 'customer' ? 'public' : resolvedKind;
+  const { install, installed, isIos } = usePwaInstall(normalizedKind);
 
   const appNames: Record<string, string> = {
-    customer: 'G-Spirit Saloon',
-    public: 'G-Spirit Saloon',
-    admin: 'G-Spirit Admin',
-    manager: 'G-Spirit Manager',
-    staff: 'G-Spirit Staff',
+    customer: 'G-Spirit Salon — Public',
+    public: 'G-Spirit Salon — Public',
+    admin: 'SALONIQ Admin',
+    manager: 'SALONIQ Manager',
+    staff: 'SALONIQ Staff',
   };
 
-  const appName = appNames[resolvedKind] || 'G-Spirit';
+  const appName = appNames[normalizedKind] || 'G-Spirit Salon — Public';
 
   const handleInstall = async () => {
     if (installed) {
@@ -43,7 +44,7 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
     const result = await install();
 
     if (result === 'accepted') {
-      toast.success(`${appName} is being installed.`);
+      toast.success(`${appName} installation started.`);
     } else if (result === 'dismissed') {
       toast.info('App installation was cancelled.');
     } else if (result === 'installed') {

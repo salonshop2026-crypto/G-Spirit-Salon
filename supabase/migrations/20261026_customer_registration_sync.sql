@@ -114,6 +114,11 @@ begin
 end;
 $$;
 
+-- Trigger functions are not public RPC endpoints. Keep execution with the
+-- function owner only; the trigger itself continues to invoke the function.
+revoke all on function public.handle_customer_auth_sync() from public;
+revoke all on function public.handle_customer_auth_sync() from anon, authenticated;
+
 -- Drop trigger if exists and recreate
 drop trigger if exists trg_customer_auth_sync on auth.users;
 create trigger trg_customer_auth_sync
@@ -224,6 +229,7 @@ end;
 $$;
 
 revoke all on function public.sync_customer_signup_profile(uuid, text, text, text, text, date) from public;
+revoke all on function public.sync_customer_signup_profile(uuid, text, text, text, text, date) from anon;
 grant execute on function public.sync_customer_signup_profile(uuid, text, text, text, text, date) to authenticated;
 
 -- 3. Harden upsert_current_customer_profile to fallback to auth.users.email
@@ -321,6 +327,7 @@ end;
 $$;
 
 revoke all on function public.upsert_current_customer_profile(text, text, text, date) from public;
+revoke all on function public.upsert_current_customer_profile(text, text, text, date) from anon;
 grant execute on function public.upsert_current_customer_profile(text, text, text, date) to authenticated;
 
 -- 4. Idempotent Backfill: Sync any existing registered customer accounts in auth.users into public.customers

@@ -336,6 +336,20 @@ if (fs.existsSync(stylesContextFile)) {
   assert(content.includes('resolve_public_catalog_shop_id'), 'Invokes resolve_public_catalog_shop_id RPC for authoritative public shop');
   assert(content.includes('publicShopId'), 'Provides publicShopId in StylesContextValue');
   assert(
+    content.includes('if (data) {') && !content.includes('if (data && data.length > 0)'),
+    'Successful empty database responses clear browser-only style data'
+  );
+  assert(
+    !content.includes('insertPayload.image_mode = \'single\'') &&
+    !content.includes('delete insertPayload.video_url'),
+    'Video publish failures never downgrade into browser-only or incomplete shared records'
+  );
+  assert(
+    content.indexOf("await supabase.from('styles_showcase').insert(insertPayload)") <
+      content.indexOf('setStyles(prev => [newStyle, ...prev])'),
+    'New styles enter UI state only after shared database persistence succeeds'
+  );
+  assert(
     content.includes('20261028_styles_video_showcase_format.sql') || content.includes('20261024_add_video_url_to_styles_showcase.sql'),
     'Explicitly references canonical migration in database error messages'
   );

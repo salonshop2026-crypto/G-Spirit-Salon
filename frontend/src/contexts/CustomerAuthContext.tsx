@@ -151,9 +151,10 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       ? metadata.full_name.trim()
       : (user.email ? user.email.split('@')[0] : 'Customer');
     const phone = typeof metadata.phone === 'string' ? metadata.phone : '';
-    let normalizedPhone = phone.replace(/\D/g, '').slice(-10);
+    const normalizedPhone = phone.replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
-      normalizedPhone = '9999999999';
+      console.warn('[CustomerAuth] Customer profile requires a valid 10-digit Indian mobile number.');
+      return null;
     }
     const gender = typeof metadata.gender === 'string' && ['male', 'female', 'other'].includes(metadata.gender)
       ? metadata.gender
@@ -169,9 +170,11 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       });
       if (error) {
         console.warn('[CustomerAuth] upsert_current_customer_profile notice:', error.message);
+        return null;
       }
     } catch (err) {
       console.warn('[CustomerAuth] Error invoking upsert_current_customer_profile:', err);
+      return null;
     }
     return loadCustomerProfile();
   }, [loadCustomerProfile]);
@@ -222,6 +225,9 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     if (!isSupabaseConfigured) return { success: false, message: 'Customer authentication is not configured.' };
     const email = details.email.trim().toLowerCase();
     const cleanPhone = details.phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      return { success: false, message: 'Enter a valid 10-digit Indian mobile number.' };
+    }
     const cleanDob = normalizePastDate(details.dob);
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
@@ -264,7 +270,10 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'signup' });
     if (error || !data.user) return { success: false, message: friendlyAuthMessage(error?.message || 'Verification failed.') };
     try {
-      await ensureProfile(data.user);
+      const customerProfile = await ensureProfile(data.user);
+      if (!customerProfile) {
+        return { success: false, message: 'Email verified, but the customer profile could not be prepared. Please contact support before continuing.' };
+      }
       return { success: true, message: 'Your email is verified and your customer account is ready.' };
     } catch {
       console.error('[CustomerAuth] Customer profile creation failed after OTP verification.');
