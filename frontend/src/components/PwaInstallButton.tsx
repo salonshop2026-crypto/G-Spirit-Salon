@@ -37,31 +37,34 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
 
   const handleInstall = async () => {
     if (installed) {
-      toast.success(`${appName} is already installed on this device.`);
+      toast.success(`${appName} is already open as an installed app.`);
       return;
     }
 
     const result = await install();
 
     if (result === 'accepted') {
-      toast.success(`${appName} installation started.`);
+      toast.success(`Installing ${appName}...`);
     } else if (result === 'dismissed') {
-      toast.info('App installation was cancelled.');
+      // User cancelled install prompt
     } else if (result === 'installed') {
-      toast.success(`${appName} is already installed on this device.`);
+      toast.success(`${appName} is already open as an installed app.`);
     } else if (result === 'ios' || isIos) {
-      toast.info('In Safari, tap Share (square with arrow) and choose "Add to Home Screen".', { duration: 6000 });
+      toast.info('In Safari, tap Share (square with arrow) and choose "Add to Home Screen".', { duration: 5000 });
     } else if (result === 'unavailable') {
-      const isDesktop = typeof navigator !== 'undefined' && /windows|macintosh|linux/i.test(navigator.userAgent);
-      if (isDesktop) {
+      const isMobile = typeof navigator !== 'undefined' && (
+        /android|iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && /mac/i.test(navigator.userAgent))
+      );
+      if (isMobile) {
         toast.info(
-          `To install ${appName}: Click the install icon (⊕) in the browser address bar, or menu (⋮) → "Save and share" → "Install page as app...".`,
-          { duration: 7000 }
+          `To install ${appName}: Tap Chrome menu (⋮) → "Install app".`,
+          { duration: 4000 }
         );
       } else {
         toast.info(
-          `To install ${appName}: Open browser menu (⋮) and tap "Install app" or "Add to Home screen".`,
-          { duration: 6000 }
+          `To install ${appName}: Click install icon (⊕) in browser address bar, or menu (⋮) → "Install page as app...".`,
+          { duration: 4000 }
         );
       }
     }

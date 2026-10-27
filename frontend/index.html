@@ -9,12 +9,7 @@
     <meta name="description" content="Complete salon management system for appointments, customers, staff, and inventory" />
     <meta name="author" content="SalonPro" />
 
-    <!-- PWA identity is selected before React starts so the browser sees the
-         correct installable app on the first pass. -->
-    <link id="app-favicon" rel="icon" type="image/png" />
-    <link id="apple-touch-icon" rel="apple-touch-icon" />
-    <link id="app-manifest" rel="manifest" />
-    <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
+    <!-- PWA identity is selected immediately so the browser sees the correct manifest on initial parse -->
     <script>
       (function() {
         var path = window.location.pathname;
@@ -30,47 +25,14 @@
           }
         } catch (e) {}
 
-        // Enforce light theme color-scheme on root immediately for public app
+        // Clear any old legacy localStorage flags that erroneously mark the app as permanently installed
         try {
-          var isAdmin = (
-            path === '/admin' || path.startsWith('/admin/') ||
-            path === '/admiin' || path.startsWith('/admiin/') ||
-            path === '/login' || path === '/forgot-password' || path === '/change-password' ||
-            path === '/index' || path.startsWith('/index/') ||
-            path === '/booking' || path === '/inventory' || path === '/purchases' || path === '/store' ||
-            path === '/customers' || path === '/shops' || path.startsWith('/shops/') ||
-            path === '/schedule' || path === '/tally' || path === '/payments-tally' || path.startsWith('/payments-tally/') || path === '/reports' || path === '/expenses' ||
-            path === '/plans' || path === '/settings' || path === '/profile'
-          );
-
-          if (!isAdmin) {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.style.colorScheme = 'light';
-            if (localStorage.getItem('theme') === 'dark' || localStorage.getItem('theme') === 'system') {
-              localStorage.setItem('theme', 'light');
-            }
+          var roles = ['public', 'customer', 'admin', 'manager', 'staff'];
+          for (var i = 0; i < roles.length; i++) {
+            localStorage.removeItem('saloniq_installed_' + roles[i]);
+            localStorage.removeItem('saloniq_pwa_installed_' + roles[i]);
           }
         } catch (e) {}
-
-        // Initialize role-keyed install prompt store
-        window.__saloniq_role_prompts = window.__saloniq_role_prompts || {
-          public: null,
-          customer: null,
-          admin: null,
-          manager: null,
-          staff: null
-        };
-
-        // Capture deferred install prompt at earliest lifecycle tagged with role
-        window.addEventListener('beforeinstallprompt', function(e) {
-          e.preventDefault();
-          var kind = document.documentElement.dataset.pwaKind || 'public';
-          if (kind === 'customer') kind = 'public';
-          e.__pwaRole = kind;
-          window.__saloniq_role_prompts[kind] = e;
-          window.__saloniq_deferred_prompt = e;
-          window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready', { detail: { kind: kind } }));
-        });
 
         var pwaKind = 'public';
         var themeColor = '#FAF8F5';
@@ -98,25 +60,75 @@
           themeColor = '#FAF8F5';
         }
 
+        document.documentElement.dataset.pwaKind = pwaKind;
+
+        // Enforce light theme color-scheme on root immediately for public app
+        try {
+          var isDarkNav = (pwaKind === 'admin' || pwaKind === 'manager' || pwaKind === 'staff');
+          if (!isDarkNav) {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+            if (localStorage.getItem('theme') === 'dark' || localStorage.getItem('theme') === 'system') {
+              localStorage.setItem('theme', 'light');
+            }
+          }
+        } catch (e) {}
+
+        // Initialize role-keyed install prompt store
+        window.__saloniq_role_prompts = window.__saloniq_role_prompts || {
+          public: null,
+          customer: null,
+          admin: null,
+          manager: null,
+          staff: null
+        };
+
+        // Capture deferred install prompt at earliest lifecycle
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          var currentKind = document.documentElement.dataset.pwaKind || pwaKind || 'public';
+          if (currentKind === 'customer') currentKind = 'public';
+          e.__pwaRole = currentKind;
+          window.__saloniq_role_prompts[currentKind] = e;
+          window.__saloniq_deferred_prompt = e;
+          window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready', { detail: { kind: currentKind } }));
+        });
+
+        // Register service worker immediately in head
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/sw.js').catch(function() {});
+        }
+      })();
+    </script>
+    <link id="app-favicon" rel="icon" type="image/png" href="/pwa-public-192.png" />
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="/pwa-public-180.png" />
+    <link id="app-manifest" rel="manifest" href="/manifest-public.webmanifest" />
+    <meta id="app-theme-color" name="theme-color" content="#FAF8F5" />
+    <script>
+      (function() {
+        var pwaKind = document.documentElement.dataset.pwaKind || 'public';
+        var themeColors = {
+          public: '#FAF8F5',
+          admin: '#071827',
+          manager: '#1e1b4b',
+          staff: '#064e3b'
+        };
+        var themeColor = themeColors[pwaKind] || '#FAF8F5';
         var targetManifest = '/manifest-' + pwaKind + '.webmanifest';
         var manifest = document.getElementById('app-manifest');
-        if (manifest && manifest.getAttribute('href') !== targetManifest) {
+        if (manifest) {
           manifest.setAttribute('href', targetManifest);
         }
-
-        document.documentElement.dataset.pwaKind = pwaKind;
-        var targetFavicon = '/pwa-' + pwaKind + '-192.png';
         var favicon = document.getElementById('app-favicon');
-        if (favicon && favicon.getAttribute('href') !== targetFavicon) {
-          favicon.setAttribute('href', targetFavicon);
+        if (favicon) {
+          favicon.setAttribute('href', '/pwa-' + pwaKind + '-192.png');
         }
-        var targetAppleIcon = '/pwa-' + pwaKind + '-180.png';
         var appleIcon = document.getElementById('apple-touch-icon');
-        if (appleIcon && appleIcon.getAttribute('href') !== targetAppleIcon) {
-          appleIcon.setAttribute('href', targetAppleIcon);
+        if (appleIcon) {
+          appleIcon.setAttribute('href', '/pwa-' + pwaKind + '-180.png');
         }
         var themeMeta = document.getElementById('app-theme-color');
-        if (themeMeta && themeMeta.getAttribute('content') !== themeColor) {
+        if (themeMeta) {
           themeMeta.setAttribute('content', themeColor);
         }
       })();

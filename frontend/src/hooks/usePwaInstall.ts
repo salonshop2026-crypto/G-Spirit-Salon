@@ -42,12 +42,23 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
 
   const getRolePrompt = useCallback((role: PwaAppKind): BeforeInstallPromptEvent | null => {
     if (typeof window === 'undefined') return null;
+
+    // 1. Direct role prompt if available
     const directRolePrompt = window.__saloniq_role_prompts?.[role];
     if (directRolePrompt) return directRolePrompt;
 
-    const legacyPrompt = window.__saloniq_deferred_prompt;
-    if (legacyPrompt && (!legacyPrompt.__pwaRole || legacyPrompt.__pwaRole === role)) {
-      return legacyPrompt;
+    // 2. Any deferred prompt captured on the window
+    const deferredPrompt = window.__saloniq_deferred_prompt;
+    if (deferredPrompt) return deferredPrompt;
+
+    // 3. Any prompt stored across role slots
+    if (window.__saloniq_role_prompts) {
+      const candidateRoles: PwaAppKind[] = ['public', 'admin', 'manager', 'staff'];
+      for (const r of candidateRoles) {
+        if (window.__saloniq_role_prompts[r]) {
+          return window.__saloniq_role_prompts[r];
+        }
+      }
     }
     return null;
   }, []);
@@ -59,27 +70,28 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
   const checkIsRoleInstalled = useCallback((role: PwaAppKind): boolean => {
     if (typeof window === 'undefined') return false;
 
-    // Rule 1: If the browser is currently offering an install prompt for this role, it is NOT installed
-    if (getRolePrompt(role)) {
+    // Rule 1: A normal browser tab is NEVER an installed app view.
+    // When the user is visiting via Chrome/Safari/Firefox, the button must remain
+    // actionable so they can install this specific dashboard app whenever they want.
+    if (!isStandaloneDisplayMode()) {
       return false;
     }
 
-    // Rule 2: If the window is standalone AND was launched via this role's launch token
-    const isStandalone = isStandaloneDisplayMode();
+    // Rule 2: In standalone mode, check if this window was opened with this role's session
     const activeSessionRole = sessionStorage.getItem('saloniq_active_pwa_session');
-    if (isStandalone && activeSessionRole === role) {
+    if (activeSessionRole === role) {
       return true;
     }
 
-    // Rule 3: Confirmed installation recorded from a verified appinstalled event
-    const recordedInstalled = localStorage.getItem(`saloniq_installed_${role}`) === 'true';
-    if (recordedInstalled) {
-      return true;
-    }
+    // Rule 3: In standalone mode, check if current path matches this role
+    const path = window.location.pathname;
+    if (role === 'admin' && (path === '/admin' || path.startsWith('/admin/'))) return true;
+    if (role === 'manager' && (path === '/manager' || path.startsWith('/manager/'))) return true;
+    if (role === 'staff' && (path === '/staff' || path.startsWith('/staff/'))) return true;
+    if (role === 'public' && !path.startsWith('/admin') && !path.startsWith('/manager') && !path.startsWith('/staff')) return true;
 
-    // Default: Not confirmed installed (do not lock out the user)
     return false;
-  }, [getRolePrompt]);
+  }, []);
 
   const [installed, setInstalled] = useState<boolean>(() => checkIsRoleInstalled(getInitialKind()));
   const isIos = typeof window !== 'undefined' && /iphone|ipad|ipod/i.test(window.navigator.userAgent);
@@ -123,13 +135,12 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
         if (window.__saloniq_role_prompts) {
           window.__saloniq_role_prompts[targetKind] = null;
         }
-        if (window.__saloniq_deferred_prompt?.__pwaRole === targetKind) {
-          window.__saloniq_deferred_prompt = null;
-        }
-        localStorage.setItem(`saloniq_installed_${targetKind}`, 'true');
+        window.__saloniq_deferred_prompt = null;
       }
       setInstallPrompt(null);
-      setInstalled(true);
+      if (isStandaloneDisplayMode()) {
+        setInstalled(true);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', capturePrompt);
@@ -149,29 +160,69 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
     if (installed) return 'installed';
     if (isIos) return 'ios';
 
-    const promptToUse = installPrompt || getRolePrompt(effectiveKind);
+    // Ensure manifest in DOM matches effectiveKind BEFORE prompting
+    configurePwaIdentity(effectiveKind);
+
+    let promptToUse = installPrompt || getRolePrompt(effectiveKind);
+
+    // If not immediately available, wait up to 1200ms for beforeinstallprompt event
+    if (!promptToUse && typeof window !== 'undefined') {
+      promptToUse = await new Promise<BeforeInstallPromptEvent | null>((resolve) => {
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) {
+            done = true;
+            window.removeEventListener('saloniq:pwa-prompt-ready', onReady);
+            window.removeEventListener('beforeinstallprompt', onBefore);
+            resolve(getRolePrompt(effectiveKind));
+          }
+        }, 1200);
+
+        const onReady = () => {
+          if (!done) {
+            done = true;
+            clearTimeout(timer);
+            window.removeEventListener('saloniq:pwa-prompt-ready', onReady);
+            window.removeEventListener('beforeinstallprompt', onBefore);
+            resolve(getRolePrompt(effectiveKind));
+          }
+        };
+
+        const onBefore = (e: Event) => {
+          if (!done) {
+            done = true;
+            clearTimeout(timer);
+            window.removeEventListener('saloniq:pwa-prompt-ready', onReady);
+            window.removeEventListener('beforeinstallprompt', onBefore);
+            resolve(e as BeforeInstallPromptEvent);
+          }
+        };
+
+        window.addEventListener('saloniq:pwa-prompt-ready', onReady, { once: true });
+        window.addEventListener('beforeinstallprompt', onBefore, { once: true });
+      });
+    }
+
     if (!promptToUse) return 'unavailable';
 
     try {
       await promptToUse.prompt();
       const choice = await promptToUse.userChoice;
 
-      // The prompt event can only be called once, regardless of outcome
+      // Clean up consumed prompt
       if (typeof window !== 'undefined') {
         if (window.__saloniq_role_prompts) {
           window.__saloniq_role_prompts[effectiveKind] = null;
         }
-        if (window.__saloniq_deferred_prompt?.__pwaRole === effectiveKind) {
-          window.__saloniq_deferred_prompt = null;
-        }
+        window.__saloniq_deferred_prompt = null;
       }
       setInstallPrompt(null);
 
       if (choice.outcome === 'accepted') {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`saloniq_installed_${effectiveKind}`, 'true');
+        if (isStandaloneDisplayMode()) {
+          setInstalled(true);
         }
-        setInstalled(true);
+        return 'accepted';
       }
 
       return choice.outcome;
@@ -180,9 +231,7 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
         if (window.__saloniq_role_prompts) {
           window.__saloniq_role_prompts[effectiveKind] = null;
         }
-        if (window.__saloniq_deferred_prompt?.__pwaRole === effectiveKind) {
-          window.__saloniq_deferred_prompt = null;
-        }
+        window.__saloniq_deferred_prompt = null;
       }
       setInstallPrompt(null);
       console.warn('Install prompt execution failed:', err);

@@ -112,9 +112,22 @@ export function configurePwaIdentity(kind: PwaAppKind) {
   const appleIcon = document.querySelector<HTMLLinkElement>('#apple-touch-icon');
   const themeColor = document.querySelector<HTMLMetaElement>('#app-theme-color');
 
-  if (manifest && manifest.getAttribute('href') !== selected.manifest) {
-    manifest.setAttribute('href', selected.manifest);
+  if (manifest) {
+    if (manifest.getAttribute('href') !== selected.manifest) {
+      const newManifest = document.createElement('link');
+      newManifest.id = 'app-manifest';
+      newManifest.rel = 'manifest';
+      newManifest.href = selected.manifest;
+      manifest.replaceWith(newManifest);
+    }
+  } else {
+    const newManifest = document.createElement('link');
+    newManifest.id = 'app-manifest';
+    newManifest.rel = 'manifest';
+    newManifest.href = selected.manifest;
+    document.head.appendChild(newManifest);
   }
+
   if (favicon && favicon.getAttribute('href') !== selected.icon) {
     favicon.setAttribute('href', selected.icon);
   }
