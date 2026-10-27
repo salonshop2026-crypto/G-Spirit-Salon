@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { configurePwaIdentity, getPwaAppKind, type PwaAppKind } from '@/lib/pwa';
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -30,6 +30,7 @@ const normalizeKind = (kind?: PwaAppKind): PwaAppKind => {
 };
 
 export function usePwaInstall(explicitKind?: PwaAppKind) {
+  const promptInFlightRef = useRef(false);
   const getInitialKind = (): PwaAppKind => {
     if (explicitKind) return normalizeKind(explicitKind);
     if (typeof window !== 'undefined') {
@@ -85,7 +86,9 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
       if (record) {
         return true;
       }
-    } catch {}
+    } catch {
+      // Storage can be unavailable in private or restricted browser contexts.
+    }
 
     return false;
   }, []);
@@ -114,58 +117,26 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
       }
     };
 
-    const capturePrompt = (event: Event) => {
-      event.preventDefault();
-      const promptEvent = event as BeforeInstallPromptEvent;
-      const currentRole = (document.documentElement.dataset.pwaKind as PwaAppKind) || targetKind;
-      const normalizedRole = normalizeKind(currentRole);
-
-      promptEvent.__pwaRole = normalizedRole;
-      window.__saloniq_role_prompts = window.__saloniq_role_prompts || {};
-      window.__saloniq_role_prompts[normalizedRole] = promptEvent;
-
-      // Clear any previous stale install record for this role since browser says it is installable
-      try {
-        localStorage.removeItem(`saloniq_pwa_installed_${normalizedRole}`);
-      } catch {}
-
-      if (normalizedRole === targetKind) {
-        setInstallPrompt(promptEvent);
-        setInstalled(false);
-      }
+    const handleInstallState = (event: Event) => {
+      const customEvent = event as CustomEvent<{ kind?: string }>;
+      if (customEvent.detail?.kind === targetKind) syncState();
     };
 
-    const handleInstalled = () => {
-      if (typeof window !== 'undefined' && window.__saloniq_role_prompts) {
-        window.__saloniq_role_prompts[targetKind] = null;
-      }
-      try {
-        localStorage.setItem(
-          `saloniq_pwa_installed_${targetKind}`,
-          JSON.stringify({ role: targetKind, installedAt: Date.now() })
-        );
-      } catch {}
-
-      setInstallPrompt(null);
-      setInstalled(true);
-    };
-
-    window.addEventListener('beforeinstallprompt', capturePrompt);
     window.addEventListener('saloniq:pwa-prompt-ready', handlePromptReady);
+    window.addEventListener('saloniq:pwa-install-state', handleInstallState);
     window.addEventListener('focus', syncState);
-    window.addEventListener('appinstalled', handleInstalled);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', capturePrompt);
       window.removeEventListener('saloniq:pwa-prompt-ready', handlePromptReady);
+      window.removeEventListener('saloniq:pwa-install-state', handleInstallState);
       window.removeEventListener('focus', syncState);
-      window.removeEventListener('appinstalled', handleInstalled);
     };
   }, [explicitKind, getRolePrompt, checkIsRoleInstalled]);
 
   const install = useCallback(async (): Promise<PwaInstallResult> => {
     if (installed) return 'installed';
     if (isIos) return 'ios';
+    if (promptInFlightRef.current) return 'unavailable';
 
     const promptToUse = getRolePrompt(effectiveKind);
     if (!promptToUse) {
@@ -173,6 +144,7 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
     }
 
     try {
+      promptInFlightRef.current = true;
       // Mark as consumed immediately to prevent reuse
       promptToUse.__consumed = true;
       if (typeof window !== 'undefined' && window.__saloniq_role_prompts) {
@@ -190,7 +162,9 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
             `saloniq_pwa_installed_${effectiveKind}`,
             JSON.stringify({ role: effectiveKind, installedAt: Date.now() })
           );
-        } catch {}
+        } catch {
+          // Installation still succeeds when persistent storage is unavailable.
+        }
         setInstalled(true);
         return 'accepted';
       }
@@ -199,6 +173,8 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
     } catch (err) {
       console.warn('Install prompt execution failed:', err);
       return 'unavailable';
+    } finally {
+      promptInFlightRef.current = false;
     }
   }, [effectiveKind, getRolePrompt, installed, isIos]);
 

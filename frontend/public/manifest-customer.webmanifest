@@ -3,7 +3,7 @@
   "name": "G-Spirit Salon — Public",
   "short_name": "G-Spirit",
   "description": "Book luxury hair and beauty appointments, rituals and salon products.",
-  "start_url": "/?source=pwa-public",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FAF8F5",

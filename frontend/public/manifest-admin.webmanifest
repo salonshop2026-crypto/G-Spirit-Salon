@@ -3,7 +3,7 @@
   "name": "SALONIQ Admin",
   "short_name": "Admin",
   "description": "Salon management for appointments, customers, staff, inventory and multi-shop operations.",
-  "start_url": "/admin?source=pwa-admin",
+  "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
   "background_color": "#071827",

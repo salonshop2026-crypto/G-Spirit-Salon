@@ -3,7 +3,7 @@
   "name": "SALONIQ Staff",
   "short_name": "Staff",
   "description": "Staff appointments, daily client services schedule, and tasks.",
-  "start_url": "/staff?source=pwa-staff",
+  "start_url": "/staff",
   "scope": "/staff",
   "display": "standalone",
   "background_color": "#0f172a",

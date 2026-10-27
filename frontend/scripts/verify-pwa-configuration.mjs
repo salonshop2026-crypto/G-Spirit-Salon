@@ -65,11 +65,11 @@ assert(parsedManifests.admin.scope === '/admin', 'Admin manifest scope is "/admi
 assert(parsedManifests.manager.scope === '/manager', 'Manager manifest scope is "/manager"');
 assert(parsedManifests.staff.scope === '/staff', 'Staff manifest scope is "/staff"');
 
-// Check Start URLs and tracking tokens
-assert(parsedManifests.public.start_url === '/?source=pwa-public', 'Public start_url is /?source=pwa-public');
-assert(parsedManifests.admin.start_url === '/admin?source=pwa-admin', 'Admin start_url is /admin?source=pwa-admin');
-assert(parsedManifests.manager.start_url === '/manager?source=pwa-manager', 'Manager start_url is /manager?source=pwa-manager');
-assert(parsedManifests.staff.start_url === '/staff?source=pwa-staff', 'Staff start_url is /staff?source=pwa-staff');
+// Check exact role entry URLs
+assert(parsedManifests.public.start_url === '/', 'Public start_url is /');
+assert(parsedManifests.admin.start_url === '/admin', 'Admin start_url is /admin');
+assert(parsedManifests.manager.start_url === '/manager', 'Manager start_url is /manager');
+assert(parsedManifests.staff.start_url === '/staff', 'Staff start_url is /staff');
 
 // Check Names
 assert(parsedManifests.public.name === 'G-Spirit Salon — Public', 'Public name is "G-Spirit Salon — Public"');
@@ -143,8 +143,10 @@ checkVercelConfig(codeVercel, 'code/vercel.json');
 // 4. Audit index.html boot script
 const indexPath = path.join(frontendDir, 'index.html');
 const indexContent = fs.readFileSync(indexPath, 'utf-8');
-assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores active PWA session token');
+assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores standalone role session');
 assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initializes role-keyed prompt store');
+assert(indexContent.includes("window.addEventListener('appinstalled'"), 'index.html owns one global appinstalled listener');
+assert(!indexContent.includes("localStorage.removeItem('saloniq_pwa_installed_'"), 'index.html preserves role-specific installed records across reloads');
 assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');
 assert(indexContent.includes('id="app-manifest"'), 'index.html declares static manifest link element');
 
@@ -157,6 +159,9 @@ assert(hookContent.includes('window.__saloniq_role_prompts'), 'usePwaInstall con
 assert(!hookContent.includes('candidateRoles'), 'usePwaInstall does NOT fall back to other role prompt slots');
 assert(!hookContent.includes('setTimeout'), 'usePwaInstall does NOT use asynchronous setTimeout before prompt execution');
 assert(hookContent.includes('promptToUse.__consumed = true'), 'usePwaInstall marks prompt as consumed to prevent reuse');
+assert(hookContent.includes('promptInFlightRef.current'), 'usePwaInstall prevents simultaneous prompt attempts');
+assert(!hookContent.includes("addEventListener('beforeinstallprompt'"), 'React hooks do not register duplicate beforeinstallprompt listeners');
+assert(!hookContent.includes("addEventListener('appinstalled'"), 'React hooks do not register duplicate appinstalled listeners');
 
 // 6. Audit App.tsx Scoped Routes
 const appPath = path.join(frontendDir, 'src', 'App.tsx');

@@ -14,26 +14,6 @@
       (function() {
         var path = window.location.pathname;
 
-        // Record launch provenance if launched via PWA start_url parameter
-        try {
-          var urlParams = new URLSearchParams(window.location.search);
-          var source = urlParams.get('source');
-          if (source && source.indexOf('pwa-') === 0) {
-            var launchedRole = source.replace('pwa-', '');
-            if (launchedRole === 'customer') launchedRole = 'public';
-            sessionStorage.setItem('saloniq_active_pwa_session', launchedRole);
-          }
-        } catch (e) {}
-
-        // Clear any old legacy localStorage flags that erroneously mark the app as permanently installed
-        try {
-          var roles = ['public', 'customer', 'admin', 'manager', 'staff'];
-          for (var i = 0; i < roles.length; i++) {
-            localStorage.removeItem('saloniq_installed_' + roles[i]);
-            localStorage.removeItem('saloniq_pwa_installed_' + roles[i]);
-          }
-        } catch (e) {}
-
         var pwaKind = 'public';
         var themeColor = '#FAF8F5';
 
@@ -61,6 +41,13 @@
         }
 
         document.documentElement.dataset.pwaKind = pwaKind;
+
+        // In standalone mode the statically selected document identifies the
+        // installed role without requiring tracking parameters in start_url.
+        try {
+          var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+          if (standalone) sessionStorage.setItem('saloniq_active_pwa_session', pwaKind);
+        } catch (e) {}
 
         // Enforce light theme color-scheme on root immediately for public app
         try {
@@ -91,6 +78,21 @@
           e.__pwaRole = currentKind;
           window.__saloniq_role_prompts[currentKind] = e;
           window.dispatchEvent(new CustomEvent('saloniq:pwa-prompt-ready', { detail: { kind: currentKind } }));
+        });
+
+        // One global appinstalled listener avoids duplicate React hook listeners
+        // and records installation for only the manifest active in this document.
+        window.addEventListener('appinstalled', function() {
+          var installedKind = document.documentElement.dataset.pwaKind || pwaKind || 'public';
+          if (installedKind === 'customer') installedKind = 'public';
+          window.__saloniq_role_prompts[installedKind] = null;
+          try {
+            localStorage.setItem('saloniq_pwa_installed_' + installedKind, JSON.stringify({
+              role: installedKind,
+              installedAt: Date.now()
+            }));
+          } catch (e) {}
+          window.dispatchEvent(new CustomEvent('saloniq:pwa-install-state', { detail: { kind: installedKind } }));
         });
 
         // Register service worker immediately in head
