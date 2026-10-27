@@ -42,6 +42,12 @@ import {
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  getActiveShopIdSync,
+  reportPersistenceError,
+  subscribeToActiveShop,
+} from '@/services/salonDataService';
 
 interface MiscExpense {
   id: string;
@@ -52,11 +58,29 @@ interface MiscExpense {
   notes?: string;
 }
 
+type PaymentStatus = 'paid' | 'pending';
+type ExpenseType = 'salary' | 'electricity' | 'rent' | 'material' | 'misc';
+
+interface OperationalExpenseRow {
+  id: string;
+  expense_type: ExpenseType;
+  reference_id: string;
+  title: string;
+  category: string;
+  amount: number | string;
+  quantity: number | string | null;
+  payment_status: PaymentStatus;
+  expense_date: string;
+  notes: string | null;
+}
+
 export default function Expenses() {
   const { employees } = useStaff();
   const { items: inventoryItems } = useInventory();
   const { appointments } = useAppointments();
   const { orders } = useStore();
+  const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
+  const [expensesLoading, setExpensesLoading] = useState(isSupabaseConfigured);
 
   // Date Filtering State
   const currentDate = new Date();
@@ -64,61 +88,22 @@ export default function Expenses() {
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
   // 1. Salaries State (map of staffId -> monthly salary amount)
-  const [salaries, setSalaries] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_salaries');
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
-    }
-    // Default fallback salaries for initial staff
-    return {
-      '1': 35000, // Priyanka Patil
-      '2': 28000, // Rahul Sharma
-      '3': 26000  // Sneha Kapur
-    };
-  });
+  const [salaries, setSalaries] = useState<Record<string, number>>({});
 
   // 2. Electricity & Rent Bills State
-  const [electricityBill, setElectricityBill] = useState<number>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_electricity');
-    return saved ? Number(saved) : 8500;
-  });
+  const [electricityBill, setElectricityBill] = useState(0);
 
-  const [electricityStatus, setElectricityStatus] = useState<'paid' | 'pending'>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_electricity_status');
-    return (saved as 'paid' | 'pending') || 'paid';
-  });
+  const [electricityStatus, setElectricityStatus] = useState<PaymentStatus>('pending');
 
-  const [shopRent, setShopRent] = useState<number>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_shop_rent');
-    return saved ? Number(saved) : 45000;
-  });
+  const [shopRent, setShopRent] = useState(0);
 
-  const [rentStatus, setRentStatus] = useState<'paid' | 'pending'>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_rent_status');
-    return (saved as 'paid' | 'pending') || 'paid';
-  });
+  const [rentStatus, setRentStatus] = useState<PaymentStatus>('pending');
 
   // 3. Material Purchased Quantities Override state { [itemId]: quantityPurchased }
-  const [materialQty, setMaterialQty] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_material_qty');
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
-    }
-    return {};
-  });
+  const [materialQty, setMaterialQty] = useState<Record<string, number>>({});
 
   // 4. Miscellaneous Expenses State
-  const [miscExpenses, setMiscExpenses] = useState<MiscExpense[]>(() => {
-    const saved = localStorage.getItem('saloniq_expenses_misc');
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
-    }
-    return [
-      { id: 'm-1', title: 'High-speed Fiber Internet & WiFi', category: 'Utilities', amount: 1499, date: `${selectedYear}-${selectedMonth}-05`, notes: 'Monthly Broadband Bill' },
-      { id: 'm-2', title: 'Beverages & Client Refreshments', category: 'Hospitality', amount: 2450, date: `${selectedYear}-${selectedMonth}-10`, notes: 'Coffee beans, green tea bags, packaged water' },
-      { id: 'm-3', title: 'Sanitization & Deep Cleaning Service', category: 'Maintenance', amount: 1800, date: `${selectedYear}-${selectedMonth}-15`, notes: 'Professional salon disinfectant spray & towels' }
-    ];
-  });
+  const [miscExpenses, setMiscExpenses] = useState<MiscExpense[]>([]);
 
   // Material cost search filter
   const [inventorySearch, setInventorySearch] = useState('');
@@ -131,39 +116,131 @@ export default function Expenses() {
   const [newMiscDate, setNewMiscDate] = useState(new Date().toISOString().split('T')[0]);
   const [newMiscNotes, setNewMiscNotes] = useState('');
 
-  // Persist state updates to localStorage
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_salaries', JSON.stringify(salaries));
-  }, [salaries]);
+  useEffect(() => subscribeToActiveShop(setActiveShopId), []);
+
+  const expenseMonth = `${selectedYear}-${selectedMonth}-01`;
+
+  const loadExpenses = React.useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setExpensesLoading(false);
+      return;
+    }
+    setExpensesLoading(true);
+    const { data, error } = await supabase
+      .from('operational_expenses')
+      .select('id, expense_type, reference_id, title, category, amount, quantity, payment_status, expense_date, notes')
+      .eq('shop_id', activeShopId)
+      .eq('expense_month', expenseMonth)
+      .order('expense_date', { ascending: false });
+
+    if (error) {
+      reportPersistenceError('public.operational_expenses:select', error);
+      toast.error('Could not load live expenses for this shop.');
+      setExpensesLoading(false);
+      return;
+    }
+
+    const rows = (data ?? []) as OperationalExpenseRow[];
+    const nextSalaries: Record<string, number> = {};
+    const nextMaterialQty: Record<string, number> = {};
+    const nextMisc: MiscExpense[] = [];
+    let nextElectricity = 0;
+    let nextElectricityStatus: PaymentStatus = 'pending';
+    let nextRent = 0;
+    let nextRentStatus: PaymentStatus = 'pending';
+
+    rows.forEach((row) => {
+      const amount = Number(row.amount) || 0;
+      if (row.expense_type === 'salary') nextSalaries[row.reference_id] = amount;
+      if (row.expense_type === 'material') nextMaterialQty[row.reference_id] = Number(row.quantity) || 0;
+      if (row.expense_type === 'electricity') {
+        nextElectricity = amount;
+        nextElectricityStatus = row.payment_status;
+      }
+      if (row.expense_type === 'rent') {
+        nextRent = amount;
+        nextRentStatus = row.payment_status;
+      }
+      if (row.expense_type === 'misc') {
+        nextMisc.push({
+          id: row.id,
+          title: row.title,
+          category: row.category,
+          amount,
+          date: row.expense_date,
+          notes: row.notes || undefined,
+        });
+      }
+    });
+
+    setSalaries(nextSalaries);
+    setMaterialQty(nextMaterialQty);
+    setMiscExpenses(nextMisc);
+    setElectricityBill(nextElectricity);
+    setElectricityStatus(nextElectricityStatus);
+    setShopRent(nextRent);
+    setRentStatus(nextRentStatus);
+    setExpensesLoading(false);
+  }, [activeShopId, expenseMonth]);
 
   useEffect(() => {
-    localStorage.setItem('saloniq_expenses_electricity', String(electricityBill));
-  }, [electricityBill]);
+    void loadExpenses();
+  }, [loadExpenses]);
 
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_electricity_status', electricityStatus);
-  }, [electricityStatus]);
-
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_shop_rent', String(shopRent));
-  }, [shopRent]);
-
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_rent_status', rentStatus);
-  }, [rentStatus]);
-
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_material_qty', JSON.stringify(materialQty));
-  }, [materialQty]);
-
-  useEffect(() => {
-    localStorage.setItem('saloniq_expenses_misc', JSON.stringify(miscExpenses));
-  }, [miscExpenses]);
+  const saveReferencedExpense = async (
+    expenseType: Exclude<ExpenseType, 'misc'>,
+    referenceId: string,
+    title: string,
+    amount: number,
+    paymentStatus: PaymentStatus = 'pending',
+    quantity: number | null = null,
+  ) => {
+    if (!isSupabaseConfigured) return true;
+    const existing = await supabase
+      .from('operational_expenses')
+      .select('id')
+      .eq('shop_id', activeShopId)
+      .eq('expense_month', expenseMonth)
+      .eq('expense_type', expenseType)
+      .eq('reference_id', referenceId)
+      .maybeSingle();
+    if (existing.error) {
+      reportPersistenceError('public.operational_expenses:lookup', existing.error);
+      return false;
+    }
+    const payload = {
+      shop_id: activeShopId,
+      expense_month: expenseMonth,
+      expense_date: expenseMonth,
+      expense_type: expenseType,
+      reference_id: referenceId,
+      title,
+      category: expenseType,
+      amount,
+      quantity,
+      payment_status: paymentStatus,
+      updated_at: new Date().toISOString(),
+    };
+    const result = existing.data?.id
+      ? await supabase.from('operational_expenses').update(payload).eq('id', existing.data.id)
+      : await supabase.from('operational_expenses').insert(payload);
+    if (result.error) {
+      reportPersistenceError('public.operational_expenses:save', result.error);
+      toast.error('Expense could not be saved.');
+      return false;
+    }
+    return true;
+  };
 
   // Handle salary updates
   const handleSalaryChange = (staffId: string, value: string) => {
     const num = Math.max(0, Number(value) || 0);
     setSalaries(prev => ({ ...prev, [staffId]: num }));
+  };
+
+  const saveSalary = async (staffId: string, staffName: string) => {
+    const saved = await saveReferencedExpense('salary', staffId, `${staffName} salary`, salaries[staffId] || 0, 'pending');
+    if (saved) toast.success('Salary saved to live expenses.');
   };
 
   // Handle Material Purchased Qty change
@@ -172,22 +249,45 @@ export default function Expenses() {
     setMaterialQty(prev => ({ ...prev, [itemId]: qty }));
   };
 
+  const saveMaterial = async (itemId: string, itemName: string, unitPrice: number) => {
+    const quantity = materialQty[itemId] || 0;
+    const saved = await saveReferencedExpense('material', itemId, itemName, unitPrice * quantity, 'paid', quantity);
+    if (saved) toast.success('Material expense saved.');
+  };
+
   // Add new Miscellaneous Expense
-  const handleAddMiscExpense = (e: React.FormEvent) => {
+  const handleAddMiscExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMiscTitle.trim() || !newMiscAmount || Number(newMiscAmount) <= 0) {
       toast.error('Please provide a valid title and cost amount.');
       return;
     }
 
-    const newItem: MiscExpense = {
-      id: 'm-' + Date.now(),
+    const payload = {
+      shop_id: activeShopId,
+      expense_month: expenseMonth,
+      expense_date: newMiscDate,
+      expense_type: 'misc' as const,
+      reference_id: '',
       title: newMiscTitle.trim(),
       category: newMiscCategory,
       amount: Number(newMiscAmount),
-      date: newMiscDate,
-      notes: newMiscNotes.trim() || undefined
+      payment_status: 'paid' as const,
+      notes: newMiscNotes.trim() || null,
     };
+
+    const { data, error } = await supabase
+      .from('operational_expenses')
+      .insert(payload)
+      .select('id')
+      .single();
+    if (error || !data) {
+      if (error) reportPersistenceError('public.operational_expenses:insert', error);
+      toast.error('Expense could not be saved.');
+      return;
+    }
+
+    const newItem: MiscExpense = { ...payload, id: String(data.id), date: payload.expense_date };
 
     setMiscExpenses(prev => [newItem, ...prev]);
     toast.success('Miscellaneous expense added successfully!');
@@ -201,7 +301,13 @@ export default function Expenses() {
   };
 
   // Delete Miscellaneous Expense
-  const handleDeleteMisc = (id: string) => {
+  const handleDeleteMisc = async (id: string) => {
+    const { error } = await supabase.from('operational_expenses').delete().eq('id', id);
+    if (error) {
+      reportPersistenceError('public.operational_expenses:delete', error);
+      toast.error('Expense could not be removed.');
+      return;
+    }
     setMiscExpenses(prev => prev.filter(item => item.id !== id));
     toast.success('Expense item removed.');
   };
@@ -224,7 +330,7 @@ export default function Expenses() {
   // 3. Category Expenses Totals
   // Salary Total
   const totalSalaries = employees.reduce((sum, emp) => {
-    const salary = salaries[emp.id] !== undefined ? salaries[emp.id] : 25000;
+    const salary = salaries[emp.id] ?? 0;
     return sum + salary;
   }, 0);
 
@@ -234,8 +340,7 @@ export default function Expenses() {
 
   // Material Costs Total
   const totalMaterialCost = inventoryItems.reduce((sum, item) => {
-    // Default purchased quantity equals current item stock if not overridden
-    const purchasedQty = materialQty[item.id] !== undefined ? materialQty[item.id] : (item.stock || 1);
+    const purchasedQty = materialQty[item.id] ?? 0;
     const cost = (item.price || 0) * purchasedQty;
     return sum + cost;
   }, 0);
@@ -261,6 +366,9 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6 pb-12">
+      {expensesLoading && (
+        <p className="text-xs text-muted-foreground" role="status">Loading live shop expenses…</p>
+      )}
       {/* Top Title & Period Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-4 sm:p-6 rounded-2xl text-white shadow-xl border border-slate-800">
         <div>
@@ -468,7 +576,7 @@ export default function Expenses() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {employees.map(emp => {
-                  const currentSalary = salaries[emp.id] !== undefined ? salaries[emp.id] : 25000;
+                  const currentSalary = salaries[emp.id] ?? 0;
                   return (
                     <div key={emp.id} className="p-4 rounded-2xl bg-muted/30 border border-border/60 flex flex-col justify-between space-y-4 hover:border-amber-500/40 transition-all">
                       <div className="flex items-center space-x-3">
@@ -495,6 +603,7 @@ export default function Expenses() {
                             type="number"
                             value={currentSalary}
                             onChange={(e) => handleSalaryChange(emp.id, e.target.value)}
+                            onBlur={() => void saveSalary(emp.id, emp.name)}
                             className="pl-7 text-xs font-bold h-9 bg-background focus-visible:ring-amber-500"
                             placeholder="Enter salary..."
                           />
@@ -542,7 +651,7 @@ export default function Expenses() {
 
                 <div className="space-y-2">
                   <Label className="text-xs font-bold">Payment Status</Label>
-                  <Select value={electricityStatus} onValueChange={(val: 'paid' | 'pending') => setElectricityStatus(val)}>
+                  <Select value={electricityStatus} onValueChange={(val: PaymentStatus) => setElectricityStatus(val)}>
                     <SelectTrigger className="h-11 text-xs font-bold">
                       <SelectValue />
                     </SelectTrigger>
@@ -559,7 +668,7 @@ export default function Expenses() {
                   <p className="text-xs font-bold">Total Electricity Cost for Month</p>
                   <p className="text-2xl font-black text-yellow-500">₹{totalElectricity.toLocaleString('en-IN')}</p>
                 </div>
-                <Button size="sm" onClick={() => toast.success('Electricity bill saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
+                <Button size="sm" onClick={() => void saveReferencedExpense('electricity', 'monthly-electricity', 'Electricity bill', electricityBill, electricityStatus).then((saved) => saved && toast.success('Electricity bill saved to live expenses.'))} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
                   Save Changes
                 </Button>
               </div>
@@ -600,7 +709,7 @@ export default function Expenses() {
 
                 <div className="space-y-2">
                   <Label className="text-xs font-bold">Rent Payment Status</Label>
-                  <Select value={rentStatus} onValueChange={(val: 'paid' | 'pending') => setRentStatus(val)}>
+                  <Select value={rentStatus} onValueChange={(val: PaymentStatus) => setRentStatus(val)}>
                     <SelectTrigger className="h-11 text-xs font-bold">
                       <SelectValue />
                     </SelectTrigger>
@@ -617,7 +726,7 @@ export default function Expenses() {
                   <p className="text-xs font-bold">Total Rent Cost for Month</p>
                   <p className="text-2xl font-black text-blue-500">₹{totalRent.toLocaleString('en-IN')}</p>
                 </div>
-                <Button size="sm" onClick={() => toast.success('Shop rent details saved!')} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
+                <Button size="sm" onClick={() => void saveReferencedExpense('rent', 'monthly-rent', 'Shop rent', shopRent, rentStatus).then((saved) => saved && toast.success('Shop rent saved to live expenses.'))} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs w-full sm:w-auto">
                   Save Changes
                 </Button>
               </div>
@@ -667,7 +776,7 @@ export default function Expenses() {
                   </thead>
                   <tbody className="divide-y divide-border/40">
                     {filteredInventory.map(item => {
-                      const qty = materialQty[item.id] !== undefined ? materialQty[item.id] : (item.stock || 1);
+                      const qty = materialQty[item.id] ?? 0;
                       const cost = (item.price || 0) * qty;
                       return (
                         <tr key={item.id} className="hover:bg-muted/30 transition-colors">
@@ -692,6 +801,7 @@ export default function Expenses() {
                               min="0"
                               value={qty}
                               onChange={(e) => handleMaterialQtyChange(item.id, e.target.value)}
+                              onBlur={() => void saveMaterial(item.id, item.name, item.price || 0)}
                               className="w-24 h-8 text-xs font-bold"
                             />
                           </td>

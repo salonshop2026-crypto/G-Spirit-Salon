@@ -144,6 +144,9 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
   // Initialize records from storage or seeds
   const [records, setRecords] = useState<StaffAttendanceRecord[]>(() => {
+    // In configured environments Supabase is authoritative. Never present
+    // browser-local demo attendance while the live query is loading/empty.
+    if (isSupabaseConfigured) return [];
     if (typeof window === 'undefined') return generateSeedAttendance();
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -201,7 +204,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       if (error) {
         // If table does not exist yet or permissions issue, gracefully retain local state
         reportPersistenceError('public.staff_attendance:select', error);
-      } else if (data && data.length > 0) {
+      } else if (data) {
         const mapped: StaffAttendanceRecord[] = data.map((r) => ({
           id: String(r.id),
           staffId: String(r.staff_id),

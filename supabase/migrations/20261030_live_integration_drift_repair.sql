@@ -220,6 +220,50 @@ create policy staff_attendance_staff_insert on public.staff_attendance
     and staff_id = public.current_staff_member_id()
     and is_approved = false and approved_by is null and approved_at is null);
 
+-- Shop-scoped operational expenses used by the Admin and Manager expense tabs.
+-- One row represents one monthly salary, bill, material purchase, or custom item.
+-- No browser-local/demo expense values are copied by this migration.
+create table if not exists public.operational_expenses (
+  id uuid primary key default gen_random_uuid(),
+  shop_id bigint not null references public.shops(id) on delete cascade,
+  expense_month date not null check (expense_month = date_trunc('month', expense_month)::date),
+  expense_date date not null,
+  expense_type text not null check (expense_type in ('salary', 'electricity', 'rent', 'material', 'misc')),
+  reference_id text not null default '',
+  title text not null check (length(trim(title)) > 0),
+  category text not null default 'General',
+  amount numeric(12,2) not null check (amount >= 0),
+  quantity numeric(12,2) check (quantity is null or quantity >= 0),
+  payment_status text not null default 'pending' check (payment_status in ('paid', 'pending')),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists operational_expenses_monthly_reference_uidx
+  on public.operational_expenses(shop_id, expense_month, expense_type, reference_id)
+  where reference_id <> '';
+create index if not exists operational_expenses_shop_month_idx
+  on public.operational_expenses(shop_id, expense_month, expense_type);
+
+alter table public.operational_expenses enable row level security;
+revoke all on public.operational_expenses from anon, public;
+grant select, insert, update, delete on public.operational_expenses to authenticated;
+
+drop policy if exists operational_expenses_admin_manager_manage on public.operational_expenses;
+create policy operational_expenses_admin_manager_manage on public.operational_expenses
+  for all to authenticated
+  using (
+    public.is_global_admin()
+    or (public.get_auth_user_role() = 'MANAGER'
+      and shop_id = public.current_authorized_shop_id())
+  )
+  with check (
+    public.is_global_admin()
+    or (public.get_auth_user_role() = 'MANAGER'
+      and shop_id = public.current_authorized_shop_id())
+  );
+
 -- Store configuration is shop-specific. This migration deliberately creates no fee/tax rows.
 create table if not exists public.store_tax_fee_configs (
   id uuid primary key default gen_random_uuid(),

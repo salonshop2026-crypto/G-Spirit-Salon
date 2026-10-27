@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { format, getDaysInMonth } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,20 @@ import { useStore } from '@/contexts/StoreContext';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { getActiveShopIdSync, reportPersistenceError, subscribeToActiveShop } from '@/services/salonDataService';
+
+interface ReportExpenseRow {
+  id: string;
+  expense_type: 'salary' | 'electricity' | 'rent' | 'material' | 'misc';
+  reference_id: string;
+  amount: number | string;
+  quantity: number | string | null;
+  expense_date: string;
+  title: string;
+  category: string;
+  notes: string | null;
+}
 
 export function DownloadDataTab() {
   // Report Mode: 'daily' | 'monthly'
@@ -67,6 +81,30 @@ export function DownloadDataTab() {
   const { customers } = useCustomers();
   const { items: inventoryItems } = useInventory();
   const { orders: storeOrders } = useStore();
+  const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
+  const [expenseRows, setExpenseRows] = useState<ReportExpenseRow[]>([]);
+
+  useEffect(() => subscribeToActiveShop(setActiveShopId), []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    const load = async () => {
+      const { data, error } = await supabase
+        .from('operational_expenses')
+        .select('id, expense_type, reference_id, amount, quantity, expense_date, title, category, notes')
+        .eq('shop_id', activeShopId)
+        .eq('expense_month', `${selectedYear}-${selectedMonth}-01`);
+      if (cancelled) return;
+      if (error) {
+        reportPersistenceError('public.operational_expenses:report_select', error);
+        return;
+      }
+      setExpenseRows((data ?? []) as ReportExpenseRow[]);
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [activeShopId, selectedMonth, selectedYear]);
 
   // Time slots for daily schedule
   const timeSlots = [
@@ -122,30 +160,34 @@ export function DownloadDataTab() {
     }).format(price);
   };
 
-  // Helper to load expenses from localStorage with fallbacks
-  const loadExpensesData = () => {
-    const salariesRaw = localStorage.getItem('saloniq_expenses_salaries');
-    const salaries: Record<string, number> = salariesRaw 
-      ? JSON.parse(salariesRaw) 
-      : { '1': 35000, '2': 28000, '3': 26000 };
+  // Build report expenses from the live, shop-scoped Supabase rows.
+  const loadExpensesData = React.useCallback(() => {
+    const salaries: Record<string, number> = {};
+    const materialQty: Record<string, number> = {};
+    let electricity = 0;
+    let shopRent = 0;
+    const miscExpenses: Array<{ id: string; title: string; category: string; amount: number; date: string; notes?: string }> = [];
 
-    const electricity = Number(localStorage.getItem('saloniq_expenses_electricity')) || 8500;
-    const shopRent = Number(localStorage.getItem('saloniq_expenses_shop_rent')) || 45000;
-
-    const materialQtyRaw = localStorage.getItem('saloniq_expenses_material_qty');
-    const materialQty: Record<string, number> = materialQtyRaw ? JSON.parse(materialQtyRaw) : {};
-
-    const miscRaw = localStorage.getItem('saloniq_expenses_misc');
-    const miscExpenses: Array<{ id: string; title: string; category: string; amount: number; date: string; notes?: string }> = miscRaw
-      ? JSON.parse(miscRaw)
-      : [
-          { id: 'm-1', title: 'High-speed Fiber Internet & WiFi', category: 'Utilities', amount: 1499, date: `${selectedYear}-${selectedMonth}-05`, notes: 'Monthly Broadband Bill' },
-          { id: 'm-2', title: 'Beverages & Client Refreshments', category: 'Hospitality', amount: 2450, date: `${selectedYear}-${selectedMonth}-10`, notes: 'Coffee beans, green tea bags, packaged water' },
-          { id: 'm-3', title: 'Sanitization & Deep Cleaning Service', category: 'Maintenance', amount: 1800, date: `${selectedYear}-${selectedMonth}-15`, notes: 'Professional salon disinfectant spray & towels' }
-        ];
+    expenseRows.forEach((row) => {
+      const amount = Number(row.amount) || 0;
+      if (row.expense_type === 'salary') salaries[row.reference_id] = amount;
+      if (row.expense_type === 'electricity') electricity += amount;
+      if (row.expense_type === 'rent') shopRent += amount;
+      if (row.expense_type === 'material') materialQty[row.reference_id] = Number(row.quantity) || 0;
+      if (row.expense_type === 'misc') {
+        miscExpenses.push({
+          id: row.id,
+          title: row.title,
+          category: row.category,
+          amount,
+          date: row.expense_date,
+          notes: row.notes || undefined,
+        });
+      }
+    });
 
     return { salaries, electricity, shopRent, materialQty, miscExpenses };
-  };
+  }, [expenseRows]);
 
   // Main Aggregated Data Calculation (Daily or Monthly)
   const filteredData = useMemo(() => {
@@ -212,13 +254,13 @@ export function DownloadDataTab() {
 
     // Staff Salaries Expense
     const monthlySalariesTotal = employees.reduce((sum, emp) => {
-      const sal = salaries[emp.id] !== undefined ? salaries[emp.id] : 25000;
+      const sal = salaries[emp.id] ?? 0;
       return sum + sal;
     }, 0);
 
     // Material Cost Expense
     const monthlyMaterialCostTotal = inventoryItems.reduce((sum, item) => {
-      const qty = materialQty[item.id] !== undefined ? materialQty[item.id] : (item.stock || 1);
+      const qty = materialQty[item.id] ?? 0;
       return sum + ((item.price || 0) * qty);
     }, 0);
 
@@ -396,7 +438,7 @@ export function DownloadDataTab() {
       tallyRecords,
       dailySchedule: timeSlotsArr
     };
-  }, [reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, inventoryItems]);
+  }, [reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, inventoryItems, customers, services, loadExpensesData]);
 
   // Export to CSV Function
   const exportAllToCSV = () => {
