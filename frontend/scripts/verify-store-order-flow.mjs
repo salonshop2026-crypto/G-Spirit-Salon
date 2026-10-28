@@ -320,9 +320,10 @@ assert(
 assert(
   adminStoreCode.includes('Post from Inventory') &&
   adminStoreCode.includes('useInventory()') &&
-  adminStoreCode.includes('Already Posted') &&
+  adminStoreCode.includes('!postedInventoryIds.has(item.id)') &&
+  adminStoreCode.includes('All inventory products are already posted') &&
   adminStoreCode.includes('selectedInventoryItemId'),
-  'Admin can select an inventory product, review it, and cannot repost an existing linked item'
+  'Admin can select only unposted inventory products, review them, and cannot repost a linked item'
 );
 
 // -------------------------------------------------------------

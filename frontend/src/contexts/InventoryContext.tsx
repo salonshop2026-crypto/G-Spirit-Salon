@@ -331,6 +331,10 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
   }, []);
 
   const [items, setItems] = useState<InventoryItem[]>(() => {
+    // When Supabase is configured it is the source of truth. Showing cached or
+    // seeded products here makes localhost look populated even though those
+    // products do not exist on another browser or in production.
+    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem('saloniq_inventory_items');
       if (saved) {
@@ -376,9 +380,9 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
-    void (async () => {
+    const loadInventory = async () => {
       try {
-        const shopId = await getActiveShopId();
+        const shopId = activeShopId;
         const [{ data: itemRows, error: itemError }, { data: usageRows, error: usageError }] = await Promise.all([
           supabase.from('inventory_items').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
           supabase.from('inventory_in_use').select('*, inventory_items!inner(name, image, shop_id)').eq('inventory_items.shop_id', shopId).order('created_at', { ascending: false }),
@@ -388,8 +392,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
         if (usageError) throw usageError;
         if (!active) return;
 
-        if (itemRows && itemRows.length > 0) {
-          const fetchedItems: InventoryItem[] = itemRows.map((row: InventoryRow) => ({
+        const fetchedItems: InventoryItem[] = (itemRows || []).map((row: InventoryRow) => ({
             id: row.id,
             name: row.name,
             category: row.category || 'Hair Care',
@@ -406,13 +409,11 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
             supplier: row.supplier || '',
             lastUpdated: row.updated_at?.split('T')[0] || new Date().toISOString().split('T')[0],
             shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
-          }));
-          setItems(fetchedItems);
-          localStorage.setItem('saloniq_inventory_items', JSON.stringify(fetchedItems));
-        }
+        }));
+        setItems(fetchedItems);
+        localStorage.setItem('saloniq_inventory_items', JSON.stringify(fetchedItems));
 
-        if (usageRows && usageRows.length > 0) {
-          const fetchedUsage: InUseRecord[] = usageRows.map((row: InventoryUsageRow) => ({
+        const fetchedUsage: InUseRecord[] = (usageRows || []).map((row: InventoryUsageRow) => ({
             id: row.id,
             itemId: row.item_id,
             itemName: row.inventory_items?.name || '',
@@ -421,16 +422,29 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
             assignedStation: row.assigned_station || '',
             openedDate: row.opened_date || new Date().toISOString().split('T')[0],
             notes: row.notes || '',
-          }));
-          setInUseRecords(fetchedUsage);
-          localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(fetchedUsage));
-        }
+        }));
+        setInUseRecords(fetchedUsage);
+        localStorage.setItem('saloniq_inventory_in_use', JSON.stringify(fetchedUsage));
       } catch (error) {
         reportPersistenceError('inventory.load', error);
       }
-    })();
+    };
 
-    return () => { active = false; };
+    void loadInventory();
+
+    const inventoryChannel = supabase
+      .channel(`inventory-items-shop-${activeShopId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'inventory_items', filter: `shop_id=eq.${activeShopId}` },
+        () => { void loadInventory(); }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(inventoryChannel);
+    };
   }, [activeShopId]);
 
   // Add new item to Inventory

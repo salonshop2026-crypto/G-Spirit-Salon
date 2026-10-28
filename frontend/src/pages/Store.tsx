@@ -120,11 +120,16 @@ export default function Store() {
     () => new Set(products.map(product => product.inventoryItemId).filter(Boolean)),
     [products]
   );
+  const unpostedInventoryCount = useMemo(
+    () => inventoryItems.filter(item => !postedInventoryIds.has(item.id)).length,
+    [inventoryItems, postedInventoryIds]
+  );
   const filteredInventoryItems = useMemo(() => {
     const query = inventorySearch.trim().toLowerCase();
-    return inventoryItems.filter(item => !query || [item.name, item.brand, item.category, item.sku]
-      .some(value => value?.toLowerCase().includes(query)));
-  }, [inventoryItems, inventorySearch]);
+    return inventoryItems.filter(item => !postedInventoryIds.has(item.id))
+      .filter(item => !query || [item.name, item.brand, item.category, item.sku]
+        .some(value => value?.toLowerCase().includes(query)));
+  }, [inventoryItems, inventorySearch, postedInventoryIds]);
 
   // Handle Photo Upload (Strict 10MB per image, Max 3 images per product)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -924,11 +929,16 @@ export default function Store() {
             {filteredInventoryItems.length === 0 ? (
               <div className="py-12 text-center border border-dashed rounded-xl">
                 <Package className="h-8 w-8 mx-auto text-muted-foreground/60 mb-2" />
-                <p className="text-sm font-semibold">No inventory products found</p>
-                <p className="text-xs text-muted-foreground mt-1">Add products to this branch's inventory or change your search.</p>
+                <p className="text-sm font-semibold">
+                  {inventoryItems.length > 0 && unpostedInventoryCount === 0 ? 'All inventory products are already posted' : 'No inventory products found'}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {inventoryItems.length > 0 && unpostedInventoryCount === 0
+                    ? 'Add a new product to this branch inventory to publish another store item.'
+                    : 'Add products to this branch inventory or change your search.'}
+                </p>
               </div>
             ) : filteredInventoryItems.map(item => {
-              const alreadyPosted = postedInventoryIds.has(item.id);
               return (
                 <div key={item.id} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:border-emerald-500/50 transition-colors">
                   <div className="h-14 w-14 rounded-lg bg-muted overflow-hidden shrink-0 flex items-center justify-center">
@@ -937,7 +947,6 @@ export default function Store() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-bold truncate">{item.name}</p>
-                      {alreadyPosted && <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">Already Posted</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{item.brand || 'No brand'} · {item.category}</p>
                     <div className="flex items-center gap-3 mt-1 text-[11px]">
@@ -949,12 +958,11 @@ export default function Store() {
                   </div>
                   <Button
                     size="sm"
-                    variant={alreadyPosted ? 'secondary' : 'outline'}
-                    disabled={alreadyPosted}
+                    variant="outline"
                     onClick={() => selectInventoryProduct(item)}
                     className="shrink-0 text-xs font-semibold"
                   >
-                    {alreadyPosted ? 'Posted' : <>Select <ArrowRight className="h-3.5 w-3.5 ml-1" /></>}
+                    Select <ArrowRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 </div>
               );
