@@ -13,19 +13,16 @@
     <script>
       (function() {
         var path = window.location.pathname;
-        var hostname = window.location.hostname.toLowerCase();
-
         var pwaKind = 'public';
         var themeColor = '#FAF8F5';
 
-        if (hostname === 'manager.gspiritsalon.com' || path === '/manager' || path.startsWith('/manager/')) {
+        if (path === '/manager' || path.startsWith('/manager/')) {
           pwaKind = 'manager';
           themeColor = '#1e1b4b';
-        } else if (hostname === 'staff.gspiritsalon.com' || path === '/staff' || path.startsWith('/staff/') || path === '/staff-dashboard' || path.startsWith('/staff-dashboard/')) {
+        } else if (path === '/staff' || path.startsWith('/staff/') || path === '/staff-dashboard' || path.startsWith('/staff-dashboard/')) {
           pwaKind = 'staff';
           themeColor = '#064e3b';
-        } else if (hostname === 'admin.gspiritsalon.com' ||
-          path === '/admin' || path.startsWith('/admin/') ||
+        } else if (path === '/admin' || path.startsWith('/admin/') ||
           path === '/admiin' || path.startsWith('/admiin/') ||
           path === '/login' || path === '/forgot-password' || path === '/change-password' ||
           path === '/index' || path.startsWith('/index/') ||

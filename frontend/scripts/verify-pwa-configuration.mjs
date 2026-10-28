@@ -129,29 +129,20 @@ function checkVercelConfig(config, label) {
   }
 
   const rewrites = config.rewrites || [];
-  const roleHosts = {
+  const roleEntries = {
     admin: 'index-admin.html',
     manager: 'index-manager.html',
     staff: 'index-staff.html',
   };
-  for (const [role, entry] of Object.entries(roleHosts)) {
-    const host = `${role}.gspiritsalon.com`;
-    const hostRewrite = rewrites.find(r =>
-      r.has?.some(condition => condition.type === 'host' && condition.value === host)
-    );
-    assert(hostRewrite?.destination === `/${entry}`, `${label} serves ${entry} on ${host}`);
-  }
+  const serializedConfig = JSON.stringify(config);
+  assert(!serializedConfig.includes('admin.gspiritsalon.com'), `${label} does not reference the obsolete Admin subdomain`);
+  assert(!serializedConfig.includes('manager.gspiritsalon.com'), `${label} does not reference the obsolete Manager subdomain`);
+  assert(!serializedConfig.includes('staff.gspiritsalon.com'), `${label} does not reference the obsolete Staff subdomain`);
+  assert(!config.redirects?.length, `${label} does not redirect same-domain role paths`);
 
-  const redirects = config.redirects || [];
-  for (const role of Object.keys(roleHosts)) {
-    const canonicalRedirect = redirects.find(r =>
-      r.source === `/${role}/:path*` &&
-      r.has?.some(condition => condition.type === 'host' && condition.value === 'www.gspiritsalon.com')
-    );
-    assert(
-      canonicalRedirect?.destination === `https://${role}.gspiritsalon.com/${role}/:path*`,
-      `${label} redirects www /${role} to its independent origin`
-    );
+  for (const [role, entry] of Object.entries(roleEntries)) {
+    const roleRewrite = rewrites.find(r => r.source === `/${role}(.*)`);
+    assert(roleRewrite?.destination === `/${entry}`, `${label} serves /${role} from /${entry} on the main domain`);
   }
 
   const adminRewrite = rewrites.find(r => r.source.includes('/admin'));
@@ -170,9 +161,7 @@ const indexPath = path.join(frontendDir, 'index.html');
 const indexContent = fs.readFileSync(indexPath, 'utf-8');
 assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores standalone role session');
 assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initializes role-keyed prompt store');
-assert(indexContent.includes("hostname === 'admin.gspiritsalon.com'"), 'index.html identifies the Admin subdomain');
-assert(indexContent.includes("hostname === 'manager.gspiritsalon.com'"), 'index.html identifies the Manager subdomain');
-assert(indexContent.includes("hostname === 'staff.gspiritsalon.com'"), 'index.html identifies the Staff subdomain');
+assert(!indexContent.includes('.gspiritsalon.com'), 'index.html selects PWA identity by path without subdomain coupling');
 assert(indexContent.includes("window.addEventListener('appinstalled'"), 'index.html owns one global appinstalled listener');
 assert(!indexContent.includes("localStorage.removeItem('saloniq_pwa_installed_'"), 'index.html preserves role-specific installed records across reloads');
 assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');
