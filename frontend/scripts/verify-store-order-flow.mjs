@@ -8,6 +8,7 @@ console.log('================================================================\n'
 const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261028_transactional_public_order.sql', import.meta.url));
 const completionMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261031_store_order_realtime_completion.sql', import.meta.url));
 const inventoryLinkMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261101_inventory_store_product_link.sql', import.meta.url));
+const statusConstraintRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261104_store_order_status_constraint_repair.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
@@ -18,6 +19,7 @@ const aptContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContex
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
 if (!existsSync(completionMigrationPath)) throw new Error(`Completion migration not found at: ${completionMigrationPath}`);
 if (!existsSync(inventoryLinkMigrationPath)) throw new Error(`Inventory link migration not found at: ${inventoryLinkMigrationPath}`);
+if (!existsSync(statusConstraintRepairPath)) throw new Error(`Status constraint repair migration not found at: ${statusConstraintRepairPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
@@ -28,6 +30,7 @@ if (!existsSync(aptContextPath)) throw new Error(`AppointmentsContext.tsx not fo
 const migrationCode = readFileSync(migrationPath, 'utf8');
 const completionMigrationCode = readFileSync(completionMigrationPath, 'utf8');
 const inventoryLinkMigrationCode = readFileSync(inventoryLinkMigrationPath, 'utf8');
+const statusConstraintRepairCode = readFileSync(statusConstraintRepairPath, 'utf8');
 const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
@@ -74,6 +77,14 @@ assert(
   migrationCode.includes("'completed'") &&
   migrationCode.includes("'cancelled'"),
   'order_status check constraint supports the full 5-stage status workflow'
+);
+
+assert(
+  statusConstraintRepairCode.includes('drop constraint if exists store_orders_order_status_check') &&
+  statusConstraintRepairCode.includes("'accepted'") &&
+  statusConstraintRepairCode.includes("'ready_for_pickup'") &&
+  statusConstraintRepairCode.includes("'completed'"),
+  'Production repair migration replaces the legacy order status constraint without swallowing errors'
 );
 
 assert(
