@@ -67,6 +67,7 @@ export default function Store() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'ready_for_pickup' | 'processing' | 'completed' | 'cancelled'>('all');
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -709,9 +710,17 @@ export default function Store() {
                         {/* Order Status Update Dropdown */}
                         <Select 
                           value={order.orderStatus} 
-                          onValueChange={(val: StoreOrder['orderStatus']) => {
-                            updateOrderStatus(order.id, val);
-                            toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`);
+                          disabled={updatingOrderId === order.id}
+                          onValueChange={async (val: StoreOrder['orderStatus']) => {
+                            setUpdatingOrderId(order.id);
+                            try {
+                              await updateOrderStatus(order.id, val);
+                              toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`);
+                            } catch (error) {
+                              toast.error(error instanceof Error ? error.message : 'Failed to update order status.');
+                            } finally {
+                              setUpdatingOrderId(null);
+                            }
                           }}
                         >
                           <SelectTrigger className="h-8 text-xs w-[145px] font-semibold bg-background">

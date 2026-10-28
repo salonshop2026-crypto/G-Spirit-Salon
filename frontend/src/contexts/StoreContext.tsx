@@ -57,6 +57,7 @@ export interface StoreOrder {
   orderStatus: 'pending' | 'accepted' | 'processing' | 'ready_for_pickup' | 'completed' | 'cancelled';
   orderDate: string;
   notes?: string;
+  inventoryDeductedAt?: string | null;
 }
 
 export interface StoreOrderBreakdown {
@@ -86,7 +87,7 @@ interface StoreOrderRow {
   tax_details?: any; fee_details?: any;
   total_amount?: number | string; payment_method: StoreOrder['paymentMethod'];
   payment_status: StoreOrder['paymentStatus']; order_status: StoreOrder['orderStatus'];
-  created_at: string; notes?: string;
+  created_at: string; notes?: string; inventory_deducted_at?: string | null;
 }
 
 interface StoreContextType {
@@ -97,7 +98,7 @@ interface StoreContextType {
   updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
   deleteProduct: (id: string) => void;
   placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => Promise<StoreOrder>;
-  updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => void;
+  updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => Promise<void>;
   refetchProducts: () => Promise<void>;
   refetchOrders: () => Promise<void>;
   addTaxFeeConfig: (config: Omit<StoreTaxFeeConfig, 'id'>) => Promise<void>;
@@ -496,7 +497,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       if (productError) throw productError;
       if (orderError) throw orderError;
 
-      if (productRows && productRows.length > 0) {
+      if (productRows) {
         const fetchedProducts: StoreProduct[] = productRows.map((row: StoreProductRow) => {
           let rowImages: string[] | undefined = undefined;
           if (Array.isArray(row.images)) {
@@ -530,7 +531,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem('saloniq_products', JSON.stringify(fetchedProducts));
       }
 
-      if (orderRows && orderRows.length > 0) {
+      if (orderRows) {
         const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
           id: String(row.id),
           orderNumber: row.order_number,
@@ -556,6 +557,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           orderStatus: row.order_status,
           orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           notes: row.notes || undefined,
+          inventoryDeductedAt: row.inventory_deducted_at || null,
         }));
         setOrders(fetchedOrders);
         localStorage.setItem('saloniq_orders', JSON.stringify(fetchedOrders));
@@ -602,6 +604,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           orderStatus: row.order_status,
           orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           notes: row.notes || undefined,
+          inventoryDeductedAt: row.inventory_deducted_at || null,
         }));
         setOrders(fetchedOrders);
         localStorage.setItem('saloniq_orders', JSON.stringify(fetchedOrders));
@@ -630,16 +633,20 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     });
 
     // Realtime Postgres changes subscriptions
+    const shopFilter = scopedShopId ? `shop_id=eq.${scopedShopId}` : undefined;
     const productsChannel = supabase
-      .channel('store_products_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_products' }, () => {
+      .channel(`store_products_realtime:${scopedShopId || 'resolving'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_products', filter: shopFilter }, () => {
         if (active) void fetchProductsFromSupabase();
       })
       .subscribe();
 
-    const ordersChannel = isPublicStore ? null : supabase
-      .channel('store_orders_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_orders' }, () => {
+    const ordersChannel = isPublicStore || !scopedShopId ? null : supabase
+      .channel(`store_orders_realtime:${scopedShopId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_orders', filter: shopFilter }, () => {
+        if (active) void refetchOrders();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_order_items', filter: shopFilter }, () => {
         if (active) void refetchOrders();
       })
       .subscribe();
@@ -670,7 +677,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       window.removeEventListener('saloniq_order_status_updated', handleOrderStatusUpdated);
       window.removeEventListener('saloniq_order_cancelled', handleOrderCancelled);
     };
-  }, [fetchProductsFromSupabase, fetchTaxFeeConfigs, refetchOrders, isPublicStore]);
+  }, [fetchProductsFromSupabase, fetchTaxFeeConfigs, refetchOrders, isPublicStore, scopedShopId]);
 
   const addProduct = (product: Omit<StoreProduct, 'id' | 'createdDate'>) => {
     if (isPublicStore) throw new Error('Products cannot be managed from the public storefront.');
@@ -797,23 +804,9 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       orderStatus: 'pending'
     };
 
-    // Deduct stock for each purchased item locally
-    setProducts(prev => {
-      const updated = prev.map(prod => {
-        const purchasedItem = orderData.items.find(i => i.productId === prod.id);
-        if (purchasedItem) {
-          const remainingStock = Math.max(0, prod.stock - purchasedItem.quantity);
-          return {
-            ...prod,
-            stock: remainingStock,
-            status: remainingStock === 0 ? ('out_of_stock' as const) : prod.status
-          };
-        }
-        return prod;
-      });
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
-      return updated;
-    });
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('The store is temporarily unavailable. Please try again later.');
+    }
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -832,17 +825,18 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           });
           if (error) throw error;
           const persisted = Array.isArray(data) ? data[0] : data;
-          if (persisted?.order_id) {
-            newOrder = {
-              ...newOrder,
-              id: String(persisted.order_id),
-              orderNumber: persisted.order_number || newOrder.orderNumber,
-              subtotalAmount: Number(persisted.subtotal_amount ?? newOrder.subtotalAmount),
-              taxAmount: Number(persisted.tax_amount ?? newOrder.taxAmount),
-              feeAmount: Number(persisted.fee_amount ?? newOrder.feeAmount),
-              totalAmount: Number(persisted.total_amount ?? newOrder.totalAmount),
-            };
+          if (!persisted?.order_id || !persisted?.order_number) {
+            throw new Error('The database did not confirm this order. Please try again.');
           }
+          newOrder = {
+            ...newOrder,
+            id: String(persisted.order_id),
+            orderNumber: String(persisted.order_number),
+            subtotalAmount: Number(persisted.subtotal_amount ?? newOrder.subtotalAmount),
+            taxAmount: Number(persisted.tax_amount ?? newOrder.taxAmount),
+            feeAmount: Number(persisted.fee_amount ?? newOrder.feeAmount),
+            totalAmount: Number(persisted.total_amount ?? newOrder.totalAmount),
+          };
         } else {
           const { error: orderError } = await supabase.from('store_orders').insert({
             id: newOrder.id,
@@ -868,6 +862,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           const { error: itemsError } = await supabase.from('store_order_items').insert(newOrder.items.map(item => ({
             id: createId(),
             order_id: newOrder.id,
+            shop_id: shopId,
             product_id: isUuid(item.productId) ? item.productId : null,
             product_name: item.productName,
             product_image: item.productImage || null,
@@ -878,6 +873,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         reportPersistenceError('store.order.add', error);
+        throw error instanceof Error ? error : new Error('Failed to save the order. Please try again.');
       }
     }
 
@@ -894,30 +890,29 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     return newOrder;
   };
 
-  const updateOrderStatus = (orderId: string, status: StoreOrder['orderStatus']) => {
+  const updateOrderStatus = async (orderId: string, status: StoreOrder['orderStatus']): Promise<void> => {
     if (isPublicStore || !scopedShopId) throw new Error('Orders cannot be managed outside an authorized shop scope.');
-    setOrders(prev => prev.map(ord => {
-      if (ord.id === orderId) {
-        return {
-          ...ord,
-          orderStatus: status,
-          paymentStatus: status === 'completed' ? 'completed' : ord.paymentStatus
-        };
-      }
-      return ord;
-    }));
+    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase is not configured.');
+    if (!isUuid(orderId)) throw new Error('Only persisted orders can be updated.');
 
-    if (!isSupabaseConfigured || !supabase) return;
-
-    if (isUuid(orderId)) {
-      void supabase.from('store_orders').update({
-        order_status: status,
-        payment_status: status === 'completed' ? 'completed' : undefined,
-        updated_at: new Date().toISOString(),
-      }).eq('id', orderId).eq('shop_id', scopedShopId).then(({ error }) => {
-        if (error) reportPersistenceError('store.order.update', error);
-      });
+    const { data, error } = await supabase.rpc('set_store_order_status', {
+      p_order_id: orderId,
+      p_status: status,
+    });
+    if (error) {
+      reportPersistenceError('store.order.update', error);
+      throw new Error(error.message || 'Failed to update the order status.');
     }
+
+    const result = Array.isArray(data) ? data[0] : data;
+    setOrders(prev => prev.map(order => order.id === orderId ? {
+      ...order,
+      orderStatus: result?.order_status || status,
+      paymentStatus: result?.payment_status || (status === 'completed' ? 'completed' : order.paymentStatus),
+      inventoryDeductedAt: result?.inventory_deducted_at || order.inventoryDeductedAt || null,
+    } : order));
+
+    await Promise.all([refetchOrders(), fetchProductsFromSupabase(scopedShopId)]);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('saloniq_order_status_updated', { detail: { orderId, status } }));

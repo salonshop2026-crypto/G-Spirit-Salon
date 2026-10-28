@@ -6,6 +6,7 @@ console.log(' SALONIQ CRM: Store Order Flow, Taxes/Fees & Apt Cancellation Verif
 console.log('================================================================\n');
 
 const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261028_transactional_public_order.sql', import.meta.url));
+const completionMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261031_store_order_realtime_completion.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
@@ -13,6 +14,7 @@ const adminStorePath = fileURLToPath(new URL('../src/pages/Store.tsx', import.me
 const aptContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContext.tsx', import.meta.url));
 
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
+if (!existsSync(completionMigrationPath)) throw new Error(`Completion migration not found at: ${completionMigrationPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
@@ -20,6 +22,8 @@ if (!existsSync(adminStorePath)) throw new Error(`Store.tsx not found at: ${admi
 if (!existsSync(aptContextPath)) throw new Error(`AppointmentsContext.tsx not found at: ${aptContextPath}`);
 
 const migrationCode = readFileSync(migrationPath, 'utf8');
+const completionMigrationCode = readFileSync(completionMigrationPath, 'utf8');
+const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
@@ -72,17 +76,17 @@ assert(
 );
 
 assert(
-  migrationCode.toLowerCase().includes('create or replace function public.create_public_store_order') &&
-  migrationCode.includes('store_products') &&
-  migrationCode.includes('stock = stock -'),
-  'Transactional RPC create_public_store_order handles inventory deduction and snapshot freezing'
+  completionMigrationCode.toLowerCase().includes('create or replace function public.create_public_store_order') &&
+  !completionCreationRpcCode.match(/stock\s*=\s*(?:product\.)?stock\s*-/i),
+  'Transactional public order creation persists items without deducting stock'
 );
 
 assert(
-  migrationCode.toLowerCase().includes('create or replace function public.cancel_public_store_order') &&
-  migrationCode.includes("ord.order_status <> 'pending'") &&
-  migrationCode.includes('stock = stock + item.quantity'),
-  'cancel_public_store_order strictly restricts cancellation to pending orders and replenishes stock'
+  completionMigrationCode.includes('add column if not exists inventory_deducted_at') &&
+  completionMigrationCode.includes('create or replace function public.set_store_order_status') &&
+  completionMigrationCode.includes("if p_status = 'completed'") &&
+  completionMigrationCode.includes('product.stock >= line.quantity'),
+  'Order completion RPC atomically guards idempotency and insufficient inventory'
 );
 
 assert(
@@ -120,15 +124,29 @@ assert(
 
 assert(
   storeContextCode.includes('create_public_store_order') &&
-  storeContextCode.includes('cancel_public_store_order') &&
-  storeContextCode.includes('get_public_customer_orders'),
+  storeContextCode.includes('cancel_current_customer_order') &&
+  storeContextCode.includes('get_current_customer_orders'),
   'StoreContext delegates order placement, cancellation, and customer order fetching to database RPCs'
 );
 
 assert(
   storeContextCode.includes("table: 'store_orders'") &&
+  storeContextCode.includes("table: 'store_order_items'") &&
+  storeContextCode.includes('filter: shopFilter') &&
   storeContextCode.includes("table: 'store_tax_fee_configs'"),
-  'StoreContext configures real-time Supabase listeners for orders and tax/fee configurations'
+  'StoreContext configures shop-scoped realtime listeners for orders, items, products, and tax/fee configurations'
+);
+
+assert(
+  storeContextCode.includes("rpc('set_store_order_status'") &&
+  storeContextCode.includes('await Promise.all([refetchOrders(), fetchProductsFromSupabase(scopedShopId)])'),
+  'Admin status changes use the transactional RPC and refresh orders plus products after success'
+);
+
+assert(
+  storeContextCode.includes('The database did not confirm this order') &&
+  storeContextCode.includes("throw error instanceof Error ? error"),
+  'Public checkout cannot report success after a persistence failure'
 );
 
 // -------------------------------------------------------------
@@ -208,7 +226,7 @@ assert(
 
 assert(
   accountCode.includes('aptToCancel') &&
-  accountCode.includes('cancel_public_appointment') &&
+  accountCode.includes('cancel_current_customer_appointment') &&
   accountCode.includes('Cancel Appointment'),
   'AccountPage provides appointment cancellation flow with confirmation dialog and RPC execution'
 );

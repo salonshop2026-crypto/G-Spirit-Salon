@@ -252,6 +252,7 @@ const Dashboard = () => {
   const isManagerView = user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager'));
   const isAdmin = Boolean(user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') && !isManagerView);
   const { orders, updateOrderStatus } = useStore();
+  const [updatingStoreOrderId, setUpdatingStoreOrderId] = useState<string | null>(null);
   const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
   const navigate = useNavigate();
@@ -2486,9 +2487,17 @@ const Dashboard = () => {
                                 {/* Status Update Dropdown */}
                                 <Select 
                                   value={order.orderStatus} 
-                                  onValueChange={(val: StoreOrder['orderStatus']) => {
-                                    updateOrderStatus(order.id, val);
-                                    toast.success(`Updated order #${order.orderNumber} to "${val.toUpperCase()}".`);
+                                  disabled={updatingStoreOrderId === order.id}
+                                  onValueChange={async (val: StoreOrder['orderStatus']) => {
+                                    setUpdatingStoreOrderId(order.id);
+                                    try {
+                                      await updateOrderStatus(order.id, val);
+                                      toast.success(`Updated order #${order.orderNumber} to "${val.toUpperCase()}".`);
+                                    } catch (error) {
+                                      toast.error(error instanceof Error ? error.message : 'Failed to update order status.');
+                                    } finally {
+                                      setUpdatingStoreOrderId(null);
+                                    }
                                   }}
                                 >
                                   <SelectTrigger className="h-8 text-xs w-[125px] font-semibold bg-background border-slate-300 dark:border-slate-700">
