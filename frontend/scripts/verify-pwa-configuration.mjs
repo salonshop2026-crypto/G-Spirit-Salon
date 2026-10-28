@@ -96,7 +96,7 @@ for (const [key, manifest] of Object.entries(parsedManifests)) {
 const swPath = path.join(publicDir, 'sw.js');
 assert(fs.existsSync(swPath), 'sw.js exists on disk');
 const swContent = fs.readFileSync(swPath, 'utf-8');
-assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v11'"), 'sw.js uses CACHE_NAME = gspirit-shell-v11');
+assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v12'"), 'sw.js uses CACHE_NAME = gspirit-shell-v12');
 assert(swContent.includes('/index-admin.html'), 'sw.js APP_SHELL includes /index-admin.html');
 assert(swContent.includes('/index-manager.html'), 'sw.js APP_SHELL includes /index-manager.html');
 assert(swContent.includes('/index-staff.html'), 'sw.js APP_SHELL includes /index-staff.html');
@@ -134,22 +134,33 @@ function checkVercelConfig(config, label) {
     manager: 'index-manager.html',
     staff: 'index-staff.html',
   };
-  const serializedConfig = JSON.stringify(config);
-  assert(!serializedConfig.includes('admin.gspiritsalon.com'), `${label} does not reference the obsolete Admin subdomain`);
-  assert(!serializedConfig.includes('manager.gspiritsalon.com'), `${label} does not reference the obsolete Manager subdomain`);
-  assert(!serializedConfig.includes('staff.gspiritsalon.com'), `${label} does not reference the obsolete Staff subdomain`);
+  const isolatedHosts = {
+    app: 'index-pwa-public.html',
+    admin: 'index-pwa-admin.html',
+    manager: 'index-pwa-manager.html',
+    staff: 'index-pwa-staff.html',
+  };
+  for (const [host, entry] of Object.entries(isolatedHosts)) {
+    const hostname = `${host}.gspiritsalon.com`;
+    const hostRewrite = rewrites.find(r =>
+      r.has?.some(condition => condition.type === 'host' && condition.value === hostname)
+    );
+    assert(hostRewrite?.destination === `/${entry}`, `${label} isolates ${hostname} on /${entry}`);
+  }
   assert(!config.redirects?.length, `${label} does not redirect same-domain role paths`);
 
   for (const [role, entry] of Object.entries(roleEntries)) {
-    const roleRewrite = rewrites.find(r => r.source === `/${role}(.*)`);
+    const roleRewrite = rewrites.find(r =>
+      r.source === `/${role}(.*)` && !r.has?.some(condition => condition.type === 'host')
+    );
     assert(roleRewrite?.destination === `/${entry}`, `${label} serves /${role} from /${entry} on the main domain`);
   }
 
-  const adminRewrite = rewrites.find(r => r.source.includes('/admin'));
+  const adminRewrite = rewrites.find(r => r.source.includes('/admin') && !r.has?.length);
   assert(adminRewrite && adminRewrite.destination === '/index-admin.html', `${label} rewrites /admin to /index-admin.html`);
-  const mgrRewrite = rewrites.find(r => r.source.includes('/manager'));
+  const mgrRewrite = rewrites.find(r => r.source.includes('/manager') && !r.has?.length);
   assert(mgrRewrite && mgrRewrite.destination === '/index-manager.html', `${label} rewrites /manager to /index-manager.html`);
-  const staffRewrite = rewrites.find(r => r.source.includes('/staff'));
+  const staffRewrite = rewrites.find(r => r.source.includes('/staff') && !r.has?.length);
   assert(staffRewrite && staffRewrite.destination === '/index-staff.html', `${label} rewrites /staff to /index-staff.html`);
 }
 
@@ -161,7 +172,9 @@ const indexPath = path.join(frontendDir, 'index.html');
 const indexContent = fs.readFileSync(indexPath, 'utf-8');
 assert(indexContent.includes('sessionStorage.setItem(\'saloniq_active_pwa_session\''), 'index.html stores standalone role session');
 assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initializes role-keyed prompt store');
-assert(!indexContent.includes('.gspiritsalon.com'), 'index.html selects PWA identity by path without subdomain coupling');
+assert(indexContent.includes("hostname === 'admin.gspiritsalon.com'"), 'index.html identifies the isolated Admin PWA origin');
+assert(indexContent.includes("hostname === 'manager.gspiritsalon.com'"), 'index.html identifies the isolated Manager PWA origin');
+assert(indexContent.includes("hostname === 'staff.gspiritsalon.com'"), 'index.html identifies the isolated Staff PWA origin');
 assert(indexContent.includes("window.addEventListener('appinstalled'"), 'index.html owns one global appinstalled listener');
 assert(!indexContent.includes("localStorage.removeItem('saloniq_pwa_installed_'"), 'index.html preserves role-specific installed records across reloads');
 assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');
@@ -206,10 +219,10 @@ assert(layoutContent.includes('<PwaInstallButton kind={isStaff ? \'staff\' : isM
 // 9. Audit dist role-specific HTML files (if dist directory exists)
 if (fs.existsSync(distDir)) {
   const distRoleFiles = [
-    { file: 'index.html', manifest: '/manifest-public.webmanifest', role: 'public', title: 'G-Spirit Salon — Public' },
-    { file: 'index-admin.html', manifest: '/manifest-admin.webmanifest', role: 'admin', title: 'SALONIQ Admin' },
-    { file: 'index-manager.html', manifest: '/manifest-manager.webmanifest', role: 'manager', title: 'SALONIQ Manager' },
-    { file: 'index-staff.html', manifest: '/manifest-staff.webmanifest', role: 'staff', title: 'SALONIQ Staff' },
+    { file: 'index-pwa-public.html', browserFile: 'index.html', manifest: '/manifest-public.webmanifest', role: 'public', title: 'G-Spirit Salon — Public' },
+    { file: 'index-pwa-admin.html', browserFile: 'index-admin.html', manifest: '/manifest-admin.webmanifest', role: 'admin', title: 'SALONIQ Admin' },
+    { file: 'index-pwa-manager.html', browserFile: 'index-manager.html', manifest: '/manifest-manager.webmanifest', role: 'manager', title: 'SALONIQ Manager' },
+    { file: 'index-pwa-staff.html', browserFile: 'index-staff.html', manifest: '/manifest-staff.webmanifest', role: 'staff', title: 'SALONIQ Staff' },
   ];
 
   for (const item of distRoleFiles) {
@@ -219,6 +232,8 @@ if (fs.existsSync(distDir)) {
       assert(content.includes(`href="${item.manifest}"`), `dist/${item.file} includes static manifest ${item.manifest}`);
       assert(content.includes(`<title>${item.title}</title>`), `dist/${item.file} has title ${item.title}`);
       assert(content.includes(`data-pwa-kind="${item.role}"`), `dist/${item.file} has data-pwa-kind="${item.role}"`);
+      const browserContent = fs.readFileSync(path.join(distDir, item.browserFile), 'utf-8');
+      assert(!browserContent.includes('rel="manifest"'), `dist/${item.browserFile} has no installable manifest on the main domain`);
     } else {
       console.log(`ℹ️ dist/${item.file} not yet generated (run npm run build)`);
     }

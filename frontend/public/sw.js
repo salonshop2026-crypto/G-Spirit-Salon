@@ -1,10 +1,14 @@
-const CACHE_NAME = 'gspirit-shell-v11';
+const CACHE_NAME = 'gspirit-shell-v12';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/index-admin.html',
   '/index-manager.html',
   '/index-staff.html',
+  '/index-pwa-public.html',
+  '/index-pwa-admin.html',
+  '/index-pwa-manager.html',
+  '/index-pwa-staff.html',
   '/manifest-customer.webmanifest',
   '/manifest-public.webmanifest',
   '/manifest-admin.webmanifest',

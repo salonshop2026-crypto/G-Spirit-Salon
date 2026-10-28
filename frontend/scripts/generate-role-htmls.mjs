@@ -19,6 +19,7 @@ const roles = [
   {
     role: 'public',
     outFile: 'index.html',
+    pwaOutFile: 'index-pwa-public.html',
     title: 'G-Spirit Salon — Public',
     manifest: '/manifest-public.webmanifest',
     favicon: '/pwa-public-192.png',
@@ -28,6 +29,7 @@ const roles = [
   {
     role: 'admin',
     outFile: 'index-admin.html',
+    pwaOutFile: 'index-pwa-admin.html',
     title: 'SALONIQ Admin',
     manifest: '/manifest-admin.webmanifest',
     favicon: '/pwa-admin-192.png',
@@ -37,6 +39,7 @@ const roles = [
   {
     role: 'manager',
     outFile: 'index-manager.html',
+    pwaOutFile: 'index-pwa-manager.html',
     title: 'SALONIQ Manager',
     manifest: '/manifest-manager.webmanifest',
     favicon: '/pwa-manager-192.png',
@@ -46,6 +49,7 @@ const roles = [
   {
     role: 'staff',
     outFile: 'index-staff.html',
+    pwaOutFile: 'index-pwa-staff.html',
     title: 'SALONIQ Staff',
     manifest: '/manifest-staff.webmanifest',
     favicon: '/pwa-staff-192.png',
@@ -92,9 +96,16 @@ for (const config of roles) {
     `<meta id="app-theme-color" name="theme-color" content="${config.themeColor}">`
   );
 
-  const targetPath = path.join(distDir, config.outFile);
-  fs.writeFileSync(targetPath, content, 'utf-8');
-  console.log(`✅ Generated ${config.outFile} for role [${config.role}] with manifest [${config.manifest}]`);
+  const pwaTargetPath = path.join(distDir, config.pwaOutFile);
+  fs.writeFileSync(pwaTargetPath, content, 'utf-8');
+  console.log(`✅ Generated ${config.pwaOutFile} for isolated ${config.role} PWA with manifest [${config.manifest}]`);
+
+  // Main-domain browser pages deliberately have no manifest. This prevents the
+  // Public PWA's root scope from making Chrome treat all role paths as installed.
+  const browserContent = content.replace(/\s*<link\s+id="app-manifest"[^>]*>/i, '');
+  const browserTargetPath = path.join(distDir, config.outFile);
+  fs.writeFileSync(browserTargetPath, browserContent, 'utf-8');
+  console.log(`✅ Generated ${config.outFile} for main-domain browsing without a PWA manifest`);
 }
 
 console.log('🎉 All 4 role-specific HTML entry files successfully generated.');

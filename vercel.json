@@ -22,6 +22,26 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "app.gspiritsalon.com" }],
+      "destination": "/index-pwa-public.html"
+    },
+    {
+      "source": "/admin(.*)",
+      "has": [{ "type": "host", "value": "admin.gspiritsalon.com" }],
+      "destination": "/index-pwa-admin.html"
+    },
+    {
+      "source": "/manager(.*)",
+      "has": [{ "type": "host", "value": "manager.gspiritsalon.com" }],
+      "destination": "/index-pwa-manager.html"
+    },
+    {
+      "source": "/staff(.*)",
+      "has": [{ "type": "host", "value": "staff.gspiritsalon.com" }],
+      "destination": "/index-pwa-staff.html"
+    },
+    {
       "source": "/admin(.*)",
       "destination": "/index-admin.html"
     },

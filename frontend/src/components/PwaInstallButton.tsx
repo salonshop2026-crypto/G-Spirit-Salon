@@ -24,6 +24,15 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const resolvedKind = kind || getPwaAppKind(locationPath);
   const normalizedKind = resolvedKind === 'customer' ? 'public' : resolvedKind;
   const { install, installed, isIos } = usePwaInstall(normalizedKind);
+  const pwaOrigins: Record<string, string> = {
+    public: 'https://app.gspiritsalon.com/',
+    admin: 'https://admin.gspiritsalon.com/admin',
+    manager: 'https://manager.gspiritsalon.com/manager',
+    staff: 'https://staff.gspiritsalon.com/staff',
+  };
+  const expectedPwaHost = new URL(pwaOrigins[normalizedKind]).hostname;
+  const isDedicatedPwaOrigin = typeof window !== 'undefined' && window.location.hostname === expectedPwaHost;
+  const displayInstalled = isDedicatedPwaOrigin && installed;
 
   const appNames: Record<string, string> = {
     customer: 'G-Spirit Salon — Public',
@@ -36,7 +45,12 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const appName = appNames[normalizedKind] || 'G-Spirit Salon — Public';
 
   const handleInstall = async () => {
-    if (installed) {
+    if (!isDedicatedPwaOrigin) {
+      window.location.assign(`${pwaOrigins[normalizedKind]}?install=1`);
+      return;
+    }
+
+    if (displayInstalled) {
       toast.success(`${appName} is already open as an installed app.`);
       return;
     }
@@ -74,8 +88,8 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
     <Button
       type="button"
       onClick={handleInstall}
-      disabled={installed}
-      aria-label={installed ? `${appName} is installed` : `Install ${appName} app`}
+      disabled={displayInstalled}
+      aria-label={displayInstalled ? `${appName} is installed` : `Install ${appName} app`}
       className={cn(
         'font-bold transition-colors focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2',
         compact
@@ -84,8 +98,8 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
         className
       )}
     >
-      {installed ? <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> : <Download className="mr-2 h-4 w-4" />}
-      {installed ? 'App Installed' : `Install ${appName}`}
+      {displayInstalled ? <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> : <Download className="mr-2 h-4 w-4" />}
+      {displayInstalled ? 'App Installed' : `Install ${appName}`}
     </Button>
   );
 }
