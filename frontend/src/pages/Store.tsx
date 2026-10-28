@@ -604,7 +604,7 @@ export default function Store() {
 
       {/* Main Tabs */}
       <Tabs defaultValue="products" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3 lg:sticky lg:top-[60px] lg:z-30 lg:bg-background/95 lg:backdrop-blur-md lg:px-2 lg:pt-2 lg:-mx-2 lg:rounded-b-xl lg:shadow-sm">
           <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700">
             <TabsTrigger value="products" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">
               <ShoppingBag className="h-4 w-4" />

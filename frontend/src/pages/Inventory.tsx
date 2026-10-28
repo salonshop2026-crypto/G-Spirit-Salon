@@ -336,8 +336,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:shrink-0">
+          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300 whitespace-nowrap">
             <Send className="h-4 w-4 mr-1.5" /> New Supply
           </Button>}
           {!inUseOnly && <Button
@@ -345,7 +345,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               resetForm();
               setIsAddModalOpen(true);
             }}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-md shadow-amber-500/20 text-xs sm:text-sm"
+            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-md shadow-amber-500/20 text-xs sm:text-sm whitespace-nowrap"
           >
             <Plus className="h-4 w-4 mr-1.5" />
             Add New Material
@@ -414,7 +414,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
-        <div className="flex flex-col gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
+        <div className="flex flex-col gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3 lg:sticky lg:top-[60px] lg:z-30 lg:bg-background/95 lg:backdrop-blur-md lg:px-2 lg:pt-2 lg:-mx-2 lg:rounded-b-xl lg:shadow-sm">
           <div className="overflow-x-auto lg:overflow-visible scrollbar-none max-w-full pb-1 lg:pb-0">
             <TabsList className={cn(
               "bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max min-w-full lg:w-full grid items-center",
