@@ -10,7 +10,6 @@ import {
   CheckCircle2, 
   Clock, 
   XCircle, 
-  ExternalLink, 
   Upload, 
   Image as ImageIcon, 
   Truck, 
@@ -29,6 +28,7 @@ import {
   ToggleRight,
   Boxes,
   ArrowRight,
+  Globe2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -466,22 +466,22 @@ export default function Store() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-5 rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+      <div className="flex flex-col gap-5 bg-card/60 dark:bg-card/40 p-5 rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-baseline gap-1.5 lg:gap-4 min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 shrink-0">
             <StoreIcon className="h-6 w-6 text-amber-500" />
             Salon Store & Orders Panel
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-3xl">
             Post products to your online salon shop and manage customer orders placed from the public side.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full">
           <Button
             onClick={() => setIsTaxModalOpen(true)}
             variant="outline"
-            className="w-full sm:w-auto justify-center border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-semibold text-xs sm:text-sm hover:bg-indigo-50 dark:hover:bg-indigo-950/30 shrink-0"
+            className="w-full justify-center border-indigo-500/40 text-indigo-600 dark:text-indigo-400 font-semibold text-xs sm:text-sm hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
           >
             <Receipt className="h-4 w-4 mr-1.5 shrink-0" />
             <span>Taxes & Fees ({taxFeeConfigs.filter(c => c.isActive).length} Active)</span>
@@ -490,10 +490,10 @@ export default function Store() {
           <Button
             onClick={() => window.open('/products', '_blank')}
             variant="outline"
-            className="w-full sm:w-auto justify-center border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30 shrink-0"
+            className="w-full justify-center border-amber-500/40 text-amber-600 dark:text-amber-400 font-semibold text-xs sm:text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30"
           >
-            <ExternalLink className="h-4 w-4 mr-1.5 shrink-0" />
-            <span>🌐 View Public Store</span>
+            <Globe2 className="h-4 w-4 mr-1.5 shrink-0" />
+            <span>View Public Store</span>
           </Button>
 
           <Button
@@ -502,7 +502,7 @@ export default function Store() {
               setIsInventoryPickerOpen(true);
             }}
             variant="outline"
-            className="w-full sm:w-auto justify-center border-emerald-500/50 text-emerald-700 dark:text-emerald-400 font-semibold text-xs sm:text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/30 shrink-0"
+            className="w-full justify-center border-emerald-500/50 text-emerald-700 dark:text-emerald-400 font-semibold text-xs sm:text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
           >
             <Boxes className="h-4 w-4 mr-1.5 shrink-0" />
             <span>Post from Inventory</span>
@@ -513,7 +513,7 @@ export default function Store() {
               resetForm();
               setIsAddModalOpen(true);
             }}
-            className="w-full sm:w-auto justify-center bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20 shrink-0"
+            className="w-full justify-center bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20"
           >
             <Plus className="h-4 w-4 mr-1.5 shrink-0" />
             <span>Create New Product</span>
