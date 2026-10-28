@@ -55,6 +55,9 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [supplyTargetShop, setSupplyTargetShop] = useState('');
   const [supplyQuantities, setSupplyQuantities] = useState<Record<string, number>>({});
   const [supplyShops, setSupplyShops] = useState<Array<{ id: number; name: string }>>([]);
+  const [isLoadingSupplyShops, setIsLoadingSupplyShops] = useState(false);
+  const [supplyShopsError, setSupplyShopsError] = useState('');
+  const [supplyShopsLoadKey, setSupplyShopsLoadKey] = useState(0);
   const [isSendingSupply, setIsSendingSupply] = useState(false);
   const activeShopId = getActiveShopIdSync();
   const isAdmin = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN'; } catch { return false; } })();
@@ -66,11 +69,42 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       setIsSupplyModalOpen(false);
       return;
     }
-    void supabase.from('shops').select('id, name').eq('is_available', true).order('name').then(({ data, error }) => {
-      if (error) { toast.error('Could not load branches.'); return; }
-      setSupplyShops((data || []).filter(shop => Number(shop.id) !== activeShopId).map(shop => ({ id: Number(shop.id), name: shop.name })));
-    });
-  }, [isSupplyModalOpen, activeShopId]);
+
+    let cancelled = false;
+    setIsLoadingSupplyShops(true);
+    setSupplyShopsError('');
+
+    void supabase
+      .from('shops')
+      .select('id, shop_name')
+      .eq('is_available', true)
+      .order('shop_name')
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setSupplyShops([]);
+          setSupplyShopsError('Branches could not be loaded. Check your connection and try again.');
+          toast.error(`Could not load branches: ${error.message}`);
+          return;
+        }
+
+        const availableBranches = (data || [])
+          .filter(shop => Number(shop.id) !== activeShopId)
+          .map(shop => ({ id: Number(shop.id), name: String(shop.shop_name || `Branch ${shop.id}`) }));
+
+        setSupplyShops(availableBranches);
+        setSupplyTargetShop(current =>
+          current && availableBranches.some(branch => String(branch.id) === current) ? current : ''
+        );
+      })
+      .then(() => {
+        if (!cancelled) setIsLoadingSupplyShops(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupplyModalOpen, activeShopId, supplyShopsLoadKey]);
 
   const handleSendSupply = async () => {
     if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
@@ -1092,10 +1126,21 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
             <div className="space-y-1.5">
               <Label>Receiving Branch</Label>
               <Select value={supplyTargetShop} onValueChange={setSupplyTargetShop}>
-                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <SelectTrigger disabled={isLoadingSupplyShops || Boolean(supplyShopsError)}>
+                  <SelectValue placeholder={isLoadingSupplyShops ? 'Loading branches…' : 'Select branch'} />
+                </SelectTrigger>
                 <SelectContent>{supplyShops.map(shop => <SelectItem key={shop.id} value={String(shop.id)}>{shop.name}</SelectItem>)}</SelectContent>
               </Select>
-              {supplyShops.length === 0 && <p className="text-xs text-muted-foreground">No other available branches were found.</p>}
+              {supplyShopsError ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 px-3 py-2">
+                  <p className="text-xs text-rose-700 dark:text-rose-300">{supplyShopsError}</p>
+                  <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => setSupplyShopsLoadKey(key => key + 1)}>
+                    Retry
+                  </Button>
+                </div>
+              ) : !isLoadingSupplyShops && supplyShops.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No other active branches are available for supply.</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label>Supply Quantity (Product Units)</Label>
@@ -1114,7 +1159,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsSupplyModalOpen(false)}>Cancel</Button>
-            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
+            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || isLoadingSupplyShops || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
               <Send className="h-4 w-4 mr-2" /> {isSendingSupply ? 'Sending…' : 'Send Supply'}
             </Button>
           </DialogFooter>
