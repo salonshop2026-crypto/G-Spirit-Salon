@@ -25,7 +25,7 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const normalizedKind = resolvedKind === 'customer' ? 'public' : resolvedKind;
   const { install, installed, isIos } = usePwaInstall(normalizedKind);
   const pwaOrigins: Record<string, string> = {
-    public: 'https://app.gspiritsalon.com/',
+    public: 'https://app.gspiritsalon.com/install',
     admin: 'https://admin.gspiritsalon.com/admin',
     manager: 'https://manager.gspiritsalon.com/manager',
     staff: 'https://staff.gspiritsalon.com/staff',

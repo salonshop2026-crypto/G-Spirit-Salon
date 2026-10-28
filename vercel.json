@@ -22,7 +22,7 @@
   ],
   "rewrites": [
     {
-      "source": "/",
+      "source": "/install(.*)",
       "has": [{ "type": "host", "value": "app.gspiritsalon.com" }],
       "destination": "/index-pwa-public.html"
     },
