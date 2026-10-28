@@ -168,7 +168,7 @@ begin
   if not found then raise exception 'Order not found'; end if;
 
   if not (
-    public.is_global_admin()
+    public.is_admin()
     or (public.get_auth_user_role() = 'MANAGER'
         and target_order.shop_id = public.current_authorized_shop_id())
   ) then

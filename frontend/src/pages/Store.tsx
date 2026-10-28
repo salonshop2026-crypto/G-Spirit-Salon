@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Store as StoreIcon, 
@@ -27,6 +27,8 @@ import {
   Percent,
   ToggleLeft,
   ToggleRight,
+  Boxes,
+  ArrowRight,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +46,7 @@ import { useStore, StoreProduct, StoreOrder, StoreTaxFeeConfig } from '@/context
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { useInventory, InventoryItem } from '@/contexts/InventoryContext';
 
 export default function Store() {
   const { 
@@ -59,6 +62,7 @@ export default function Store() {
     deleteTaxFeeConfig,
     toggleTaxFeeConfig,
   } = useStore();
+  const { items: inventoryItems } = useInventory();
 
   const navigate = useNavigate();
 
@@ -74,6 +78,10 @@ export default function Store() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
+  const [isInventoryPickerOpen, setIsInventoryPickerOpen] = useState(false);
+  const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [isPublishingProduct, setIsPublishingProduct] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
   // Form state (Supports up to 3 images per product, 10MB limit each)
@@ -108,6 +116,15 @@ export default function Store() {
     ...products.map(p => p.category).filter(Boolean)
   ]));
   const categoriesForFilter = ['All', ...availableCategories];
+  const postedInventoryIds = useMemo(
+    () => new Set(products.map(product => product.inventoryItemId).filter(Boolean)),
+    [products]
+  );
+  const filteredInventoryItems = useMemo(() => {
+    const query = inventorySearch.trim().toLowerCase();
+    return inventoryItems.filter(item => !query || [item.name, item.brand, item.category, item.sku]
+      .some(value => value?.toLowerCase().includes(query)));
+  }, [inventoryItems, inventorySearch]);
 
   // Handle Photo Upload (Strict 10MB per image, Max 3 images per product)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,9 +257,33 @@ export default function Store() {
     setCustomCategoryInput('');
     setImagePreview('');
     setUrlInput('');
+    setSelectedInventoryItemId(null);
   };
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const selectInventoryProduct = (item: InventoryItem) => {
+    const images = item.image ? [item.image] : [];
+    setSelectedInventoryItemId(item.id);
+    setFormData({
+      name: item.name,
+      category: item.category || 'Hair Care',
+      brand: item.brand || 'Salon Brand',
+      price: item.sellingPrice || item.price || 0,
+      stock: item.stock,
+      image: item.image || '',
+      images,
+      description: item.description || '',
+      status: item.stock > 0 ? 'active' : 'out_of_stock',
+    });
+    const customCategory = !defaultCategories.includes(item.category);
+    setIsCustomCategory(customCategory);
+    setCustomCategoryInput(customCategory ? item.category : '');
+    setImagePreview(item.image || '');
+    setUrlInput('');
+    setIsInventoryPickerOpen(false);
+    setIsAddModalOpen(true);
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       toast.error('Please enter product name.');
@@ -251,20 +292,36 @@ export default function Store() {
     const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
     const primaryImg = currentImgs[0] || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
 
-    addProduct({
-      name: formData.name.trim(),
-      category: formData.category,
-      brand: formData.brand.trim() || 'Salon Brand',
-      price: Number(formData.price) || 0,
-      stock: Number(formData.stock) || 0,
-      image: primaryImg,
-      images: currentImgs.length > 0 ? currentImgs : [primaryImg],
-      description: formData.description.trim(),
-      status: formData.status
-    });
-    toast.success(`Published product "${formData.name}" to store! Customers can now purchase it on the public site.`);
-    setIsAddModalOpen(false);
-    resetForm();
+    setIsPublishingProduct(true);
+    try {
+      const inventorySource = selectedInventoryItemId
+        ? inventoryItems.find(item => item.id === selectedInventoryItemId)
+        : undefined;
+      await addProduct({
+        name: formData.name.trim(),
+        category: formData.category,
+        brand: formData.brand.trim() || 'Salon Brand',
+        price: Number(formData.price) || 0,
+        stock: Number(formData.stock) || 0,
+        image: primaryImg,
+        images: currentImgs.length > 0 ? currentImgs : [primaryImg],
+        description: formData.description.trim(),
+        status: formData.status,
+        inventoryItemId: selectedInventoryItemId,
+      }, inventorySource ? {
+        id: inventorySource.id,
+        sku: inventorySource.sku,
+        unit: inventorySource.unit,
+        cost: inventorySource.cost,
+      } : undefined);
+      toast.success(`Published product "${formData.name}" to store! Customers can now purchase it on the public site.`);
+      setIsAddModalOpen(false);
+      resetForm();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to publish product.');
+    } finally {
+      setIsPublishingProduct(false);
+    }
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
@@ -436,13 +493,25 @@ export default function Store() {
 
           <Button
             onClick={() => {
+              setInventorySearch('');
+              setIsInventoryPickerOpen(true);
+            }}
+            variant="outline"
+            className="w-full sm:w-auto justify-center border-emerald-500/50 text-emerald-700 dark:text-emerald-400 font-semibold text-xs sm:text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/30 shrink-0"
+          >
+            <Boxes className="h-4 w-4 mr-1.5 shrink-0" />
+            <span>Post from Inventory</span>
+          </Button>
+
+          <Button
+            onClick={() => {
               resetForm();
               setIsAddModalOpen(true);
             }}
             className="w-full sm:w-auto justify-center bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-500/20 shrink-0"
           >
             <Plus className="h-4 w-4 mr-1.5 shrink-0" />
-            <span>Post New Product</span>
+            <span>Create New Product</span>
           </Button>
         </div>
       </div>
@@ -825,6 +894,75 @@ export default function Store() {
         </TabsContent>
       </Tabs>
 
+      {/* Inventory product picker */}
+      <Dialog open={isInventoryPickerOpen} onOpenChange={setIsInventoryPickerOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-5 pb-4 border-b bg-emerald-50/60 dark:bg-emerald-950/20">
+            <DialogTitle className="text-lg font-bold flex items-center gap-2">
+              <Boxes className="h-5 w-5 text-emerald-600" />
+              Post from Inventory
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Select a branch inventory product. Its details and live stock will stay connected to the public store listing.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-5 pt-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={inventorySearch}
+                onChange={event => setInventorySearch(event.target.value)}
+                placeholder="Search inventory by product, brand, category, or SKU..."
+                className="pl-9 text-sm"
+                autoFocus
+              />
+            </div>
+          </div>
+
+          <div className="px-5 pb-5 pt-3 overflow-y-auto space-y-2">
+            {filteredInventoryItems.length === 0 ? (
+              <div className="py-12 text-center border border-dashed rounded-xl">
+                <Package className="h-8 w-8 mx-auto text-muted-foreground/60 mb-2" />
+                <p className="text-sm font-semibold">No inventory products found</p>
+                <p className="text-xs text-muted-foreground mt-1">Add products to this branch's inventory or change your search.</p>
+              </div>
+            ) : filteredInventoryItems.map(item => {
+              const alreadyPosted = postedInventoryIds.has(item.id);
+              return (
+                <div key={item.id} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:border-emerald-500/50 transition-colors">
+                  <div className="h-14 w-14 rounded-lg bg-muted overflow-hidden shrink-0 flex items-center justify-center">
+                    {item.image ? <img src={item.image} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5 text-muted-foreground" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-bold truncate">{item.name}</p>
+                      {alreadyPosted && <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">Already Posted</Badge>}
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">{item.brand || 'No brand'} · {item.category}</p>
+                    <div className="flex items-center gap-3 mt-1 text-[11px]">
+                      <span className={item.stock > 0 ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'font-semibold text-red-600'}>
+                        {item.stock} {item.unit || 'units'} available
+                      </span>
+                      <span className="text-muted-foreground">₹{Number(item.sellingPrice || item.price || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={alreadyPosted ? 'secondary' : 'outline'}
+                    disabled={alreadyPosted}
+                    onClick={() => selectInventoryProduct(item)}
+                    className="shrink-0 text-xs font-semibold"
+                  >
+                    {alreadyPosted ? 'Posted' : <>Select <ArrowRight className="h-3.5 w-3.5 ml-1" /></>}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal 1: Add Store Product */}
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
@@ -834,11 +972,22 @@ export default function Store() {
               Post Product to Store
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Upload photo and details to list this item on the public customer store.
+              {selectedInventoryItemId
+                ? 'Review the inventory details and set the public selling price before publishing.'
+                : 'Upload photo and details to list this item on the public customer store.'}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleAddSubmit} className="space-y-4 pt-2">
+            {selectedInventoryItemId && (
+              <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900 px-3 py-2.5">
+                <Boxes className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">Linked to branch inventory</p>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">Stock stays synchronized. Completed orders deduct this inventory item automatically.</p>
+                </div>
+              </div>
+            )}
             <div>
               <Label className="text-xs font-bold">Product Title *</Label>
               <Input
@@ -912,13 +1061,14 @@ export default function Store() {
               </div>
 
               <div>
-                <Label className="text-xs font-bold">Stock Qty</Label>
+                <Label className="text-xs font-bold">{selectedInventoryItemId ? 'Inventory Stock' : 'Stock Qty'}</Label>
                 <Input
                   type="number"
                   min="0"
                   value={formData.stock}
                   onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
                   className="text-xs mt-1"
+                  disabled={Boolean(selectedInventoryItemId)}
                 />
               </div>
 
@@ -1039,8 +1189,8 @@ export default function Store() {
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
-                Publish Product to Store
+              <Button type="submit" size="sm" disabled={isPublishingProduct} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                {isPublishingProduct ? 'Publishing...' : 'Publish Product to Store'}
               </Button>
             </DialogFooter>
           </form>
@@ -1128,13 +1278,14 @@ export default function Store() {
               </div>
 
               <div>
-                <Label className="text-xs font-bold">Stock Qty</Label>
+                <Label className="text-xs font-bold">{selectedProduct?.inventoryItemId ? 'Inventory Stock' : 'Stock Qty'}</Label>
                 <Input
                   type="number"
                   min="0"
                   value={formData.stock}
                   onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
                   className="text-xs mt-1"
+                  disabled={Boolean(selectedProduct?.inventoryItemId)}
                 />
               </div>
 

@@ -193,7 +193,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                   // Non-fatal
                 }
               } else if (parsedUser.role === 'ADMIN') {
-                // Ensure Super Admin has an authenticated Supabase session for authoritative RLS operations
+                // Ensure Admin has an authenticated Supabase session for authoritative RLS operations
                 try {
                   const { data: curSession } = await supabase.auth.getSession();
                   if (!curSession?.session) {
@@ -226,7 +226,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               )
             );
 
-            if (demoModeEnabled && (isExplicitAdminUser || (parsedUser.role as string) === 'ADMIN' || (parsedUser.role as string) === 'SUPER_ADMIN')) {
+            if (demoModeEnabled && (isExplicitAdminUser || parsedUser.role === 'ADMIN')) {
               parsedUser.role = 'ADMIN';
               delete parsedUser.staffId;
               delete parsedUser.staffName;
@@ -309,7 +309,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (storedUser) {
           try {
             const parsed = JSON.parse(storedUser);
-            if (parsed.userName === 'Admin User' || parsed.userName?.toLowerCase().includes('admin') || parsed.role === 'ADMIN' || parsed.role === 'SUPER_ADMIN') {
+            if (parsed.userName === 'Admin User' || parsed.userName?.toLowerCase().includes('admin') || parsed.role === 'ADMIN') {
               parsed.role = 'ADMIN';
               delete parsed.staffId;
               delete parsed.staffName;
@@ -337,7 +337,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         'admin@gmail.com',
         'admin@saloniq.com',
         'admin',
-        'superadmin',
         'owner',
       ].includes(cleanUser.toLowerCase());
 
@@ -421,9 +420,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
 
             const profileRole = String(profile.role || '').toUpperCase();
-            const role: 'ADMIN' | 'MANAGER' | 'STAFF' = profileRole === 'SUPER_ADMIN'
-              ? 'ADMIN'
-              : profileRole as 'ADMIN' | 'MANAGER' | 'STAFF';
+            const role = profileRole as 'ADMIN' | 'MANAGER' | 'STAFF';
             if (!['ADMIN', 'MANAGER', 'STAFF'].includes(role)) {
               await supabase.auth.signOut();
               return {
@@ -555,7 +552,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const role = 'ADMIN' as const;
           let activeToken = createMockToken(role, cleanUser);
 
-          // If Supabase is available, attempt to attach genuine Super Admin token
+          // If Supabase is available, attempt to attach a genuine Admin token
           if (isSupabaseConfigured && supabase) {
             try {
               const { data: adminSb } = await supabase.auth.signInWithPassword({

@@ -17,6 +17,14 @@ export interface StoreProduct {
   status: 'active' | 'out_of_stock' | 'draft';
   createdDate: string;
   cashback?: number;
+  inventoryItemId?: string | null;
+}
+
+export interface StoreInventorySource {
+  id: string;
+  sku?: string;
+  unit?: string;
+  cost?: number;
 }
 
 export interface StoreOrderItem {
@@ -72,7 +80,7 @@ export interface StoreOrderBreakdown {
 interface StoreProductRow {
   id: string | number; name: string; category?: string; brand?: string;
   price?: number | string; stock?: number | string; image?: string; images?: string[] | string; description?: string;
-  status?: StoreProduct['status']; created_at?: string;
+  status?: StoreProduct['status']; created_at?: string; inventory_item_id?: string | null;
 }
 
 interface StoreOrderItemRow {
@@ -94,7 +102,7 @@ interface StoreContextType {
   products: StoreProduct[];
   orders: StoreOrder[];
   taxFeeConfigs: StoreTaxFeeConfig[];
-  addProduct: (product: Omit<StoreProduct, 'id' | 'createdDate'>) => void;
+  addProduct: (product: Omit<StoreProduct, 'id' | 'createdDate'>, inventorySource?: StoreInventorySource) => Promise<StoreProduct>;
   updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
   deleteProduct: (id: string) => void;
   placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => Promise<StoreOrder>;
@@ -366,6 +374,9 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const [scopedShopId, setScopedShopId] = useState<number | null>(null);
 
   const [products, setProducts] = useState<StoreProduct[]>(() => {
+    // A configured cloud store is authoritative. Never flash stale/demo
+    // local products before the shop-scoped Supabase query resolves.
+    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem('saloniq_products');
       if (saved) {
@@ -525,6 +536,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
             status: (row.status as StoreProduct['status']) || (Number(row.stock || 0) <= 0 ? 'out_of_stock' : 'active'),
             createdDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
             cashback: Number(row.price || 0) > 3000 ? 3000 : Number(row.price || 0),
+            inventoryItemId: row.inventory_item_id || null,
           };
         });
         setProducts(fetchedProducts);
@@ -679,7 +691,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [fetchProductsFromSupabase, fetchTaxFeeConfigs, refetchOrders, isPublicStore, scopedShopId]);
 
-  const addProduct = (product: Omit<StoreProduct, 'id' | 'createdDate'>) => {
+  const addProduct = async (
+    product: Omit<StoreProduct, 'id' | 'createdDate'>,
+    inventorySource?: StoreInventorySource
+  ): Promise<StoreProduct> => {
     if (isPublicStore) throw new Error('Products cannot be managed from the public storefront.');
     const initialImages = product.images && product.images.length > 0
       ? product.images
@@ -693,20 +708,11 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       cashback: product.cashback ?? (product.price > 3000 ? 3000 : product.price)
     };
 
-    setProducts(prev => {
-      const updated = [newProduct, ...prev];
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
-      return updated;
-    });
-
-    if (!isSupabaseConfigured || !supabase) return;
-
-    void (async () => {
+    if (isSupabaseConfigured && supabase) {
       try {
         if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed from the public storefront.');
-        const shopId = scopedShopId;
         const payload: Record<string, unknown> = {
-          shop_id: shopId,
+          shop_id: scopedShopId,
           name: newProduct.name,
           category: newProduct.category,
           brand: newProduct.brand,
@@ -715,16 +721,53 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           image: newProduct.image,
           description: newProduct.description,
           status: newProduct.status,
+          inventory_item_id: newProduct.inventoryItemId || null,
         };
-        if (isUuid(newProduct.id)) {
-          payload.id = newProduct.id;
-        }
-        const { error } = await supabase.from('store_products').insert(payload);
+        const result = inventorySource
+          ? await supabase.rpc('publish_store_product_from_inventory', {
+              p_shop_id: Number(scopedShopId),
+              p_inventory_item_id: inventorySource.id,
+              p_name: newProduct.name,
+              p_category: newProduct.category,
+              p_brand: newProduct.brand,
+              p_sku: inventorySource.sku || '',
+              p_unit: inventorySource.unit || 'pcs',
+              p_stock: newProduct.stock,
+              p_cost: inventorySource.cost || 0,
+              p_price: newProduct.price,
+              p_image: newProduct.image,
+              p_description: newProduct.description,
+              p_status: newProduct.status,
+            })
+          : await supabase.from('store_products').insert(payload).select('*').single();
+        const { data, error } = result;
         if (error) throw error;
+        const persisted = Array.isArray(data) ? data[0] : data;
+        if (!persisted?.id) throw new Error('The database did not return the published product.');
+        newProduct.id = String(persisted.id);
+        newProduct.stock = Number(persisted.stock ?? newProduct.stock);
+        newProduct.status = persisted.status || newProduct.status;
+        newProduct.inventoryItemId = persisted.inventory_item_id || null;
       } catch (error) {
         reportPersistenceError('store.product.add', error);
+        const message = error instanceof Error
+          ? error.message
+          : error && typeof error === 'object' && 'message' in error
+            ? String(error.message)
+            : 'Failed to publish product.';
+        if (message.toLowerCase().includes('duplicate') || message.toLowerCase().includes('unique')) {
+          throw new Error('This inventory product is already posted to the public store.');
+        }
+        throw new Error(message);
       }
-    })();
+    }
+
+    setProducts(prev => {
+      const updated = [newProduct, ...prev.filter(existing => existing.id !== newProduct.id)];
+      localStorage.setItem('saloniq_products', JSON.stringify(updated));
+      return updated;
+    });
+    return newProduct;
   };
 
   const updateProduct = (id: string, updates: Partial<StoreProduct>) => {

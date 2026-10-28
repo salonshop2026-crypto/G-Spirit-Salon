@@ -126,14 +126,14 @@ export function maskPan(pan?: string): string {
   return `${clean.slice(0, 2)}XXX${clean.slice(-2)}`;
 }
 
-const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
+const REAL_GSPIRIT_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   {
     id: '1',
-    name: 'Shop 1 - Glow & Style Salon',
-    address: 'Koregaon Park, Pune, Maharashtra 411001',
-    phone: '+91 98765 43210',
-    email: 'shop1@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Bella Door',
+    address: 'Bella Door',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
@@ -142,11 +142,11 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   },
   {
     id: '2',
-    name: 'Shop 2 - Bandra West',
-    address: 'Linking Road, Bandra West, Mumbai 400050',
-    phone: '+91 98765 43211',
-    email: 'shop2@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Sharma Complex',
+    address: 'Sharma Complex, Talegaon',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
@@ -155,11 +155,11 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   },
   {
     id: '3',
-    name: 'Shop 3 - Indiranagar',
-    address: '100ft Road, Indiranagar, Bengaluru 560038',
-    phone: '+91 98765 43212',
-    email: 'shop3@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Kalokhewadi',
+    address: 'Kalokhewadi, Talegaon',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
@@ -168,11 +168,11 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   },
   {
     id: '4',
-    name: 'Shop 4 - Jubilee Hills',
-    address: 'Road No. 36, Jubilee Hills, Hyderabad 500033',
-    phone: '+91 98765 43213',
-    email: 'shop4@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Kaka Halvai',
+    address: 'Kaka Halvai, Talegaon',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
@@ -181,11 +181,11 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   },
   {
     id: '5',
-    name: 'Shop 5 - Connaught Place',
-    address: 'Inner Circle, Connaught Place, New Delhi 110001',
-    phone: '+91 98765 43214',
-    email: 'shop5@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Manger Baba Chowk',
+    address: 'Manger Baba Chowk, Nere',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
@@ -194,28 +194,15 @@ const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
   },
   {
     id: '6',
-    name: 'Shop 6 - Salt Lake',
-    address: 'Sector 1, Salt Lake, Kolkata 700064',
-    phone: '+91 98765 43215',
-    email: 'shop6@saloniq.demo',
-    ownerName: 'Saloniq Owner',
+    name: 'G-Spirit Salon - Marungi',
+    address: 'Marungi, Kasarsai Road',
+    phone: '',
+    email: '',
+    ownerName: 'Gaurav C. Shinde',
     openingHours: '09:00 AM - 09:00 PM',
     status: 'active',
     isAvailable: true,
     createdAt: '2026-01-06T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '7',
-    name: 'Shop 7 - Anna Nagar',
-    address: '2nd Avenue, Anna Nagar, Chennai 600040',
-    phone: '+91 98765 43216',
-    email: 'shop7@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-07T00:00:00.000Z',
     updatedAt: new Date().toISOString(),
   },
 ];
@@ -228,6 +215,75 @@ type LocalStaffRecord = ShopStaff & {
   profileUserId?: string;
 };
 
+interface DatabaseShopRow {
+  id: string | number;
+  shop_name: string;
+  address?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  owner_name?: string | null;
+  opening_hours?: string | null;
+  is_available?: boolean | null;
+  manager_id?: string | null;
+  manager_name?: string | null;
+  manager_phone?: string | null;
+  manager_email?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+interface DatabaseStaffRow {
+  id: string | number;
+  shop_id: string | number;
+  name: string;
+  role?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  user_name?: string | null;
+  photo?: string | null;
+  available?: boolean | null;
+  specialties?: string[] | null;
+  rating?: number | string | null;
+  working_start?: string | null;
+  working_end?: string | null;
+  created_at?: string | null;
+}
+
+function managerFromShop(row: DatabaseShopRow): ShopManager | undefined {
+  if (!row.manager_name) return undefined;
+  const shopId = String(row.id);
+  return {
+    id: row.manager_id || `shop-${shopId}-manager`,
+    fullName: row.manager_name,
+    phone: row.manager_phone || '',
+    email: row.manager_email || '',
+    userName: row.manager_email?.split('@')[0] || row.manager_name.toLowerCase().replace(/[^a-z0-9]+/g, '.'),
+    role: 'MANAGER',
+    status: 'active',
+    assignedShopId: shopId,
+    assignedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  };
+}
+
+function mapDatabaseShop(row: DatabaseShopRow, staffCount: number): ShopRecord {
+  return {
+    id: String(row.id),
+    name: row.shop_name,
+    address: row.address || '',
+    phone: row.phone_number || '',
+    email: row.email || '',
+    ownerName: row.owner_name || 'Gaurav C. Shinde',
+    openingHours: row.opening_hours || '09:00 AM - 09:00 PM',
+    status: row.is_available === false ? 'inactive' : 'active',
+    isAvailable: row.is_available !== false,
+    managerId: row.manager_id || undefined,
+    manager: managerFromShop(row),
+    staffCount,
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  };
+}
+
 function getLocalStaff(): LocalStaffRecord[] {
   try {
     const raw = localStorage.getItem(LOCAL_STAFF_KEY);
@@ -239,163 +295,53 @@ function getLocalStaff(): LocalStaffRecord[] {
 
 export const shopService = {
   /**
-   * Idempotently seeds exactly 7 predefined shops into storage and Supabase.
-   * Preserves existing custom changes and never duplicates on subsequent runs.
+   * Legacy initializer retained for callers that run without Supabase. It never
+   * writes demo branches to the database.
    */
   seedPredefinedShops: async (): Promise<ShopRecord[]> => {
-    try {
-      let currentRecords: ShopRecord[] = [];
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
-        try {
-          currentRecords = JSON.parse(stored);
-        } catch (e) {
-          currentRecords = [];
-        }
-      }
-
-      // Check if we need to sync with Supabase
-      if (isSupabaseConfigured && supabase) {
-        try {
-          const { data: dbShops, error } = await supabase.from('shops').select('*').order('id');
-          if (!error && dbShops && dbShops.length > 0) {
-            // Build map of existing db shops
-            const dbMap = new Map<string, { id: string | number }>(
-              dbShops.map((s: { id: string | number }) => [String(s.id), s]),
-            );
-
-            // If fewer than 7 shops exist in DB, insert the missing predefined shops
-            for (const predefined of PREDEFINED_7_SHOPS) {
-              if (!dbMap.has(predefined.id)) {
-                await supabase.from('shops').insert({
-                  id: Number(predefined.id),
-                  shop_name: predefined.name,
-                  address: predefined.address,
-                  phone_number: predefined.phone,
-                  email: predefined.email,
-                  owner_name: predefined.ownerName,
-                  is_available: predefined.isAvailable,
-                });
-              }
-            }
-          }
-        } catch (dbErr) {
-          console.warn('Supabase shop sync fallback:', dbErr);
-        }
-      }
-
-      // Ensure all 7 shops exist in local storage records
-      const existingIdMap = new Map<string, ShopRecord>();
-      currentRecords.forEach(s => existingIdMap.set(String(s.id), s));
-
-      const staffList = getLocalStaff();
-
-      const mergedShops: ShopRecord[] = PREDEFINED_7_SHOPS.map(predefined => {
-        const existing = existingIdMap.get(predefined.id);
-        const assignedStaffCount = staffList.filter(st => String(st.shopId || '1') === predefined.id).length;
-
-        if (existing) {
-          return {
-            ...predefined,
-            ...existing,
-            staffCount: assignedStaffCount || existing.staffCount || 0,
-            status: existing.status || (existing.isAvailable ? 'active' : 'inactive'),
-            isAvailable: existing.status === 'active' || existing.isAvailable !== false,
-          };
-        }
-
-        let managerForShop: ShopManager | undefined = undefined;
-        let managerIdForShop: string | undefined = undefined;
-
-        if (predefined.id === '1') {
-          managerForShop = {
-            id: 'mgr-1',
-            fullName: 'Rajesh Khanna',
-            phone: '+91 98765 00001',
-            email: 'rajesh.manager@saloniq.com',
-            userName: 'rajesh_mgr',
-            password: 'rajesh@123',
-            role: 'MANAGER',
-            status: 'active',
-            assignedShopId: '1',
-            assignedAt: '2026-01-10T09:00:00.000Z',
-          };
-          managerIdForShop = 'mgr-1';
-        } else if (predefined.id === '2') {
-          managerForShop = {
-            id: 'mgr-2',
-            fullName: 'Amit Patel',
-            phone: '+91 98765 00002',
-            email: 'amit.manager@saloniq.com',
-            userName: 'amit_mgr',
-            password: 'amit@123',
-            role: 'MANAGER',
-            status: 'active',
-            assignedShopId: '2',
-            assignedAt: '2026-01-15T09:00:00.000Z',
-          };
-          managerIdForShop = 'mgr-2';
-        }
-
-        return {
-          ...predefined,
-          staffCount: assignedStaffCount || (predefined.id === '1' ? 3 : predefined.id === '2' ? 2 : 0),
-          manager: managerForShop,
-          managerId: managerIdForShop,
-          status: 'active',
-          isAvailable: true,
-        };
-      });
-
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedShops));
-      return mergedShops;
-    } catch (error) {
-      console.error('Error seeding predefined shops:', error);
-      return PREDEFINED_7_SHOPS.map(p => ({
-        ...p,
-        staffCount: p.id === '1' ? 3 : 0,
-        status: 'active',
-        isAvailable: true,
-      }));
-    }
+    const staffList = getLocalStaff();
+    const fallback = REAL_GSPIRIT_SHOPS.map(shop => ({
+      ...shop,
+      staffCount: staffList.filter(staff => String(staff.shopId) === shop.id).length,
+    }));
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(fallback));
+    return fallback;
   },
 
   /**
-   * Returns list of all 7 predefined shops with live manager and staff count.
+   * Returns the authoritative G-Spirit shops with live manager and staff data.
    */
   getShopsList: async (): Promise<ShopRecord[]> => {
-    try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (!stored) {
-        return await shopService.seedPredefinedShops();
-      }
+    if (isSupabaseConfigured && supabase) {
+      const [{ data: shopRows, error: shopError }, { data: staffRows, error: staffError }] = await Promise.all([
+        supabase.from('shops').select('*').order('id'),
+        supabase.from('staff_members').select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at').order('shop_id'),
+      ]);
+      if (shopError) throw new Error(`Failed to load shops: ${shopError.message}`);
+      if (staffError) throw new Error(`Failed to load shop staff: ${staffError.message}`);
 
-      const shops: ShopRecord[] = JSON.parse(stored);
-      if (!Array.isArray(shops) || shops.length < 7) {
-        return await shopService.seedPredefinedShops();
-      }
-
-      // Update staff counts dynamically
-      const staffList = getLocalStaff();
-      return shops.map(shop => {
-        const count = staffList.filter(s => String(s.shopId || '1') === String(shop.id)).length;
-        const managerWithPassword = shop.manager
-          ? {
-              ...shop.manager,
-              password: shop.manager.password || `${shop.manager.userName || 'manager'}@123`,
-            }
-          : undefined;
-
-        return {
-          ...shop,
-          manager: managerWithPassword,
-          staffCount: count,
-        };
+      const counts = new Map<string, number>();
+      (staffRows || []).forEach((staff: DatabaseStaffRow) => {
+        const shopId = String(staff.shop_id);
+        counts.set(shopId, (counts.get(shopId) || 0) + 1);
       });
-    } catch (error) {
-      console.error('Error getting shops list:', error);
-      return await shopService.seedPredefinedShops();
+      const shops = (shopRows || [])
+        .map((shop: DatabaseShopRow) => mapDatabaseShop(shop, counts.get(String(shop.id)) || 0))
+        .filter(shop => shop.isAvailable || shop.name !== 'Archived Demo Shop');
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(shops));
+      return shops;
     }
+
+    const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (stored) {
+      try {
+        const parsed: ShopRecord[] = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.some(shop => shop.name.startsWith('G-Spirit Salon -'))) return parsed;
+      } catch (error) {
+        console.warn('Invalid cached shops, using G-Spirit fallback:', error);
+      }
+    }
+    return shopService.seedPredefinedShops();
   },
 
   /**
@@ -675,6 +621,34 @@ export const shopService = {
    * Gets all staff members assigned to a specific shop.
    */
   getShopStaff: async (shopId: string): Promise<ShopStaff[]> => {
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('staff_members')
+        .select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at')
+        .eq('shop_id', Number(shopId))
+        .order('name');
+      if (error) throw new Error(`Failed to load staff: ${error.message}`);
+      return (data || []).map((staff: DatabaseStaffRow) => ({
+        id: String(staff.id),
+        name: staff.name,
+        role: staff.role || 'Stylist',
+        phone: staff.phone_number || '',
+        email: staff.email || '',
+        userName: staff.user_name || '',
+        photo: staff.photo || undefined,
+        available: staff.available !== false,
+        specialties: staff.specialties || [],
+        rating: Number(staff.rating || 0),
+        joiningDate: staff.created_at?.split('T')[0],
+        workingHours: {
+          start: staff.working_start?.slice(0, 5) || '09:00',
+          end: staff.working_end?.slice(0, 5) || '21:00',
+        },
+        shopId: String(staff.shop_id),
+        status: staff.available === false ? 'inactive' : 'active',
+      }));
+    }
+
     const staffList = getLocalStaff();
     return staffList
       .filter(s => String(s.shopId || '1') === String(shopId))
@@ -932,7 +906,7 @@ export const shopService = {
   },
 
   /**
-   * Syncs staff counts across all 7 shop records in storage.
+   * Syncs cached staff counts across G-Spirit shop records.
    */
   syncShopStaffCounts: async () => {
     try {
@@ -966,15 +940,7 @@ export const shopService = {
       return shopMap;
     } catch (error) {
       console.error('Error fetching shops map:', error);
-      return {
-        '1': 'Shop 1 - Glow & Style Salon',
-        '2': 'Shop 2 - Bandra West',
-        '3': 'Shop 3 - Indiranagar',
-        '4': 'Shop 4 - Jubilee Hills',
-        '5': 'Shop 5 - Connaught Place',
-        '6': 'Shop 6 - Salt Lake',
-        '7': 'Shop 7 - Anna Nagar',
-      };
+      return Object.fromEntries(REAL_GSPIRIT_SHOPS.map(shop => [shop.id, shop.name]));
     }
   },
 

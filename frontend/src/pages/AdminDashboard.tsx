@@ -84,7 +84,7 @@ export default function AdminDashboard() {
   }
 
   // If user is authenticated as Admin, render the actual Admin Dashboard UI wrapped in Layout
-  if (isAuthenticated && user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN')) {
+  if (isAuthenticated && user && user.role === 'ADMIN') {
     return (
       <Layout>
         <Dashboard />

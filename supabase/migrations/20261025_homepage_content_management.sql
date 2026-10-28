@@ -52,8 +52,8 @@ do $$ begin
   drop policy if exists hero_banners_admin_all on public.hero_banners;
   create policy hero_banners_admin_all on public.hero_banners
     for all to authenticated
-    using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
-    with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (public.get_auth_user_role() in ('ADMIN'))
+    with check (public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 
@@ -100,8 +100,8 @@ do $$ begin
   drop policy if exists homepage_director_admin_all on public.homepage_director_content;
   create policy homepage_director_admin_all on public.homepage_director_content
     for all to authenticated
-    using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
-    with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (public.get_auth_user_role() in ('ADMIN'))
+    with check (public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 
@@ -134,7 +134,7 @@ do $$ begin
   drop policy if exists homepage_promo_banners_public_read on public.homepage_promotional_banners;
   create policy homepage_promo_banners_public_read on public.homepage_promotional_banners
     for select to anon, authenticated
-    using (is_active = true or public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (is_active = true or public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 
@@ -143,8 +143,8 @@ do $$ begin
   drop policy if exists homepage_promo_banners_admin_all on public.homepage_promotional_banners;
   create policy homepage_promo_banners_admin_all on public.homepage_promotional_banners
     for all to authenticated
-    using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
-    with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (public.get_auth_user_role() in ('ADMIN'))
+    with check (public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 
@@ -186,7 +186,7 @@ do $$ begin
   drop policy if exists homepage_salon_spaces_public_read on public.homepage_salon_spaces;
   create policy homepage_salon_spaces_public_read on public.homepage_salon_spaces
     for select to anon, authenticated
-    using (is_active = true or public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (is_active = true or public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 
@@ -195,8 +195,8 @@ do $$ begin
   drop policy if exists homepage_salon_spaces_admin_all on public.homepage_salon_spaces;
   create policy homepage_salon_spaces_admin_all on public.homepage_salon_spaces
     for all to authenticated
-    using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
-    with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+    using (public.get_auth_user_role() in ('ADMIN'))
+    with check (public.get_auth_user_role() in ('ADMIN'));
 exception when others then null;
 end $$;
 

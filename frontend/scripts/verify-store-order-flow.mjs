@@ -7,6 +7,7 @@ console.log('================================================================\n'
 
 const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261028_transactional_public_order.sql', import.meta.url));
 const completionMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261031_store_order_realtime_completion.sql', import.meta.url));
+const inventoryLinkMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261101_inventory_store_product_link.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
@@ -15,6 +16,7 @@ const aptContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContex
 
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
 if (!existsSync(completionMigrationPath)) throw new Error(`Completion migration not found at: ${completionMigrationPath}`);
+if (!existsSync(inventoryLinkMigrationPath)) throw new Error(`Inventory link migration not found at: ${inventoryLinkMigrationPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
@@ -23,6 +25,7 @@ if (!existsSync(aptContextPath)) throw new Error(`AppointmentsContext.tsx not fo
 
 const migrationCode = readFileSync(migrationPath, 'utf8');
 const completionMigrationCode = readFileSync(completionMigrationPath, 'utf8');
+const inventoryLinkMigrationCode = readFileSync(inventoryLinkMigrationPath, 'utf8');
 const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
@@ -90,6 +93,33 @@ assert(
 );
 
 assert(
+  inventoryLinkMigrationCode.includes('add column if not exists inventory_item_id') &&
+  inventoryLinkMigrationCode.includes('store_products_shop_inventory_unique'),
+  'Store listings can link to exactly one branch inventory product without duplicate posting'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes('sync_linked_store_product_stock') &&
+  inventoryLinkMigrationCode.includes('after update of stock on public.inventory_items'),
+  'Inventory stock changes synchronize linked public store listings'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes('publish_store_product_from_inventory') &&
+  inventoryLinkMigrationCode.includes('returning id into resolved_inventory_id') &&
+  inventoryLinkMigrationCode.includes('This inventory product is already posted'),
+  'Legacy local inventory is materialized with a real UUID before publishing and duplicate posts are rejected'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes("if p_status = 'completed'") &&
+  inventoryLinkMigrationCode.includes('set stock = inventory.stock - line.quantity') &&
+  inventoryLinkMigrationCode.includes('inventory.stock >= line.quantity') &&
+  inventoryLinkMigrationCode.includes('inventory_deducted_at = now()'),
+  'Completed orders atomically deduct linked inventory with stock and idempotency guards'
+);
+
+assert(
   migrationCode.toLowerCase().includes('create or replace function public.get_public_customer_orders') &&
   migrationCode.includes('p_customer_phone text'),
   'get_public_customer_orders safely queries customer orders matching 10-digit phone'
@@ -147,6 +177,14 @@ assert(
   storeContextCode.includes('The database did not confirm this order') &&
   storeContextCode.includes("throw error instanceof Error ? error"),
   'Public checkout cannot report success after a persistence failure'
+);
+
+assert(
+  storeContextCode.includes('inventoryItemId?: string | null') &&
+  storeContextCode.includes('inventory_item_id: newProduct.inventoryItemId || null') &&
+  storeContextCode.includes("rpc('publish_store_product_from_inventory'") &&
+  storeContextCode.includes("insert(payload).select('*').single()"),
+  'Store product publishing persists the inventory link before reporting success'
 );
 
 // -------------------------------------------------------------
@@ -277,6 +315,14 @@ assert(
   adminStoreCode.includes('order.feeDetails') &&
   adminStoreCode.includes('Price Breakdown'),
   'Admin orders tab displays full financial breakdown (subtotal, itemized taxes, itemized fees, total)'
+);
+
+assert(
+  adminStoreCode.includes('Post from Inventory') &&
+  adminStoreCode.includes('useInventory()') &&
+  adminStoreCode.includes('Already Posted') &&
+  adminStoreCode.includes('selectedInventoryItemId'),
+  'Admin can select an inventory product, review it, and cannot repost an existing linked item'
 );
 
 // -------------------------------------------------------------

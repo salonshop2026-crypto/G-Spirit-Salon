@@ -75,7 +75,7 @@ const LoginPage = () => {
           navigate('/change-password');
         } else {
           // Route based on user role
-          if (response.data.role === 'ADMIN' || (response.data.role as string) === 'SUPER_ADMIN') {
+          if (response.data.role === 'ADMIN') {
             navigate('/admin');
           } else if (response.data.role === 'MANAGER') {
             navigate('/manager');

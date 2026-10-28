@@ -44,14 +44,14 @@ as $$
   limit 1;
 $$;
 
-create or replace function public.is_global_admin()
+create or replace function public.is_admin()
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.profiles p
     where p.id = auth.uid() and p.is_active = true
-      and p.role in ('SUPER_ADMIN', 'ADMIN')
+      and p.role in ('ADMIN')
   );
 $$;
 
@@ -79,12 +79,12 @@ $$;
 
 revoke all on function public.get_auth_user_role() from public;
 revoke all on function public.get_auth_user_shop_id() from public;
-revoke all on function public.is_global_admin() from public;
+revoke all on function public.is_admin() from public;
 revoke all on function public.current_authorized_shop_id() from public;
 revoke all on function public.current_staff_member_id() from public;
 grant execute on function public.get_auth_user_role() to anon, authenticated;
 grant execute on function public.get_auth_user_shop_id() to authenticated;
-grant execute on function public.is_global_admin() to anon, authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.current_authorized_shop_id() to authenticated;
 grant execute on function public.current_staff_member_id() to authenticated;
 
@@ -157,21 +157,21 @@ create policy homepage_director_public_read on public.homepage_director_content
   for select to anon, authenticated using (true);
 drop policy if exists homepage_director_admin_all on public.homepage_director_content;
 create policy homepage_director_admin_all on public.homepage_director_content
-  for all to authenticated using (public.is_global_admin()) with check (public.is_global_admin());
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists homepage_promo_banners_public_read on public.homepage_promotional_banners;
 create policy homepage_promo_banners_public_read on public.homepage_promotional_banners
-  for select to anon, authenticated using (is_active or public.is_global_admin());
+  for select to anon, authenticated using (is_active or public.is_admin());
 drop policy if exists homepage_promo_banners_admin_all on public.homepage_promotional_banners;
 create policy homepage_promo_banners_admin_all on public.homepage_promotional_banners
-  for all to authenticated using (public.is_global_admin()) with check (public.is_global_admin());
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists homepage_salon_spaces_public_read on public.homepage_salon_spaces;
 create policy homepage_salon_spaces_public_read on public.homepage_salon_spaces
-  for select to anon, authenticated using (is_active or public.is_global_admin());
+  for select to anon, authenticated using (is_active or public.is_admin());
 drop policy if exists homepage_salon_spaces_admin_all on public.homepage_salon_spaces;
 create policy homepage_salon_spaces_admin_all on public.homepage_salon_spaces
-  for all to authenticated using (public.is_global_admin()) with check (public.is_global_admin());
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 -- Attendance uses the canonical staff UUID and authoritative profile linkage.
 create table if not exists public.staff_attendance (
@@ -200,9 +200,9 @@ grant select, insert, update, delete on public.staff_attendance to authenticated
 drop policy if exists staff_attendance_admin_manager_manage on public.staff_attendance;
 create policy staff_attendance_admin_manager_manage on public.staff_attendance
   for all to authenticated
-  using (public.is_global_admin() or
+  using (public.is_admin() or
     (public.get_auth_user_role() = 'MANAGER' and shop_id = public.current_authorized_shop_id()))
-  with check (public.is_global_admin() or
+  with check (public.is_admin() or
     (public.get_auth_user_role() = 'MANAGER' and shop_id = public.current_authorized_shop_id()));
 
 drop policy if exists staff_attendance_staff_read on public.staff_attendance;
@@ -254,12 +254,12 @@ drop policy if exists operational_expenses_admin_manager_manage on public.operat
 create policy operational_expenses_admin_manager_manage on public.operational_expenses
   for all to authenticated
   using (
-    public.is_global_admin()
+    public.is_admin()
     or (public.get_auth_user_role() = 'MANAGER'
       and shop_id = public.current_authorized_shop_id())
   )
   with check (
-    public.is_global_admin()
+    public.is_admin()
     or (public.get_auth_user_role() = 'MANAGER'
       and shop_id = public.current_authorized_shop_id())
   );
@@ -284,9 +284,9 @@ grant select, insert, update, delete on public.store_tax_fee_configs to authenti
 drop policy if exists store_tax_fee_configs_admin_manager_manage on public.store_tax_fee_configs;
 create policy store_tax_fee_configs_admin_manager_manage on public.store_tax_fee_configs
   for all to authenticated
-  using (public.is_global_admin() or
+  using (public.is_admin() or
     (public.get_auth_user_role() = 'MANAGER' and shop_id = public.current_authorized_shop_id()))
-  with check (public.is_global_admin() or
+  with check (public.is_admin() or
     (public.get_auth_user_role() = 'MANAGER' and shop_id = public.current_authorized_shop_id()));
 
 alter table public.store_orders

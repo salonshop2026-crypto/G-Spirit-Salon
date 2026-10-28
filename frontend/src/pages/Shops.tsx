@@ -183,11 +183,11 @@ export default function Shops() {
             </span>
             <span>Shops Management</span>
             <Badge variant="outline" className="text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 ml-1.5">
-              7 Predefined Branches
+              {totalShopsCount} Real Branches
             </Badge>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Multi-shop salon operations. Manage all 7 branches, assign shop leadership, coordinate staff teams, and monitor branch availability.
+            Manage the real G-Spirit Salon branches, assigned managers, staff teams, and branch availability.
           </p>
         </div>
 
@@ -219,9 +219,9 @@ export default function Shops() {
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Total Predefined Shops</p>
+              <p className="text-xs text-muted-foreground font-medium">Total G-Spirit Shops</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-foreground mt-0.5">{totalShopsCount}</h3>
-              <p className="text-[11px] text-muted-foreground mt-1">7 Initialized Branches</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Live Supabase Branches</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
               <Store className="h-5 w-5" />
@@ -627,7 +627,7 @@ export default function Shops() {
           </div>
           <h3 className="text-base font-bold text-foreground">No shops match your criteria</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            Try adjusting your search query or clear the active filter to view all 7 predefined salon branches.
+            Try adjusting your search query or clear the active filter to view all G-Spirit Salon branches.
           </p>
           <Button
             variant="outline"

@@ -250,7 +250,7 @@ const Dashboard = () => {
   const { user } = useAuth();
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
   const isManagerView = user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager'));
-  const isAdmin = Boolean(user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') && !isManagerView);
+  const isAdmin = Boolean(user?.role === 'ADMIN' && !isManagerView);
   const { orders, updateOrderStatus } = useStore();
   const [updatingStoreOrderId, setUpdatingStoreOrderId] = useState<string | null>(null);
   const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
