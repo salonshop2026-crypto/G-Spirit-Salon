@@ -92,7 +92,7 @@ export default function AdminDashboard() {
     );
   }
 
-  // Dedicated SALONIQ Admin Login Portal directly at /admin
+  // Dedicated G-Spirit Admin Login Portal directly at /admin
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-radial from-[#131d33] via-[#0b0f19] to-[#06080e] p-4 text-white">
       <div className="w-full max-w-md space-y-6">
@@ -101,8 +101,8 @@ export default function AdminDashboard() {
           <div className="inline-flex h-16 w-16 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 items-center justify-center shadow-xl shadow-amber-500/20 text-slate-950 font-bold mb-2">
             <Sparkles className="h-9 w-9 fill-current" />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent">
-            SALONIQ
+          <h1 className="text-3xl font-extrabold tracking-tight text-amber-300">
+            G-SPIRIT
           </h1>
           <p className="text-xs uppercase tracking-widest text-amber-400/80 font-semibold">
             Central Administration Portal
