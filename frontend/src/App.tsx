@@ -233,6 +233,7 @@ const App = () => {
                             <Routes>
                             {/* Public Website Routes (powered by public-ui) */}
                             <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
+                            <Route path="/install" element={<PublicLayout><HomePage /></PublicLayout>} />
                             <Route path="/public" element={<Navigate to="/" replace />} />
                             <Route path="/services" element={<PublicLayout><ServicesPage /></PublicLayout>} />
                             <Route path="/products" element={<PublicLayout><ProductsPage /></PublicLayout>} />
