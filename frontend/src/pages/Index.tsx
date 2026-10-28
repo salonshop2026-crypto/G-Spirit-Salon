@@ -254,7 +254,7 @@ const Dashboard = () => {
   const { orders, updateOrderStatus } = useStore();
   const [updatingStoreOrderId, setUpdatingStoreOrderId] = useState<string | null>(null);
   const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<StoreOrder['orderStatus'] | 'all'>('all');
   const navigate = useNavigate();
   const bookingBasePath = isManagerView ? '/manager/booking' : (isStaff ? '/staff/booking' : '/booking');
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
@@ -489,9 +489,9 @@ const Dashboard = () => {
       });
   }, [appointments, selectedDateKey]);
 
-  // Count of uncompleted store orders (pending or processing)
+  // Count every order that still needs fulfillment.
   const uncompletedOrdersCount = useMemo(() => {
-    return orders.filter(o => o.orderStatus === 'pending' || o.orderStatus === 'processing').length;
+    return orders.filter(o => ['pending', 'accepted', 'processing', 'ready_for_pickup'].includes(o.orderStatus)).length;
   }, [orders]);
 
   // Orders counts by status
@@ -499,7 +499,9 @@ const Dashboard = () => {
     return {
       all: orders.length,
       pending: orders.filter(o => o.orderStatus === 'pending').length,
+      accepted: orders.filter(o => o.orderStatus === 'accepted').length,
       processing: orders.filter(o => o.orderStatus === 'processing').length,
+      ready_for_pickup: orders.filter(o => o.orderStatus === 'ready_for_pickup').length,
       completed: orders.filter(o => o.orderStatus === 'completed').length,
       cancelled: orders.filter(o => o.orderStatus === 'cancelled').length,
     };
@@ -947,8 +949,8 @@ const Dashboard = () => {
                 <CardContent className="p-3 sm:p-4 pt-1 flex-1 flex flex-col">
                   {todaysAppointments.length > 0 ? (
                     <>
-                      {/* Mobile Card Feed (<md:) */}
-                      <div className="block md:hidden space-y-2.5 flex-1">
+                      {/* Compact appointment cards at every viewport size */}
+                      <div className="space-y-2.5 flex-1">
                         {todaysAppointments.map((apt) => {
                           const customer = customers.find(c => c.id === apt.customerId);
                           const employee = employees.find(e => e.id === apt.employeeId);
@@ -1086,8 +1088,8 @@ const Dashboard = () => {
                         })}
                       </div>
 
-                      {/* Desktop Table (>=md:) */}
-                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                      {/* Legacy table retained only as an implementation reference; compact cards are used on desktop too. */}
+                      <div className="hidden">
                         <table className="w-full text-xs text-left min-w-[460px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
@@ -1377,8 +1379,8 @@ const Dashboard = () => {
                 <CardContent className="p-3 sm:p-4 pt-1 flex-1 flex flex-col">
                   {displayedUpcomingAppointments.length > 0 ? (
                     <>
-                      {/* Mobile Card Feed (<md:) */}
-                      <div className="block md:hidden space-y-2.5 flex-1">
+                      {/* Compact appointment cards at every viewport size */}
+                      <div className="space-y-2.5 flex-1">
                         {displayedUpcomingAppointments.map((apt) => {
                           const customer = customers.find(c => c.id === apt.customerId);
                           const employee = employees.find(e => e.id === apt.employeeId);
@@ -1494,8 +1496,8 @@ const Dashboard = () => {
                         })}
                       </div>
 
-                      {/* Desktop Table (>=md:) */}
-                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                      {/* Legacy table retained only as an implementation reference; compact cards are used on desktop too. */}
+                      <div className="hidden">
                         <table className="w-full text-xs text-left min-w-[500px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
@@ -2383,7 +2385,7 @@ const Dashboard = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => navigate('/store')}
+                      onClick={() => navigate('/admin/store')}
                       className="text-xs font-bold border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 self-start sm:self-auto"
                     >
                       <Store className="w-3.5 h-3.5 mr-1.5" />
@@ -2391,11 +2393,13 @@ const Dashboard = () => {
                     </Button>
                   </div>
 
-                  {/* 5 Sub-tabs: Pending, Processing, Completed, Cancelled, All */}
+                  {/* Status filters mirror the Store → Customer Orders workflow. */}
                   <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-3 pb-1">
                     {[
                       { id: 'pending', label: 'Pending', count: orderCounts.pending, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-300' },
+                      { id: 'accepted', label: 'Accepted', count: orderCounts.accepted, color: 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40 border-violet-300' },
                       { id: 'processing', label: 'Processing', count: orderCounts.processing, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-300' },
+                      { id: 'ready_for_pickup', label: 'Ready for Pickup', count: orderCounts.ready_for_pickup, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 border-teal-300' },
                       { id: 'completed', label: 'Completed', count: orderCounts.completed, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300' },
                       { id: 'cancelled', label: 'Cancelled', count: orderCounts.cancelled, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-300' },
                       { id: 'all', label: 'All', count: orderCounts.all, color: 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-300' },
@@ -2456,6 +2460,8 @@ const Dashboard = () => {
                       {filteredOrders.map((order) => {
                         const statusBadgeStyle = 
                           order.orderStatus === 'completed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300' :
+                          order.orderStatus === 'accepted' ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-300' :
+                          order.orderStatus === 'ready_for_pickup' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300' :
                           order.orderStatus === 'processing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300' :
                           order.orderStatus === 'cancelled' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300' :
                           'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300';
@@ -2481,7 +2487,11 @@ const Dashboard = () => {
 
                               <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                                 <Badge className={cn('text-xs font-bold px-2 py-0.5 border', statusBadgeStyle)}>
-                                  {order.orderStatus.toUpperCase()}
+                                  {order.orderStatus === 'ready_for_pickup'
+                                    ? 'READY FOR PICKUP'
+                                    : order.orderStatus === 'accepted'
+                                      ? 'ORDER ACCEPTED'
+                                      : order.orderStatus.toUpperCase()}
                                 </Badge>
 
                                 {/* Status Update Dropdown */}
@@ -2500,14 +2510,16 @@ const Dashboard = () => {
                                     }
                                   }}
                                 >
-                                  <SelectTrigger className="h-8 text-xs w-[125px] font-semibold bg-background border-slate-300 dark:border-slate-700">
+                                  <SelectTrigger className="h-8 text-xs w-[150px] font-semibold bg-background border-slate-300 dark:border-slate-700">
                                     <SelectValue placeholder="Status" />
                                   </SelectTrigger>
                                   <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
-                                    <SelectItem value="pending" className="text-xs font-bold text-amber-600">Pending</SelectItem>
+                                    <SelectItem value="pending" className="text-xs font-bold text-amber-600">Order Pending</SelectItem>
+                                    <SelectItem value="accepted" className="text-xs font-bold text-violet-600">Order Accepted</SelectItem>
                                     <SelectItem value="processing" className="text-xs font-bold text-blue-600">Processing</SelectItem>
+                                    <SelectItem value="ready_for_pickup" className="text-xs font-bold text-teal-600">Ready for Pickup</SelectItem>
                                     <SelectItem value="completed" className="text-xs font-bold text-emerald-600">Completed</SelectItem>
-                                    <SelectItem value="cancelled" className="text-xs font-bold text-rose-600">Cancelled</SelectItem>
+                                    <SelectItem value="cancelled" className="text-xs font-bold text-rose-600">Order Cancelled</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>

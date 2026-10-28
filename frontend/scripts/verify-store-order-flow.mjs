@@ -12,6 +12,7 @@ const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
 const adminStorePath = fileURLToPath(new URL('../src/pages/Store.tsx', import.meta.url));
+const adminDashboardPath = fileURLToPath(new URL('../src/pages/Index.tsx', import.meta.url));
 const aptContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContext.tsx', import.meta.url));
 
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
@@ -21,6 +22,7 @@ if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found a
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
 if (!existsSync(adminStorePath)) throw new Error(`Store.tsx not found at: ${adminStorePath}`);
+if (!existsSync(adminDashboardPath)) throw new Error(`Index.tsx not found at: ${adminDashboardPath}`);
 if (!existsSync(aptContextPath)) throw new Error(`AppointmentsContext.tsx not found at: ${aptContextPath}`);
 
 const migrationCode = readFileSync(migrationPath, 'utf8');
@@ -31,6 +33,7 @@ const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
 const adminStoreCode = readFileSync(adminStorePath, 'utf8');
+const adminDashboardCode = readFileSync(adminDashboardPath, 'utf8');
 const aptContextCode = readFileSync(aptContextPath, 'utf8');
 
 let passedTests = 0;
@@ -308,6 +311,16 @@ assert(
   adminStoreCode.includes('<SelectItem value="completed">Completed</SelectItem>') &&
   adminStoreCode.includes('<SelectItem value="cancelled">Order Cancelled</SelectItem>'),
   'Admin orders tab allows updating order status across the complete 5-stage lifecycle'
+);
+
+assert(
+  adminDashboardCode.includes('<SelectItem value="pending"') &&
+  adminDashboardCode.includes('<SelectItem value="accepted"') &&
+  adminDashboardCode.includes('<SelectItem value="ready_for_pickup"') &&
+  adminDashboardCode.includes('<SelectItem value="completed"') &&
+  adminDashboardCode.includes('<SelectItem value="cancelled"') &&
+  adminDashboardCode.includes('await updateOrderStatus(order.id, val)'),
+  'Dashboard Orders tab mirrors Store order statuses and uses the same transactional updater'
 );
 
 assert(

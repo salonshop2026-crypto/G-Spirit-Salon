@@ -948,17 +948,22 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const result = Array.isArray(data) ? data[0] : data;
-    setOrders(prev => prev.map(order => order.id === orderId ? {
-      ...order,
-      orderStatus: result?.order_status || status,
-      paymentStatus: result?.payment_status || (status === 'completed' ? 'completed' : order.paymentStatus),
-      inventoryDeductedAt: result?.inventory_deducted_at || order.inventoryDeductedAt || null,
-    } : order));
+    const persistedStatus = (result?.order_status || status) as StoreOrder['orderStatus'];
+    setOrders(prev => {
+      const updated = prev.map(order => order.id === orderId ? {
+        ...order,
+        orderStatus: persistedStatus,
+        paymentStatus: result?.payment_status || (persistedStatus === 'completed' ? 'completed' : order.paymentStatus),
+        inventoryDeductedAt: result?.inventory_deducted_at || order.inventoryDeductedAt || null,
+      } : order);
+      localStorage.setItem('saloniq_orders', JSON.stringify(updated));
+      return updated;
+    });
 
     await Promise.all([refetchOrders(), fetchProductsFromSupabase(scopedShopId)]);
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('saloniq_order_status_updated', { detail: { orderId, status } }));
+      window.dispatchEvent(new CustomEvent('saloniq_order_status_updated', { detail: { orderId, status: persistedStatus } }));
     }
   };
 
