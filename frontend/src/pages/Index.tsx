@@ -94,6 +94,15 @@ import { StaffPerformanceWidget } from "@/components/dashboard/StaffPerformanceW
 import { CustomerRetentionWidget } from "@/components/dashboard/CustomerRetentionWidget";
 import { BusinessSummaryWidget } from "@/components/dashboard/BusinessSummaryWidget";
 
+const getTodayAppointmentSortPriority = (appointment: Appointment) => {
+  if (appointment.status === 'cancelled') return 2;
+
+  const isPaidOrCompleted =
+    appointment.paymentStatus === 'completed' || appointment.status === 'completed';
+
+  return isPaidOrCompleted ? 1 : 0;
+};
+
 // Format price with Indian Rupee symbol
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('en-IN', {
@@ -368,8 +377,10 @@ const Dashboard = () => {
     return appointments
       .filter((appointment) => appointment.date === selectedDateKey)
       .sort((a, b) => {
-        if (a.status === 'cancelled' && b.status !== 'cancelled') return 1;
-        if (a.status !== 'cancelled' && b.status === 'cancelled') return -1;
+        const priorityDifference =
+          getTodayAppointmentSortPriority(a) - getTodayAppointmentSortPriority(b);
+        if (priorityDifference !== 0) return priorityDifference;
+
         if (a.createdAt && b.createdAt) {
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         }

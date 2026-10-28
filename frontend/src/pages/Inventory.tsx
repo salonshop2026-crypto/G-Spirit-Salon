@@ -74,7 +74,9 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
   const handleSendSupply = async () => {
     if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
-    const lines = items.map(item => ({ itemId: item.id, quantity: Number(supplyQuantities[item.id] || 0) })).filter(line => line.quantity > 0);
+    const lines = items
+      .map(item => ({ itemId: item.id, quantity: Math.floor(Number(supplyQuantities[item.id] || 0)) }))
+      .filter(line => line.quantity > 0);
     if (!lines.length) { toast.error('Enter a quantity for at least one item.'); return; }
     setIsSendingSupply(true);
     try {
@@ -378,39 +380,42 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
-          <div className="overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0">
-            <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max sm:w-auto flex items-center">
-              {!inUseOnly && <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        <div className="flex flex-col gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
+          <div className="overflow-x-auto lg:overflow-visible scrollbar-none max-w-full pb-1 lg:pb-0">
+            <TabsList className={cn(
+              "bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max min-w-full lg:w-full grid items-center",
+              inUseOnly ? "grid-cols-1" : "grid-cols-3"
+            )}>
+              {!inUseOnly && <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0">
                 <Package className="h-4 w-4" />
-                <span>All Inventory ({items.length})</span>
+                <span className="truncate">All Inventory ({items.length})</span>
               </TabsTrigger>}
-              <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap shrink-0">
+              <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap min-w-0">
                 <Flame className="h-4 w-4" />
-                <span>(In Used) Products ({inUseRecords.length})</span>
+                <span className="truncate">In Use ({inUseRecords.length})</span>
               </TabsTrigger>
-              {!inUseOnly && <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              {!inUseOnly && <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0">
                 <AlertTriangle className="h-4 w-4 text-rose-500" />
-                <span>Low Stock ({lowStockCount})</span>
+                <span className="truncate">Low Stock ({lowStockCount})</span>
               </TabsTrigger>}
             </TabsList>
           </div>
 
           {/* Controls bar (Search, Category, View toggle) */}
           {activeTab !== 'in-use' && (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:flex-initial">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:justify-end">
+              <div className="relative flex-1 min-w-[180px] lg:max-w-sm">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search name or brand..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  className="pl-8 h-8 text-xs w-full sm:w-[180px]"
+                  className="pl-8 h-8 text-xs w-full"
                 />
               </div>
 
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-8 text-xs w-[120px] sm:w-[130px] shrink-0">
+                <SelectTrigger className="h-8 text-xs w-[130px] sm:w-[180px] shrink-0">
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -420,7 +425,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 </SelectContent>
               </Select>
 
-              <div className="flex items-center border rounded-md p-0.5 bg-muted/40">
+              <div className="flex items-center border rounded-md p-0.5 bg-muted/40 shrink-0">
                 <button
                   onClick={() => setViewMode('grid')}
                   className={cn("p-1 rounded text-xs", viewMode === 'grid' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground")}
@@ -1081,7 +1086,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5 text-sky-600" /> Send Branch Supply</DialogTitle>
-            <DialogDescription>Choose a receiving branch and enter quantities. Stock will be deducted here and added to that branch together.</DialogDescription>
+            <DialogDescription>Choose a receiving branch and enter the number of product units to send. Stock will be deducted here and added to that branch together.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
@@ -1092,13 +1097,17 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               </Select>
               {supplyShops.length === 0 && <p className="text-xs text-muted-foreground">No other available branches were found.</p>}
             </div>
+            <div className="space-y-1.5">
+              <Label>Supply Quantity (Product Units)</Label>
+              <p className="text-[11px] text-muted-foreground">Enter pack or item counts only—not product weight or volume.</p>
+            </div>
             <div className="max-h-[45vh] overflow-y-auto rounded-lg border divide-y">
               {items.map(item => (
-                <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto_92px] items-center gap-3 p-3">
+                <div key={item.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_110px] items-center gap-2 sm:gap-3 p-3">
                   <div className="min-w-0"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-xs text-muted-foreground">{item.brand}</p></div>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: {item.stock} {item.unit || 'units'}</span>
-                  <Input type="number" min="0" max={item.stock} step="any" aria-label={`Supply quantity for ${item.name}`} placeholder="Qty" value={supplyQuantities[item.id] ?? ''}
-                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Number(event.target.value) || 0)) }))} />
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: <strong className="text-foreground">{item.stock} units</strong></span>
+                  <Input type="number" min="0" max={item.stock} step="1" inputMode="numeric" aria-label={`Supply units for ${item.name}`} placeholder="Units" value={supplyQuantities[item.id] ?? ''}
+                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Math.floor(Number(event.target.value) || 0))) }))} />
                 </div>
               ))}
             </div>
