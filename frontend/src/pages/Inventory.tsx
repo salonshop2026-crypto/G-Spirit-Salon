@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Package, 
   Plus, 
@@ -19,7 +19,8 @@ import {
   Grid, 
   List, 
   X,
-  Sparkles
+  Sparkles,
+  Send
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,8 +35,10 @@ import { useInventory, InventoryItem, InUseRecord } from '@/contexts/InventoryCo
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getActiveShopIdSync } from '@/services/salonDataService';
 
-export default function Inventory() {
+export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }) {
   const { 
     items, 
     inUseRecords, 
@@ -44,13 +47,51 @@ export default function Inventory() {
     deleteItem, 
     moveToInUse, 
     returnToStock, 
-    markFinishedInUse 
+    markFinishedInUse,
+    sendSupply
   } = useInventory();
+
+  const [isSupplyModalOpen, setIsSupplyModalOpen] = useState(false);
+  const [supplyTargetShop, setSupplyTargetShop] = useState('');
+  const [supplyQuantities, setSupplyQuantities] = useState<Record<string, number>>({});
+  const [supplyShops, setSupplyShops] = useState<Array<{ id: number; name: string }>>([]);
+  const [isSendingSupply, setIsSendingSupply] = useState(false);
+  const activeShopId = getActiveShopIdSync();
+  const isAdmin = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN'; } catch { return false; } })();
+
+  useEffect(() => {
+    if (!isSupplyModalOpen) return;
+    if (!isSupabaseConfigured || !supabase) {
+      toast.error('Branch supplies require a connected inventory database.');
+      setIsSupplyModalOpen(false);
+      return;
+    }
+    void supabase.from('shops').select('id, name').eq('is_available', true).order('name').then(({ data, error }) => {
+      if (error) { toast.error('Could not load branches.'); return; }
+      setSupplyShops((data || []).filter(shop => Number(shop.id) !== activeShopId).map(shop => ({ id: Number(shop.id), name: shop.name })));
+    });
+  }, [isSupplyModalOpen, activeShopId]);
+
+  const handleSendSupply = async () => {
+    if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
+    const lines = items.map(item => ({ itemId: item.id, quantity: Number(supplyQuantities[item.id] || 0) })).filter(line => line.quantity > 0);
+    if (!lines.length) { toast.error('Enter a quantity for at least one item.'); return; }
+    setIsSendingSupply(true);
+    try {
+      await sendSupply(Number(supplyTargetShop), lines);
+      toast.success('Supply sent. Both branch inventories have been updated.');
+      setIsSupplyModalOpen(false);
+      setSupplyTargetShop('');
+      setSupplyQuantities({});
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not send supply.');
+    } finally { setIsSendingSupply(false); }
+  };
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [activeTab, setActiveTab] = useState<'all' | 'in-use' | 'low-stock'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'in-use' | 'low-stock'>(inUseOnly ? 'in-use' : 'all');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   // Modals state
@@ -193,6 +234,16 @@ export default function Inventory() {
     setSelectedItem(null);
   };
 
+  const handleAddNewItemForUse = () => {
+    const availableItem = items.find(item => item.stock > 0);
+    if (!availableItem) { toast.error('No inventory items are currently available to move into use.'); return; }
+    setSelectedItem(availableItem);
+    setInUseQty(1);
+    setInUseStation('General Station');
+    setInUseNotes('');
+    setIsInUseModalOpen(true);
+  };
+
   // Confirm Delete
   const handleDeleteConfirm = () => {
     if (!selectedItem) return;
@@ -242,15 +293,18 @@ export default function Inventory() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Package className="h-6 w-6 text-amber-500" />
-            Inventory & Material Management
+            {inUseOnly ? 'In Use Products' : 'Inventory & Material Management'}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Manage salon materials, update products with photos, and track active workstation (In Used) items.
+            {inUseOnly ? 'Track materials currently open and in use at your branch.' : 'Manage salon materials, update products with photos, and track active workstation (In Used) items.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button 
+          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300">
+            <Send className="h-4 w-4 mr-1.5" /> New Supply
+          </Button>}
+          {!inUseOnly && <Button
             onClick={() => {
               resetForm();
               setIsAddModalOpen(true);
@@ -259,12 +313,12 @@ export default function Inventory() {
           >
             <Plus className="h-4 w-4 mr-1.5" />
             Add New Material
-          </Button>
+          </Button>}
         </div>
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+      {!inUseOnly && <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card">
           <CardContent className="p-3 sm:p-4 flex items-center justify-between">
             <div className="min-w-0 flex-1 pr-1">
@@ -320,25 +374,25 @@ export default function Inventory() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
           <div className="overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0">
             <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max sm:w-auto flex items-center">
-              <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              {!inUseOnly && <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
                 <Package className="h-4 w-4" />
                 <span>All Inventory ({items.length})</span>
-              </TabsTrigger>
+              </TabsTrigger>}
               <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap shrink-0">
                 <Flame className="h-4 w-4" />
                 <span>(In Used) Products ({inUseRecords.length})</span>
               </TabsTrigger>
-              <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              {!inUseOnly && <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
                 <AlertTriangle className="h-4 w-4 text-rose-500" />
                 <span>Low Stock ({lowStockCount})</span>
-              </TabsTrigger>
+              </TabsTrigger>}
             </TabsList>
           </div>
 
@@ -555,9 +609,14 @@ export default function Inventory() {
         <TabsContent value="in-use" className="space-y-4">
           <Card className="border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/10">
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-base font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+              <CardTitle className="text-base font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-amber-500" />
                 Active Workstation (In Used) Materials
+                </span>
+                <Button size="sm" onClick={handleAddNewItemForUse} className="shrink-0 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add New Item for Use
+                </Button>
               </CardTitle>
               <CardDescription className="text-xs">
                 These materials are opened and currently in use at salon stations. Moving items here automatically deducts their quantity from main stock.
@@ -568,7 +627,7 @@ export default function Inventory() {
                 <div className="text-center py-8 text-muted-foreground border border-dashed rounded-lg p-6 bg-card">
                   <Flame className="h-8 w-8 text-amber-400 mx-auto mb-2 opacity-50" />
                   <p className="font-medium text-sm">No items currently marked as (In Used)</p>
-                  <p className="text-xs text-muted-foreground mt-1">Go to "All Inventory" and click "Move to (In Used)" on any product to open it for salon use.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Use “Add New Item for Use” to open an available inventory item for your workstation.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
@@ -951,6 +1010,16 @@ export default function Inventory() {
 
           {selectedItem && (
             <form onSubmit={handleMoveInUseSubmit} className="space-y-4 pt-2">
+              <div>
+                <Label className="text-xs font-bold">Inventory Material *</Label>
+                <Select value={selectedItem.id} onValueChange={id => {
+                  const nextItem = items.find(item => item.id === id);
+                  if (nextItem) { setSelectedItem(nextItem); setInUseQty(1); }
+                }}>
+                  <SelectTrigger className="text-xs mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>{items.filter(item => item.stock > 0).map(item => <SelectItem key={item.id} value={item.id}>{item.name} — {item.stock} {item.unit || 'units'} available</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
               <div className="bg-muted/40 p-3 rounded-lg flex items-center gap-3 border border-border/40">
                 <img src={selectedItem.image} alt={selectedItem.name} className="w-10 h-10 rounded-md object-cover" />
                 <div>
@@ -1005,6 +1074,41 @@ export default function Inventory() {
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isSupplyModalOpen} onOpenChange={setIsSupplyModalOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5 text-sky-600" /> Send Branch Supply</DialogTitle>
+            <DialogDescription>Choose a receiving branch and enter quantities. Stock will be deducted here and added to that branch together.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Receiving Branch</Label>
+              <Select value={supplyTargetShop} onValueChange={setSupplyTargetShop}>
+                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <SelectContent>{supplyShops.map(shop => <SelectItem key={shop.id} value={String(shop.id)}>{shop.name}</SelectItem>)}</SelectContent>
+              </Select>
+              {supplyShops.length === 0 && <p className="text-xs text-muted-foreground">No other available branches were found.</p>}
+            </div>
+            <div className="max-h-[45vh] overflow-y-auto rounded-lg border divide-y">
+              {items.map(item => (
+                <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto_92px] items-center gap-3 p-3">
+                  <div className="min-w-0"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-xs text-muted-foreground">{item.brand}</p></div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: {item.stock} {item.unit || 'units'}</span>
+                  <Input type="number" min="0" max={item.stock} step="any" aria-label={`Supply quantity for ${item.name}`} placeholder="Qty" value={supplyQuantities[item.id] ?? ''}
+                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Number(event.target.value) || 0)) }))} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setIsSupplyModalOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
+              <Send className="h-4 w-4 mr-2" /> {isSendingSupply ? 'Sending…' : 'Send Supply'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

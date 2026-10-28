@@ -41,6 +41,7 @@ import {
   Image as ImageIcon,
   Scissors,
   CalendarCheck,
+  Flame,
   Globe
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -72,6 +73,7 @@ interface NavItemDef {
   adminHref?: string;
   icon: LucideIcon;
   adminOnly?: boolean;
+  staffOnly?: boolean;
 }
 
 const allNavigation: NavItemDef[] = [
@@ -97,6 +99,12 @@ const allNavigation: NavItemDef[] = [
     name: "Add Expenses",
     href: "/staff/expenses",
     icon: Receipt,
+  },
+  {
+    name: "In Use Products",
+    href: "/staff/in-use-products",
+    icon: Flame,
+    staffOnly: true,
   },
   {
     name: "Customers",
@@ -432,10 +440,10 @@ export default function Layout({ children }: LayoutProps) {
             {/* Navigation Links */}
             <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100dvh-175px)] sm:max-h-[calc(100vh-180px)] pb-6 scrollbar-thin scrollbar-thumb-gray-800">
               {(isStaff
-                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses' || item.name === 'Attendance')
+                ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses' || item.name === 'Attendance' || item.name === 'In Use Products')
                 : isManager
-                  ? allNavigation.filter(item => !item.adminOnly && item.name !== 'Add Expenses')
-                  : allNavigation.filter(item => item.name !== 'Add Expenses')
+                  ? allNavigation.filter(item => !item.adminOnly && !item.staffOnly && item.name !== 'Add Expenses')
+                  : allNavigation.filter(item => !item.staffOnly && item.name !== 'Add Expenses')
               ).map((item) => {
                 const itemHref = isStaff && item.name === 'Appointments'
                   ? '/staff'
@@ -443,6 +451,8 @@ export default function Layout({ children }: LayoutProps) {
                     ? '/staff/expenses'
                     : isStaff && item.name === 'Attendance'
                       ? '/staff/attendance'
+                    : isStaff && item.name === 'In Use Products'
+                      ? '/staff/in-use-products'
                       : isManager && item.managerHref
                         ? item.managerHref
                         : isAdmin

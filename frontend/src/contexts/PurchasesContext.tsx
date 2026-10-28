@@ -38,6 +38,7 @@ export interface Purchase {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  inventoryReceivedAt?: string;
 }
 
 interface PurchaseRow {
@@ -45,7 +46,7 @@ interface PurchaseRow {
   supplier_email?: string; supplier_address?: string; purchase_date: string;
   items?: PurchaseItem[]; total_amount?: number | string; paid_amount?: number | string;
   balance_amount?: number | string; payment_status?: PaymentStatus; payment_mode?: string;
-  payment_history?: PurchasePayment[]; notes?: string; created_at?: string; updated_at?: string;
+  payment_history?: PurchasePayment[]; notes?: string; inventory_received_at?: string; created_at?: string; updated_at?: string;
 }
 
 export interface PurchasesContextType {
@@ -235,6 +236,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
           paymentMode: row.payment_mode || 'Cash',
           paymentHistory: Array.isArray(row.payment_history) ? row.payment_history : [],
           notes: row.notes || '',
+          inventoryReceivedAt: row.inventory_received_at || undefined,
           createdAt: row.created_at || new Date().toISOString(),
           updatedAt: row.updated_at || new Date().toISOString()
         }));
@@ -306,7 +308,8 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
             payment_status: newPurchase.paymentStatus,
             payment_mode: newPurchase.paymentMode,
             payment_history: newPurchase.paymentHistory,
-            notes: newPurchase.notes || null
+            notes: newPurchase.notes || null,
+            inventory_received_at: newPurchase.inventoryReceivedAt || null
           });
           if (error) throw error;
         } catch (err) {
@@ -365,6 +368,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
             payment_mode: updates.paymentMode || current.paymentMode,
             payment_history: updates.paymentHistory || current.paymentHistory,
             notes: updates.notes !== undefined ? updates.notes : current.notes,
+            inventory_received_at: updates.inventoryReceivedAt !== undefined ? updates.inventoryReceivedAt : current.inventoryReceivedAt || null,
             updated_at: now
           }).eq('id', id);
 

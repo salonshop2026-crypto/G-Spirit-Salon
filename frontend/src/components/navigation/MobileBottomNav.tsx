@@ -8,7 +8,8 @@ import {
   Sparkles,
   ShoppingBag,
   Calendar,
-  User as UserIcon
+  User as UserIcon,
+  Flame
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -116,7 +117,7 @@ export function MobileBottomNav() {
     }
   ];
 
-  // Task 3: Staff Tabs (4 options in exact order)
+  // Staff tabs include access to the branch's open materials.
   const staffTabs: BottomTabItem[] = [
     {
       name: "Appointments",
@@ -126,6 +127,12 @@ export function MobileBottomNav() {
         (p === "/staff" && !s.includes("tab=expenses") && !s.includes("tab=attendance") && !s.includes("tab=profile")) ||
         p === "/staff/booking" ||
         p === "/booking"
+    },
+    {
+      name: "In Use",
+      href: "/staff/in-use-products",
+      icon: Flame,
+      isActive: (p) => p === "/staff/in-use-products"
     },
     {
       name: "Expenses",
@@ -151,7 +158,7 @@ export function MobileBottomNav() {
   // Admin (/admin) displays managerTabs: Dashboard, Tally, Styles, Attendance, Purchase
   // Manager (/manager) displays adminTabs: Dashboard, Tally, Inventory, Attendance, Customers
   const currentTabs = isStaff ? staffTabs : isManager ? adminTabs : managerTabs;
-  const colClass = isStaff ? "grid-cols-4" : "grid-cols-5";
+  const colClass = "grid-cols-5";
 
   return (
     <nav

@@ -57,7 +57,7 @@ const MONTH_NAMES = [
 
 export default function Purchases() {
   const { purchases, addPurchase, updatePurchase, recordPayment, deletePurchase } = usePurchases();
-  const { items: inventoryCatalog } = useInventory();
+  const { items: inventoryCatalog, receivePurchaseItems } = useInventory();
 
   // Filters state
   const currentDate = new Date();
@@ -81,7 +81,7 @@ export default function Purchases() {
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [purchaseItems, setPurchaseItems] = useState<Array<{ id: string; productName: string; quantity: number; rate: number; amount: number }>>([
-    { id: 'item-1', productName: '', quantity: 1, rate: 0, amount: 0 }
+    { id: 'item-1', productName: '', quantity: 0, rate: 0, amount: 0 }
   ]);
   const [initialPaidAmount, setInitialPaidAmount] = useState<number>(0);
   const [paymentMode, setPaymentMode] = useState('Cash');
@@ -170,7 +170,10 @@ export default function Purchases() {
     setSupplierEmail('');
     setSupplierAddress('');
     setPurchaseDate(format(new Date(), 'yyyy-MM-dd'));
-    setPurchaseItems([{ id: `item-${Date.now()}`, productName: '', quantity: 1, rate: 0, amount: 0 }]);
+    setPurchaseItems([
+      ...inventoryCatalog.map(item => ({ id: item.id, productName: item.name, quantity: 0, rate: Number(item.cost ?? item.price ?? 0), amount: 0 })),
+      { id: `item-${Date.now()}`, productName: '', quantity: 0, rate: 0, amount: 0 }
+    ]);
     setInitialPaidAmount(0);
     setPaymentMode('Cash');
     setPurchaseNotes('');
@@ -181,7 +184,7 @@ export default function Purchases() {
   const handleAddItemRow = () => {
     setPurchaseItems(prev => [
       ...prev,
-      { id: `item-${Date.now()}-${prev.length}`, productName: '', quantity: 1, rate: 0, amount: 0 }
+      { id: `item-${Date.now()}-${prev.length}`, productName: '', quantity: 0, rate: 0, amount: 0 }
     ]);
   };
 
@@ -200,7 +203,7 @@ export default function Purchases() {
       if (field === 'productName') {
         item.productName = String(value);
       } else if (field === 'quantity') {
-        item.quantity = Math.max(1, Number(value) || 1);
+        item.quantity = Math.max(0, Number(value) || 0);
         item.amount = item.quantity * item.rate;
       } else if (field === 'rate') {
         item.rate = Math.max(0, Number(value) || 0);
@@ -225,7 +228,7 @@ export default function Purchases() {
       toast.error('Please enter the invoice number.');
       return;
     }
-    const validItems = purchaseItems.filter(i => i.productName.trim() && i.rate > 0);
+    const validItems = purchaseItems.filter(i => i.productName.trim() && i.quantity > 0 && i.rate > 0);
     if (validItems.length === 0) {
       toast.error('Please add at least one product with name and rate.');
       return;
@@ -246,9 +249,13 @@ export default function Purchases() {
         paidAmount: calculatedPaid,
         paymentMode: calculatedPaid > 0 ? paymentMode : 'Pending',
         paymentHistory: [],
-        notes: purchaseNotes.trim()
+        notes: purchaseNotes.trim(),
+        inventoryReceivedAt: calculatedPaid >= newTotalAmount ? new Date().toISOString() : undefined
       });
 
+      if (calculatedPaid >= newTotalAmount) {
+        receivePurchaseItems(validItems);
+      }
       toast.success(`Purchase recorded from ${supplierName} (₹${newTotalAmount.toLocaleString('en-IN')})`);
       setIsNewModalOpen(false);
     } catch (e) {
@@ -375,6 +382,10 @@ export default function Purchases() {
       );
 
       const remainingAfterPayment = activePurchase.balanceAmount - paymentAmountInput;
+      if (remainingAfterPayment === 0 && !activePurchase.inventoryReceivedAt) {
+        receivePurchaseItems(activePurchase.items);
+        await updatePurchase(activePurchase.id, { inventoryReceivedAt: new Date().toISOString() });
+      }
       if (remainingAfterPayment === 0) {
         toast.success(`Full payment of ₹${paymentAmountInput.toLocaleString('en-IN')} recorded! Invoice ${activePurchase.invoiceNumber} is now fully PAID.`);
       } else {
@@ -1125,6 +1136,7 @@ export default function Purchases() {
                       <Input
                         placeholder="Product name / item"
                         value={item.productName}
+                        readOnly={inventoryCatalog.some(catalogItem => catalogItem.id === item.id)}
                         onChange={(e) => handleItemChange(index, 'productName', e.target.value)}
                         className="h-8 text-xs font-medium"
                       />
@@ -1134,7 +1146,7 @@ export default function Purchases() {
                     <div className="col-span-4 sm:col-span-2">
                       <Input
                         type="number"
-                        min="1"
+                        min="0"
                         placeholder="Qty"
                         value={item.quantity}
                         onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
@@ -1149,6 +1161,7 @@ export default function Purchases() {
                         min="0"
                         placeholder="Rate ₹"
                         value={item.rate || ''}
+                        readOnly={inventoryCatalog.some(catalogItem => catalogItem.id === item.id)}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
                         className="h-8 text-xs text-right font-semibold"
                       />

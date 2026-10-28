@@ -71,6 +71,8 @@ interface InventoryContextType {
   moveToInUse: (itemId: string, qty: number, station?: string, notes?: string) => void;
   returnToStock: (recordId: string, qtyToReturn?: number) => void;
   markFinishedInUse: (recordId: string) => void;
+  receivePurchaseItems: (lines: Array<{ productName: string; quantity: number; rate: number }>) => void;
+  sendSupply: (targetShopId: number, lines: Array<{ itemId: string; quantity: number }>) => Promise<void>;
   recordAppointmentMaterialUsage: (
     appointmentId: string,
     selectedMaterials: Array<{ materialId: string; quantity: number }>,
@@ -705,6 +707,85 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
+  const receivePurchaseItems = (lines: Array<{ productName: string; quantity: number; rate: number }>) => {
+    const timestamp = new Date().toISOString();
+    const next = [...items];
+    const movements: StockMovement[] = [];
+    for (const line of lines) {
+      if (!line.productName.trim() || line.quantity <= 0) continue;
+      let item = next.find(entry => entry.name.trim().toLowerCase() === line.productName.trim().toLowerCase());
+      if (!item) {
+        item = {
+          id: createId(), name: line.productName.trim(), category: 'Consumables & Tools', brand: 'General Salon',
+          unit: 'pcs', stock: 0, inUseStock: 0, minThreshold: 3, price: line.rate, cost: line.rate,
+          image: '', shopId: String(activeShopId), lastUpdated: timestamp.split('T')[0]
+        };
+        next.unshift(item);
+      }
+      const previousStock = item.stock;
+      item = { ...item, stock: previousStock + line.quantity, cost: line.rate, lastUpdated: timestamp.split('T')[0] };
+      const index = next.findIndex(entry => entry.id === item!.id);
+      next[index] = item;
+      movements.push({ id: createId(), materialId: item.id, materialName: item.name, type: 'purchase', quantity: line.quantity,
+        unit: item.unit || 'pcs', previousStock, newStock: item.stock, recordedBy: 'Admin', notes: 'Paid purchase received', timestamp });
+    }
+    setItems(next);
+    localStorage.setItem('saloniq_inventory_items', JSON.stringify(next));
+    if (movements.length) {
+      setStockMovements(prev => { const updated = [...movements, ...prev]; localStorage.setItem('saloniq_stock_movements', JSON.stringify(updated)); return updated; });
+    }
+    if (isSupabaseConfigured && supabase) void (async () => {
+      const shopId = await getActiveShopId();
+      for (const item of next) {
+        if (!lines.some(line => line.productName.trim().toLowerCase() === item.name.trim().toLowerCase())) continue;
+        const { error } = await supabase.from('inventory_items').upsert({ id: item.id, shop_id: shopId, name: item.name, category: item.category,
+          brand: item.brand, sku: item.sku || `SKU-${Date.now().toString().slice(-6)}`, unit: item.unit || 'pcs', stock: item.stock,
+          in_use_stock: item.inUseStock, min_threshold: item.minThreshold, price: item.price, cost: item.cost, image: item.image || null,
+          description: item.description || null, updated_at: timestamp }, { onConflict: 'id' });
+        if (error) reportPersistenceError('inventory.purchase.receive', error);
+      }
+    })();
+  };
+
+  const sendSupply = async (targetShopId: number, lines: Array<{ itemId: string; quantity: number }>) => {
+    const activeLines = lines.filter(line => line.quantity > 0);
+    if (!activeLines.length) throw new Error('Enter a quantity for at least one inventory item.');
+    if (targetShopId === activeShopId) throw new Error('Choose a different receiving branch.');
+    for (const line of activeLines) {
+      const item = items.find(entry => entry.id === line.itemId);
+      if (!item || line.quantity > item.stock) throw new Error(`Insufficient stock for ${item?.name || 'an inventory item'}.`);
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.rpc('send_inventory_supply', {
+        p_source_shop_id: activeShopId,
+        p_target_shop_id: targetShopId,
+        p_lines: activeLines.map(line => ({ item_id: line.itemId, quantity: line.quantity }))
+      });
+      if (error) throw error;
+    } else {
+      throw new Error('Branch supplies require a connected inventory database.');
+    }
+
+    const timestamp = new Date().toISOString();
+    const lineMap = new Map(activeLines.map(line => [line.itemId, line.quantity]));
+    setItems(prev => prev.map(item => {
+      const quantity = lineMap.get(item.id);
+      return quantity ? { ...item, stock: item.stock - quantity, lastUpdated: timestamp.split('T')[0] } : item;
+    }));
+    localStorage.setItem('saloniq_inventory_items', JSON.stringify(items.map(item => {
+      const quantity = lineMap.get(item.id);
+      return quantity ? { ...item, stock: item.stock - quantity, lastUpdated: timestamp.split('T')[0] } : item;
+    })));
+    const movements: StockMovement[] = activeLines.map(line => {
+      const item = items.find(entry => entry.id === line.itemId)!;
+      return { id: createId(), materialId: item.id, materialName: item.name, type: 'manual_adjustment', quantity: -line.quantity,
+        unit: item.unit || 'ml', previousStock: item.stock, newStock: item.stock - line.quantity, recordedBy: 'Admin',
+        notes: `Supplied to branch ${targetShopId}`, timestamp };
+    });
+    setStockMovements(prev => { const next = [...movements, ...prev]; localStorage.setItem('saloniq_stock_movements', JSON.stringify(next)); return next; });
+  };
+
   // Record appointment material usage and deduct stock atomically
   const recordAppointmentMaterialUsage = (
     appointmentId: string,
@@ -928,6 +1009,8 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
         moveToInUse,
         returnToStock,
         markFinishedInUse,
+        receivePurchaseItems,
+        sendSupply,
         recordAppointmentMaterialUsage,
         reverseAppointmentMaterialUsage
       }}
