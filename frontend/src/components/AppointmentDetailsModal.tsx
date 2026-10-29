@@ -60,13 +60,14 @@ import {
   RotateCcw,
   UserPlus
 } from 'lucide-react';
-import { Appointment, useAppointments, AppointmentMaterialUsage, getAppointmentBookingMode } from '@/contexts/AppointmentsContext';
+import { Appointment, useAppointments, getAppointmentBookingMode } from '@/contexts/AppointmentsContext';
 import { useCustomers, Customer } from '@/contexts/CustomersContext';
 import { useStaff, Employee } from '@/contexts/StaffContext';
 import { useServices, SalonService, SALON_CATEGORIES } from '@/contexts/ServicesContext';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useTally } from '@/contexts/TallyContext';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
+import { HistoricalPaymentReview } from '@/components/HistoricalPaymentReview';
 import { findMatchingCustomer, isAppointmentNewCustomer, extractAppointmentCustomerDetails } from '@/utils/customerMatching';
 import { RegisterCustomerModal } from '@/components/appointments/RegisterCustomerModal';
 import { MaterialSelectionModal } from '@/components/MaterialSelectionModal';
@@ -248,7 +249,6 @@ export function AppointmentDetailsModal({
   const [schedulingTab, setSchedulingTab] = useState<'reschedule' | 'book_next'>('reschedule');
 
   // Material usage state & handlers
-  const { reverseAppointmentMaterialUsage } = useInventory();
   const [isMaterialModalOpen, setIsMaterialModalOpen] = useState(false);
 
   // WhatsApp Message Modal state
@@ -272,27 +272,7 @@ export function AppointmentDetailsModal({
     newPaymentStatus: 'pending' | 'completed' | 'partial';
   } | null>(null);
 
-  const handleSaveMaterials = (newMaterials: AppointmentMaterialUsage[]) => {
-    if (!activeAppointment?.id) return;
-    updateAppointment(activeAppointment.id, {
-      materialsUsed: newMaterials,
-    });
-  };
-
-  const handleClearMaterials = () => {
-    if (!activeAppointment?.materialsUsed || activeAppointment.materialsUsed.length === 0) return;
-    if (window.confirm("Are you sure you want to clear the materials used for this appointment? Consumed stock will be restored to salon inventory.")) {
-      reverseAppointmentMaterialUsage(
-        activeAppointment.id,
-        activeAppointment.materialsUsed,
-        assignedStaff?.name || 'Staff'
-      );
-      updateAppointment(activeAppointment.id, {
-        materialsUsed: [],
-      });
-      toast.success("Materials cleared and inventory stock restored.");
-    }
-  };
+  const handleClearMaterials = () => { setIsMaterialModalOpen(true); };
 
   // Reset/sync local state whenever the selected appointment changes
   useEffect(() => {
@@ -491,7 +471,7 @@ export function AppointmentDetailsModal({
   }) => {
     setIsSavingServices(true);
     try {
-      updateAppointment(activeAppointment.id, {
+      await updateAppointment(activeAppointment.id, {
         serviceIds: payload.serviceIds,
         total: payload.newTotal,
         paymentStatus: payload.newPaymentStatus,
@@ -645,7 +625,7 @@ export function AppointmentDetailsModal({
   const handleSaveNotes = async () => {
     setIsSavingNotes(true);
     try {
-      updateAppointment(activeAppointment.id, { notes: notes.trim() });
+      await updateAppointment(activeAppointment.id, { notes: notes.trim() });
       toast.success('Appointment notes saved successfully');
     } catch {
       toast.error('Failed to save notes');
@@ -655,13 +635,15 @@ export function AppointmentDetailsModal({
   };
 
   // Quick Status change handler
-  const handleStatusChange = (newStatus: 'scheduled' | 'completed' | 'cancelled') => {
-    updateAppointment(activeAppointment.id, { status: newStatus });
-    toast.success(`Appointment status updated to ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}`);
+  const handleStatusChange = async (newStatus: 'scheduled' | 'completed' | 'cancelled') => {
+    try {
+      await updateAppointment(activeAppointment.id, { status: newStatus });
+      toast.success(`Appointment status updated to ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Status change was not saved.'); }
   };
 
   // Reschedule handler
-  const handleConfirmReschedule = () => {
+  const handleConfirmReschedule = async () => {
     if (!rescheduleDate || isNaN(rescheduleDate.getTime())) {
       toast.error('Please select a valid date to reschedule');
       return;
@@ -678,7 +660,7 @@ export function AppointmentDetailsModal({
 
     setIsRescheduling(true);
     try {
-      updateAppointment(activeAppointment.id, {
+      await updateAppointment(activeAppointment.id, {
         date: newDateKey,
         time: targetTime,
         employeeId: targetEmployeeId,
@@ -1022,6 +1004,7 @@ export function AppointmentDetailsModal({
                 </div>
               </div>
 
+              <HistoricalPaymentReview key={activeAppointment.id} appointment={activeAppointment} />
               {/* Payment state summary */}
               <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-xs">
                 <span className="text-muted-foreground flex items-center gap-1.5">
@@ -1482,7 +1465,7 @@ export function AppointmentDetailsModal({
 
                       <div className="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
                         <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold text-[11px] px-2.5 py-0.5 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Used in Appointment
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> {mat.quantity} {mat.unit} · {mat.source === 'in_use' ? 'Opened' : 'Available'}
                         </Badge>
                       </div>
                     </div>
@@ -1993,7 +1976,8 @@ export function AppointmentDetailsModal({
       customerName={customerDisplayName}
       stylistName={assignedStaff?.name || 'Staff'}
       initialMaterials={activeAppointment.materialsUsed || []}
-      onSaveMaterials={handleSaveMaterials}
+      initialRevision={activeAppointment.materialsRevision}
+      requiresReview={activeAppointment.materialsReviewRequired}
     />
 
     {/* Direct WhatsApp Messaging & Confirmation Dialog */}

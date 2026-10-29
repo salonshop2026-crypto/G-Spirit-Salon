@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { format, getDaysInMonth } from 'date-fns';
+import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,6 +48,8 @@ import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { getActiveShopIdSync, reportPersistenceError, subscribeToActiveShop } from '@/services/salonDataService';
 
+import {businessDay,collectionDay,storeCollectionDay,sameBranch,allocateServices,recordedExpenses,csvRow,money,businessCalendarDate} from '@/utils/reporting';
+
 interface ReportExpenseRow {
   id: string;
   expense_type: 'salary' | 'electricity' | 'rent' | 'material' | 'misc';
@@ -65,11 +67,11 @@ export function DownloadDataTab() {
   const [reportMode, setReportMode] = useState<'daily' | 'monthly'>('daily');
 
   // Daily Mode State
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(()=>businessCalendarDate());
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   // Monthly Mode State
-  const currentDate = new Date();
+  const currentDate = businessCalendarDate();
   const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1).padStart(2, '0'));
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
@@ -79,32 +81,37 @@ export function DownloadDataTab() {
   const { employees } = useStaff();
   const { services } = useServices();
   const { customers } = useCustomers();
-  const { items: inventoryItems } = useInventory();
   const { orders: storeOrders } = useStore();
   const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
   const [expenseRows, setExpenseRows] = useState<ReportExpenseRow[]>([]);
+  const [expenseScope,setExpenseScope]=useState('');
+  const expenseMonth=reportMode==='daily'&&selectedDate?format(selectedDate,'yyyy-MM'):selectedYear+'-'+selectedMonth;
+  const expectedExpenseScope=activeShopId+':'+expenseMonth;
 
   useEffect(() => subscribeToActiveShop(setActiveShopId), []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    let cancelled = false;
+    let cancelled = false,loadVersion=0;
     const load = async () => {
+      const version=++loadVersion;
       const { data, error } = await supabase
         .from('operational_expenses')
         .select('id, expense_type, reference_id, amount, quantity, expense_date, title, category, notes')
         .eq('shop_id', activeShopId)
-        .eq('expense_month', `${selectedYear}-${selectedMonth}-01`);
-      if (cancelled) return;
+        .eq('expense_month', expenseMonth+'-01');
+      if (cancelled||version!==loadVersion) return;
       if (error) {
+        setExpenseScope('');
         reportPersistenceError('public.operational_expenses:report_select', error);
         return;
       }
-      setExpenseRows((data ?? []) as ReportExpenseRow[]);
+      setExpenseRows((data ?? []) as ReportExpenseRow[]); setExpenseScope(expectedExpenseScope);
     };
     void load();
-    return () => { cancelled = true; };
-  }, [activeShopId, selectedMonth, selectedYear]);
+    const refresh=()=>{void load();};window.addEventListener('focus',refresh);const timer=setInterval(refresh,60000);
+    return () => { cancelled = true;window.removeEventListener('focus',refresh);clearInterval(timer); };
+  }, [activeShopId, expenseMonth, expectedExpenseScope]);
 
   // Time slots for daily schedule
   const timeSlots = [
@@ -160,35 +167,6 @@ export function DownloadDataTab() {
     }).format(price);
   };
 
-  // Build report expenses from the live, shop-scoped Supabase rows.
-  const loadExpensesData = React.useCallback(() => {
-    const salaries: Record<string, number> = {};
-    const materialQty: Record<string, number> = {};
-    let electricity = 0;
-    let shopRent = 0;
-    const miscExpenses: Array<{ id: string; title: string; category: string; amount: number; date: string; notes?: string }> = [];
-
-    expenseRows.forEach((row) => {
-      const amount = Number(row.amount) || 0;
-      if (row.expense_type === 'salary') salaries[row.reference_id] = amount;
-      if (row.expense_type === 'electricity') electricity += amount;
-      if (row.expense_type === 'rent') shopRent += amount;
-      if (row.expense_type === 'material') materialQty[row.reference_id] = Number(row.quantity) || 0;
-      if (row.expense_type === 'misc') {
-        miscExpenses.push({
-          id: row.id,
-          title: row.title,
-          category: row.category,
-          amount,
-          date: row.expense_date,
-          notes: row.notes || undefined,
-        });
-      }
-    });
-
-    return { salaries, electricity, shopRent, materialQty, miscExpenses };
-  }, [expenseRows]);
-
   // Main Aggregated Data Calculation (Daily or Monthly)
   const filteredData = useMemo(() => {
     const periodKey = reportMode === 'daily'
@@ -201,25 +179,25 @@ export function DownloadDataTab() {
 
     // Filter appointments
     const filteredAppointments = appointments.filter(appt => {
-      if (Number(appt.shopId || appt.shop_id || 1) !== activeShopId) return false;
+      if (!sameBranch(appt,activeShopId)) return false;
       if (!appt.date) return false;
-      const apptDate = appt.date.split('T')[0];
+      const apptDate = businessDay(appt.date);
       return reportMode === 'daily' ? apptDate === periodKey : apptDate.startsWith(periodKey);
     });
 
     // Filter tally transactions
     const filteredTransactions = tallyItems.filter(item => {
-      if (Number(item.shopId || 1) !== activeShopId) return false;
+      if (!sameBranch(item,activeShopId)) return false;
       if (!item.date) return false;
-      const itemDate = item.date.split('T')[0];
+      const itemDate = item.paymentStatus==='completed'?collectionDay(item):businessDay(item.date);
       return reportMode === 'daily' ? itemDate === periodKey : itemDate.startsWith(periodKey);
     });
 
     // Filter store product orders
     const filteredStoreOrders = storeOrders.filter(order => {
       if (Number(order.shopId) !== activeShopId) return false;
-      if (!order.orderDate) return false;
-      const orderDate = order.orderDate.split('T')[0];
+      const orderDate=order.paymentStatus==='completed'?storeCollectionDay(order):businessDay(order.orderDate);
+      if(!orderDate)return false;
       return reportMode === 'daily' ? orderDate === periodKey : orderDate.startsWith(periodKey);
     });
 
@@ -237,50 +215,22 @@ export function DownloadDataTab() {
 
     // Revenue calculations
     const completedTransactions = filteredTransactions.filter(tx => tx.paymentStatus === 'completed');
-    const tallyRevenue = completedTransactions.reduce((sum, tx) => sum + tx.totalCost, 0);
+    const tallyRevenue = money(completedTransactions.reduce((sum, tx) => sum + money(tx.totalCost), 0));
 
-    const completedStoreOrders = filteredStoreOrders.filter(o => o.paymentStatus === 'completed' && o.orderStatus !== 'cancelled');
-    const storeRevenue = completedStoreOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const completedStoreOrders = filteredStoreOrders.filter(o => o.paymentStatus === 'completed' && o.orderStatus !== 'cancelled' && !!storeCollectionDay(o));
+    const storeRevenue = money(completedStoreOrders.reduce((sum, o) => sum + money(o.totalAmount), 0));
 
     // Billing records are the source of collected appointment revenue. Appointment
     // completion alone does not prove payment, and must not override billing.
-    const totalRevenue = tallyRevenue + storeRevenue;
+    const totalRevenue = money(tallyRevenue + storeRevenue);
 
     const completedAppointments = filteredAppointments.filter(appt => appt.status === 'completed').length;
     const cancelledAppointments = filteredAppointments.filter(appt => appt.status === 'cancelled').length;
 
-    // --- EXPENSES CALCULATIONS ---
-    const { salaries, electricity, shopRent, materialQty, miscExpenses } = loadExpensesData();
-
-    // Staff Salaries Expense
-    const monthlySalariesTotal = employees.reduce((sum, emp) => {
-      const sal = salaries[emp.id] ?? 0;
-      return sum + sal;
-    }, 0);
-
-    // Material Cost Expense
-    const monthlyMaterialCostTotal = inventoryItems.reduce((sum, item) => {
-      const qty = materialQty[item.id] ?? 0;
-      return sum + ((item.price || 0) * qty);
-    }, 0);
-
-    // Miscellaneous Cost Expense
-    const relevantMiscExpenses = miscExpenses.filter(item => {
-      if (!item.date) return true;
-      return reportMode === 'daily' ? item.date === periodKey : item.date.startsWith(periodKey);
-    });
-    const miscCostTotal = relevantMiscExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-
-    // Days ratio for Daily Proration
-    const numDaysInMonth = selectedDate ? getDaysInMonth(selectedDate) : 30;
-
-    const expSalaries = reportMode === 'daily' ? (monthlySalariesTotal / numDaysInMonth) : monthlySalariesTotal;
-    const expElectricity = reportMode === 'daily' ? (electricity / numDaysInMonth) : electricity;
-    const expShopRent = reportMode === 'daily' ? (shopRent / numDaysInMonth) : shopRent;
-    const expMaterial = reportMode === 'daily' ? (monthlyMaterialCostTotal / numDaysInMonth) : monthlyMaterialCostTotal;
-    const expMisc = reportMode === 'daily' ? (miscCostTotal > 0 ? miscCostTotal : (miscExpenses.reduce((s,i)=>s+i.amount,0)/numDaysInMonth)) : miscCostTotal;
-
-    const totalExpenses = expSalaries + expElectricity + expShopRent + expMaterial + expMisc;
+    const scopedExpenseRows=expenseScope===expectedExpenseScope?expenseRows:[];
+    const expenseTotals=recordedExpenses(scopedExpenseRows,periodKey);
+    const {salaries:expSalaries,electricity:expElectricity,shopRent:expShopRent,materialCost:expMaterial,miscCost:expMisc,totalExpenses}=expenseTotals;
+    const relevantMiscExpenses=scopedExpenseRows.filter(row=>row.expense_type==='misc'&&businessDay(row.expense_date).startsWith(periodKey)).map(row=>({id:row.id,title:row.title,category:row.category,amount:Number(row.amount),date:row.expense_date,notes:row.notes||undefined}));
     const netRevenue = totalRevenue - totalExpenses;
     const profitMargin = totalRevenue > 0 ? ((netRevenue / totalRevenue) * 100).toFixed(1) : '0';
 
@@ -290,8 +240,8 @@ export function DownloadDataTab() {
     const staffPerformance: Record<string, { count: number; revenue: number }> = {};
 
     completedTransactions.forEach(tx => {
-      tx.services.forEach(service => {
-        serviceRevenue[service.name] = (serviceRevenue[service.name] || 0) + service.price;
+      allocateServices(tx).forEach(service => {
+        serviceRevenue[service.name]=(serviceRevenue[service.name]||0)+service.revenue;
       });
       paymentMethods[tx.paymentMethod] = (paymentMethods[tx.paymentMethod] || 0) + 1;
 
@@ -304,7 +254,7 @@ export function DownloadDataTab() {
 
     const tallyRecords = filteredTransactions.map(tx => ({
       id: tx.id,
-      date: tx.date,
+      date: tx.paymentStatus==='completed'?collectionDay(tx):businessDay(tx.date),
       time: tx.time,
       customerName: tx.customerName,
       staffName: tx.staffName,
@@ -332,7 +282,7 @@ export function DownloadDataTab() {
     const endHour = 21;
     const targetDate = reportMode === 'daily' ? periodKey : `${selectedYear}-${selectedMonth}-01`;
 
-    const rangeAppointments = appointments
+    const rangeAppointments = filteredAppointments
       .filter(appt => appt.date && (reportMode === 'daily' ? appt.date === periodKey : appt.date.startsWith(periodKey)))
       .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
@@ -365,7 +315,7 @@ export function DownloadDataTab() {
     Object.entries(appointmentsByHour).forEach(([timeKey, { timeRange, appointments: slotApps }]) => {
       const slotAppointments = slotApps.map(appt => {
         const customer = customers.find(c => c.id === appt.customerId);
-        const customerName = customer?.name || `Customer ${appt.customerId?.substring(0, 4) || 'N/A'}`;
+        const customerName = appt.customerName || customer?.name || `Customer ${appt.customerId?.substring(0, 4) || 'N/A'}`;
         const appointmentTime = appt.time ? formatTime(appt.time) : '10:00 AM';
         const serviceNames = appt.serviceIds.map(id => services.find(s => s.id === id)?.name || 'Unknown Service').join(', ');
         const staff = employees.find(e => e.id === appt.employeeId);
@@ -383,7 +333,7 @@ export function DownloadDataTab() {
       timeSlotsArr.push({
         time: timeRange,
         appointments: slotAppointments,
-        availableStaff: workingStaff.length - slotAppointments.length
+        availableStaff: Math.max(0,workingStaff.length-new Set(slotApps.filter(a=>a.status!=='cancelled').map(a=>a.employeeId)).size)
       });
     });
 
@@ -413,10 +363,10 @@ export function DownloadDataTab() {
         totalRevenue,
         tallyRevenue,
         storeRevenue,
-        totalTransactions: filteredTransactions.length + filteredStoreOrders.length,
+        totalTransactions: completedTransactions.length + completedStoreOrders.length,
         staffCount: workingStaff.length,
         uniqueServices: [...new Set(bookedServices.map(s => s.id))].length,
-        averageTransactionValue: completedTransactions.length > 0 ? (totalRevenue / completedTransactions.length) : 0,
+        averageTransactionValue: completedTransactions.length + completedStoreOrders.length > 0 ? (totalRevenue / (completedTransactions.length + completedStoreOrders.length)) : 0,
         conversionRate: filteredAppointments.length > 0 ? ((completedAppointments / filteredAppointments.length) * 100) : 0
       },
       analytics: {
@@ -438,10 +388,11 @@ export function DownloadDataTab() {
       tallyRecords,
       dailySchedule: timeSlotsArr
     };
-  }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, inventoryItems, customers, services, loadExpensesData]);
+  }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, customers, services, expenseRows,expenseScope,expectedExpenseScope]);
 
   // Export to CSV Function
   const exportAllToCSV = () => {
+    if(expenseScope!==expectedExpenseScope){toast.error('Wait for expense records to load before exporting.');return;}
     try {
       const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList } = filteredData;
       const csvLines: string[] = [];
@@ -460,8 +411,8 @@ export function DownloadDataTab() {
       csvLines.push(`"  - Appointment & Tally Revenue","INR ${stats.tallyRevenue.toFixed(2)}"`);
       csvLines.push(`"  - Store Sales Revenue","INR ${stats.storeRevenue.toFixed(2)}"`);
       csvLines.push(`"Total Operational Expenses","INR ${expensesBreakdown.totalExpenses.toFixed(2)}"`);
-      csvLines.push(`"Net Revenue (Profit/Loss)","INR ${expensesBreakdown.netRevenue.toFixed(2)}"`);
-      csvLines.push(`"Profit Margin (%)","${expensesBreakdown.profitMargin}%"`);
+      csvLines.push(`"Collections less recorded expenses","INR ${expensesBreakdown.netRevenue.toFixed(2)}"`);
+      csvLines.push(`"Surplus Margin (%)","${expensesBreakdown.profitMargin}%"`);
       csvLines.push(`"Completed Appointments","${stats.completedAppointments}"`);
       csvLines.push(`"Total Transactions","${stats.totalTransactions}"`);
       csvLines.push(`"Conversion Rate","${stats.conversionRate.toFixed(1)}%"`);
@@ -474,7 +425,7 @@ export function DownloadDataTab() {
       csvLines.push(`"Staff Monthly Salaries","${expensesBreakdown.salaries.toFixed(2)}","Fixed payouts for ${employees.length} staff members"`);
       csvLines.push(`"Electricity Utility Bill","${expensesBreakdown.electricity.toFixed(2)}","Electricity utility charges"`);
       csvLines.push(`"Shop Premises Rent","${expensesBreakdown.shopRent.toFixed(2)}","Monthly commercial shop rent"`);
-      csvLines.push(`"Material & Inventory Cost","${expensesBreakdown.materialCost.toFixed(2)}","Autofetched inventory restock costs"`);
+      csvLines.push(`"Material & Inventory Cost","${expensesBreakdown.materialCost.toFixed(2)}","Recorded material expense amounts"`);
       csvLines.push(`"Miscellaneous & Custom Expenses","${expensesBreakdown.miscCost.toFixed(2)}","Custom operational costs"`);
       csvLines.push(`"GRAND TOTAL EXPENSES","${expensesBreakdown.totalExpenses.toFixed(2)}","Total expenses for period"`);
       csvLines.push('');
@@ -484,7 +435,7 @@ export function DownloadDataTab() {
       csvLines.push(`"Expense Title","Category","Date","Cost (INR)"`);
       if (expensesBreakdown.miscList.length > 0) {
         expensesBreakdown.miscList.forEach(m => {
-          csvLines.push(`"${m.title}","${m.category}","${m.date}","${m.amount.toFixed(2)}"`);
+          csvLines.push(csvRow([m.title,m.category,m.date,m.amount.toFixed(2)]));
         });
       } else {
         csvLines.push(`"No custom expenses logged for this period","","",""`);
@@ -498,7 +449,7 @@ export function DownloadDataTab() {
       dailySchedule.forEach(slot => {
         slot.appointments.forEach(apt => {
           hasSchedule = true;
-          csvLines.push(`"${slot.time}","${apt.customer}","${(apt.services || '').replace(/"/g, '""')}","${apt.staff}","${apt.status}"`);
+          csvLines.push(csvRow([slot.time,apt.customer,apt.services,apt.staff,apt.status]));
         });
       });
       if (!hasSchedule) csvLines.push(`"No scheduled appointments for this period","","","",""`);
@@ -506,10 +457,10 @@ export function DownloadDataTab() {
 
       // Tally Billing Records
       csvLines.push(`"--- 5. TALLY & BILLING RECORDS ---"`);
-      csvLines.push(`"Time","Customer Name","Staff Name","Services","Amount (INR)","Payment Method","Status"`);
+      csvLines.push(`"Collection / Entry Date","Time","Customer Name","Staff Name","Services","Amount (INR)","Payment Method","Status"`);
       if (tallyRecords.length > 0) {
         tallyRecords.forEach(rec => {
-          csvLines.push(`"${rec.time}","${rec.customerName}","${rec.staffName || ''}","${(rec.services || '').replace(/"/g, '""')}","${rec.amount}","${rec.paymentMethod}","${rec.status}"`);
+          csvLines.push(csvRow([rec.date,rec.time,rec.customerName,rec.staffName,rec.services,rec.amount,rec.paymentMethod,rec.status]));
         });
       } else {
         csvLines.push(`"No billing records for this period","","","","","",""`);
@@ -518,10 +469,10 @@ export function DownloadDataTab() {
 
       // Store Product Orders
       csvLines.push(`"--- 6. ONLINE STORE ORDERS ---"`);
-      csvLines.push(`"Order #","Customer","Date","Items Count","Total Amount (INR)","Payment","Status"`);
+      csvLines.push(`"Order #","Customer","Order Date","Items Count","Total Amount (INR)","Payment","Status","Collection Date"`);
       if (ordersList.length > 0) {
         ordersList.forEach(ord => {
-          csvLines.push(`"${ord.orderNumber}","${ord.customerName}","${ord.orderDate}","${ord.items.length}","${ord.totalAmount}","${ord.paymentMethod}","${ord.orderStatus}"`);
+          csvLines.push(csvRow([ord.orderNumber,ord.customerName,ord.orderDate,ord.items.length,ord.totalAmount,ord.paymentMethod,ord.orderStatus,storeCollectionDay(ord)]));
         });
       } else {
         csvLines.push(`"No store orders for this period","","","","","",""`);
@@ -535,7 +486,7 @@ export function DownloadDataTab() {
         const totalRev = stats.totalRevenue || 1;
         analytics.serviceRevenue.forEach(svc => {
           const share = ((svc.revenue / totalRev) * 100).toFixed(1);
-          csvLines.push(`"${svc.name}","${svc.revenue.toFixed(2)}","${share}%"`);
+          csvLines.push(csvRow([svc.name,svc.revenue.toFixed(2),share+'%']));
         });
       } else {
         csvLines.push(`"No service revenue for this period","",""`);
@@ -544,10 +495,10 @@ export function DownloadDataTab() {
 
       // Staff Performance
       csvLines.push(`"--- 8. STAFF PERFORMANCE ---"`);
-      csvLines.push(`"Staff Name","Appointments","Total Revenue (INR)","Average Revenue per Appt (INR)"`);
+      csvLines.push(`"Staff Name","Collected Receipts","Total Revenue (INR)","Average Revenue per Receipt (INR)"`);
       if (analytics.staffPerformance.length > 0) {
         analytics.staffPerformance.forEach(st => {
-          csvLines.push(`"${st.name}","${st.appointments}","${st.revenue.toFixed(2)}","${st.averageRevenue.toFixed(2)}"`);
+          csvLines.push(csvRow([st.name,st.appointments,st.revenue.toFixed(2),st.averageRevenue.toFixed(2)]));
         });
       } else {
         csvLines.push(`"No staff performance data for this period","","",""`);
@@ -574,6 +525,7 @@ export function DownloadDataTab() {
 
   // Export to PDF Function
   const generatePDF = () => {
+    if(expenseScope!==expectedExpenseScope){toast.error('Wait for expense records to load before exporting.');return;}
     try {
       const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList } = filteredData;
       const doc: jsPDF & { lastAutoTable?: { finalY: number } } = new jsPDF();
@@ -761,7 +713,7 @@ export function DownloadDataTab() {
 
         autoTable(doc, {
           startY: yPos,
-          head: [['Staff Name', 'Appointments', 'Total Revenue', 'Avg per Appt']],
+          head: [['Staff Name', 'Receipts', 'Total Revenue', 'Avg per Receipt']],
           body: staffData,
           theme: 'grid',
           headStyles: { fillColor: [236, 72, 153], textColor: [255, 255, 255] },
@@ -798,6 +750,8 @@ export function DownloadDataTab() {
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">Collections use Asia/Kolkata payment dates. Expenses use recorded dates and amounts. Average transaction is per collected receipt, including store collections. Historical paid store orders without a collection date are excluded.</p>
+      {expenseScope!==expectedExpenseScope&&<p role="status" className="text-amber-700">Expense records are loading or unavailable. Financial exports are disabled until they load.</p>}
       {/* Report Options Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white shadow-xl border border-slate-800">
         <div>

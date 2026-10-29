@@ -68,610 +68,7 @@ export const SALON_CATEGORIES = [
   'Skin & Facial'
 ] as const;
 
-export const INITIAL_SALON_SERVICES: SalonService[] = [
-  // --- A. Hair Essential (Hair Cut, Wash & Styling) ---
-  {
-    id: 'srv-haircut-men-dry',
-    name: 'Men (Dry hair Cut)',
-    category: 'Hair Cut',
-    price: 130,
-    priceType: 'fixed',
-    duration: 30,
-    genderApplicable: 'Men',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754427/saloniq/public/general/gen_1503951914875-4.jpg',
-    description: 'Precision dry haircut and clean styling.',
-    displayOrder: 1,
-    isActive: true,
-  },
-  {
-    id: 'srv-haircut-wash',
-    name: '(Wash Hair Cut)',
-    category: 'Hair Cut',
-    price: 180,
-    priceType: 'fixed',
-    duration: 40,
-    genderApplicable: 'Men',
-    isFeatured: true,
-    badge: 'Essential',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754428/saloniq/public/general/gen_1506794778202-c.jpg',
-    description: 'Haircut accompanied with scalp shampoo cleanse and blow dry finish.',
-    displayOrder: 2,
-    isActive: true,
-  },
-  {
-    id: 'srv-haircut-stylist',
-    name: 'Styleist Haircut',
-    category: 'Hair Cut',
-    price: 600,
-    priceType: 'fixed',
-    duration: 45,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1519085360753-a.jpg',
-    description: 'Senior stylist consultation, personalized precision cut and styling.',
-    displayOrder: 3,
-    isActive: true,
-  },
-  {
-    id: 'srv-haircut-child-boys',
-    name: 'Child Boys',
-    category: 'Hair Cut',
-    price: 130,
-    priceType: 'fixed',
-    duration: 20,
-    genderApplicable: 'Men',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754432/saloniq/public/general/gen_1500648767791-0.jpg',
-    description: 'Gentle, modern haircut tailored for young boys.',
-    displayOrder: 4,
-    isActive: true,
-  },
-  {
-    id: 'srv-haircut-child-girls',
-    name: 'Child Girls',
-    category: 'Hair Cut',
-    price: 150,
-    priceType: 'fixed',
-    duration: 25,
-    genderApplicable: 'Women',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Gentle trim, detangling and sweet styling for young girls.',
-    displayOrder: 5,
-    isActive: true,
-  },
-  {
-    id: 'srv-wash-men-shampoo',
-    name: 'Men Shampoo',
-    category: 'Hair Wash',
-    price: 50,
-    priceType: 'fixed',
-    duration: 15,
-    genderApplicable: 'Men',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
-    description: 'Invigorating scalp shampoo cleanse and wash.',
-    displayOrder: 6,
-    isActive: true,
-  },
-  {
-    id: 'srv-wash-conditioning',
-    name: 'Conditioning',
-    category: 'Hair Wash',
-    price: 80,
-    priceMax: 150,
-    priceType: 'range',
-    priceNotes: 'Depends on hair length (₹80 to ₹150)',
-    duration: 15,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
-    description: 'Deep hydrating conditioning treatment (₹80 to ₹150 depending on hair length).',
-    displayOrder: 7,
-    isActive: true,
-  },
-  {
-    id: 'srv-styling-ironing',
-    name: 'Hair Styling (Ironing)',
-    category: 'Hair Styling',
-    price: 300,
-    priceType: 'fixed',
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Thermal flat-iron smoothing and polished styling for events.',
-    displayOrder: 8,
-    isActive: true,
-  },
-  {
-    id: 'srv-styling-blowdry',
-    name: 'Blow Dry',
-    category: 'Hair Styling',
-    price: 50,
-    priceType: 'fixed',
-    duration: 15,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Quick volumizing blow dry and bounce finish.',
-    displayOrder: 9,
-    isActive: true,
-  },
 
-  // --- B. Shaving & Beard Grooming ---
-  {
-    id: 'srv-shave-regular',
-    name: 'Shaving',
-    category: 'Beard & Shave',
-    price: 100,
-    priceType: 'fixed',
-    duration: 20,
-    genderApplicable: 'Men',
-    isFeatured: true,
-    badge: 'Essential',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1519085360753-a.jpg',
-    description: 'Traditional wet razor shave with warm lather and soothing balm.',
-    displayOrder: 10,
-    isActive: true,
-  },
-  {
-    id: 'srv-shave-trimming',
-    name: 'Treaming',
-    category: 'Beard & Shave',
-    price: 80,
-    priceType: 'fixed',
-    duration: 15,
-    genderApplicable: 'Men',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754428/saloniq/public/general/gen_1506794778202-c.jpg',
-    description: 'Precision clipper beard trimming and length leveling.',
-    displayOrder: 11,
-    isActive: true,
-  },
-  {
-    id: 'srv-shave-beardshape',
-    name: 'Beard Shape',
-    category: 'Beard & Shave',
-    price: 120,
-    priceType: 'fixed',
-    duration: 25,
-    genderApplicable: 'Men',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754432/saloniq/public/general/gen_1500648767791-0.jpg',
-    description: 'Sharp razor edge contouring, cheek line and neckline definition.',
-    displayOrder: 12,
-    isActive: true,
-  },
-
-  // --- C. Head Massage (Including Hand & Back) ---
-  {
-    id: 'srv-massage-regular-oil',
-    name: 'Regular Oil Head Massage',
-    category: 'Head Massage',
-    price: 100,
-    priceType: 'fixed',
-    duration: 20,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    badge: 'Relax',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
-    description: 'Herbal oil scalp massage including soothing hand and back acupressure.',
-    displayOrder: 13,
-    isActive: true,
-  },
-  {
-    id: 'srv-massage-machine-single',
-    name: 'With Machine Single',
-    category: 'Head Massage',
-    price: 200,
-    priceType: 'fixed',
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    badge: 'Relax',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
-    description: 'Vibrational machine scalp and muscle relief massage including hand and back.',
-    displayOrder: 14,
-    isActive: true,
-  },
-  {
-    id: 'srv-massage-steam-wash-double',
-    name: 'Hair Oil Massage Steam & Wash Double',
-    category: 'Head Massage',
-    price: 250,
-    priceType: 'fixed',
-    duration: 40,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Relax',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
-    description: 'Herbal oil massage, warm steam towel ritual, hand and back relief, and double wash.',
-    displayOrder: 15,
-    isActive: true,
-  },
-
-  // --- D. Hair Treatment & Color ---
-  {
-    id: 'srv-color-full',
-    name: 'Hair Color (Full Hair Coloring)',
-    category: 'Colour',
-    price: 300,
-    priceMax: 1000,
-    priceType: 'starting',
-    priceNotes: 'Starting ₹300 to ₹1,000 (Depends on length & products brand)',
-    duration: 60,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Trending',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754423/saloniq/public/general/gen_1519699047748-d.jpg',
-    description: 'Full head rich coloring starting ₹300 to ₹1,000 (depends on hair length & products brand).',
-    displayOrder: 16,
-    isActive: true,
-  },
-  {
-    id: 'srv-color-highlights',
-    name: 'Highlights',
-    category: 'Colour',
-    price: 500,
-    priceMax: 1500,
-    priceType: 'range',
-    priceNotes: '₹500 to ₹1,500 (Depends on strips/foils & length)',
-    duration: 90,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754423/saloniq/public/general/gen_1519699047748-d.jpg',
-    description: 'Dimensional foil/strip highlights (₹500 to ₹1,500 depending on volume & length).',
-    displayOrder: 17,
-    isActive: true,
-  },
-  {
-    id: 'srv-spa-regular',
-    name: 'Hair Spa',
-    category: 'Hair Spa',
-    price: 700,
-    priceMax: 1500,
-    priceType: 'starting',
-    priceNotes: 'Starting ₹700 to ₹1,500 (Depends on length & products brand)',
-    duration: 60,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Relax',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754424/saloniq/public/general/gen_1544161515-4ab6.jpg',
-    description: 'Intense hair spa starting ₹700 to ₹1,500 (depends on hair length & products brand).',
-    displayOrder: 18,
-    isActive: true,
-  },
-  {
-    id: 'srv-treatment-anti-dandruff',
-    name: 'Anti Dandruff Treatment',
-    category: 'Hair Treatment',
-    price: 1200,
-    priceType: 'fixed',
-    duration: 45,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
-    description: 'Flake-clearing clarifying therapy for itchy and dandruff-prone scalp.',
-    displayOrder: 19,
-    isActive: true,
-  },
-  {
-    id: 'srv-treatment-anti-hairfall',
-    name: 'Anti Hair Fall',
-    category: 'Hair Treatment',
-    price: 1200,
-    priceType: 'fixed',
-    duration: 45,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754412/saloniq/public/general/gen_1582095133179-b.jpg',
-    description: 'Strengthening follicle therapy designed to reduce hair breakage and thinning.',
-    displayOrder: 20,
-    isActive: true,
-  },
-
-  // --- E. Hair Textures (Smoothing, Straightening & Transformations) ---
-  {
-    id: 'srv-texture-smoothning',
-    name: 'Smoothning',
-    category: 'Hair Textures',
-    price: 1000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹1,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 120,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Trending',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Get silky smooth & almost straight hair (₹1,000 to ₹5,000 depends on length & brand).',
-    displayOrder: 21,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-straightening',
-    name: 'Straightening',
-    category: 'Hair Textures',
-    price: 1000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹1,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 120,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'For natural looking straight hair (₹1,000 to ₹5,000 depends on length & product brand).',
-    displayOrder: 22,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-rebonding',
-    name: 'Rebonding',
-    category: 'Hair Textures',
-    price: 2500,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹2,500 to ₹5,000 (Depends on length & product brand)',
-    duration: 150,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'For poky straight hair (₹2,500 to ₹5,000 depends on length & product brand).',
-    displayOrder: 23,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-perming',
-    name: 'Perming',
-    category: 'Hair Textures',
-    price: 2000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹2,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 120,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754423/saloniq/public/general/gen_1519699047748-d.jpg',
-    description: 'Get long lasting defined curls (₹2,000 to ₹5,000 depends on length & product brand).',
-    displayOrder: 24,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-keratin',
-    name: 'Keratin Treatment',
-    category: 'Hair Textures',
-    price: 2000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹2,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 120,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Natural smoothening hair therapy (₹2,000 to ₹5,000 depends on length & product brand).',
-    displayOrder: 25,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-botox',
-    name: 'Botox Treatment',
-    category: 'Hair Textures',
-    price: 2000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹2,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 120,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    badge: 'Trending',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Fiber-restorative deep hair botox (₹2,000 to ₹5,000 depends on length & product brand).',
-    displayOrder: 26,
-    isActive: true,
-  },
-  {
-    id: 'srv-texture-nanoplastia',
-    name: 'Nano Plastia Treatment',
-    category: 'Hair Textures',
-    price: 2000,
-    priceMax: 5000,
-    priceType: 'range',
-    priceNotes: '₹2,000 to ₹5,000 (Depends on length & product brand)',
-    duration: 150,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Natural smooth & straight hair treatment (₹2,000 to ₹5,000 depends on length & product brand).',
-    displayOrder: 27,
-    isActive: true,
-  },
-
-  // --- F. Bleach ---
-  {
-    id: 'srv-bleach-face',
-    name: 'Face',
-    category: 'Bleach',
-    price: 350,
-    priceMax: 400,
-    priceType: 'tiered',
-    priceNotes: '₹350 / ₹400 / ₹400 (Tiers: Regular ₹350, Gold ₹400)',
-    variants: [
-      { name: 'Regular Face Bleach', price: 350 },
-      { name: 'Gold / Oxy Face Bleach', price: 400 }
-    ],
-    duration: 20,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Face bleach with instant brightening formula (₹350 / ₹400).',
-    displayOrder: 28,
-    isActive: true,
-  },
-  {
-    id: 'srv-bleach-fullfront-back',
-    name: 'Full Front/Full Back',
-    category: 'Bleach',
-    price: 400,
-    priceMax: 600,
-    priceType: 'tiered',
-    priceNotes: '₹400 / ₹500 / ₹600',
-    variants: [
-      { name: 'Regular Tier', price: 400 },
-      { name: 'Gold Tier', price: 500 },
-      { name: 'Diamond / Oxy Tier', price: 600 }
-    ],
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Full front or full back skin bleach pack (₹400 / ₹500 / ₹600).',
-    displayOrder: 29,
-    isActive: true,
-  },
-  {
-    id: 'srv-bleach-halffront-back',
-    name: 'Half Front/Half Back',
-    category: 'Bleach',
-    price: 250,
-    priceMax: 350,
-    priceType: 'tiered',
-    priceNotes: '₹250 / ₹300 / ₹350',
-    variants: [
-      { name: 'Regular Tier', price: 250 },
-      { name: 'Gold Tier', price: 300 },
-      { name: 'Diamond / Oxy Tier', price: 350 }
-    ],
-    duration: 20,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Targeted half front or half back bleach (₹250 / ₹300 / ₹350).',
-    displayOrder: 30,
-    isActive: true,
-  },
-  {
-    id: 'srv-bleach-fullhand',
-    name: 'Full Hand',
-    category: 'Bleach',
-    price: 400,
-    priceMax: 600,
-    priceType: 'tiered',
-    priceNotes: '₹400 / ₹500 / ₹600',
-    variants: [
-      { name: 'Regular Tier', price: 400 },
-      { name: 'Gold Tier', price: 500 },
-      { name: 'Diamond / Oxy Tier', price: 600 }
-    ],
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Full arm bleach de-tanning pack (₹400 / ₹500 / ₹600).',
-    displayOrder: 31,
-    isActive: true,
-  },
-
-  // --- G. Clean Up & Skin Care ---
-  {
-    id: 'srv-cleanup-basic',
-    name: 'Basic Clean Up/ Face Massage',
-    category: 'Skin & Facial',
-    price: 350,
-    priceType: 'fixed',
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Deep pore cleansing scrub and soothing facial massage.',
-    displayOrder: 32,
-    isActive: true,
-  },
-  {
-    id: 'srv-cleanup-vlcc',
-    name: 'VLCC Massage',
-    category: 'Skin & Facial',
-    price: 400,
-    priceType: 'fixed',
-    duration: 35,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Herbal acupressure facial massage with VLCC therapeutic formulation.',
-    displayOrder: 33,
-    isActive: true,
-  },
-  {
-    id: 'srv-cleanup-tanclear',
-    name: 'Tan Clear Tan Cleanup',
-    category: 'Skin & Facial',
-    price: 550,
-    priceType: 'fixed',
-    duration: 40,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Active sun tan removal and brightening cleanup.',
-    displayOrder: 34,
-    isActive: true,
-  },
-  {
-    id: 'srv-cleanup-oxylife',
-    name: 'Oxylife Tan Cleanup',
-    category: 'Skin & Facial',
-    price: 700,
-    priceType: 'fixed',
-    duration: 45,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Popular',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Pure oxygen booster cleanup for intense skin radiance and glow.',
-    displayOrder: 35,
-    isActive: true,
-  },
-  {
-    id: 'srv-cleanup-dtan',
-    name: 'D-TAN',
-    category: 'Skin & Facial',
-    price: 350,
-    priceMax: 500,
-    priceType: 'range',
-    priceNotes: '₹350 to ₹500 (Depend on product & Brand)',
-    duration: 30,
-    genderApplicable: 'Unisex',
-    isFeatured: false,
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Express de-tan pack (₹350 to ₹500 depending on product & brand).',
-    displayOrder: 36,
-    isActive: true,
-  },
-  {
-    id: 'srv-skin-facial',
-    name: 'Facial Starting',
-    category: 'Skin & Facial',
-    price: 800,
-    priceMax: 7000,
-    priceType: 'starting',
-    priceNotes: 'Starting ₹800 to ₹7,000 (Depend ON Brand: O3+, Cheryl\'s, Lotus, etc.)',
-    duration: 60,
-    genderApplicable: 'Unisex',
-    isFeatured: true,
-    badge: 'Essential',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754483/saloniq/public/general/gen_1632345031435-8.jpg',
-    description: 'Customized facial starting ₹800 to ₹7,000 (depends on selected brand e.g. O3+, Cheryl\'s, Lotus).',
-    displayOrder: 37,
-    isActive: true,
-  },
-];
 
 const REPAIR_KEYWORDS = [
   'screen', 'battery', 'charging', 'port repair', 'back glass',
@@ -687,7 +84,7 @@ function isRepairOrCorrupt(service: Partial<SalonService>): boolean {
   if (REPAIR_KEYWORDS.some(k => lowerName.includes(k) || lowerDesc.includes(k))) {
     return true;
   }
-  if (typeof service.price !== 'number' || isNaN(service.price) || service.price <= 0) {
+  if (typeof service.price !== 'number' || isNaN(service.price) || service.price < 0) {
     return true;
   }
   if (typeof service.duration !== 'number' || isNaN(service.duration) || service.duration <= 0) {
@@ -733,53 +130,15 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const activeShopIdRef = useRef<number>(activeShopId);
   activeShopIdRef.current = activeShopId;
 
-  // Initialize from shop-namespaced local storage or default catalog
-  const [services, setServices] = useState<SalonService[]>(() => {
-    if (isPublicCatalog) return [];
-    try {
-      const initialShopId = getActiveShopIdSync();
-      const saved = localStorage.getItem(getStorageKey(initialShopId));
-      if (saved) {
-        const parsed: SalonService[] = JSON.parse(saved);
-        const hasRepairItems = parsed.some(isRepairOrCorrupt);
-        const hasMinimalSalonServices = parsed.length >= 10;
-
-        if (!hasRepairItems && hasMinimalSalonServices) {
-          return parsed;
-        }
-      }
-    } catch {
-      console.warn('Error reading cached services, falling back to default catalog');
-    }
-
-    const defaultServices = INITIAL_SALON_SERVICES;
-    try {
-      localStorage.setItem(getStorageKey(getActiveShopIdSync()), JSON.stringify(defaultServices));
-    } catch {
-      // storage quota or private browsing fallback
-    }
-    return defaultServices;
-  });
-
+  const [services,setServices]=useState<SalonService[]>([]);
+  const serviceLoadVersion=useRef(0);
   // Re-load services for a specific shop
   const loadServicesForShop = useCallback(async (shopId: number, failClosed = false) => {
-    setIsLoading(true);
+    const request=++serviceLoadVersion.current;
+    setServices([]); setIsLoading(true);
     try {
-      // 1. Try reading from shop-namespaced cache first for instant UI response
-      const cacheKey = getStorageKey(shopId);
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        try {
-          const parsed: SalonService[] = JSON.parse(cached);
-          if (parsed && parsed.length >= 10 && !parsed.some(isRepairOrCorrupt)) {
-            setServices(parsed);
-          }
-        } catch {
-          // ignore cache parse error
-        }
-      }
-
-      // 2. Fetch fresh services from Supabase if online
+      const cacheKey=getStorageKey(shopId);
+      // Fetch fresh services from Supabase if online
       if (isSupabaseConfigured && supabase) {
         const { data, error } = await supabase
           .from('services')
@@ -789,7 +148,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
           .order('id', { ascending: true });
 
         if (error) throw error;
-        if (data && data.length > 0) {
+        if (data) {
           const fetched: SalonService[] = data
             .map((row: ServiceRow) => {
               let parsedVariants: ServiceVariant[] | undefined;
@@ -807,7 +166,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
                 id: String(row.id),
                 name: row.service_name,
                 duration: Number(row.duration_minutes) || 30,
-                price: Number(row.total_price) || 200,
+                price: Number(row.total_price) || 0,
                 priceMax: row.price_max ? Number(row.price_max) : undefined,
                 priceType: (row.price_type as PriceType) || (row.price_max ? 'range' : 'fixed'),
                 priceNotes: row.price_notes || undefined,
@@ -828,22 +187,21 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
             })
             .filter(s => !isRepairOrCorrupt(s));
 
-          if (fetched.length >= 5) {
-            setServices(fetched);
-            localStorage.setItem(cacheKey, JSON.stringify(fetched));
-          } else {
-            console.info(`Shop ${shopId} has few services in database; keeping default verified catalog`);
-          }
+          if(request!==serviceLoadVersion.current||activeShopIdRef.current!==shopId)return;
+          setServices(fetched);
+          localStorage.setItem(cacheKey,JSON.stringify(fetched));
         }
       }
     } catch (error) {
+      if(request!==serviceLoadVersion.current)return;
+      setServices([]);
       reportPersistenceError('services.load', error);
       if (failClosed) {
         setServices([]);
         throw error;
       }
     } finally {
-      setIsLoading(false);
+      if(request===serviceLoadVersion.current)setIsLoading(false);
     }
   }, []);
 
@@ -863,22 +221,26 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   // continue following the authenticated Admin/Manager/Staff operational shop.
   useEffect(() => {
     if (isPublicCatalog) {
+      let cancelled=false;
       setServices([]);
       setCatalogError(null);
       void resolvePublicShopId()
         .then((shopId) => {
+          if(cancelled)return;
           setActiveShopIdState(shopId);
           activeShopIdRef.current = shopId;
           return loadServicesForShop(shopId, true);
         })
         .catch((error: unknown) => {
+          if(cancelled)return;
           setServices([]);
           setCatalogError(error instanceof Error ? error.message : 'The public catalog is unavailable.');
         });
-      return;
+      return ()=>{cancelled=true;++serviceLoadVersion.current;};
     }
 
     const unsubscribe = subscribeToActiveShop((newShopId: number) => {
+      activeShopIdRef.current=newShopId;
       setActiveShopIdState(newShopId);
       void loadServicesForShop(newShopId);
     });
@@ -1048,14 +410,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     await updateService(id, { isActive: !target.isActive });
   };
 
-  const resetToDefaultServices = () => {
-    const currentShopId = activeShopIdRef.current;
-    setServices(INITIAL_SALON_SERVICES);
-    try {
-      localStorage.setItem(getStorageKey(currentShopId), JSON.stringify(INITIAL_SALON_SERVICES));
-    } catch {
-      // ignore storage error
-    }
+  const resetToDefaultServices = () => { void loadServicesForShop(activeShopIdRef.current);
   };
 
   const reloadServices = async () => {

@@ -27,7 +27,7 @@ import {
   CalendarDays,
   History
 } from "lucide-react";
-import { v4 as uuidv4 } from 'uuid';
+import { createId as uuidv4 } from '@/services/salonDataService';
 import { format } from 'date-fns';
 import { StaffAndTimeSelector } from "@/components/StaffAndTimeSelector";
 import { useAppointments, Appointment } from "@/contexts/AppointmentsContext";
@@ -169,7 +169,7 @@ export default function Booking() {
   const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
   const { customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
-  const { tallyItems, addTallyItem, updatePaymentStatus } = useTally();
+  const { tallyItems, collectAppointmentPayment } = useTally();
   const { 
     services, 
     addService, 
@@ -1531,110 +1531,21 @@ export default function Booking() {
             }
           }}
           onCancelAppointment={async (): Promise<void> => {
-            const appointment = appointments.find((a) => a.id === selectedPaymentAppointment.id);
-            if (!appointment) return;
-            
+            const appointment = appointments.find(item => item.id === selectedPaymentAppointment.id);
+            if (!appointment) throw new Error('Appointment not found. Refresh and try again.');
+            if (Number(appointment.paidAmount || 0) > 0 || appointment.paymentReconciliationRequired) {
+              throw new Error('Review the payment and any refund before cancelling this appointment.');
+            }
             await updateAppointment(appointment.id, { status: 'cancelled' });
-            const customer = customers.find((c) => c.id === appointment.customerId);
-            const employee = employees.find((e) => e.id === appointment.employeeId);
-            
-            if (customer && employee) {
-              addTallyItem({
-                date: appointment.date,
-                time: appointment.time,
-                customerName: customer.name,
-                customerPhone: customer.phone,
-                staffName: employee.name,
-                services: appointment.serviceIds
-                  .map((id) => ({
-                    name: services.find((s) => s.id === id)?.name || 'Unknown Service',
-                    price: services.find((s) => s.id === id)?.price || 0
-                  }))
-                  .filter((service) => service.name !== 'Unknown Service'),
-                totalCost: selectedPaymentAppointment.amount,
-                paymentMethod: 'cash',
-                paymentStatus: 'cancelled'
-              });
-            }
-            toast.success('Appointment cancelled successfully');
+            toast.success('Appointment cancelled.');
           }}
-          onPaymentComplete={async (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number): Promise<void> => {
-            const appointment = appointments.find((a) => a.id === selectedPaymentAppointment.id);
-            if (!appointment) {
-              toast.error('Appointment not found');
-              return;
-            }
-            
-            const customer = customers.find((c) => c.id === appointment.customerId);
-            const employee = employees.find((e) => e.id === appointment.employeeId);
-            
-            if (method === 'pending') {
-              const pendingAmt = pendingAmount !== undefined ? pendingAmount : selectedPaymentAppointment.amount;
-              await updateAppointment(appointment.id, { 
-                status: 'scheduled',
-                paymentStatus: 'pending',
-                paidAmount: 0
-              });
-              
-              if (customer) {
-                addPendingAmount(customer.id, pendingAmt);
-              }
-
-              if (customer && employee) {
-                addTallyItem({
-                  date: appointment.date,
-                  time: appointment.time,
-                  customerName: customer.name,
-                  customerPhone: customer.phone,
-                  staffName: employee.name,
-                  services: appointment.serviceIds
-                    .map((id) => ({
-                      name: services.find((s) => s.id === id)?.name || 'Unknown Service',
-                      price: services.find((s) => s.id === id)?.price || 0
-                    }))
-                    .filter((service) => service.name !== 'Unknown Service'),
-                  totalCost: pendingAmt,
-                  paymentMethod: 'cash',
-                  paymentStatus: 'pending'
-                });
-              }
-              toast.success(`Pending payment of ₹${pendingAmt.toLocaleString('en-IN')} added to ${customer?.name || 'customer'}`);
-            } else {
-              const previousPaid = appointment.paidAmount || 0;
-              const newPaidTotal = previousPaid + selectedPaymentAppointment.amount;
-              const isFullPayment = newPaidTotal >= appointment.total;
-
-              await updateAppointment(appointment.id, { 
-                status: 'completed',
-                paymentStatus: isFullPayment ? 'completed' : 'partial',
-                paidAmount: newPaidTotal,
-                paymentMethod: method
-              });
-              
-              if (customer && employee) {
-                const newTallyItem = addTallyItem({
-                  date: appointment.date,
-                  time: appointment.time,
-                  customerName: customer.name,
-                  customerPhone: customer.phone,
-                  staffName: employee.name,
-                  services: appointment.serviceIds
-                    .map((id) => ({
-                      name: services.find((s) => s.id === id)?.name || 'Unknown Service',
-                      price: services.find((s) => s.id === id)?.price || 0
-                    }))
-                    .filter((service) => service.name !== 'Unknown Service'),
-                  totalCost: selectedPaymentAppointment.amount,
-                  paymentMethod: method,
-                  paymentStatus: 'completed'
-                });
-                
-                if (method === 'upi' && upiTransactionId) {
-                  updatePaymentStatus(newTallyItem.id, 'completed', upiTransactionId);
-                }
-              }
-              toast.success(`Payment of ₹${selectedPaymentAppointment.amount.toLocaleString('en-IN')} processed successfully!`);
-            }
+          onPaymentComplete={async (method: PaymentMethod | 'pending', upiTransactionId?: string, _pendingAmount?: number, requestId?: string, collectedAmount?: number): Promise<void> => {
+            const appointment = appointments.find(item => item.id === selectedPaymentAppointment.id);
+            if (!appointment || !requestId) throw new Error('Refresh the appointment before recording payment.');
+            await collectAppointmentPayment({ appointmentId: appointment.id, method, requestId,
+              amount: method === 'pending' ? 0 : collectedAmount ?? selectedPaymentAppointment.amount,
+              expectedPaid: Number(appointment.paidAmount || 0), upiReference: upiTransactionId });
+            toast.success(method === 'pending' ? 'Outstanding balance recorded.' : 'Payment receipt saved.');
           }}
         />
       )}

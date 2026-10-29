@@ -1,3 +1,5 @@
+import {writeBrowserCache} from '@/services/browserCache';
+import {readAllRows} from '@/services/paginatedRead';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -67,6 +69,7 @@ export interface StoreOrder {
   orderDate: string;
   notes?: string;
   inventoryDeductedAt?: string | null;
+  paymentCollectedAt?: string | null;
 }
 
 export interface StoreOrderBreakdown {
@@ -94,18 +97,20 @@ interface StoreOrderRow {
   id: string | number; order_number: string; customer_name: string; customer_phone: string;
   delivery_type: StoreOrder['deliveryType']; address?: string; store_order_items?: StoreOrderItemRow[];
   subtotal_amount?: number | string; tax_amount?: number | string; fee_amount?: number | string;
-  tax_details?: any; fee_details?: any;
+  tax_details?: StoreOrder['taxDetails']; fee_details?: StoreOrder['feeDetails'];
   total_amount?: number | string; payment_method: StoreOrder['paymentMethod'];
   payment_status: StoreOrder['paymentStatus']; order_status: StoreOrder['orderStatus'];
-  created_at: string; notes?: string; inventory_deducted_at?: string | null;
+  created_at: string; notes?: string; inventory_deducted_at?: string | null; payment_collected_at?: string | null;
 }
 
+interface TaxFeeRow {id:string;shop_id?:number;name:string;type:StoreTaxFeeConfig['type'];rate:number|string;applies_to:StoreTaxFeeConfig['appliesTo'];is_active:boolean;created_at?:string;}
+interface CustomerOrderRow extends StoreOrderRow {items?:StoreOrderItemRow[];}
 interface StoreContextType {
   products: StoreProduct[];
   orders: StoreOrder[];
   taxFeeConfigs: StoreTaxFeeConfig[];
   addProduct: (product: Omit<StoreProduct, 'id' | 'createdDate'>, inventorySource?: StoreInventorySource) => Promise<StoreProduct>;
-  updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
+  updateProduct: (id: string, updates: Partial<StoreProduct>) => Promise<void>;
   deleteProduct: (id: string) => void;
   placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => Promise<StoreOrder>;
   updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => Promise<void>;
@@ -212,7 +217,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       if (isPublicStore) {
         const { data, error } = await supabase.rpc('get_public_store_tax_fee_configs');
         if (!error && Array.isArray(data) && data.length > 0) {
-          const mapped: StoreTaxFeeConfig[] = data.map((row: any) => ({
+          const mapped: StoreTaxFeeConfig[] = data.map((row: TaxFeeRow) => ({
             id: String(row.id),
             name: row.name,
             type: row.type,
@@ -221,7 +226,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
             isActive: Boolean(row.is_active),
           }));
           setTaxFeeConfigs(mapped);
-          localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(mapped));
+          writeBrowserCache('saloniq_tax_fee_configs', JSON.stringify(mapped));
           return;
         }
       } else {
@@ -230,7 +235,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         if (shopId) query.or(`shop_id.is.null,shop_id.eq.${shopId}`);
         const { data, error } = await query;
         if (!error && Array.isArray(data) && data.length > 0) {
-          const mapped: StoreTaxFeeConfig[] = data.map((row: any) => ({
+          const mapped: StoreTaxFeeConfig[] = data.map((row: TaxFeeRow) => ({
             id: String(row.id),
             shopId: row.shop_id ? Number(row.shop_id) : null,
             name: row.name,
@@ -241,7 +246,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
             createdAt: row.created_at,
           }));
           setTaxFeeConfigs(mapped);
-          localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(mapped));
+          writeBrowserCache('saloniq_tax_fee_configs', JSON.stringify(mapped));
         }
       }
     } catch (err) {
@@ -254,10 +259,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     try {
       const shopId = requestedShopId ?? scopedShopId;
       if (!shopId) throw new Error('No authoritative shop scope is available for the store.');
-      const productQuery = supabase.from('store_products').select('*').eq('shop_id', shopId).order('created_at', { ascending: false });
+      const productQuery = readAllRows<StoreProductRow>(supabase.from('store_products').select('*',{count:'exact'}).eq('shop_id', shopId).order('created_at', { ascending: false }).order('id'));
       const orderQuery = isPublicStore
         ? Promise.resolve({ data: [], error: null })
-        : supabase.from('store_orders').select('*, store_order_items(*)').eq('shop_id', shopId).order('created_at', { ascending: false });
+        : readAllRows<StoreOrderRow>(supabase.from('store_orders').select('*, store_order_items(*)',{count:'exact'}).eq('shop_id', shopId).order('created_at', { ascending: false }).order('id'));
       const [{ data: productRows, error: productError }, { data: orderRows, error: orderError }] = await Promise.all([productQuery, orderQuery]);
 
       if (productError) throw productError;
@@ -295,7 +300,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           };
         });
         setProducts(fetchedProducts);
-        localStorage.setItem('saloniq_products', JSON.stringify(fetchedProducts));
+        writeBrowserCache('saloniq_products', JSON.stringify(fetchedProducts));
       }
 
       if (orderRows) {
@@ -326,9 +331,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           notes: row.notes || undefined,
           inventoryDeductedAt: row.inventory_deducted_at || null,
+          paymentCollectedAt: row.payment_collected_at || null,
         }));
         setOrders(fetchedOrders);
-        localStorage.setItem('saloniq_orders', JSON.stringify(fetchedOrders));
+        writeBrowserCache('saloniq_orders', JSON.stringify(fetchedOrders));
       }
     } catch (error) {
       reportPersistenceError('store.load', error);
@@ -339,11 +345,11 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const refetchOrders = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase || isPublicStore || !scopedShopId) return;
     try {
-      const { data: orderRows, error: orderError } = await supabase
+      const { data: orderRows, error: orderError } = await readAllRows<StoreOrderRow>(supabase
         .from('store_orders')
-        .select('*, store_order_items(*)')
+        .select('*, store_order_items(*)',{count:'exact'})
         .eq('shop_id', scopedShopId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (orderError) throw orderError;
       if (orderRows) {
@@ -374,9 +380,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           orderDate: row.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           notes: row.notes || undefined,
           inventoryDeductedAt: row.inventory_deducted_at || null,
+          paymentCollectedAt: row.payment_collected_at || null,
         }));
         setOrders(fetchedOrders);
-        localStorage.setItem('saloniq_orders', JSON.stringify(fetchedOrders));
+        writeBrowserCache('saloniq_orders', JSON.stringify(fetchedOrders));
       }
     } catch (err) {
       console.warn('Error refetching store orders:', err);
@@ -522,14 +529,30 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     setProducts(prev => {
       const updated = [newProduct, ...prev.filter(existing => existing.id !== newProduct.id)];
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
+      writeBrowserCache('saloniq_products', JSON.stringify(updated));
       return updated;
     });
     return newProduct;
   };
 
-  const updateProduct = (id: string, updates: Partial<StoreProduct>) => {
+  const updateProduct = async (id: string, updates: Partial<StoreProduct>) => {
     if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed outside an authorized shop scope.');
+    if (!isSupabaseConfigured || !supabase) throw new Error('Product changes require a database connection.');
+    const product=products.find(row=>row.id===id);
+    if(!product)throw new Error('Reload the product before editing.');
+    if(product.inventoryItemId)delete updates.stock;
+
+    const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const fields: Array<[keyof StoreProduct, string]> = [
+      ['name', 'name'], ['category', 'category'], ['brand', 'brand'], ['price', 'price'], ['stock', 'stock'],
+      ['image', 'image'], ['description', 'description'], ['status', 'status'],
+    ];
+    fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
+
+    if(!isUuid(id))throw new Error('Select a persisted inventory product.');
+    const {error}=await supabase.from('store_products').update(payload).eq('id',id).eq('shop_id',scopedShopId).select('id').single();
+    if(error)throw new Error(error.message);
+    if(getActiveShopIdSync()!==scopedShopId)return;
     setProducts(prev => {
       const updated = prev.map(p => {
         if (p.id === id) {
@@ -547,31 +570,16 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         }
         return p;
       });
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
+      writeBrowserCache('saloniq_products', JSON.stringify(updated));
       return updated;
     });
-
-    if (!isSupabaseConfigured || !supabase) return;
-
-    const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    const fields: Array<[keyof StoreProduct, string]> = [
-      ['name', 'name'], ['category', 'category'], ['brand', 'brand'], ['price', 'price'], ['stock', 'stock'],
-      ['image', 'image'], ['description', 'description'], ['status', 'status'],
-    ];
-    fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
-
-    if (isUuid(id)) {
-      void supabase.from('store_products').update(payload).eq('id', id).eq('shop_id', scopedShopId).then(({ error }) => {
-        if (error) reportPersistenceError('store.product.update', error);
-      });
-    }
   };
 
   const deleteProduct = (id: string) => {
     if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed outside an authorized shop scope.');
     setProducts(prev => {
       const updated = prev.filter(p => p.id !== id);
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
+      writeBrowserCache('saloniq_products', JSON.stringify(updated));
       return updated;
     });
 
@@ -681,7 +689,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     setOrders(prev => {
       const updated = [newOrder, ...prev.filter(o => o.id !== newOrder.id)];
-      localStorage.setItem('saloniq_orders', JSON.stringify(updated));
+      writeBrowserCache('saloniq_orders', JSON.stringify(updated));
       return updated;
     });
 
@@ -715,7 +723,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         paymentStatus: result?.payment_status || (persistedStatus === 'completed' ? 'completed' : order.paymentStatus),
         inventoryDeductedAt: result?.inventory_deducted_at || order.inventoryDeductedAt || null,
       } : order);
-      localStorage.setItem('saloniq_orders', JSON.stringify(updated));
+      writeBrowserCache('saloniq_orders', JSON.stringify(updated));
       return updated;
     });
 
@@ -760,7 +768,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     // Update local orders state
     setOrders(prev => {
       const updated = prev.map(ord => ord.id === orderId ? { ...ord, orderStatus: 'cancelled' as const } : ord);
-      localStorage.setItem('saloniq_orders', JSON.stringify(updated));
+      writeBrowserCache('saloniq_orders', JSON.stringify(updated));
       return updated;
     });
 
@@ -779,7 +787,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           }
           return prod;
         });
-        localStorage.setItem('saloniq_products', JSON.stringify(updated));
+        writeBrowserCache('saloniq_products', JSON.stringify(updated));
         return updated;
       });
     }
@@ -805,14 +813,14 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       try {
         const { data, error } = await supabase.rpc('get_current_customer_orders');
         if (!error && Array.isArray(data)) {
-          return data.map((row: any) => ({
+          return data.map((row: CustomerOrderRow) => ({
             id: String(row.id),
             orderNumber: row.order_number,
             customerName: row.customer_name,
             customerPhone: row.customer_phone,
             deliveryType: row.delivery_type,
             address: row.address || undefined,
-            items: (row.items || []).map((item: any) => ({
+            items: (row.items || []).map((item: StoreOrderItemRow) => ({
               productId: item.product_id || '',
               productName: item.product_name,
               productImage: item.product_image || '',
@@ -847,7 +855,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
             return oPhone === cleanPhone;
           });
         }
-      } catch {}
+      } catch { /* Invalid legacy cache is ignored. */ }
     }
     return [];
   }, []);
@@ -868,7 +876,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     setTaxFeeConfigs(prev => {
       const updated = [...prev, newConfig];
-      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      writeBrowserCache('saloniq_tax_fee_configs', JSON.stringify(updated));
       return updated;
     });
 
@@ -899,7 +907,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     setTaxFeeConfigs(prev => {
       const updated = prev.map(cfg => cfg.id === id ? { ...cfg, ...updates } : cfg);
-      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      writeBrowserCache('saloniq_tax_fee_configs', JSON.stringify(updated));
       return updated;
     });
 
@@ -924,7 +932,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     if (isPublicStore || !scopedShopId) throw new Error('Tax and fees cannot be managed outside an authorized shop scope.');
     setTaxFeeConfigs(prev => {
       const updated = prev.filter(cfg => cfg.id !== id);
-      localStorage.setItem('saloniq_tax_fee_configs', JSON.stringify(updated));
+      writeBrowserCache('saloniq_tax_fee_configs', JSON.stringify(updated));
       return updated;
     });
 

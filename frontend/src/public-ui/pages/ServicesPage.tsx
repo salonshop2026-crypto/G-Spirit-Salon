@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useServices, SalonService, INITIAL_SALON_SERVICES } from "@/contexts/ServicesContext";
+import { useServices, SalonService } from "@/contexts/ServicesContext";
 
 export interface ServiceCardItem {
   id: string;
@@ -44,9 +44,10 @@ export function ServicesPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
 
-  const selectedParam = searchParams.get("selected") || (location.state as any)?.selectedServiceId || "";
-  const nameParam = searchParams.get("serviceName") || (location.state as any)?.serviceName || "";
-  const genderParam = (searchParams.get("gender") || (location.state as any)?.gender || "") as "Men" | "Women" | "";
+  const routeState=location.state as {selectedServiceId?:string;serviceName?:string;gender?:'Men'|'Women'} | null;
+  const selectedParam = searchParams.get("selected") || routeState?.selectedServiceId || "";
+  const nameParam = searchParams.get("serviceName") || routeState?.serviceName || "";
+  const genderParam = (searchParams.get("gender") || routeState?.gender || "") as "Men" | "Women" | "";
 
   const [gender, setGender] = useState<"Men" | "Women">(() => {
     if (genderParam === "Women" || genderParam === "Men") {
@@ -78,9 +79,9 @@ export function ServicesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const lastAutoSelectedParamRef = useRef<string | null>(null);
 
-  // Fallback to verified INITIAL_SALON_SERVICES if context has not loaded or empty
+  // Display only the saved service catalog.
   const sourceServices = useMemo(() => {
-    return services && services.length > 0 ? services : INITIAL_SALON_SERVICES;
+    return services;
   }, [services]);
 
   // Helper: Map SalonService to ServiceCardItem

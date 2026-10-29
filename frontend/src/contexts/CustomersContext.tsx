@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
+import {writeBrowserCache} from '@/services/browserCache';
+import {readAllRows} from '@/services/paginatedRead';
+import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 
@@ -45,22 +47,24 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
+  const loadVersion=useRef(0);
   useEffect(() => {
     return subscribeToActiveShop((newId) => {
-      setActiveShopIdState(newId);
+      ++loadVersion.current; setCustomers([]); setActiveShopIdState(newId);
     });
   }, []);
 
   const loadCustomers = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) return;
+    const request=++loadVersion.current;
     try {
       const isLocked = isManagerShopLocked();
       // If locked (Manager or Staff), query only that shop; if Admin/unlocked, query across all shops!
-      let query = supabase.from('customers').select('*');
+      let query = supabase.from('customers').select('*',{count:'exact'});
       if (isLocked) {
         query = query.eq('shop_id', activeShopId);
       }
-      const { data, error } = await query.order('created_at', { ascending: false });
+      const { data, error } = await readAllRows<CustomerRow>(query.order('created_at', { ascending: false }).order('id'));
       if (error) throw error;
       const fetched = (data || []).map((row: CustomerRow) => ({
         id: row.id,
@@ -77,31 +81,11 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         notes: row.notes || '',
         photo: row.photo || '',
         createdAt: row.created_at,
-        shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
+        shopId: row.shop_id == null ? undefined : String(row.shop_id),
       }));
 
-      setCustomers(prev => {
-        const fetchedIds = new Set(fetched.map(c => String(c.id)));
-        const fetchedPhones = new Set(fetched.map(c => (c.phone || '').replace(/\D/g, '').slice(-10)).filter(Boolean));
-        const fetchedEmails = new Set(fetched.map(c => (c.email || '').trim().toLowerCase()).filter(Boolean));
-
-        const nonCollidingPrev = prev.filter(c => {
-          if (fetchedIds.has(String(c.id))) return false;
-          const pPhone = (c.phone || '').replace(/\D/g, '').slice(-10);
-          if (pPhone && fetchedPhones.has(pPhone)) return false;
-          const pEmail = (c.email || '').trim().toLowerCase();
-          if (pEmail && fetchedEmails.has(pEmail)) return false;
-          return true;
-        });
-
-        const combined = [...fetched, ...nonCollidingPrev];
-        try {
-          localStorage.setItem('saloniq_customers', JSON.stringify(combined));
-        } catch {
-          // ignore
-        }
-        return combined;
-      });
+      if(request!==loadVersion.current||getActiveShopIdSync()!==activeShopId)return;
+      setCustomers(fetched);
     } catch (error) {
       reportPersistenceError('customers.load', error);
     }
@@ -122,90 +106,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           schema: 'public',
           table: 'customers',
         },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const row = payload.new as CustomerRow;
-            const newCust: Customer = {
-              id: row.id,
-              name: row.name,
-              phone: row.phone,
-              email: row.email || '',
-              gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
-              dob: row.dob || null,
-              visitCount: row.visit_count || 0,
-              totalSpent: Number(row.total_spent || 0),
-              pendingAmount: Number(row.pending_amount || 0),
-              lastVisit: row.last_visit || row.created_at,
-              preferredServices: row.preferred_services || [],
-              notes: row.notes || '',
-              photo: row.photo || '',
-              createdAt: row.created_at,
-              shopId: row.shop_id ? String(row.shop_id) : String(activeShopId),
-            };
-            setCustomers(prev => {
-              const cleanPhone = (newCust.phone || '').replace(/\D/g, '').slice(-10);
-              const cleanEmail = (newCust.email || '').trim().toLowerCase();
-              const filtered = prev.filter(c => {
-                if (c.id === newCust.id) return false;
-                const cPhone = (c.phone || '').replace(/\D/g, '').slice(-10);
-                if (cleanPhone && cPhone === cleanPhone) return false;
-                const cEmail = (c.email || '').trim().toLowerCase();
-                if (cleanEmail && cEmail === cleanEmail) return false;
-                return true;
-              });
-              const next = [newCust, ...filtered];
-              try {
-                localStorage.setItem('saloniq_customers', JSON.stringify(next));
-              } catch {
-                // ignore
-              }
-              return next;
-            });
-          } else if (payload.eventType === 'UPDATE') {
-            const row = payload.new as CustomerRow;
-            setCustomers(prev => {
-              const next = prev.map(c => {
-                if (c.id === row.id) {
-                  return {
-                    ...c,
-                    name: row.name || c.name,
-                    phone: row.phone || c.phone,
-                    email: row.email || c.email,
-                    gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : c.gender) as Customer['gender'],
-                    dob: row.dob !== undefined ? (row.dob || null) : c.dob,
-                    visitCount: row.visit_count !== undefined ? row.visit_count : c.visitCount,
-                    totalSpent: row.total_spent !== undefined ? Number(row.total_spent) : c.totalSpent,
-                    pendingAmount: row.pending_amount !== undefined ? Number(row.pending_amount) : c.pendingAmount,
-                    lastVisit: row.last_visit || c.lastVisit,
-                    preferredServices: row.preferred_services || c.preferredServices,
-                    notes: row.notes !== undefined ? row.notes : c.notes,
-                    shopId: row.shop_id ? String(row.shop_id) : c.shopId,
-                  };
-                }
-                return c;
-              });
-              try {
-                localStorage.setItem('saloniq_customers', JSON.stringify(next));
-              } catch {
-                // ignore
-              }
-              return next;
-            });
-          } else if (payload.eventType === 'DELETE') {
-            const oldId = payload.old && 'id' in payload.old ? (payload.old as { id: string }).id : null;
-            if (oldId) {
-              setCustomers(prev => {
-                const next = prev.filter(c => c.id !== oldId);
-                try {
-                  localStorage.setItem('saloniq_customers', JSON.stringify(next));
-                } catch {
-                  // ignore
-                }
-                return next;
-              });
-            }
-          }
-        }
+        () => { void loadCustomers(); }
       )
       .subscribe();
 
@@ -230,7 +131,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     setCustomers(prev => {
       const cleanPhone = (customerData.phone || '').replace(/\D/g, '');
       const existingIdx = prev.findIndex(c => {
-        if (!c.phone || !customerData.phone) return false;
+        if (String(c.shopId)!==effectiveShopId || !c.phone || !customerData.phone) return false;
         const cClean = c.phone.replace(/\D/g, '');
         return cClean === cleanPhone || c.phone === customerData.phone;
       });
@@ -268,12 +169,13 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           preferredServices: customerData.preferredServices || [],
           notes: customerData.notes || '',
           photo: customerData.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+          createdAt: new Date().toISOString(),
           shopId: effectiveShopId
         };
         resultCustomer = newCustomer;
         updatedList = [newCustomer, ...prev];
       }
-      localStorage.setItem('saloniq_customers', JSON.stringify(updatedList));
+      writeBrowserCache('saloniq_customers', JSON.stringify(updatedList));
       return updatedList;
     });
 
@@ -301,8 +203,8 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
 
   const updateCustomer = (id: string, updates: Partial<Customer>) => {
     setCustomers(prev => {
-      const updated = prev.map(customer => customer.id === id ? { ...customer, ...updates } : customer);
-      localStorage.setItem('saloniq_customers', JSON.stringify(updated));
+      const updated = prev.map(customer => customer.id === id && Number(customer.shopId)===activeShopId ? { ...customer, ...updates, shopId:customer.shopId } : customer);
+      writeBrowserCache('saloniq_customers', JSON.stringify(updated));
       return updated;
     });
 
@@ -316,16 +218,16 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     ];
     fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
     if (isSupabaseConfigured && supabase) {
-      void supabase.from('customers').update(payload).eq('id', id).then(({ error }) => {
+      void supabase.from('customers').update(payload).eq('id', id).eq('shop_id',activeShopId).then(({ error }) => {
         if (error) reportPersistenceError('customers.update', error);
       });
     }
   };
 
   const deleteCustomer = (id: string) => {
-    setCustomers(prev => prev.filter(customer => customer.id !== id));
+    setCustomers(prev => prev.filter(customer => customer.id !== id || Number(customer.shopId)!==activeShopId));
     if (isSupabaseConfigured && supabase) {
-      void supabase.from('customers').delete().eq('id', id).then(({ error }) => {
+      void supabase.from('customers').delete().eq('id', id).eq('shop_id',activeShopId).then(({ error }) => {
         if (error) reportPersistenceError('customers.delete', error);
       });
     }
@@ -334,16 +236,16 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   const addPendingAmount = (idOrPhone: string, amount: number) => {
     setCustomers(prev =>
       prev.map(customer => {
-        if (customer.id === idOrPhone || customer.phone === idOrPhone) {
+        if (Number(customer.shopId)===activeShopId && (customer.id === idOrPhone || customer.phone === idOrPhone)) {
           const currentPending = customer.pendingAmount || 0;
           return { ...customer, pendingAmount: currentPending + amount };
         }
         return customer;
       })
     );
-    const customer = customers.find(item => item.id === idOrPhone || item.phone === idOrPhone);
+    const customer = customers.find(item => Number(item.shopId)===activeShopId && (item.id === idOrPhone || item.phone === idOrPhone));
     if (customer && isSupabaseConfigured && supabase) {
-      void supabase.from('customers').update({ pending_amount: (customer.pendingAmount || 0) + amount, updated_at: new Date().toISOString() }).eq('id', customer.id).then(({ error }) => {
+      void supabase.from('customers').update({ pending_amount: (customer.pendingAmount || 0) + amount, updated_at: new Date().toISOString() }).eq('id', customer.id).eq('shop_id',activeShopId).then(({ error }) => {
         if (error) reportPersistenceError('customers.pending', error);
       });
     }
@@ -362,7 +264,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
 
     // 1. Check in-memory list first
     const inMemMatch = customers.find((c) => {
-      if (Number(c.shopId || 1) !== targetShopId) return false;
+      if (Number(c.shopId) !== targetShopId) return false;
       const cPhoneDigits = (c.phone || '').replace(/\D/g, '');
       const cNormPhone = cPhoneDigits.length >= 10 ? cPhoneDigits.slice(-10) : cPhoneDigits;
       if (normPhone && cNormPhone && normPhone === cNormPhone) return true;

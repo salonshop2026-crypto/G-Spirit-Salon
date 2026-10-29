@@ -44,19 +44,13 @@ assert(
 );
 
 assert(
-  homeCode.includes('selected=srv-color-full') &&
-  homeCode.includes('selected=srv-styling-ironing') &&
-  homeCode.includes('selected=srv-skin-facial') &&
-  homeCode.includes('selected=srv-massage-regular-oil'),
-  'Featured women fallback service cards link to canonical service IDs'
+  !homeCode.includes('FEATURED_WOMEN_SERVICES') && !homeCode.includes('selected=srv-color-full'),
+  'Women service cards never substitute a hardcoded catalog when database services are unavailable'
 );
 
 assert(
-  homeCode.includes('selected=srv-haircut-men-dry') &&
-  homeCode.includes('selected=srv-shave-beardshape') &&
-  homeCode.includes('selected=srv-cleanup-dtan') &&
-  homeCode.includes('selected=srv-massage-regular-oil'),
-  'Featured men fallback service cards link to canonical service IDs'
+  !homeCode.includes('FEATURED_MEN_SERVICES') && !homeCode.includes('selected=srv-haircut-men-dry'),
+  'Men service cards never substitute a hardcoded catalog when database services are unavailable'
 );
 
 // -------------------------------------------------------------
@@ -105,8 +99,8 @@ assert(
 );
 
 assert(
-  accountCode.includes('phoneToUse.length < 8') &&
-  accountCode.includes('Please enter a valid 10-digit mobile number.'),
+  accountCode.includes('if (!/^[6-9][0-9]{9}$/.test(phoneToUse))') &&
+  accountCode.includes('Enter a 10-digit Indian mobile number without +91.'),
   'AccountPage validates mobile number before submitting public appointment'
 );
 

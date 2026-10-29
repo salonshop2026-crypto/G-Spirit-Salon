@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gspirit-shell-v12';
+const CACHE_NAME = 'gspirit-shell-v13';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -69,6 +69,7 @@ self.addEventListener('fetch', (event) => {
   // Development: Never cache Vite dev modules, HMR requests, or internal dev routes
   if (
     url.pathname.includes('/@vite/') ||
+    url.pathname === '/@react-refresh' ||
     url.pathname.includes('/@fs/') ||
     url.pathname.includes('/src/') ||
     url.pathname.includes('/node_modules/') ||

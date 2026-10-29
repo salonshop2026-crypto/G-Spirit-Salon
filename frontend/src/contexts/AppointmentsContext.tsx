@@ -1,3 +1,5 @@
+import {writeBrowserCache} from '@/services/browserCache';
+import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { 
@@ -16,6 +18,7 @@ import {
 } from '@/services/salonDataService';
 
 export interface AppointmentMaterialUsage {
+  source?: 'available' | 'in_use';
   id: string;
   appointmentId: string;
   materialId: string;
@@ -59,10 +62,14 @@ export interface Appointment {
   total: number;
   notes: string;
   materialsUsed?: AppointmentMaterialUsage[];
+  bookedDurationMinutes?: number;
+  materialsRevision?: number;
+  materialsReviewRequired?: boolean;
   createdAt?: string;
   paymentStatus?: 'pending' | 'completed' | 'partial';
   paidAmount?: number;
   paymentMethod?: string;
+  paymentReconciliationRequired?: boolean;
   bookingMode?: BookingMode;
   shopId?: string;
   shop_id?: string | number;
@@ -76,6 +83,10 @@ export interface Appointment {
 }
 
 interface AppointmentRow {
+  booked_duration_minutes?: number;
+  materials_used?: AppointmentMaterialUsage[]; materials_revision?: number; materials_review_required?: boolean;
+  payment_status?: Appointment['paymentStatus']; paid_amount?: number | string; payment_method?: string;
+  payment_reconciliation_required?: boolean;
   id: string; customer_id?: string; customer_name?: string; customer_phone?: string;
   staff_member_id?: string; employee_id?: string; employee_name?: string;
   service_ids?: Array<string | number>; appointment_date: string;
@@ -90,7 +101,8 @@ interface AppointmentsContextType {
   selectedCustomerId: string | null;
   setSelectedCustomerId: (id: string | null) => void;
   addAppointment: (appointment: Appointment) => Promise<Appointment>;
-  updateAppointment: (id: string, updates: Partial<Appointment>) => void;
+  updateAppointment: (id: string, updates: Partial<Appointment>) => Promise<void>;
+  applyPaymentResult: (id: string, shopId: number, paid: number, paymentStatus: Appointment['paymentStatus'], method: string, status: Appointment['status']) => void;
 }
 
 const AppointmentsContext = createContext<AppointmentsContextType | undefined>(undefined);
@@ -109,7 +121,9 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
+    let requestVersion = 0;
     const loadAppointments = async () => {
+      const request = ++requestVersion;
       try {
         const isStaff = isStaffUser();
         const trustedStaffId = getTrustedStaffId();
@@ -117,18 +131,18 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
 
         let query = supabase
           .from('appointments')
-          .select('id, customer_id, customer_name, customer_phone, staff_member_id, employee_id, employee_name, service_ids, appointment_date, appointment_time, status, total, notes, shop_id')
+          .select('id, customer_id, customer_name, customer_phone, staff_member_id, employee_id, employee_name, service_ids, appointment_date, appointment_time, status, total, notes, shop_id, payment_status, paid_amount, payment_method, payment_reconciliation_required, materials_used, materials_revision, materials_review_required, booked_duration_minutes',{count:'exact'})
           .eq('shop_id', activeShopId)
           .order('appointment_date', { ascending: false })
-          .order('appointment_time', { ascending: true });
+          .order('appointment_time', { ascending: true }).order('id');
 
         if (isStaff && trustedStaffId) {
           query = query.or(`staff_member_id.eq.${trustedStaffId},employee_id.eq.${trustedStaffId}${trustedStaffName ? `,employee_name.eq.${trustedStaffName}` : ''}`);
         }
 
-        const { data, error } = await query;
+        const { data, error } = await readAllRows<AppointmentRow>(query);
         if (error) throw error;
-        if (!active) return;
+        if (!active || request !== requestVersion) return;
         const localSaved: Appointment[] = JSON.parse(localStorage.getItem('saloniq_appointments') || '[]');
         const fetched = (data || []).map((row: AppointmentRow) => {
           const existing = localSaved.find((a) => a.id === row.id);
@@ -144,16 +158,20 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
             status: row.status === 'in_progress' ? 'scheduled' : row.status,
             total: Number(row.total || 0),
             notes: row.notes || '',
-            materialsUsed: existing?.materialsUsed || [],
-            paymentStatus: existing?.paymentStatus || (row.status === 'completed' ? 'completed' : 'pending'),
-            paidAmount: existing?.paidAmount !== undefined ? existing.paidAmount : (row.status === 'completed' ? Number(row.total || 0) : 0),
-            paymentMethod: existing?.paymentMethod,
+            materialsUsed: row.materials_review_required && !row.materials_used?.length ? existing?.materialsUsed || [] : row.materials_used || [],
+            bookedDurationMinutes: Number(row.booked_duration_minutes || 30),
+            materialsRevision: Number(row.materials_revision || 0),
+            materialsReviewRequired: row.materials_review_required !== false,
+            paymentStatus: row.payment_status || 'pending',
+            paidAmount: Number(row.paid_amount || 0),
+            paymentMethod: row.payment_method,
+            paymentReconciliationRequired: row.payment_reconciliation_required !== false,
             bookingMode: existing?.bookingMode || row.booking_mode || getAppointmentBookingMode(existing || { notes: row.notes }),
             shopId: row.shop_id ? String(row.shop_id) : (existing?.shopId || String(activeShopId)),
           };
         });
         setAppointments(fetched);
-        localStorage.setItem('saloniq_appointments', JSON.stringify(fetched));
+        writeBrowserCache('saloniq_appointments', JSON.stringify(fetched));
       } catch (error) {
         reportPersistenceError('appointments.load', error);
       }
@@ -204,6 +222,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
   }, [activeShopId]);
 
   const addAppointment = async (newAppointment: Appointment): Promise<Appointment> => {
+    if(!isSupabaseConfigured)throw new Error('Booking requires a database connection.');
     const isStaff = isStaffUser();
     const isManager = isManagerShopLocked();
     const trustedStaffId = getTrustedStaffId();
@@ -249,11 +268,11 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
       // Safely resolve customer UUID, service names, and staff UUID from database
       const [{ data: customer }, { data: dbServices }, { data: staffMember }] = await Promise.all([
         isUuid(appointment.customerId)
-          ? supabase.from('customers').select('id, name, phone, shop_id').eq('id', appointment.customerId).maybeSingle()
+          ? supabase.from('customers').select('id, name, phone, shop_id').eq('id', appointment.customerId).eq('shop_id',shopIdNum).maybeSingle()
           : Promise.resolve({ data: null }),
-        supabase.from('services').select('id, service_name, total_price').in('id', appointment.serviceIds.map(Number).filter(Number.isFinite)),
+        supabase.from('services').select('id, service_name, total_price').eq('shop_id',shopIdNum).in('id', appointment.serviceIds.map(Number).filter(Number.isFinite)),
         isUuid(appointment.employeeId)
-          ? supabase.from('staff_members').select('id, name').eq('id', appointment.employeeId).maybeSingle()
+          ? supabase.from('staff_members').select('id, name').eq('id', appointment.employeeId).eq('shop_id',shopIdNum).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
 
@@ -269,6 +288,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
           const { data: matchedCust } = await supabase
             .from('customers')
             .select('id, name, phone, shop_id')
+            .eq('shop_id',shopIdNum)
             .or(`phone.eq.${appointment.phone},phone.ilike.%${normPhone}%`)
             .maybeSingle();
           if (matchedCust?.id && isUuid(matchedCust.id)) {
@@ -310,15 +330,6 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         notes: appointment.notes,
       };
 
-      console.log('[AppointmentCreation] Persisting to Supabase appointments table:', {
-        id: dbPayload.id,
-        shop_id: dbPayload.shop_id,
-        customer_name: dbPayload.customer_name,
-        employee_name: dbPayload.employee_name,
-        date: dbPayload.appointment_date,
-        time: dbPayload.appointment_time,
-        total: dbPayload.total
-      });
 
       const { data: insertedRow, error: insertError } = await supabase
         .from('appointments')
@@ -332,13 +343,13 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         throw new Error(`Failed to save appointment to database: ${insertError.message || 'Database error'}`);
       }
 
-      console.log('[AppointmentCreation] Successfully persisted to Supabase:', insertedRow?.id);
+      appointment.bookedDurationMinutes=Number(insertedRow?.booked_duration_minutes || 30);
     }
 
     // Now that database persistence has succeeded (or Supabase is unconfigured), update state & localStorage
     setAppointments(prev => {
       const updated = [appointment, ...prev.filter(a => a.id !== appointment.id)];
-      localStorage.setItem('saloniq_appointments', JSON.stringify(updated));
+      writeBrowserCache('saloniq_appointments', JSON.stringify(updated));
       return updated;
     });
 
@@ -349,21 +360,24 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
     return appointment;
   };
 
-  const updateAppointment = (id: string, updates: Partial<Appointment>) => {
+  const updateAppointment = async (id: string, updates: Partial<Appointment>) => {
     const isStaff = isStaffUser();
     const sanitizedUpdates = { ...updates };
+    // Only the transactional payment operation may change payment balances.
+    delete sanitizedUpdates.paymentStatus;
+    delete sanitizedUpdates.paidAmount;
+    delete sanitizedUpdates.paymentMethod;
+    delete sanitizedUpdates.paymentReconciliationRequired;
+    delete sanitizedUpdates.materialsUsed;
+    delete sanitizedUpdates.bookedDurationMinutes;
+    delete sanitizedUpdates.materialsRevision;
+    delete sanitizedUpdates.materialsReviewRequired;
     if (isStaff) {
       delete sanitizedUpdates.shopId;
       delete sanitizedUpdates.employeeId;
     }
 
-    setAppointments(prev => {
-      const updated = prev.map(appt => appt.id === id ? { ...appt, ...sanitizedUpdates } : appt);
-      localStorage.setItem('saloniq_appointments', JSON.stringify(updated));
-      return updated;
-    });
-
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured) throw new Error('Saving appointments requires a database connection.');
 
     const dbUpdates: Record<string, unknown> = {};
     if (updates.customerId !== undefined) dbUpdates.customer_id = isUuid(updates.customerId) ? updates.customerId : null;
@@ -379,7 +393,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
     if (updates.shopId !== undefined && !isStaff) dbUpdates.shop_id = updates.shopId;
     dbUpdates.updated_at = new Date().toISOString();
 
-    void (async () => {
+    await (async () => {
       try {
         if (updates.serviceIds !== undefined && updates.serviceIds.length > 0) {
           const numericIds = updates.serviceIds.map(Number).filter(Number.isFinite);
@@ -387,6 +401,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
             const { data: dbServices } = await supabase
               .from('services')
               .select('id, service_name')
+              .eq('shop_id',activeShopId)
               .in('id', numericIds);
             const serviceNames = updates.serviceIds.map(id =>
               dbServices?.find((s: ServiceNameRow) => String(s.id) === id)?.service_name || id
@@ -394,12 +409,29 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
             dbUpdates.service_names = serviceNames;
           }
         }
-        const { error } = await supabase.from('appointments').update(dbUpdates).eq('id', id);
-        if (error) reportPersistenceError('appointments.update', error);
+        const { error } = await supabase.from('appointments').update(dbUpdates).eq('id', id).eq('shop_id', activeShopId).select('id').single();
+        if (error) throw error;
       } catch (err) {
         reportPersistenceError('appointments.update', err);
+        throw err;
       }
     })();
+    if (getActiveShopIdSync() === activeShopId) {
+      setAppointments(prev => {
+        const next = prev.map(appointment => appointment.id === id ? { ...appointment, ...sanitizedUpdates } : appointment);
+        writeBrowserCache('saloniq_appointments', JSON.stringify(next));
+        return next;
+      });
+      window.dispatchEvent(new CustomEvent('saloniq_appointment_updated'));
+    }
+  };
+
+  const applyPaymentResult: AppointmentsContextType['applyPaymentResult'] = (id, shopId, paid, paymentStatus, method, status) => {
+    setAppointments(prev => prev.map(appointment => appointment.id === id && Number(appointment.shopId) === shopId
+      && paid >= Number(appointment.paidAmount || 0)
+      ? { ...appointment, paidAmount: paid, paymentStatus, paymentMethod: method, status, paymentReconciliationRequired: false }
+      : appointment));
+    window.dispatchEvent(new CustomEvent('saloniq_appointment_updated'));
   };
 
   const trustedStaffId = getTrustedStaffId();
@@ -453,7 +485,8 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         selectedCustomerId,
         setSelectedCustomerId,
         addAppointment, 
-        updateAppointment 
+        updateAppointment,
+        applyPaymentResult
       }}
     >
       {children}

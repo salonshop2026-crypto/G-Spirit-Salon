@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
-import { demoAdminPassword, demoModeEnabled } from "@/config/runtime";
 
 export default function AdminDashboard() {
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();

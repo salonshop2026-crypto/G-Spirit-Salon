@@ -100,7 +100,7 @@ export function extractAppointmentCustomerDetails(
 ): ExtractedCustomerDetails {
   // If appointment references a known customer in context
   const existingCustomer = apt.customerId && apt.customerId !== 'cust-public-online'
-    ? customers.find((c) => c && c.id === apt.customerId)
+    ? customers.find((c) => c && c.id === apt.customerId && String(c.shopId)===String(apt.shopId??apt.shop_id))
     : undefined;
 
   const notesStr = typeof apt.notes === 'string' ? apt.notes : '';
@@ -178,7 +178,7 @@ export function buildCustomerLookupIndex(
   for (const c of customers) {
     if (!c) continue;
     // Shop isolation filter if specified
-    if (targetShopStr && c.shopId && String(c.shopId) !== targetShopStr) {
+    if (targetShopStr && String(c.shopId) !== targetShopStr) {
       continue;
     }
 
@@ -216,8 +216,17 @@ export function findMatchingCustomer(
   if (!apt) return null;
 
   const targetShop = shopId !== undefined && shopId !== null ? shopId : (apt.shopId || apt.shop_id);
+  if(targetShop===undefined||targetShop===null||!Number.isFinite(Number(targetShop)))return null;
   const index = buildCustomerLookupIndex(customers, targetShop);
 
+  return matchCustomerFromIndex(apt,index,targetShop);
+}
+
+/** Reuse a branch-scoped index for bulk reports instead of rebuilding it per appointment. */
+export function matchCustomerFromIndex(apt:Appointment,index:CustomerLookupIndex,shopId:string|number):Customer|null {
+  if(!apt)return null;
+  const branch=apt.shopId??apt.shop_id;
+  if(branch!==undefined&&Number(branch)!==Number(shopId))return null;
   // 0. If customerId already points to a genuine, existing customer record in this shop
   if (apt.customerId && apt.customerId !== 'cust-public-online') {
     const existingById = index.byId.get(apt.customerId);
@@ -226,7 +235,7 @@ export function findMatchingCustomer(
     }
   }
 
-  const details = extractAppointmentCustomerDetails(apt, customers);
+  const details = extractAppointmentCustomerDetails(apt, []);
   const aptPhoneNorm = details.phone;
   const aptEmailNorm = details.email;
 

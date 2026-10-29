@@ -147,11 +147,11 @@ export default function StaffDashboard() {
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-slate-300">
-                  Staff Username / Email
+                  Staff Email
                 </Label>
                 <Input
-                  type="text"
-                  placeholder="e.g. priyanka_stylist"
+                  type="email"
+                  placeholder="Enter your registered staff email"
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
                   className="h-10 text-xs bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 focus-visible:ring-amber-500"

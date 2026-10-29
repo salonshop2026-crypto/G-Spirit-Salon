@@ -229,9 +229,9 @@ assert(
 );
 
 assert(
-  customersContextCode.includes('nonCollidingPrev') &&
-  customersContextCode.includes('fetchedIds'),
-  'Merges database customers ahead of demo records without colliding'
+  customersContextCode.includes('setCustomers(fetched)') &&
+  customersContextCode.includes('request!==loadVersion.current'),
+  'Replaces stale customer snapshots without retaining demo or deleted records'
 );
 
 // 4. Customers Page UI Verification

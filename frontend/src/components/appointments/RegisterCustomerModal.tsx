@@ -172,7 +172,7 @@ export function RegisterCustomerModal({
         );
 
         // Link appointment to the existing customer
-        updateAppointment(appointment.id, {
+        await updateAppointment(appointment.id, {
           customerId: existingMatch.id,
           customerName: existingMatch.name,
           phone: existingMatch.phone,
@@ -202,7 +202,7 @@ export function RegisterCustomerModal({
       });
 
       // 4. Update appointment with new customer ID so '+ NEW CUSTOMER' badge disappears immediately
-      updateAppointment(appointment.id, {
+      await updateAppointment(appointment.id, {
         customerId: savedCustomer.id,
         customerName: savedCustomer.name,
         phone: savedCustomer.phone,

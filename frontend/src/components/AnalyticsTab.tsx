@@ -1,3 +1,6 @@
+import {collectedReceipts,allocateServices,businessCalendarDate} from '@/utils/reporting';
+import {useStore} from '@/contexts/StoreContext';
+import {useActiveBranch} from '@/hooks/useActiveBranch';
 import React, { useState, useMemo } from 'react';
 import { format, subDays, startOfWeek, addDays, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { 
@@ -43,11 +46,14 @@ import { AlertsWidget } from "@/components/dashboard/AlertsWidget";
 
 export function AnalyticsTab() {
   const [timeRange, setTimeRange] = useState<'Day' | 'Week' | 'Month' | 'Year'>('Day');
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(()=>businessCalendarDate());
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const { appointments } = useAppointments();
-  const { tallyItems } = useTally();
+  const { tallyItems:rawTallyItems } = useTally();
+  const {orders}=useStore();const branch=useActiveBranch();
+  const tallyItems=useMemo(()=>collectedReceipts(rawTallyItems,orders,branch),[rawTallyItems,orders,branch]);
+  const periodReceipts=useMemo(()=>{const day=format(selectedDate,'yyyy-MM-dd');let start=day,end=day;if(timeRange==='Week'){start=format(startOfWeek(selectedDate,{weekStartsOn:1}),'yyyy-MM-dd');end=format(addDays(startOfWeek(selectedDate,{weekStartsOn:1}),6),'yyyy-MM-dd');}if(timeRange==='Month'){start=day.slice(0,7)+'-01';end=format(endOfMonth(selectedDate),'yyyy-MM-dd');}if(timeRange==='Year'){start=day.slice(0,4)+'-01-01';end=day.slice(0,4)+'-12-31';}return tallyItems.filter(row=>row.date>=start&&row.date<=end);},[tallyItems,selectedDate,timeRange]);
   const { employees } = useStaff();
   const { services } = useServices();
 
@@ -62,14 +68,7 @@ export function AnalyticsTab() {
 
     if (timeRange === 'Day') {
       // 16 Hourly slots: 9 AM to 12 PM (Midnight)
-      const hoursList = [
-        { label: '9 AM', hour: 9 }, { label: '10 AM', hour: 10 }, { label: '11 AM', hour: 11 },
-        { label: '12 PM', hour: 12 }, { label: '1 PM', hour: 13 }, { label: '2 PM', hour: 14 },
-        { label: '3 PM', hour: 15 }, { label: '4 PM', hour: 16 }, { label: '5 PM', hour: 17 },
-        { label: '6 PM', hour: 18 }, { label: '7 PM', hour: 19 }, { label: '8 PM', hour: 20 },
-        { label: '9 PM', hour: 21 }, { label: '10 PM', hour: 22 }, { label: '11 PM', hour: 23 },
-        { label: '12 AM', hour: 24 }
-      ];
+      const hoursList=Array.from({length:24},(_,hour)=>({hour,label:(hour%12||12)+' '+(hour<12?'AM':'PM')}));
 
       // Calculate actual hourly revenue for selected date
       const dateItems = tallyItems.filter(item => item.date.startsWith(dateStr) && item.paymentStatus === 'completed');
@@ -80,7 +79,8 @@ export function AnalyticsTab() {
           if (!item.time) return;
           const isPm = item.time.toUpperCase().includes('PM');
           const isAm = item.time.toUpperCase().includes('AM');
-          let [hrStr] = item.time.split(':');
+          const clock=/(Z|[+-]\d{2}:?\d{2})$/.test(item.time)?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(new Date(item.time))+':00':item.time;
+          let [hrStr] = clock.split(':');
           let hr = parseInt(hrStr, 10) || 0;
           if (isPm && hr < 12) hr += 12;
           if (isAm && hr === 12) hr = 0;
@@ -137,8 +137,7 @@ export function AnalyticsTab() {
     return months.map((mLabel, idx) => {
       const revenue = tallyItems
         .filter(item => {
-          const date = new Date(item.date);
-          return item.paymentStatus === 'completed' && date.getFullYear() === selectedDate.getFullYear() && date.getMonth() === idx;
+          return item.paymentStatus === 'completed' && item.date.startsWith(selectedDate.getFullYear()+'-'+String(idx+1).padStart(2,'0'));
         })
         .reduce((sum, item) => sum + item.totalCost, 0);
       return { time: mLabel, revenue, formattedRev: `₹${revenue.toLocaleString('en-IN')}` };
@@ -149,23 +148,14 @@ export function AnalyticsTab() {
   const topServicesData = useMemo(() => {
     const counts: Record<string, { name: string; appts: number; revenue: number }> = {};
 
-    appointments.forEach(apt => {
-      apt.serviceIds.forEach(id => {
-        const s = services.find(srv => srv.id === id);
-        const sName = s?.name || `Service ${id}`;
-        const price = s?.price || 0;
-        if (!counts[sName]) {
-          counts[sName] = { name: sName, appts: 0, revenue: 0 };
-        }
-        counts[sName].appts += 1;
-        counts[sName].revenue += price;
-      });
+    periodReceipts.filter(tx=>tx.kind==='appointment').forEach(tx=>{
+      allocateServices(tx).forEach(service=>{if(!counts[service.name])counts[service.name]={name:service.name,appts:0,revenue:0};counts[service.name].appts++;counts[service.name].revenue+=service.revenue;});
     });
 
-    const list = Object.values(counts).sort((a, b) => b.appts - a.appts);
+    const list = Object.values(counts).sort((a, b) => b.revenue - a.revenue);
 
     return list.slice(0, 5);
-  }, [appointments, services]);
+  }, [periodReceipts]);
 
   // Compute Top Performers data
   const topPerformersData = useMemo(() => {
@@ -175,7 +165,7 @@ export function AnalyticsTab() {
       staffMap[emp.name] = { name: emp.name, appts: 0, revenue: 0, photo: emp.photo };
     });
 
-    tallyItems.forEach(tx => {
+    periodReceipts.forEach(tx => {
       if (tx.paymentStatus === 'completed' && tx.staffName) {
         if (!staffMap[tx.staffName]) {
           staffMap[tx.staffName] = { name: tx.staffName, appts: 0, revenue: 0 };
@@ -188,7 +178,7 @@ export function AnalyticsTab() {
     const list = Object.values(staffMap).sort((a, b) => b.revenue - a.revenue);
 
     return list.slice(0, 4);
-  }, [employees, tallyItems]);
+  }, [employees, periodReceipts]);
 
   const totalTopPerformerRevenue = useMemo(() => {
     return topPerformersData.reduce((sum, item) => sum + item.revenue, 0);
@@ -361,10 +351,10 @@ export function AnalyticsTab() {
           <CardHeader className="p-4 border-b-2 border-slate-300 dark:border-slate-700 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <Star className="h-4 w-4 text-purple-500" />
-              <span>Top Services</span>
+              <span>Service Collections</span>
             </CardTitle>
             <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-2 border-purple-300 dark:border-purple-800 text-[11px] font-semibold">
-              Today
+              {timeRange}
             </Badge>
           </CardHeader>
           <CardContent className="p-4 divide-y divide-slate-200 dark:divide-slate-800">
@@ -380,7 +370,7 @@ export function AnalyticsTab() {
                   </div>
                 </div>
                 <Badge variant="secondary" className="bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-300 font-bold text-xs px-2.5 py-0.5 rounded-full">
-                  {svc.appts}
+                  {svc.appts} receipts
                 </Badge>
               </div>
             ))}
@@ -400,7 +390,7 @@ export function AnalyticsTab() {
               <p className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
                 {formatCurrency(totalTopPerformerRevenue)}
               </p>
-              <span className="text-[10px] text-muted-foreground block">{totalTopPerformerAppts} appts</span>
+              <span className="text-[10px] text-muted-foreground block">{totalTopPerformerAppts} receipts</span>
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-3">
@@ -419,7 +409,7 @@ export function AnalyticsTab() {
                     </span>
                     <div>
                       <p className="font-semibold text-xs sm:text-sm text-foreground">{staff.name}</p>
-                      <span className="text-[11px] text-muted-foreground">{staff.appts} appt{staff.appts !== 1 ? 's' : ''}</span>
+                      <span className="text-[11px] text-muted-foreground">{staff.appts} receipt{staff.appts !== 1 ? 's' : ''}</span>
                     </div>
                   </div>
                   <div className="text-right">

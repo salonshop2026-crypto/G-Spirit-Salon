@@ -1,3 +1,5 @@
+import {businessDay,collectedReceipts,customerMetrics,businessCalendarDate} from '@/utils/reporting';
+import {useActiveBranch} from '@/hooks/useActiveBranch';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, isSameDay, isSameMonth, isSameYear, addDays } from "date-fns";
@@ -230,7 +232,7 @@ class ModalErrorBoundary extends React.Component<ModalErrorBoundaryProps, ModalE
 
 const Dashboard = () => {
   // Real system clock tracker (for automatic midnight rollover)
-  const [realCurrentDate, setRealCurrentDate] = useState<Date>(() => new Date());
+  const [realCurrentDate, setRealCurrentDate] = useState<Date>(() => businessCalendarDate());
   // Active selected date on the dashboard
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   // Tracks if the user is in live "Today" mode (so date rolls over automatically at midnight)
@@ -252,7 +254,7 @@ const Dashboard = () => {
   const [transactionSearch, setTransactionSearch] = useState("");
   
   const { appointments, updateAppointment, addAppointment } = useAppointments();
-  const { tallyItems, addTallyItem, updatePaymentStatus } = useTally();
+  const { tallyItems, collectAppointmentPayment } = useTally();
   const { branchCustomers: customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
   const { services } = useServices();
@@ -524,35 +526,19 @@ const Dashboard = () => {
     return orders.filter(o => o.orderStatus === orderStatusFilter);
   }, [orders, orderStatusFilter]);
 
-  // Calculate revenue for the selected date (strictly completed payments on that date)
-  const todaysRevenue = tallyItems
-    .filter(item => item.date === selectedDateKey && item.paymentStatus === 'completed')
-    .reduce((sum, item) => sum + item.totalCost, 0);
-
-  const newCustomersToday = customers.filter(customer => 
-    customer.createdAt?.startsWith(selectedDateKey) || customer.lastVisit?.startsWith(selectedDateKey)
-  ).length;
-
+  const reportingShopId=useActiveBranch();
+  const customerStats=customerMetrics(customers,appointments,reportingShopId,selectedDateKey);
+  const newCustomersToday=customerStats.newCustomers;
+  const receipts=collectedReceipts(tallyItems,orders,reportingShopId);
+  const todaysRevenue=receipts.filter(row=>row.date===selectedDateKey).reduce((sum,row)=>sum+row.totalCost,0);
   const pendingItems = tallyItems.filter(item => item.paymentStatus === 'pending');
   const pendingPayments = pendingItems.reduce((sum, item) => sum + item.totalCost, 0);
 
-  const getPeriodRevenue = (days: number) => {
-    const cutoff = new Date(selectedDate);
-    cutoff.setDate(cutoff.getDate() - (days - 1));
-    cutoff.setHours(0, 0, 0, 0);
-    return tallyItems
-      .filter(item => item.paymentStatus === 'completed' && new Date(item.date) >= cutoff && new Date(item.date) <= selectedDate)
-      .reduce((sum, item) => sum + item.totalCost, 0);
-  };
-
-  const monthRevenue = tallyItems
-    .filter(item => item.paymentStatus === 'completed' && isSameMonth(new Date(item.date), selectedDate) && isSameYear(new Date(item.date), selectedDate))
-    .reduce((sum, item) => sum + item.totalCost, 0);
-  const yearRevenue = tallyItems
-    .filter(item => item.paymentStatus === 'completed' && isSameYear(new Date(item.date), selectedDate))
-    .reduce((sum, item) => sum + item.totalCost, 0);
-  const returningCustomers = customers.filter(customer => customer.visitCount > 1).length;
-  const retentionRate = customers.length ? Math.round((returningCustomers / customers.length) * 100) : 0;
+  const getPeriodRevenue=(days:number)=>{const cutoff=new Date(selectedDate);cutoff.setDate(cutoff.getDate()-(days-1));const start=format(cutoff,'yyyy-MM-dd');return receipts.filter(row=>row.date>=start&&row.date<=selectedDateKey).reduce((sum,row)=>sum+row.totalCost,0);};
+  const monthRevenue=receipts.filter(row=>row.date.startsWith(selectedDateKey.slice(0,7))).reduce((sum,row)=>sum+row.totalCost,0);
+  const yearRevenue=receipts.filter(row=>row.date.startsWith(selectedDateKey.slice(0,4))).reduce((sum,row)=>sum+row.totalCost,0);
+  const returningCustomers=customerStats.returning;
+  const retentionRate=customerStats.retention;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -2657,110 +2643,21 @@ const Dashboard = () => {
             toast.success(`Next appointment scheduled for ${selectedAppointment.customerName} on ${format(new Date(nextData.date), 'dd MMM yyyy')}!`);
           }}
           onCancelAppointment={async (): Promise<void> => {
-            const appointment = appointments.find(a => a.id === selectedAppointment.id);
-            if (!appointment) return;
-            
+            const appointment = appointments.find(item => item.id === selectedAppointment.id);
+            if (!appointment) throw new Error('Appointment not found. Refresh and try again.');
+            if (Number(appointment.paidAmount || 0) > 0 || appointment.paymentReconciliationRequired) {
+              throw new Error('Review the payment and any refund before cancelling this appointment.');
+            }
             await updateAppointment(appointment.id, { status: 'cancelled' });
-            const customer = customers.find(c => c.id === appointment.customerId);
-            const employee = employees.find(e => e.id === appointment.employeeId);
-            
-            if (customer && employee) {
-              addTallyItem({
-                date: appointment.date,
-                time: appointment.time,
-                customerName: customer.name,
-                customerPhone: customer.phone,
-                staffName: employee.name,
-                services: appointment.serviceIds
-                  .map(id => ({
-                    name: services.find(s => s.id === id)?.name || 'Unknown Service',
-                    price: services.find(s => s.id === id)?.price || 0
-                  }))
-                  .filter(service => service.name !== 'Unknown Service'),
-                totalCost: selectedAppointment.amount,
-                paymentMethod: 'cash',
-                paymentStatus: 'cancelled'
-              });
-            }
-            toast.success('Appointment cancelled successfully');
+            toast.success('Appointment cancelled.');
           }}
-          onPaymentComplete={async (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number): Promise<void> => {
-            const appointment = appointments.find(a => a.id === selectedAppointment.id);
-            if (!appointment) {
-              toast.error('Appointment not found');
-              return;
-            }
-            
-            const customer = customers.find(c => c.id === appointment.customerId);
-            const employee = employees.find(e => e.id === appointment.employeeId);
-            
-            if (method === 'pending') {
-              const pendingAmt = pendingAmount !== undefined ? pendingAmount : selectedAppointment.amount;
-              await updateAppointment(appointment.id, { 
-                status: 'scheduled',
-                paymentStatus: 'pending',
-                paidAmount: 0
-              });
-              
-              if (customer) {
-                addPendingAmount(customer.id, pendingAmt);
-              }
-
-              if (customer && employee) {
-                addTallyItem({
-                  date: appointment.date,
-                  time: appointment.time,
-                  customerName: customer.name,
-                  customerPhone: customer.phone,
-                  staffName: employee.name,
-                  services: appointment.serviceIds
-                    .map(id => ({
-                      name: services.find(s => s.id === id)?.name || 'Unknown Service',
-                      price: services.find(s => s.id === id)?.price || 0
-                    }))
-                    .filter(service => service.name !== 'Unknown Service'),
-                  totalCost: pendingAmt,
-                  paymentMethod: 'cash',
-                  paymentStatus: 'pending'
-                });
-              }
-              toast.success(`Pending payment of ₹${pendingAmt.toLocaleString('en-IN')} added to ${customer?.name || 'customer'}`);
-            } else {
-              const previousPaid = appointment.paidAmount || 0;
-              const newPaidTotal = previousPaid + selectedAppointment.amount;
-              const isFullPayment = newPaidTotal >= appointment.total;
-
-              await updateAppointment(appointment.id, { 
-                status: 'completed',
-                paymentStatus: isFullPayment ? 'completed' : 'partial',
-                paidAmount: newPaidTotal,
-                paymentMethod: method
-              });
-              
-              if (customer && employee) {
-                const newTallyItem = addTallyItem({
-                  date: appointment.date,
-                  time: appointment.time,
-                  customerName: customer.name,
-                  customerPhone: customer.phone,
-                  staffName: employee.name,
-                  services: appointment.serviceIds
-                    .map(id => ({
-                      name: services.find(s => s.id === id)?.name || 'Unknown Service',
-                      price: services.find(s => s.id === id)?.price || 0
-                    }))
-                    .filter(service => service.name !== 'Unknown Service'),
-                  totalCost: selectedAppointment.amount,
-                  paymentMethod: method,
-                  paymentStatus: 'completed'
-                });
-                
-                if (method === 'upi' && upiTransactionId) {
-                  updatePaymentStatus(newTallyItem.id, 'completed', upiTransactionId);
-                }
-              }
-              toast.success(`Payment of ₹${selectedAppointment.amount.toLocaleString('en-IN')} processed successfully!`);
-            }
+          onPaymentComplete={async (method: PaymentMethod | 'pending', upiTransactionId?: string, _pendingAmount?: number, requestId?: string, collectedAmount?: number): Promise<void> => {
+            const appointment = appointments.find(item => item.id === selectedAppointment.id);
+            if (!appointment || !requestId) throw new Error('Refresh the appointment before recording payment.');
+            await collectAppointmentPayment({ appointmentId: appointment.id, method, requestId,
+              amount: method === 'pending' ? 0 : collectedAmount ?? selectedAppointment.amount,
+              expectedPaid: Number(appointment.paidAmount || 0), upiReference: upiTransactionId });
+            toast.success(method === 'pending' ? 'Outstanding balance recorded.' : 'Payment receipt saved.');
           }}
         />
       )}

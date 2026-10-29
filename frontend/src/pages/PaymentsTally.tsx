@@ -356,14 +356,12 @@ export default function PaymentsTally() {
 
       // Eligible appointments for tally revenue calculation (completed / paid)
       const matchingApts = dayStaffApts.filter(apt => {
-        return apt.status === 'completed' || 
-          apt.paymentStatus === 'completed' || 
-          (typeof apt.paidAmount === 'number' && apt.paidAmount > 0);
+        return !apt.paymentReconciliationRequired && Number(apt.paidAmount || 0) > 0;
       });
 
       // Total daily earning from eligible bookings
       const totalDailyEarning = matchingApts.reduce((sum, apt) => {
-        const amt = (typeof apt.paidAmount === 'number' && apt.paidAmount > 0) ? apt.paidAmount : (apt.total || 0);
+        const amt = Number(apt.paidAmount || 0);
         return sum + amt;
       }, 0);
 
@@ -1227,9 +1225,7 @@ export default function PaymentsTally() {
                                           ? serviceNames.join(', ') 
                                           : (apt.serviceName || apt.service || 'Salon Service');
 
-                                        const cost = (typeof apt.paidAmount === 'number' && apt.paidAmount > 0) 
-                                          ? apt.paidAmount 
-                                          : (apt.total || 0);
+                                        const cost = Number(apt.paidAmount || 0);
 
                                         const aptNo = apt.id.startsWith('apt-') 
                                           ? `#${apt.id.toUpperCase()}` 
@@ -1314,7 +1310,7 @@ export default function PaymentsTally() {
                                             Day's Total ({displayApts.length} bookings):
                                           </td>
                                           <td className="py-2 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                                            ₹{displayApts.reduce((sum, a) => sum + ((typeof a.paidAmount === 'number' && a.paidAmount > 0) ? a.paidAmount : (a.total || 0)), 0).toLocaleString('en-IN')}
+                                            ₹{displayApts.reduce((sum, a) => sum + (Number(a.paidAmount || 0)), 0).toLocaleString('en-IN')}
                                           </td>
                                           <td></td>
                                         </tr>
@@ -1978,8 +1974,8 @@ export default function PaymentsTally() {
                                   <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
                                     {row.appointments.map((apt) => {
                                       const cust = customers.find(c => c.id === apt.customerId);
-                                      const custName = cust?.name || (apt as any).customerName || (apt as any).customer || 'Walk-in Customer';
-                                      const custPhone = cust?.phone || (apt as any).phone || '';
+                                      const custName = cust?.name || apt.customerName || apt.customer || 'Walk-in Customer';
+                                      const custPhone = cust?.phone || apt.phone || '';
 
                                       const serviceNames = (apt.serviceIds || []).map(sid => {
                                         const s = services.find(srv => srv.id === sid);
@@ -1987,11 +1983,9 @@ export default function PaymentsTally() {
                                       });
                                       const servicesDisplay = serviceNames.length > 0 
                                         ? serviceNames.join(', ') 
-                                        : ((apt as any).serviceName || (apt as any).service || 'Salon Service');
+                                        : 'Salon Service';
 
-                                      const cost = (typeof (apt as any).paidAmount === 'number' && (apt as any).paidAmount > 0)
-                                        ? (apt as any).paidAmount
-                                        : (apt.total || 0);
+                                      const cost = Number(apt.paidAmount || 0);
 
                                       const aptNo = apt.id.startsWith('apt-') 
                                         ? `#${apt.id.toUpperCase()}` 

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, reportPersistenceError } from '@/services/salonDataService';
+import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
 export interface PublicNotificationItem {
@@ -64,29 +64,7 @@ interface PublicNotificationsContextType {
   togglePublish: (id: string) => Promise<void>;
 }
 
-export const INITIAL_PUBLIC_NOTIFICATIONS: PublicNotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'Festival Styling & Hair Spa Special',
-    message: 'Celebrate this week with flat 20% savings on all balayage, keratin, and restorative hair spa rituals. Walk-ins and reservations welcome!',
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    status: 'published',
-  },
-  {
-    id: 'notif-2',
-    title: 'Salon Extended Hours Today',
-    message: 'Our flagship downtown salon is open late until 9:30 PM this evening for your convenience. Reserve your slot directly in the app.',
-    createdAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-    status: 'published',
-  },
-  {
-    id: 'notif-3',
-    title: 'Complimentary Hair Consultation',
-    message: 'Meet our senior creative stylists for a complimentary hair texture analysis and custom haircut consultation this week.',
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    status: 'published',
-  },
-];
+export const INITIAL_PUBLIC_NOTIFICATIONS: PublicNotificationItem[] = [];
 
 const LOCAL_STORAGE_NOTIFS = 'saloniq_public_text_notifications_v4';
 const LOCAL_STORAGE_READS = 'saloniq_user_reads_v4';
@@ -96,11 +74,12 @@ const PublicNotificationsContext = createContext<PublicNotificationsContextType 
 
 export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  const currentUserId = user ? String(user.adminId || user.staffId || user.userName) : null;
+  const currentUserId = user?.authUserId && isUuid(user.authUserId) ? user.authUserId : null;
   const clientDeviceId = useMemo(() => getClientDeviceId(), []);
 
   // All notifications list (for admin management)
   const [notifications, setNotifications] = useState<PublicNotificationItem[]>(() => {
+    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_NOTIFS);
       if (saved) {
@@ -187,7 +166,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
 
         if (notifsError) throw notifsError;
 
-        if (active && notifsData && notifsData.length > 0) {
+        if (active && notifsData) {
           const mapped: PublicNotificationItem[] = notifsData
             .filter((row: PublicNotificationRow) => row.title && row.title.trim())
             .map((row: PublicNotificationRow) => ({
@@ -199,10 +178,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
               readCount: row.read_count || 0,
             }));
 
-          if (mapped.length > 0) {
-            setNotifications(mapped);
-            localStorage.setItem(LOCAL_STORAGE_NOTIFS, JSON.stringify(mapped));
-          }
+          setNotifications(mapped);
         }
 
         // 2. Fetch user reads
@@ -289,7 +265,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
 
     setReadIds((prev) => new Set([...prev, id]));
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && currentUserId && isUuid(id)) {
       try {
         await supabase.from('user_notification_reads').insert({
           notification_id: id,
@@ -312,15 +288,15 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     unreadVisible.forEach((n) => newReadIds.add(n.id));
     setReadIds(newReadIds);
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && currentUserId) {
       try {
-        const rows = unreadVisible.map((n) => ({
+        const rows = unreadVisible.filter((n) => isUuid(n.id)).map((n) => ({
           notification_id: n.id,
           user_id: currentUserId || null,
           device_id: clientDeviceId,
           read_at: new Date().toISOString(),
         }));
-        await supabase.from('user_notification_reads').insert(rows);
+        if (rows.length) await supabase.from('user_notification_reads').insert(rows);
       } catch (err) {
         console.warn('Failed to batch record read status in Supabase:', err);
       }
@@ -332,7 +308,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     // Only allowed if user has already read the notification
     setDismissedIds((prev) => new Set([...prev, id]));
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && currentUserId && isUuid(id)) {
       try {
         await supabase.from('user_notification_dismissals').insert({
           notification_id: id,

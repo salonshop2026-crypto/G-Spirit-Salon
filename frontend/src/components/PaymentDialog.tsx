@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createId } from '@/services/salonDataService';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,7 +52,7 @@ interface PaymentDialogProps {
   customerName?: string;
   currentServiceIds?: string[];
   currentEmployeeId?: string;
-  onPaymentComplete: (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number) => Promise<void>;
+  onPaymentComplete: (method: PaymentMethod | 'pending', upiTransactionId?: string, pendingAmount?: number, requestId?: string, collectedAmount?: number) => Promise<void>;
   onCancelAppointment?: () => Promise<void>;
   onBookNextAppointment?: (data: NextAppointmentData) => Promise<void> | void;
 }
@@ -92,6 +93,10 @@ export function PaymentDialog({
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<'success' | 'cancelled' | 'error' | 'booked_next' | null>(null);
   const [upiId, setUpiId] = useState('');
+  const [collectedAmount, setCollectedAmount] = useState(amount);
+  const [paymentError, setPaymentError] = useState('');
+  const processingRef = useRef(false);
+  const paymentRequests = useRef(new Map<string, string>());
   const [pendingAmount, setPendingAmount] = useState<number>(amount);
 
   // Next Appointment Scheduling State
@@ -106,6 +111,7 @@ export function PaymentDialog({
 
   useEffect(() => {
     setPendingAmount(amount);
+    setCollectedAmount(amount);
     if (currentEmployeeId) setNextEmployeeId(currentEmployeeId);
     if (currentServiceIds && currentServiceIds.length > 0) setNextServiceIds(currentServiceIds);
   }, [amount, currentEmployeeId, currentServiceIds]);
@@ -158,15 +164,23 @@ export function PaymentDialog({
   };
 
   const handlePayment = async () => {
-    if (!selectedMethod) return;
+    if (!selectedMethod || processingRef.current) return;
 
     if (selectedMethod === 'book_next') {
       setIsBookingNextStep(true);
       return;
     }
 
+    processingRef.current = true;
+    setPaymentError('');
     try {
       setIsProcessing(true);
+      const key = [selectedMethod, collectedAmount, upiId.trim()].join('|');
+      const requestId = paymentRequests.current.get(key) || createId();
+      paymentRequests.current.set(key, requestId);
+      if (['cash', 'card', 'upi'].includes(selectedMethod) && (!Number.isFinite(collectedAmount) || collectedAmount <= 0 || collectedAmount > amount)) {
+        throw new Error('Enter the amount actually received, up to the outstanding balance.');
+      }
 
       if (selectedMethod === 'cancel') {
         if (onCancelAppointment) {
@@ -175,7 +189,8 @@ export function PaymentDialog({
         setPaymentStatus('cancelled');
       } else if (selectedMethod === 'pending') {
         const numPending = typeof pendingAmount === 'number' && !isNaN(pendingAmount) ? pendingAmount : amount;
-        await onPaymentComplete('pending', undefined, numPending);
+        if (numPending !== amount) throw new Error('The outstanding balance must match the appointment balance.');
+        await onPaymentComplete('pending', undefined, numPending, requestId, 0);
         if (bookNextAfterPay) {
           setIsBookingNextStep(true);
           setSelectedMethod('book_next');
@@ -183,9 +198,7 @@ export function PaymentDialog({
           setPaymentStatus('success');
         }
       } else if (selectedMethod === 'upi') {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        const transactionId = `TXN${Date.now()}`;
-        await onPaymentComplete('upi', transactionId);
+        await onPaymentComplete('upi', upiId.trim() || undefined, undefined, requestId, collectedAmount);
         if (bookNextAfterPay) {
           setIsBookingNextStep(true);
           setSelectedMethod('book_next');
@@ -193,7 +206,7 @@ export function PaymentDialog({
           setPaymentStatus('success');
         }
       } else {
-        await onPaymentComplete(selectedMethod as PaymentMethod);
+        await onPaymentComplete(selectedMethod as PaymentMethod, undefined, undefined, requestId, collectedAmount);
         if (bookNextAfterPay) {
           setIsBookingNextStep(true);
           setSelectedMethod('book_next');
@@ -203,8 +216,10 @@ export function PaymentDialog({
       }
     } catch (error) {
       console.error('Payment / Action failed:', error);
+      setPaymentError(error instanceof Error ? error.message : 'Payment was not confirmed. Check the connection before retrying.');
       setPaymentStatus('error');
     } finally {
+      processingRef.current = false;
       setIsProcessing(false);
     }
   };
@@ -347,14 +362,23 @@ export function PaymentDialog({
               </Button>
             </div>
 
-            {/* UPI ID Input */}
+            {selectedMethod && ['cash', 'card', 'upi'].includes(selectedMethod) && (
+              <div className="space-y-2">
+                <Label htmlFor="received-amount">Amount actually received</Label>
+                <Input id="received-amount" type="number" min="0.01" max={amount} step="0.01"
+                  value={collectedAmount} disabled={isProcessing}
+                  onChange={event => setCollectedAmount(Number(event.target.value))} />
+                <p className="text-xs text-muted-foreground">Record a partial payment or the full outstanding balance. Confirm receipt of funds before recording.</p>
+              </div>
+            )}
+            {/* UPI transaction reference */}
             {selectedMethod === 'upi' && !isBookingNextStep && (
               <div className="space-y-2 bg-muted/40 p-3 rounded-lg border">
                 <p className="text-xs text-muted-foreground">
-                  A payment link will be sent to {customerPhone}
+                  Record funds already received through UPI. This screen does not initiate or verify a bank transfer.
                 </p>
                 <Input
-                  placeholder="Enter UPI ID (optional)"
+                  placeholder="Actual UPI transaction reference (optional)"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
                   className="text-xs"
@@ -366,13 +390,14 @@ export function PaymentDialog({
             {selectedMethod === 'pending' && !isBookingNextStep && (
               <div className="space-y-2 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
                 <Label className="text-xs font-bold text-amber-800 dark:text-amber-200">
-                  Enter Pending Amount (₹)
+                  Outstanding Balance (₹)
                 </Label>
                 <Input
                   type="number"
                   min="1"
                   max={amount}
                   value={pendingAmount}
+                  readOnly
                   onChange={(e) => setPendingAmount(Number(e.target.value))}
                   placeholder="Enter pending amount"
                   className="text-sm bg-white dark:bg-gray-900 font-bold"
@@ -642,7 +667,7 @@ export function PaymentDialog({
                 ) : selectedMethod === 'pending' ? (
                   `Save Pending Payment (₹${(pendingAmount || amount).toLocaleString('en-IN')})`
                 ) : (
-                  `Pay ₹${amount.toLocaleString('en-IN')}${bookNextAfterPay ? ' & Schedule Next' : ''}`
+                  `Record ₹${collectedAmount.toLocaleString('en-IN')}${bookNextAfterPay ? ' & Schedule Next' : ''}`
                 )}
               </Button>
             )}
@@ -716,8 +741,11 @@ export function PaymentDialog({
             <XCircle className="h-12 w-12 text-rose-500 mb-3" />
             <h3 className="text-base font-bold text-rose-600">Action Failed</h3>
             <p className="text-xs text-muted-foreground mt-1">
-              An error occurred. Please try again.
+              {paymentError || 'The action was not confirmed. Refresh before collecting more money.'}
             </p>
+            <Button variant="outline" className="mt-4 text-xs font-bold" onClick={() => setPaymentStatus(null)}>
+              Retry same request
+            </Button>
             <Button variant="outline" className="mt-4 text-xs font-bold" onClick={handleClose}>
               Close
             </Button>

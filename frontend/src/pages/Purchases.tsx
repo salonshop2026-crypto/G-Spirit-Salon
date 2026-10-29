@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   ShoppingBag, 
   Plus, 
@@ -38,6 +38,8 @@ import { usePurchases, Purchase, PurchaseItem, PaymentStatus } from '@/contexts/
 import { useInventory } from '@/contexts/InventoryContext';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { createId, subscribeToActiveShop } from '@/services/salonDataService';
+import { HistoricalPurchaseReview } from '@/components/InventoryReviews';
 
 const MONTH_NAMES = [
   { value: 'all', label: 'All Months' },
@@ -57,7 +59,7 @@ const MONTH_NAMES = [
 
 export default function Purchases() {
   const { purchases, addPurchase, updatePurchase, recordPayment, deletePurchase } = usePurchases();
-  const { items: inventoryCatalog, receivePurchaseItems } = useInventory();
+  const { items: inventoryCatalog } = useInventory();
 
   // Filters state
   const currentDate = new Date();
@@ -73,6 +75,11 @@ export default function Purchases() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [activePurchase, setActivePurchase] = useState<Purchase | null>(null);
 
+  const requestId = useRef(createId());
+  const submitting = useRef(false);
+  const [busy,setBusy] = useState(false);
+  useEffect(() => { requestId.current=createId(); },[isNewModalOpen,isEditModalOpen,isPaymentModalOpen]);
+  useEffect(()=>subscribeToActiveShop(()=>{setIsNewModalOpen(false);setIsEditModalOpen(false);setIsViewModalOpen(false);setIsPaymentModalOpen(false);}),[]);
   // New Purchase Form State
   const [supplierName, setSupplierName] = useState('');
   const [supplierPhone, setSupplierPhone] = useState('');
@@ -80,7 +87,7 @@ export default function Purchases() {
   const [supplierAddress, setSupplierAddress] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
-  const [purchaseItems, setPurchaseItems] = useState<Array<{ id: string; productName: string; quantity: number; rate: number; amount: number }>>([
+  const [purchaseItems, setPurchaseItems] = useState<Array<{ id: string; productName: string; inventoryItemId?: string; unit?: string; quantity: number; rate: number; amount: number }>>([
     { id: 'item-1', productName: '', quantity: 0, rate: 0, amount: 0 }
   ]);
   const [initialPaidAmount, setInitialPaidAmount] = useState<number>(0);
@@ -171,7 +178,7 @@ export default function Purchases() {
     setSupplierAddress('');
     setPurchaseDate(format(new Date(), 'yyyy-MM-dd'));
     setPurchaseItems([
-      ...inventoryCatalog.map(item => ({ id: item.id, productName: item.name, quantity: 0, rate: 0, amount: 0 })),
+      ...inventoryCatalog.map(item => ({ id: item.id, inventoryItemId:item.id, unit:item.unit, productName: item.name, quantity: 0, rate: 0, amount: 0 })),
       { id: `item-${Date.now()}`, productName: '', quantity: 0, rate: 0, amount: 0 }
     ]);
     setInitialPaidAmount(0);
@@ -201,7 +208,7 @@ export default function Purchases() {
       const updated = [...prev];
       const item = { ...updated[index] };
       if (field === 'productName') {
-        item.productName = String(value);
+        item.productName = String(value); delete item.inventoryItemId; delete item.unit;
       } else if (field === 'quantity') {
         item.quantity = Math.max(0, Number(value) || 0);
         item.amount = item.quantity * item.rate;
@@ -215,7 +222,7 @@ export default function Purchases() {
   };
 
   const newTotalAmount = useMemo(() => {
-    return purchaseItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+    return Number(purchaseItems.filter(item=>item.productName.trim() && item.quantity>0 && item.rate>0).reduce((sum,item)=>sum+Math.round((item.quantity*item.rate+Number.EPSILON)*100)/100,0).toFixed(2));
   }, [purchaseItems]);
 
   // Submit New Purchase
@@ -236,6 +243,7 @@ export default function Purchases() {
 
     const calculatedPaid = Math.min(newTotalAmount, Math.max(0, Number(initialPaidAmount) || 0));
 
+    if(submitting.current)return; submitting.current=true; setBusy(true);
     try {
       await addPurchase({
         invoiceNumber: invoiceNumber.trim(),
@@ -249,18 +257,13 @@ export default function Purchases() {
         paidAmount: calculatedPaid,
         paymentMode: calculatedPaid > 0 ? paymentMode : 'Pending',
         paymentHistory: [],
-        notes: purchaseNotes.trim(),
-        inventoryReceivedAt: calculatedPaid >= newTotalAmount ? new Date().toISOString() : undefined
-      });
-
-      if (calculatedPaid >= newTotalAmount) {
-        receivePurchaseItems(validItems);
-      }
+        notes: purchaseNotes.trim()
+      }, { requestId: requestId.current });
       toast.success(`Purchase recorded from ${supplierName} (₹${newTotalAmount.toLocaleString('en-IN')})`);
       setIsNewModalOpen(false);
     } catch (e) {
-      toast.error('Failed to record purchase.');
-    }
+      toast.error(e instanceof Error ? e.message : 'Purchase could not be saved.');
+    } finally { submitting.current=false; setBusy(false); }
   };
 
   // Open Edit Modal
@@ -282,9 +285,9 @@ export default function Purchases() {
       const updated = [...prev];
       const item = { ...updated[index] };
       if (field === 'productName') {
-        item.productName = String(value);
+        item.productName = String(value); delete item.inventoryItemId; delete item.unit;
       } else if (field === 'quantity') {
-        item.quantity = Math.max(1, Number(value) || 1);
+        item.quantity = Math.max(0, Number(value) || 0);
         item.amount = item.quantity * item.rate;
       } else if (field === 'rate') {
         item.rate = Math.max(0, Number(value) || 0);
@@ -311,7 +314,7 @@ export default function Purchases() {
   };
 
   const editTotalAmount = useMemo(() => {
-    return editItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+    return Number(editItems.filter(item=>item.productName.trim() && item.quantity>0 && item.rate>0).reduce((sum,item)=>sum+Math.round((item.quantity*item.rate+Number.EPSILON)*100)/100,0).toFixed(2));
   }, [editItems]);
 
   const handleSaveEditPurchase = async () => {
@@ -320,12 +323,13 @@ export default function Purchases() {
       toast.error('Please enter the supplier name.');
       return;
     }
-    const validItems = editItems.filter(i => i.productName.trim() && i.rate > 0);
+    const validItems = editItems.filter(i => i.productName.trim() && i.quantity > 0 && i.rate > 0);
     if (validItems.length === 0) {
       toast.error('Please enter at least one product with name and rate.');
       return;
     }
 
+    if(submitting.current)return; submitting.current=true; setBusy(true);
     try {
       await updatePurchase(activePurchase.id, {
         supplierName: editSupplierName.trim(),
@@ -337,14 +341,14 @@ export default function Purchases() {
         items: validItems,
         totalAmount: editTotalAmount,
         notes: editNotes.trim()
-      });
+      }, {requestId:requestId.current,expectedVersion:activePurchase.stockVersion});
 
       toast.success('Purchase updated successfully.');
       setIsEditModalOpen(false);
       setActivePurchase(null);
     } catch (e) {
-      toast.error('Failed to update purchase.');
-    }
+      toast.error(e instanceof Error ? e.message : 'Purchase could not be saved.');
+    } finally { submitting.current=false; setBusy(false); }
   };
 
   // Open Record Payment Modal with full or partial choice
@@ -373,19 +377,18 @@ export default function Purchases() {
       return;
     }
 
+    if(submitting.current)return; submitting.current=true; setBusy(true);
     try {
       await recordPayment(
         activePurchase.id, 
         paymentAmountInput, 
         paymentMethodInput, 
-        paymentNotesInput.trim()
+        paymentNotesInput.trim(),
+        {requestId:requestId.current,expectedVersion:activePurchase.stockVersion}
       );
 
       const remainingAfterPayment = activePurchase.balanceAmount - paymentAmountInput;
-      if (remainingAfterPayment === 0 && !activePurchase.inventoryReceivedAt) {
-        receivePurchaseItems(activePurchase.items);
-        await updatePurchase(activePurchase.id, { inventoryReceivedAt: new Date().toISOString() });
-      }
+
       if (remainingAfterPayment === 0) {
         toast.success(`Full payment of ₹${paymentAmountInput.toLocaleString('en-IN')} recorded! Invoice ${activePurchase.invoiceNumber} is now fully PAID.`);
       } else {
@@ -395,8 +398,8 @@ export default function Purchases() {
       setIsPaymentModalOpen(false);
       setActivePurchase(null);
     } catch (e) {
-      toast.error('Failed to record payment.');
-    }
+      toast.error(e instanceof Error ? e.message : 'Purchase could not be saved.');
+    } finally { submitting.current=false; setBusy(false); }
   };
 
   // Open View Modal
@@ -409,10 +412,10 @@ export default function Purchases() {
   const handleDeletePurchase = async (p: Purchase) => {
     if (window.confirm(`Are you sure you want to delete purchase ${p.invoiceNumber} from ${p.supplierName}?`)) {
       try {
-        await deletePurchase(p.id);
+        await deletePurchase(p.id,{expectedVersion:p.stockVersion});
         toast.success(`Purchase ${p.invoiceNumber} deleted.`);
       } catch (e) {
-        toast.error('Failed to delete purchase.');
+        toast.error(e instanceof Error ? e.message : 'Purchase could not be archived.');
       }
     }
   };
@@ -444,6 +447,7 @@ export default function Purchases() {
 
   return (
     <div className="space-y-6 pb-12">
+      {purchases.some(p=>p.stockReviewRequired) && <div className="rounded border border-amber-500 p-3 space-y-3"><p>Historical purchase receipts need review before further payments.</p>{purchases.filter(p=>p.stockReviewRequired).map(p=><HistoricalPurchaseReview key={p.id} purchase={p}/>)}</div>}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -1145,7 +1149,7 @@ export default function Purchases() {
                     {/* Quantity */}
                     <div className="col-span-4 sm:col-span-2">
                       <Input
-                        type="number"
+                        type="number" step="any"
                         min="0"
                         placeholder="Qty"
                         value={item.quantity}
@@ -1157,7 +1161,7 @@ export default function Purchases() {
                     {/* Unit Rate */}
                     <div className="col-span-4 sm:col-span-2">
                       <Input
-                        type="number"
+                        type="number" step="any"
                         min="0"
                         placeholder="Purchase cost ₹"
                         value={item.rate || ''}
@@ -1219,7 +1223,7 @@ export default function Purchases() {
                     </div>
                   </div>
                   <Input
-                    type="number"
+                    type="number" step="any"
                     min="0"
                     max={newTotalAmount}
                     value={initialPaidAmount}
@@ -1270,7 +1274,7 @@ export default function Purchases() {
             <Button variant="outline" size="sm" onClick={() => setIsNewModalOpen(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSavePurchase} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold cursor-pointer">
+            <Button size="sm" disabled={busy} onClick={handleSavePurchase} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold cursor-pointer">
               Save Purchase Order
             </Button>
           </DialogFooter>
@@ -1362,7 +1366,7 @@ export default function Purchases() {
                   </div>
 
                   <Input
-                    type="number"
+                    type="number" step="any"
                     min="1"
                     max={currentBalance}
                     disabled={paymentType === 'full'}
@@ -1483,7 +1487,7 @@ export default function Purchases() {
                   </Button>
                   <Button 
                     size="sm" 
-                    onClick={handleSavePayment} 
+                    disabled={busy} onClick={handleSavePayment}
                     className={`font-bold text-xs h-9 cursor-pointer ${
                       previewNewBalance === 0 
                         ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
@@ -1751,7 +1755,7 @@ export default function Purchases() {
                     </div>
                     <div className="col-span-4 sm:col-span-2">
                       <Input
-                        type="number"
+                        type="number" step="any"
                         min="1"
                         value={item.quantity}
                         onChange={(e) => handleEditItemChange(index, 'quantity', e.target.value)}
@@ -1760,7 +1764,7 @@ export default function Purchases() {
                     </div>
                     <div className="col-span-4 sm:col-span-2">
                       <Input
-                        type="number"
+                        type="number" step="any"
                         min="0"
                         value={item.rate}
                         onChange={(e) => handleEditItemChange(index, 'rate', e.target.value)}
@@ -1868,7 +1872,7 @@ export default function Purchases() {
             <Button variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSaveEditPurchase} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold cursor-pointer">
+            <Button size="sm" disabled={busy} onClick={handleSaveEditPurchase} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold cursor-pointer">
               Update Purchase
             </Button>
           </DialogFooter>

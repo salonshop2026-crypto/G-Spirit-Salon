@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { 
   Package, 
   Plus, 
@@ -33,10 +33,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useInventory, InventoryItem, InUseRecord } from '@/contexts/InventoryContext';
 import { toast } from 'sonner';
+import { InventoryStockReview } from '@/components/InventoryReviews';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { getActiveShopIdSync } from '@/services/salonDataService';
+import { getActiveShopIdSync, createId, subscribeToActiveShop } from '@/services/salonDataService';
 
 export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }) {
   const { 
@@ -60,7 +62,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [supplyShopsLoadKey, setSupplyShopsLoadKey] = useState(0);
   const [isSendingSupply, setIsSendingSupply] = useState(false);
   const activeShopId = getActiveShopIdSync();
-  const isAdmin = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN'; } catch { return false; } })();
+  const {user}=useAuth();
+  const isAdmin=user?.role==='ADMIN';
 
   useEffect(() => {
     if (!isSupplyModalOpen) return;
@@ -107,14 +110,15 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   }, [isSupplyModalOpen, activeShopId, supplyShopsLoadKey]);
 
   const handleSendSupply = async () => {
+    if (isSendingSupply) return;
     if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
     const lines = items
-      .map(item => ({ itemId: item.id, quantity: Math.floor(Number(supplyQuantities[item.id] || 0)) }))
+      .map(item => ({ itemId: item.id, quantity: Number(supplyQuantities[item.id] || 0) }))
       .filter(line => line.quantity > 0);
     if (!lines.length) { toast.error('Enter a quantity for at least one item.'); return; }
     setIsSendingSupply(true);
     try {
-      await sendSupply(Number(supplyTargetShop), lines);
+      await sendSupply(Number(supplyTargetShop), lines,{requestId:operationId.current});
       toast.success('Supply sent. Both branch inventories have been updated.');
       setIsSupplyModalOpen(false);
       setSupplyTargetShop('');
@@ -136,6 +140,17 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [isInUseModalOpen, setIsInUseModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
+  const operationId=useRef(createId());
+  const pending=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [stockReason,setStockReason]=useState('');
+  useEffect(()=>{operationId.current=createId();setStockReason('');},[isAddModalOpen,isEditModalOpen,isInUseModalOpen,isDeleteModalOpen,isSupplyModalOpen]);
+  const perform = async (operation:()=>Promise<void>) => {
+    if(pending.current)return;pending.current=true;setBusy(true);
+    try{await operation();}catch(error){toast.error(error instanceof Error?error.message:'Inventory could not be saved.');}
+    finally{pending.current=false;setBusy(false);}
+  };
+  useEffect(()=>subscribeToActiveShop(()=>{setIsAddModalOpen(false);setIsEditModalOpen(false);setIsInUseModalOpen(false);setIsDeleteModalOpen(false);setIsSupplyModalOpen(false);}),[]);
   // Selected item for edit, delete, or move-to-in-use
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
 
@@ -144,9 +159,9 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     name: '',
     category: 'Hair Care',
     brand: '',
-    stock: 10,
+    stock: 0, unit: 'pcs', cost: 0,
     minThreshold: 5,
-    price: 500,
+    price: 0,
     image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
     description: ''
   });
@@ -186,7 +201,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       name: item.name,
       category: item.category,
       brand: item.brand,
-      stock: item.stock,
+      stock: item.stock, unit:item.unit || 'pcs',cost:item.cost || 0,
       minThreshold: item.minThreshold,
       price: item.price,
       image: item.image,
@@ -212,19 +227,21 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       toast.error('Please provide a material name.');
       return;
     }
-    addItem({
+    void perform(async()=>{
+    await addItem({
       name: formData.name.trim(),
       category: formData.category,
       brand: formData.brand.trim() || 'General Salon',
       stock: Number(formData.stock) || 0,
-      minThreshold: Number(formData.minThreshold) || 3,
+      minThreshold: Number(formData.minThreshold) || 0,
       price: Number(formData.price) || 0,
       image: formData.image || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
-      description: formData.description.trim()
-    });
+      description: formData.description.trim(), unit:formData.unit, cost:Number(formData.cost)
+    },{requestId:operationId.current});
     toast.success(`Added "${formData.name}" to inventory!`);
     setIsAddModalOpen(false);
     resetForm();
+    });
   };
 
   // Submit Edit Material
@@ -232,7 +249,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     e.preventDefault();
     if (!selectedItem || !formData.name.trim()) return;
 
-    updateItem(selectedItem.id, {
+    void perform(async()=>{
+    await updateItem(selectedItem.id, {
       name: formData.name.trim(),
       category: formData.category,
       brand: formData.brand.trim(),
@@ -240,13 +258,14 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       minThreshold: Number(formData.minThreshold),
       price: Number(formData.price),
       image: formData.image,
-      description: formData.description.trim()
-    });
+      description: formData.description.trim(), reason:stockReason, cost:Number(formData.cost)
+    },{requestId:operationId.current,expectedVersion:selectedItem.stockVersion});
 
     toast.success(`Updated "${formData.name}" details.`);
     setIsEditModalOpen(false);
     setSelectedItem(null);
     resetForm();
+    });
   };
 
   // Submit Move to In-Use (Auto-updates quantity)
@@ -264,10 +283,12 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       return;
     }
 
-    moveToInUse(selectedItem.id, inUseQty, inUseStation, inUseNotes);
+    void perform(async()=>{
+    await moveToInUse(selectedItem.id, inUseQty, inUseStation, inUseNotes,{requestId:operationId.current,expectedVersion:selectedItem.stockVersion});
     toast.success(`Moved ${inUseQty} unit(s) of "${selectedItem.name}" to (In Used)! Quantity in stock updated automatically.`);
     setIsInUseModalOpen(false);
     setSelectedItem(null);
+    });
   };
 
   const handleAddNewItemForUse = () => {
@@ -283,10 +304,12 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   // Confirm Delete
   const handleDeleteConfirm = () => {
     if (!selectedItem) return;
-    deleteItem(selectedItem.id);
+    void perform(async()=>{
+    await deleteItem(selectedItem.id,{requestId:operationId.current});
     toast.success(`Removed "${selectedItem.name}" from inventory.`);
     setIsDeleteModalOpen(false);
     setSelectedItem(null);
+    });
   };
 
   const resetForm = () => {
@@ -294,9 +317,9 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       name: '',
       category: 'Hair Care',
       brand: '',
-      stock: 10,
+      stock: 0, unit: 'pcs', cost: 0,
       minThreshold: 5,
-      price: 500,
+      price: 0,
       image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
       description: ''
     });
@@ -324,6 +347,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
   return (
     <div className="space-y-6 pb-12">
+      {items.some(item=>item.stockReviewRequired) && <div className="rounded border border-amber-500 p-3 space-y-3"><p>Verify existing physical stock before using the new inventory controls.</p>{items.filter(item=>item.stockReviewRequired).map(item=><InventoryStockReview key={item.id} item={item}/>)}</div>}
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-5 rounded-xl border border-border/60 shadow-sm">
         <div>
@@ -696,8 +720,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              returnToStock(record.id);
-                              toast.success(`Returned "${record.itemName}" back to unopened stock.`);
+                              void perform(async()=>{await returnToStock(record.id);toast.success(`Returned "${record.itemName}" back to unopened stock.`);});
                             }}
                             className="flex-1 text-[11px] h-8 text-blue-600 border-blue-200 hover:bg-blue-50"
                           >
@@ -708,8 +731,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                             size="sm"
                             variant="default"
                             onClick={() => {
-                              markFinishedInUse(record.id);
-                              toast.success(`Marked "${record.itemName}" as empty / finished.`);
+                              void perform(async()=>{await markFinishedInUse(record.id);toast.success(`Marked "${record.itemName}" as empty / finished.`);});
                             }}
                             className="flex-1 text-[11px] h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                           >
@@ -803,9 +825,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Stock Quantity</Label>
                 <Input
                   type="number"
+                  step="0.001"
                   min="0"
                   value={formData.stock}
-                  onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -814,9 +837,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Unit Price (₹)</Label>
                 <Input
                   type="number"
+                  step="0.001"
                   min="0"
                   value={formData.price}
-                  onChange={e => setFormData({ ...formData, price: parseInt(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -827,12 +851,13 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                   type="number"
                   min="1"
                   value={formData.minThreshold}
-                  onChange={e => setFormData({ ...formData, minThreshold: parseInt(e.target.value) || 3 })}
+                  onChange={e => setFormData({ ...formData, minThreshold: Number(e.target.value) || 3 })}
                   className="text-xs mt-1"
                 />
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3"><Label>Inventory unit<Input value={formData.unit} disabled={isEditModalOpen} onChange={e=>setFormData({...formData,unit:e.target.value})} placeholder="pcs, ml, g…" required/></Label><Label>Purchase cost per unit (₹)<Input type="number" min="0" step="0.01" value={formData.cost} onChange={e=>setFormData({...formData,cost:Number(e.target.value)})}/></Label></div>
             {/* Image Upload Option */}
             <div className="space-y-2 border-t pt-3 border-border/40">
               <Label className="text-xs font-bold flex items-center gap-1.5">
@@ -894,7 +919,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               <Button type="button" variant="outline" size="sm" onClick={() => setIsAddModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+              <Button type="submit" disabled={busy} size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
                 Save Material
               </Button>
             </DialogFooter>
@@ -951,9 +976,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Available Stock</Label>
                 <Input
                   type="number"
+                  step="0.001"
                   min="0"
                   value={formData.stock}
-                  onChange={e => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -962,9 +988,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Unit Price (₹)</Label>
                 <Input
                   type="number"
+                  step="0.001"
                   min="0"
                   value={formData.price}
-                  onChange={e => setFormData({ ...formData, price: parseInt(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -975,12 +1002,13 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                   type="number"
                   min="1"
                   value={formData.minThreshold}
-                  onChange={e => setFormData({ ...formData, minThreshold: parseInt(e.target.value) || 3 })}
+                  onChange={e => setFormData({ ...formData, minThreshold: Number(e.target.value) || 3 })}
                   className="text-xs mt-1"
                 />
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3"><Label>Inventory unit<Input value={formData.unit} disabled={isEditModalOpen} onChange={e=>setFormData({...formData,unit:e.target.value})} placeholder="pcs, ml, g…" required/></Label><Label>Purchase cost per unit (₹)<Input type="number" min="0" step="0.01" value={formData.cost} onChange={e=>setFormData({...formData,cost:Number(e.target.value)})}/></Label></div>
             {/* Photo Upload in Edit */}
             <div className="space-y-2 border-t pt-3 border-border/40">
               <Label className="text-xs font-bold flex items-center gap-1.5">
@@ -1026,9 +1054,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               />
             </div>
 
+            <div className="space-y-2"><Label>Reason for stock correction (required when quantity changes)</Label><Input value={stockReason} onChange={e=>setStockReason(e.target.value)}/></div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
-              <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">Save Changes</Button>
+              <Button type="submit" disabled={busy} size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">Save Changes</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1071,10 +1100,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Quantity to Move *</Label>
                 <Input
                   type="number"
-                  min="1"
+                  min="0.001" step="0.001"
                   max={selectedItem.stock}
                   value={inUseQty}
-                  onChange={e => setInUseQty(parseInt(e.target.value) || 1)}
+                  onChange={e => setInUseQty(Number(e.target.value) || 1)}
                   className="text-xs mt-1 font-bold"
                   required
                 />
@@ -1107,7 +1136,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
               <DialogFooter className="pt-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setIsInUseModalOpen(false)}>Cancel</Button>
-                <Button type="submit" size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                <Button type="submit" disabled={busy} size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
                   Confirm & Deduct Stock
                 </Button>
               </DialogFooter>
@@ -1151,7 +1180,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <div key={item.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_110px] items-center gap-2 sm:gap-3 p-3">
                   <div className="min-w-0"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-xs text-muted-foreground">{item.brand}</p></div>
                   <span className="text-xs text-muted-foreground whitespace-nowrap">Available: <strong className="text-foreground">{item.stock} units</strong></span>
-                  <Input type="number" min="0" max={item.stock} step="1" inputMode="numeric" aria-label={`Supply units for ${item.name}`} placeholder="Units" value={supplyQuantities[item.id] ?? ''}
+                  <Input type="number" min="0" max={item.stock} step="0.001" inputMode="decimal" aria-label={`Supply units for ${item.name}`} placeholder="Units" value={supplyQuantities[item.id] ?? ''}
                     onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Math.floor(Number(event.target.value) || 0))) }))} />
                 </div>
               ))}

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, reportPersistenceError } from '@/services/salonDataService';
+import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
 
 // ==============================================================================
 // 1. DATA MODELS & INTERFACES
@@ -243,6 +243,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // 2. Promotional Banners State
   const [promotionalBanners, setPromotionalBanners] = useState<PromotionalBanner[]>(() => {
+    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_PROMOS);
       if (saved) {
@@ -259,6 +260,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // 3. Salon Spaces State
   const [salonSpaces, setSalonSpaces] = useState<SalonSpace[]>(() => {
+    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SPACES);
       if (saved) {
@@ -273,7 +275,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     return INITIAL_SALON_SPACES;
   });
 
-  const [activeShopsCount, setActiveShopsCount] = useState<number>(6);
+  const [activeShopsCount, setActiveShopsCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -281,19 +283,19 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_DIRECTOR, JSON.stringify(director));
-    } catch {}
+    } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [director]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_PROMOS, JSON.stringify(promotionalBanners));
-    } catch {}
+    } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [promotionalBanners]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_SPACES, JSON.stringify(salonSpaces));
-    } catch {}
+    } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [salonSpaces]);
 
   // Load authoritative data from Supabase on mount
@@ -353,7 +355,8 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
           .select('*')
           .order('display_order', { ascending: true });
 
-        if (!promoErr && promoData && promoData.length > 0 && isMounted) {
+        if (promoErr) reportPersistenceError('homepage_promotional_banners.load', promoErr);
+        if (!promoErr && promoData && isMounted) {
           const mappedPromos: PromotionalBanner[] = promoData.map((row: PromoRow) => ({
             id: row.id,
             imageUrl: row.image_url,
@@ -372,7 +375,8 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
           .select('*')
           .order('display_order', { ascending: true });
 
-        if (!spaceErr && spaceData && spaceData.length > 0 && isMounted) {
+        if (spaceErr) reportPersistenceError('homepage_salon_spaces.load', spaceErr);
+        if (!spaceErr && spaceData && isMounted) {
           const mappedSpaces: SalonSpace[] = spaceData.map((row: SpaceRow) => ({
             id: row.id,
             title: row.title,
@@ -498,6 +502,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const updatePromotionalBanner = async (id: string, updates: Partial<PromotionalBanner>) => {
+    if (isSupabaseConfigured && !isUuid(id)) throw new Error('This banner is a preview, not a saved record. Reload Homepage Content and select a saved banner.');
     setIsSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
@@ -529,6 +534,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const deletePromotionalBanner = async (id: string) => {
+    if (isSupabaseConfigured && !isUuid(id)) throw new Error('Only saved banners can be deleted. Reload Homepage Content.');
     setIsSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
@@ -556,6 +562,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const reorderPromotionalBanners = async (newList: PromotionalBanner[]) => {
+    if (isSupabaseConfigured && newList.some((banner) => !isUuid(banner.id))) throw new Error('Reload Homepage Content before reordering saved banners.');
     setIsSaving(true);
     try {
       const updated = newList.map((banner, index) => ({
@@ -625,6 +632,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const updateSalonSpace = async (id: string, updates: Partial<SalonSpace>) => {
+    if (isSupabaseConfigured && !isUuid(id)) throw new Error('This salon space is a preview. Reload Homepage Content and select a saved space.');
     setIsSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
@@ -658,6 +666,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const deleteSalonSpace = async (id: string) => {
+    if (isSupabaseConfigured && !isUuid(id)) throw new Error('Only saved salon spaces can be deleted. Reload Homepage Content.');
     setIsSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
@@ -685,6 +694,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const reorderSalonSpaces = async (newList: SalonSpace[]) => {
+    if (isSupabaseConfigured && newList.some((space) => !isUuid(space.id))) throw new Error('Reload Homepage Content before reordering saved salon spaces.');
     setIsSaving(true);
     try {
       const updated = newList.map((space, index) => ({

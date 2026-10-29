@@ -1,3 +1,4 @@
+import { resolveCrmSession } from '@/services/crmSession';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId } from '@/services/salonDataService';
 import { demoModeEnabled } from '@/config/runtime';
@@ -15,96 +16,16 @@ export interface AdminUploadSessionResult {
  * Reconciles the Supabase Auth client session with the application's Admin authentication context.
  */
 export async function getAdminUploadSession(): Promise<AdminUploadSessionResult> {
-  // 1. Check Supabase client session first
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data: { session }, error } = await supabase.auth.getSession();
-      if (!error && session?.access_token && session.user) {
-        let role = (session.user.user_metadata?.role as string) || null;
-        if (!role) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', session.user.id)
-            .maybeSingle();
-          if (profile?.role) {
-            role = String(profile.role);
-          }
-        }
-
-        const normalizedRole = role ? role.toUpperCase() : 'ADMIN';
-        if (['ADMIN', 'MANAGER'].includes(normalizedRole)) {
-          return {
-            isAuthenticated: true,
-            accessToken: session.access_token,
-            role: normalizedRole,
-            userName: session.user.email || null,
-            isSupabaseSession: true,
-          };
-        }
-      }
-    } catch (err) {
-      console.warn('[storageService] Supabase session check error:', err);
-    }
-  }
-
-  // 2. Check application Admin authentication context in localStorage
   try {
-    const storedToken = localStorage.getItem('authToken');
-    const storedUserJson = localStorage.getItem('user');
-
-    if (storedToken && storedUserJson) {
-      const storedUser = JSON.parse(storedUserJson);
-      const role = String(storedUser.role || '').toUpperCase();
-
-      if (['ADMIN', 'MANAGER'].includes(role)) {
-        // If storedToken is a Supabase JWT, attempt to restore it into the Supabase client
-        if (isSupabaseConfigured && supabase) {
-          try {
-            const payload = JSON.parse(atob(storedToken.split('.')[1]));
-            if (payload.iss?.includes('/auth/v1') && typeof payload.sub === 'string') {
-              if (payload.exp && payload.exp * 1000 < Date.now()) {
-                throw new Error('Your session has expired. Please sign in again to upload images.');
-              }
-              await supabase.auth.setSession({ access_token: storedToken, refresh_token: '' });
-              return {
-                isAuthenticated: true,
-                accessToken: storedToken,
-                role,
-                userName: storedUser.userName || null,
-                isSupabaseSession: true,
-              };
-            }
-          } catch (e: unknown) {
-            if (e instanceof Error && e.message.includes('expired')) {
-              throw e;
-            }
-            // Non-Supabase / demo mock token
-          }
-        }
-
-        return {
-          isAuthenticated: true,
-          accessToken: storedToken,
-          role,
-          userName: storedUser.userName || null,
-          isSupabaseSession: false,
-        };
-      }
-    }
-  } catch (err: unknown) {
-    if (err instanceof Error && err.message.includes('expired')) {
-      throw err;
-    }
+    const resolved = await resolveCrmSession();
+    if (resolved && ['ADMIN', 'MANAGER'].includes(resolved.user.role)) return {
+      isAuthenticated: true, accessToken: resolved.token, role: resolved.user.role,
+      userName: resolved.user.email || resolved.user.userName, isSupabaseSession: true,
+    };
+  } catch {
+    // Upload access fails closed when session or profile verification fails.
   }
-
-  return {
-    isAuthenticated: false,
-    accessToken: null,
-    role: null,
-    userName: null,
-    isSupabaseSession: false,
-  };
+  return { isAuthenticated: false, accessToken: null, role: null, userName: null, isSupabaseSession: false };
 }
 
 /**
@@ -173,6 +94,8 @@ export async function uploadShowcaseImage(file: File): Promise<string> {
       console.warn('[storageService] Exception uploading to Supabase storage, using fallback:', err);
     }
   }
+
+  if (!demoModeEnabled) throw new Error('Storage upload was not confirmed. Check the connection before retrying.');
 
   // 3. Demo / Local Fallback for authenticated Admin:
   // Convert image to persistent Base64 Data URL so local styles and video showcases render and save reliably

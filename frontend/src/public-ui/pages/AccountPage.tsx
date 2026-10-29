@@ -33,7 +33,7 @@ import {
 import { useStyles } from "@/contexts/StylesContext";
 import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { ProductCard, getLikedProductStorageKey } from "../components/ProductCard";
-import { products as staticProducts, productImg } from "../data";
+
 import { useServices, SalonService } from "@/contexts/ServicesContext";
 import { useAppointments, type Appointment } from "@/contexts/AppointmentsContext";
 import { useCustomers } from "@/contexts/CustomersContext";
@@ -318,22 +318,7 @@ export function AccountPage() {
   }, []);
 
   const favoriteProducts = useMemo(() => {
-    const all = [
-      ...storeProducts.filter((p) => p.status !== "draft"),
-      ...staticProducts.map((sp) => ({
-        id: sp.id,
-        name: sp.name,
-        brand: sp.brand,
-        category: sp.category,
-        price: sp.price,
-        stock: 12,
-        image: productImg(sp.id),
-        description: "",
-        status: "active" as const,
-        createdDate: "",
-        cashback: sp.cashback,
-      })),
-    ];
+    const all = storeProducts.filter((p) => p.status !== "draft");
 
     const uniqueMap = new Map();
     all.forEach((item) => {

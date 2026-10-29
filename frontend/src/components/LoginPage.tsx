@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
-import { Loader2, User, Zap, Store, Scissors, ShieldCheck } from "lucide-react";
+import { Loader2, User } from "lucide-react";
 
 interface LoginFormData {
   userName: string;
@@ -29,28 +29,6 @@ const LoginPage = () => {
       password: '',
     },
   });
-
-  const handleQuickDemo = (role: 'ADMIN' | 'MANAGER' | 'STAFF', instantLogin = false) => {
-    let u = 'admin@gmail.com';
-    let p = 'admin123';
-    if (role === 'MANAGER') {
-      u = 'manager@saloniq.com';
-      p = 'manager123';
-    } else if (role === 'STAFF') {
-      u = 'staff@saloniq.com';
-      p = 'staff123';
-    }
-    form.setValue('userName', u);
-    form.setValue('password', p);
-    if (instantLogin) {
-      void onSubmit({ userName: u, password: p });
-    } else {
-      toast({
-        title: "Demo Credentials Loaded",
-        description: `Loaded ${role} credentials (${u}). Click Login to proceed.`,
-      });
-    }
-  };
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
@@ -124,20 +102,20 @@ const LoginPage = () => {
                 control={form.control}
                 name="userName"
                 rules={{
-                  required: "Username is required",
+                  required: "Email is required",
                   minLength: {
                     value: 3,
-                    message: "Username must be at least 3 characters"
+                    message: "Email must be at least 3 characters"
                   }
                 }}
                 render={({ field }) => (
                   <FormItem>
-                    <Label>Username</Label>
+                    <Label>Email</Label>
                     <FormControl>
                       <div className="relative">
                         <Input
-                          type="text"
-                          placeholder="Enter your username"
+                          type="email"
+                          placeholder="Enter your registered email"
                           {...field}
                           disabled={isLoading}
                         />
@@ -202,60 +180,6 @@ const LoginPage = () => {
                 )}
               </Button>
             </form>
-
-            {/* Quick Demo Credentials for Fast Testing */}
-            <div className="pt-4 mt-2 border-t space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                  Quick Demo Credentials:
-                </span>
-                <span className="text-[10px] text-muted-foreground font-mono bg-muted px-2 py-0.5 rounded">
-                  1-Click Test
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isLoading}
-                  onClick={() => handleQuickDemo('ADMIN', true)}
-                  className="flex flex-col items-center justify-center h-14 p-1 text-xs hover:border-amber-500/50 hover:bg-amber-500/10 cursor-pointer"
-                >
-                  <ShieldCheck className="h-4 w-4 text-amber-500 mb-0.5" />
-                  <span className="font-bold text-[11px]">Admin</span>
-                  <span className="text-[9px] text-muted-foreground">Master</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isLoading}
-                  onClick={() => handleQuickDemo('MANAGER', true)}
-                  className="flex flex-col items-center justify-center h-14 p-1 text-xs hover:border-indigo-500/50 hover:bg-indigo-500/10 cursor-pointer"
-                >
-                  <Store className="h-4 w-4 text-indigo-500 mb-0.5" />
-                  <span className="font-bold text-[11px]">Manager</span>
-                  <span className="text-[9px] text-muted-foreground">Branch</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isLoading}
-                  onClick={() => handleQuickDemo('STAFF', true)}
-                  className="flex flex-col items-center justify-center h-14 p-1 text-xs hover:border-emerald-500/50 hover:bg-emerald-500/10 cursor-pointer"
-                >
-                  <Scissors className="h-4 w-4 text-emerald-500 mb-0.5" />
-                  <span className="font-bold text-[11px]">Staff</span>
-                  <span className="text-[9px] text-muted-foreground">Stylist</span>
-                </Button>
-              </div>
-            </div>
 
             <div className="mt-4 text-center">
               <NavLink to="/forgot-password" className={({ isActive }) =>

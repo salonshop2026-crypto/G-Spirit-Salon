@@ -1231,7 +1231,7 @@ export default function HomepageContentManagement() {
                         <Switch
                           id={`promo-switch-${banner.id}`}
                           checked={banner.isActive}
-                          onCheckedChange={() => togglePromotionalBanner(banner.id)}
+                          onCheckedChange={() => { void togglePromotionalBanner(banner.id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Failed to update banner')); }}
                           aria-label="Toggle active status"
                         />
                         <span className="text-xs text-muted-foreground md:hidden font-medium">
@@ -1380,7 +1380,7 @@ export default function HomepageContentManagement() {
                           <Switch
                             id={`space-switch-${space.id}`}
                             checked={space.isActive}
-                            onCheckedChange={() => toggleSalonSpace(space.id)}
+                            onCheckedChange={() => { void toggleSalonSpace(space.id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Failed to update salon space')); }}
                             aria-label="Toggle active status"
                           />
                           <span className="text-xs text-muted-foreground md:hidden font-medium">

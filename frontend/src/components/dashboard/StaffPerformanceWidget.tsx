@@ -14,9 +14,9 @@ export const StaffPerformanceWidget: React.FC = () => {
       id: employee.id,
       name: employee.name,
       initials: employee.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase(),
-      servicesCount: entries.reduce((sum, item) => sum + item.services.length, 0),
+      servicesCount: [...new Map(entries.map(item=>[item.appointmentId||item.id,item])).values()].reduce((sum,item)=>sum+item.services.length,0),
       revenue,
-      commission: Math.round(revenue * 0.2),
+
     };
   }).sort((a, b) => b.revenue - a.revenue);
 
@@ -39,7 +39,7 @@ export const StaffPerformanceWidget: React.FC = () => {
                 <th className="py-2.5 px-2">Staff</th>
                 <th className="py-2.5 px-2 text-center">Services</th>
                 <th className="py-2.5 px-2 text-right">Revenue</th>
-                <th className="py-2.5 px-2 text-right">Commission</th>
+
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -57,13 +57,11 @@ export const StaffPerformanceWidget: React.FC = () => {
                   <td className="py-2.5 px-2 text-right font-bold">
                     ₹{staff.revenue.toLocaleString('en-IN')}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-semibold text-emerald-600 dark:text-emerald-400">
-                    ₹{staff.commission.toLocaleString('en-IN')}
-                  </td>
+
                 </tr>
               ))}
               {staffPerformance.length === 0 && (
-                <tr><td colSpan={4} className="py-8 text-center text-muted-foreground">No staff records yet</td></tr>
+                <tr><td colSpan={3} className="py-8 text-center text-muted-foreground">No staff records yet</td></tr>
               )}
             </tbody>
           </table>

@@ -1,3 +1,6 @@
+import {customerMetrics} from '@/utils/reporting';
+import {useAppointments} from '@/contexts/AppointmentsContext';
+import {useActiveBranch} from '@/hooks/useActiveBranch';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Users, RotateCw, Calendar, ArrowRight, Sparkles } from 'lucide-react';
@@ -5,17 +8,11 @@ import { useCustomers } from '@/contexts/CustomersContext';
 
 export const CustomerRetentionWidget: React.FC = () => {
   const { branchCustomers: customers } = useCustomers();
-  const totalCustomers = customers.length;
-  const returningCustomers = customers.filter(customer => customer.visitCount > 1).length;
-  const repeatRate = totalCustomers ? Math.round((returningCustomers / totalCustomers) * 100) : 0;
-  const customersWithVisits = customers.filter(customer => customer.visitCount > 0);
-  const avgVisitIntervalDays = customersWithVisits.length
-    ? Math.round(customersWithVisits.reduce((sum, customer) => sum + Math.max(1, 365 / customer.visitCount), 0) / customersWithVisits.length)
-    : 0;
-  const insight = totalCustomers
-    ? `${returningCustomers} of ${totalCustomers} customers have returned for another visit.`
-    : 'Customer retention will appear after real customer visits are recorded.';
-  
+  const {appointments}=useAppointments();const branch=useActiveBranch();
+  const metrics=customerMetrics(customers,appointments,branch,'');
+  const totalCustomers=metrics.total,returningCustomers=metrics.returning,repeatRate=metrics.retention;
+  const avgVisitIntervalDays=metrics.averageInterval;
+  const insight=metrics.visited?returningCustomers+' of '+metrics.visited+' customers with completed visits have returned.':'Retention needs completed visits in this branch.';
   // Calculate SVG donut circumference for 68%
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
@@ -81,7 +78,7 @@ export const CustomerRetentionWidget: React.FC = () => {
               <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
                 <Calendar className="h-3.5 w-3.5 text-amber-500" /> Avg. Visit Interval
               </span>
-              <span className="font-bold">{avgVisitIntervalDays} days</span>
+              <span className="font-bold">{avgVisitIntervalDays===null?'—':avgVisitIntervalDays+' days'}</span>
             </div>
           </div>
         </div>

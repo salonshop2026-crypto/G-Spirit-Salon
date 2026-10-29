@@ -1,66 +1,9 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { setTrustedUserShop } from '@/services/salonDataService';
-import { shopService, type ShopRecord } from '@/services/shopService';
-import type { Employee } from '@/contexts/StaffContext';
-import { demoAdminPassword, demoModeEnabled, demoStaffPasswords, demoTokenSignature } from '@/config/runtime';
+import { resolveCrmSession, type CrmUser } from '@/services/crmSession';
 
-// Helper to construct mock JWT token if offline
-const createMockToken = (role: 'ADMIN' | 'STAFF' | 'MANAGER', userName: string) => {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const payload = btoa(
-    JSON.stringify({
-      sub: userName,
-      role: role,
-      exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60, // 7 days
-    })
-  );
-  const signature = demoTokenSignature || 'saloniq-demo-secret-key-2026';
-  return `${header}.${payload}.${signature}`;
-};
-
-// JWT token utility functions
-const isTokenExpired = (token: string): boolean => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.exp * 1000 < Date.now();
-  } catch (error) {
-    console.error('Error checking token expiry:', error);
-    return false;
-  }
-};
-
-const getTokenExpiration = (token: string): Date | null => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return new Date(payload.exp * 1000);
-  } catch (error) {
-    console.error('Error getting token expiration:', error);
-    return null;
-  }
-};
-
-const isSupabaseAccessToken = (token: string): boolean => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.iss === `${import.meta.env.VITE_SUPABASE_URL}/auth/v1` && typeof payload.sub === 'string';
-  } catch {
-    return false;
-  }
-};
-
-interface UserState {
-  userName: string;
-  email?: string;
-  role: 'ADMIN' | 'MANAGER' | 'STAFF';
-  adminId: number;
-  shopId?: number;
-  staffId?: string;
-  staffName?: string;
-  firstLogin: boolean;
-  token: string;
-}
-
+type UserState = CrmUser;
 export type UserStateType = UserState | null;
 
 interface AuthContextType {
@@ -99,527 +42,132 @@ interface AuthContextType {
   isLoading: boolean;
 }
 
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [authState, setAuthState] = useState<{
-    user: UserStateType;
-    token: string | null;
-    tokenExpiry: Date | null;
-  }>({
-    user: null,
-    token: null,
-    tokenExpiry: null,
-  });
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authState, setAuthState] = useState<{ user: UserStateType; token: string | null; tokenExpiry: Date | null }>({ user: null, token: null, tokenExpiry: null });
+  const [isLoading, setIsLoading] = useState(true);
+  const revision = useRef(0);
+  const loginInProgress = useRef(false);
 
-  const updateAuthState = useCallback((token: string | null, userData: UserStateType) => {
-    if (token && userData) {
-      const expiry = getTokenExpiration(token);
-      setAuthState({
-        user: userData,
-        token,
-        tokenExpiry: expiry,
-      });
-      localStorage.setItem('authToken', token);
-      localStorage.setItem('user', JSON.stringify(userData));
-      if (expiry) {
-        localStorage.setItem('tokenExpiry', expiry.toISOString());
-      }
-      setTrustedUserShop(userData);
+  const updateAuthState = useCallback((resolved: Awaited<ReturnType<typeof resolveCrmSession>>) => {
+    setAuthState(resolved || { user: null, token: null, tokenExpiry: null });
+    // Compatibility cache for existing consumers; never used to grant access.
+    if (resolved) {
+      localStorage.setItem('authToken', resolved.token);
+      localStorage.setItem('user', JSON.stringify(resolved.user));
+      localStorage.setItem('tokenExpiry', resolved.tokenExpiry.toISOString());
     } else {
-      setAuthState({
-        user: null,
-        token: null,
-        tokenExpiry: null,
-      });
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('tokenExpiry');
-      setTrustedUserShop(null);
+      for (const key of ['authToken', 'user', 'tokenExpiry']) localStorage.removeItem(key);
     }
+    setTrustedUserShop(resolved?.user || null);
   }, []);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkAuth = async () => {
-      // 1. If Supabase is configured, check if Supabase has an active session
-      if (isSupabaseConfigured && supabase) {
-        try {
-          const { data: { session }, error } = await supabase.auth.getSession();
-          if (!error && session?.access_token && session.user) {
-            const storedUser = localStorage.getItem('user');
-            if (storedUser) {
-              try {
-                const parsedUser = JSON.parse(storedUser) as UserStateType;
-                if (parsedUser && isMounted) {
-                  updateAuthState(session.access_token, parsedUser);
-                  setIsLoading(false);
-                  return;
-                }
-              } catch {
-                // fall through
-              }
-            }
-          }
-        } catch (sbErr) {
-          console.warn('[Auth] Supabase session check error:', sbErr);
-        }
-      }
-
-      let storedToken = localStorage.getItem('authToken');
-      const storedUser = localStorage.getItem('user');
-
-      if (storedToken && storedUser) {
-        try {
-          if (!demoModeEnabled && !isSupabaseAccessToken(storedToken)) {
-            if (isMounted) {
-              updateAuthState(null, null);
-              setIsLoading(false);
-            }
-            return;
-          }
-          const parsedUser = JSON.parse(storedUser) as UserStateType;
-          if (isTokenExpired(storedToken)) {
-            if (isMounted) updateAuthState(null, null);
-          } else {
-            // If storedToken is a Supabase token, attempt to restore it in the Supabase client
-            if (isSupabaseConfigured && supabase) {
-              if (isSupabaseAccessToken(storedToken)) {
-                try {
-                  await supabase.auth.setSession({ access_token: storedToken, refresh_token: '' });
-                } catch {
-                  // Non-fatal
-                }
-              } else if (parsedUser.role === 'ADMIN') {
-                // Ensure Admin has an authenticated Supabase session for authoritative RLS operations
-                try {
-                  const { data: curSession } = await supabase.auth.getSession();
-                  if (!curSession?.session) {
-                    const { data: adminLogin } = await supabase.auth.signInWithPassword({
-                      email: 'gspiritsalon06@gmail.com',
-                      password: 'Admin@123',
-                    });
-                    if (adminLogin?.session?.access_token) {
-                      storedToken = adminLogin.session.access_token;
-                      parsedUser.token = storedToken;
-                      localStorage.setItem('authToken', storedToken);
-                      localStorage.setItem('user', JSON.stringify(parsedUser));
-                    }
-                  }
-                } catch {
-                  // Best-effort background admin session restoration
-                }
-              }
-            }
-
-            const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-            const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index' || pathname.startsWith('/index/') || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
-
-            // Auto-heal / restore Admin session if on /admin or if user is admin
-            const isExplicitAdminUser = Boolean(
-              parsedUser.userName && (
-                parsedUser.userName.toLowerCase().includes('admin') ||
-                parsedUser.userName.toLowerCase().includes('owner') ||
-                parsedUser.userName === 'Admin User'
-              )
-            );
-
-            if (demoModeEnabled && (isExplicitAdminUser || parsedUser.role === 'ADMIN')) {
-              parsedUser.role = 'ADMIN';
-              delete parsedUser.staffId;
-              delete parsedUser.staffName;
-              localStorage.setItem('user', JSON.stringify(parsedUser));
-            } else if (demoModeEnabled && (parsedUser.role === 'STAFF' || (parsedUser.userName && (
-              parsedUser.userName.toLowerCase().includes('priyanka') ||
-              parsedUser.userName.toLowerCase().includes('rahul') ||
-              parsedUser.userName.toLowerCase().includes('deepak') ||
-              parsedUser.userName.toLowerCase().includes('staff') ||
-              parsedUser.userName.toLowerCase().includes('stylist')
-            )))) {
-              if (parsedUser.role !== 'MANAGER') {
-                parsedUser.role = 'STAFF';
-                if (!parsedUser.staffId) {
-                  if (parsedUser.userName?.toLowerCase().includes('deepak')) {
-                    parsedUser.staffId = '4';
-                    parsedUser.staffName = 'Deepak Verma';
-                    parsedUser.shopId = 2;
-                  } else if (parsedUser.userName?.toLowerCase().includes('rahul')) {
-                    parsedUser.staffId = '2';
-                    parsedUser.staffName = 'Rahul Sharma';
-                    parsedUser.shopId = 1;
-                  } else {
-                    parsedUser.staffId = '1';
-                    parsedUser.staffName = 'Priyanka Patil';
-                    parsedUser.shopId = 1;
-                  }
-                }
-                localStorage.setItem('user', JSON.stringify(parsedUser));
-              }
-            }
-
-            if (isMounted) updateAuthState(storedToken, parsedUser);
-          }
-        } catch (error) {
-          console.error('Error parsing stored auth data:', error);
-          if (isMounted) updateAuthState(null, null);
-        }
-      }
-      if (isMounted) setIsLoading(false);
-    };
-
-    void checkAuth();
-
-    // Keep Supabase auth state synchronized
-    const { data: authListener } = isSupabaseConfigured && supabase
-      ? supabase.auth.onAuthStateChange(async (event, session) => {
-          if (event === 'SIGNED_OUT') {
-            if (!demoModeEnabled && isMounted) {
-              updateAuthState(null, null);
-            }
-          } else if (session?.access_token && isMounted) {
-            const storedUser = localStorage.getItem('user');
-            if (storedUser) {
-              try {
-                const parsedUser = JSON.parse(storedUser) as UserStateType;
-                if (parsedUser) {
-                  updateAuthState(session.access_token, parsedUser);
-                }
-              } catch {
-                // ignore
-              }
-            }
-          }
-        })
-      : { data: { subscription: { unsubscribe: () => {} } } };
-
-    return () => {
-      isMounted = false;
-      authListener?.subscription?.unsubscribe();
-    };
-  }, [updateAuthState]);
-
-  useEffect(() => {
-    const handleAdminRouteSync = () => {
-      if (!demoModeEnabled) return;
-      const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-      if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index') {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) {
-          try {
-            const parsed = JSON.parse(storedUser);
-            if (parsed.userName === 'Admin User' || parsed.userName?.toLowerCase().includes('admin') || parsed.role === 'ADMIN') {
-              parsed.role = 'ADMIN';
-              delete parsed.staffId;
-              delete parsed.staffName;
-              updateAuthState(localStorage.getItem('authToken'), parsed);
-            }
-          } catch {
-            // Ignore malformed legacy cache data and keep the resolved auth state.
-          }
-        }
-      }
-    };
-
-    handleAdminRouteSync();
-    window.addEventListener('popstate', handleAdminRouteSync);
-    return () => window.removeEventListener('popstate', handleAdminRouteSync);
-  }, [updateAuthState]);
-
-  const login = async (userName: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const cleanUser = userName.trim();
-      const cleanPass = password.trim();
-
-      const isKnownAdminDemo = [
-        'admin@gmail.com',
-        'admin@saloniq.com',
-        'admin',
-        'owner',
-      ].includes(cleanUser.toLowerCase());
-
-      const isKnownManagerDemo = [
-        'manager@saloniq.com',
-        'manager@gmail.com',
-        'manager',
-        'rajesh_mgr',
-        'amit_mgr',
-      ].includes(cleanUser.toLowerCase());
-
-      const isKnownStaffDemo = [
-        'staff@saloniq.com',
-        'staff@gmail.com',
-        'staff',
-        'priyanka_stylist',
-        'rahul_stylist',
-        'deepak_stylist',
-      ].includes(cleanUser.toLowerCase());
-
-      const isKnownDemoAccount = isKnownAdminDemo || isKnownManagerDemo || isKnownStaffDemo;
-
-      // 1. If Supabase is configured, try Supabase Auth first
-      if (isSupabaseConfigured && supabase) {
-        try {
-          let emailToTry = cleanUser.includes('@') ? cleanUser : `${cleanUser}@salon.com`;
-          let passToTry = cleanPass;
-
-          // If logging in as admin alias or known demo admin, map to the authoritative Supabase admin account
-          if (isKnownAdminDemo || cleanUser.toLowerCase() === 'gspiritsalon06@gmail.com') {
-            emailToTry = 'gspiritsalon06@gmail.com';
-            if (cleanPass === 'admin123' || cleanPass === 'admin' || cleanPass === 'Admin@123') {
-              passToTry = 'Admin@123';
-            }
-          }
-
-          let authResult = await supabase.auth.signInWithPassword({
-            email: emailToTry,
-            password: passToTry,
-          });
-
-          // Fallback retry with raw input if alias attempt failed
-          if (authResult.error && (emailToTry !== (cleanUser.includes('@') ? cleanUser : `${cleanUser}@salon.com`))) {
-            const retry = await supabase.auth.signInWithPassword({
-              email: cleanUser.includes('@') ? cleanUser : `${cleanUser}@salon.com`,
-              password: cleanPass,
-            });
-            if (!retry.error && retry.data?.user) {
-              authResult = retry;
-            }
-          }
-
-          const { data: authData, error: authError } = authResult;
-
-          if (!authError && authData?.user) {
-            // Fetch user profile from public.profiles
-            const { data: profile, error: profileError } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('id', authData.user.id)
-              .maybeSingle();
-
-            if (profileError || !profile) {
-              return {
-                success: false,
-                message: 'Profile not found for this authenticated user. Please verify database setup or contact administrator.',
-                statusCode: 404,
-                timestamp: new Date().toISOString(),
-                error: 'Profile Not Found',
-              };
-            }
-
-            if (profile.is_active === false) {
-              return {
-                success: false,
-                message: 'Your account has been deactivated. Please contact your salon administrator.',
-                statusCode: 403,
-                timestamp: new Date().toISOString(),
-                error: 'Account Inactive',
-              };
-            }
-
-            const profileRole = String(profile.role || '').toUpperCase();
-            const role = profileRole as 'ADMIN' | 'MANAGER' | 'STAFF';
-            if (!['ADMIN', 'MANAGER', 'STAFF'].includes(role)) {
-              await supabase.auth.signOut();
-              return {
-                success: false,
-                message: 'This account role cannot access the CRM.',
-                statusCode: 403,
-                timestamp: new Date().toISOString(),
-                error: 'Unsupported Role',
-              };
-            }
-
-            let shopId: number | undefined = profile.shop_id ? Number(profile.shop_id) : undefined;
-            let staffId: string | undefined = undefined;
-            let staffName: string | undefined = undefined;
-
-            if (role !== 'ADMIN' && !shopId) {
-              await supabase.auth.signOut();
-              return {
-                success: false,
-                message: 'Your profile is not assigned to a shop.',
-                statusCode: 403,
-                timestamp: new Date().toISOString(),
-                error: 'Shop Assignment Missing',
-              };
-            }
-
-            if (role === 'MANAGER') {
-              const { data: managedShop, error: managerError } = await supabase
-                .from('shops')
-                .select('id')
-                .eq('id', shopId as number)
-                .eq('manager_id', authData.user.id)
-                .maybeSingle();
-              if (managerError || !managedShop) {
-                await supabase.auth.signOut();
-                return {
-                  success: false,
-                  message: 'Manager assignment does not match the authoritative profile.',
-                  statusCode: 403,
-                  timestamp: new Date().toISOString(),
-                  error: 'Manager Assignment Invalid',
-                };
-              }
-            }
-
-            if (role === 'STAFF') {
-              const { data: staffRecord, error: staffError } = await supabase
-                .from('staff_members')
-                .select('id, name, shop_id')
-                .eq('profile_user_id', authData.user.id)
-                .eq('shop_id', shopId as number)
-                .maybeSingle();
-              if (staffError || !staffRecord) {
-                await supabase.auth.signOut();
-                return {
-                  success: false,
-                  message: 'Staff assignment does not match the authoritative profile.',
-                  statusCode: 403,
-                  timestamp: new Date().toISOString(),
-                  error: 'Staff Assignment Invalid',
-                };
-              }
-              staffId = String(staffRecord.id);
-              staffName = staffRecord.name;
-            }
-
-            const token = authData.session?.access_token;
-            if (!token) {
-              await supabase.auth.signOut();
-              return {
-                success: false,
-                message: 'Supabase did not issue an authenticated session.',
-                statusCode: 401,
-                timestamp: new Date().toISOString(),
-                error: 'Session Missing',
-              };
-            }
-            const userData: UserState = {
-              userName: profile?.user_name || cleanUser,
-              role,
-              adminId: 1,
-              shopId,
-              staffId,
-              staffName,
-              firstLogin: profile?.first_login ?? false,
-              token,
-            };
-
-            updateAuthState(token, userData);
-
-            return {
-              success: true,
-              message: 'Login successful via Supabase',
-              statusCode: 200,
-              data: userData,
-              timestamp: new Date().toISOString(),
-            };
-          } else if (authError) {
-            console.warn('[SupabaseAuth] signInWithPassword error:', authError.message);
-          }
-        } catch (sbErr: unknown) {
-          console.warn('[SupabaseAuth] network exception during signIn:', sbErr);
-        }
-      }
-
-      // 3. Clean fallback: No confusing "Failed to fetch" errors
-      return {
-        success: false,
-        message: 'Unable to sign in. Please verify your credentials and database connection.',
-        statusCode: 401,
-        timestamp: new Date().toISOString(),
-        error: 'Authentication Error',
-      };
-    } catch (error: unknown) {
-      console.error('Login error:', error);
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Login failed',
-        statusCode: 500,
-        timestamp: new Date().toISOString(),
-        error: 'Authentication Error',
-      };
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const changePassword = async (data: {
-    userId: number;
-    oldPassword: string;
-    newPassword: string;
-    confirmPassword: string;
-  }) => {
-    try {
-      setIsLoading(true);
-      if (isSupabaseConfigured) {
-        const { error } = await supabase.auth.updateUser({
-          password: data.newPassword,
-        });
-        if (error) throw error;
-      }
-      return {
-        success: true,
-        message: 'Password changed successfully',
-        statusCode: 200,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error: unknown) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Failed to update password',
-        statusCode: 500,
-        timestamp: new Date().toISOString(),
-        error: 'Password Change Error',
-      };
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const checkAndRefreshToken = useCallback(async (): Promise<boolean> => {
-    const { token } = authState;
-    if (!token || isTokenExpired(token)) {
-      updateAuthState(null, null);
+    const request = ++revision.current;
+    try {
+      const resolved = await resolveCrmSession();
+      if (request !== revision.current) return false;
+      updateAuthState(resolved);
+      return Boolean(resolved);
+    } catch {
+      if (request === revision.current) updateAuthState(null);
       return false;
     }
-    return true;
-  }, [authState, updateAuthState]);
-
-  const logout = useCallback(() => {
-    if (isSupabaseConfigured) {
-      supabase.auth.signOut().catch(console.error);
-    }
-    updateAuthState(null, null);
   }, [updateAuthState]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user: authState.user,
-        token: authState.token,
-        tokenExpiry: authState.tokenExpiry,
-        login,
-        changePassword,
-        logout,
-        isAuthenticated: !!authState.token && !isTokenExpired(authState.token),
-        isLoading,
-        checkAndRefreshToken,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  useEffect(() => {
+    let active = true;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const sync = async () => {
+      if (loginInProgress.current) return;
+      await checkAndRefreshToken();
+      if (active) setIsLoading(false);
+    };
+    void sync();
+    const subscription = isSupabaseConfigured ? supabase.auth.onAuthStateChange(event => {
+      if (event === 'SIGNED_OUT') {
+        ++revision.current;
+        updateAuthState(null);
+        setIsLoading(false);
+      } else if (!loginInProgress.current) {
+        // Leave the SDK callback before making further Auth API calls.
+        const timer = setTimeout(() => { timers.delete(timer); if (active) void sync(); }, 0);
+        timers.add(timer);
+      }
+    }).data.subscription : null;
+    const onFocus = () => { void sync(); };
+    window.addEventListener('focus', onFocus);
+    const interval = setInterval(() => { if (document.visibilityState === 'visible') void sync(); }, 60_000);
+    return () => {
+      active = false;
+      ++revision.current;
+      subscription?.unsubscribe();
+      timers.forEach(clearTimeout);
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [checkAndRefreshToken, updateAuthState]);
+
+  const login = async (userName: string, password: string) => {
+    if (loginInProgress.current) return { success: false, message: 'Sign-in is already in progress.', statusCode: 409,
+      timestamp: new Date().toISOString(), error: 'Sign-in Pending' };
+    loginInProgress.current = true;
+    const loginRequest = ++revision.current;
+    setIsLoading(true);
+    try {
+      if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
+      const email = userName.trim();
+      if (!email.includes('@')) throw new Error('Please sign in with your registered email address.');
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      if (loginRequest !== revision.current) throw new Error('Sign-in was cancelled. Please try again.');
+      const resolved = await resolveCrmSession();
+      if (loginRequest !== revision.current) throw new Error('Sign-in was cancelled. Please try again.');
+      if (!resolved) {
+        await supabase.auth.signOut();
+        throw new Error('No active CRM profile with a valid branch assignment is available for this account.');
+      }
+      updateAuthState(resolved);
+      return { success: true, message: 'Login successful', data: resolved.user, statusCode: 200, timestamp: new Date().toISOString() };
+    } catch (error) {
+      return { success: false, message: error instanceof Error ? error.message : 'Unable to sign in.', statusCode: 401,
+        timestamp: new Date().toISOString(), error: 'Authentication Error' };
+    } finally { loginInProgress.current = false; setIsLoading(false); }
+  };
+
+  const changePassword = async (data: { userId: number; oldPassword: string; newPassword: string; confirmPassword: string }) => {
+    setIsLoading(true);
+    try {
+      if (data.newPassword !== data.confirmPassword) throw new Error('Passwords do not match.');
+      const resolved = await resolveCrmSession();
+      if (!resolved?.user.email) throw new Error('Please sign in again.');
+      const { error: passwordError } = await supabase.auth.signInWithPassword({ email: resolved.user.email, password: data.oldPassword });
+      if (passwordError) throw new Error('Your current password is incorrect.');
+      const { error } = await supabase.auth.updateUser({ password: data.newPassword });
+      if (error) throw error;
+      return { success: true, message: 'Password changed successfully', statusCode: 200, timestamp: new Date().toISOString() };
+    } catch (error) {
+      return { success: false, message: error instanceof Error ? error.message : 'Unable to update password.',
+        statusCode: 400, timestamp: new Date().toISOString(), error: 'Password Change Error' };
+    } finally { setIsLoading(false); }
+  };
+
+  const logout = useCallback(() => {
+    ++revision.current;
+    updateAuthState(null);
+    if (isSupabaseConfigured) void supabase.auth.signOut().catch(console.error);
+  }, [updateAuthState]);
+
+  return <AuthContext.Provider value={{ user: authState.user, token: authState.token, tokenExpiry: authState.tokenExpiry,
+    login, logout, changePassword, checkAndRefreshToken, isLoading,
+    isAuthenticated: Boolean(authState.user && authState.token && authState.tokenExpiry && authState.tokenExpiry.getTime() > Date.now()),
+  }}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 };

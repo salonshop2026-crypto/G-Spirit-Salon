@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -2066,9 +2067,11 @@ export default function Schedule() {
                       variant={apt.status === 'completed' ? 'secondary' : 'default'}
                       disabled={apt.status === 'completed'}
                       className="text-xs h-9 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-                      onClick={() => {
-                        updateAppointment(apt.id, { status: 'completed' });
-                        setSelectedAppointmentForDetails({ ...apt, status: 'completed' });
+                      onClick={async () => {
+                        try {
+                          await updateAppointment(apt.id, { status: 'completed' });
+                          setSelectedAppointmentForDetails({ ...apt, status: 'completed' });
+                        } catch (error) { toast.error(error instanceof Error ? error.message : 'Appointment change was not saved.'); }
                       }}
                     >
                       <Check className="h-3.5 w-3.5 mr-1" />
@@ -2079,9 +2082,11 @@ export default function Schedule() {
                       variant={apt.status === 'cancelled' ? 'secondary' : 'destructive'}
                       disabled={apt.status === 'cancelled'}
                       className="text-xs h-9"
-                      onClick={() => {
-                        updateAppointment(apt.id, { status: 'cancelled' });
-                        setSelectedAppointmentForDetails({ ...apt, status: 'cancelled' });
+                      onClick={async () => {
+                        try {
+                          await updateAppointment(apt.id, { status: 'cancelled' });
+                          setSelectedAppointmentForDetails({ ...apt, status: 'cancelled' });
+                        } catch (error) { toast.error(error instanceof Error ? error.message : 'Appointment change was not saved.'); }
                       }}
                     >
                       <XCircle className="h-3.5 w-3.5 mr-1" />
