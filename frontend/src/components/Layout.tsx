@@ -365,7 +365,7 @@ export default function Layout({ children }: LayoutProps) {
         />
       )}
 
-      {/* Sidebar - Dark & Gold SALONIQ Theme */}
+      {/* Sidebar - Dark & Gold G-Spirit Theme */}
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 bg-[#111827] text-white border-r border-gray-800 shadow-2xl transition-all duration-300 ease-in-out flex flex-col w-[82vw] max-w-[280px] sm:w-64",
@@ -379,7 +379,7 @@ export default function Layout({ children }: LayoutProps) {
       >
         <div className="flex h-full flex-col justify-between">
           <div>
-            {/* SALONIQ Brand Header */}
+            {/* G-Spirit Brand Header */}
             <div className={cn("p-4 border-b border-gray-800/80 flex items-center justify-between", isCollapsed && "lg:p-3 lg:justify-center")}>
               <div className="flex items-center space-x-3 min-w-0">
                 <button
@@ -408,8 +408,8 @@ export default function Layout({ children }: LayoutProps) {
                   aria-hidden="true"
                 />
                 <div className={cn("min-w-0 cursor-pointer", isCollapsed && "lg:hidden")} onClick={() => navigate(isStaff ? '/staff' : isManager ? '/manager' : '/admin')}>
-                  <h2 className="text-base font-extrabold tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent">
-                    SALONIQ
+                  <h2 className="text-base font-extrabold tracking-wider text-amber-300">
+                    G-SPIRIT
                   </h2>
                   <p className="text-[9px] uppercase tracking-widest text-amber-400/70 font-semibold">
                     {isStaff ? 'Stylist & Staff Workspace' : isManager ? 'Branch Management' : 'Manage • Grow • Succeed'}
@@ -547,7 +547,7 @@ export default function Layout({ children }: LayoutProps) {
           <div className="p-3 border-t border-gray-800/80 bg-gray-950/60">
             <PwaInstallButton kind={isStaff ? 'staff' : isManager ? 'manager' : 'admin'} compact className={cn("mb-2.5", isCollapsed && "lg:hidden")} />
             <div className={cn("text-center text-[10px] text-gray-500 font-medium py-1", isCollapsed && "lg:hidden")}>
-              SALONIQ CRM â€¢ Central
+              G-SPIRIT SALON • CENTRAL
             </div>
           </div>
         </div>

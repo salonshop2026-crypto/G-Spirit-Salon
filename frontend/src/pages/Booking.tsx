@@ -593,7 +593,7 @@ export default function Booking() {
             <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
               <span className="md:hidden">Today</span>
-              <span className="hidden md:inline">Today's Appointments</span>
+              <span className="hidden md:inline">Todays</span>
             </span>
             <Badge
               variant="secondary"
@@ -623,7 +623,7 @@ export default function Booking() {
             <CalendarDays className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
               <span className="md:hidden">Upcoming</span>
-              <span className="hidden md:inline">Upcoming Appointments</span>
+              <span className="hidden md:inline">Upcoming</span>
             </span>
             <Badge
               variant="secondary"
@@ -653,7 +653,7 @@ export default function Booking() {
             <History className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0 hidden xs:inline-block md:inline-block" />
             <span className="truncate">
               <span className="md:hidden">History</span>
-              <span className="hidden md:inline">Appointments History</span>
+              <span className="hidden md:inline">History</span>
             </span>
             <Badge
               variant="secondary"

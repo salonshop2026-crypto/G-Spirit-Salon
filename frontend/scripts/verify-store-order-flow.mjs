@@ -6,24 +6,40 @@ console.log(' SALONIQ CRM: Store Order Flow, Taxes/Fees & Apt Cancellation Verif
 console.log('================================================================\n');
 
 const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261028_transactional_public_order.sql', import.meta.url));
+const completionMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261031_store_order_realtime_completion.sql', import.meta.url));
+const inventoryLinkMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261101_inventory_store_product_link.sql', import.meta.url));
+const statusConstraintRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261104_store_order_status_constraint_repair.sql', import.meta.url));
+const liveCompletionRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261105_live_store_completion_schema_repair.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
 const adminStorePath = fileURLToPath(new URL('../src/pages/Store.tsx', import.meta.url));
+const adminDashboardPath = fileURLToPath(new URL('../src/pages/Index.tsx', import.meta.url));
 const aptContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContext.tsx', import.meta.url));
 
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
+if (!existsSync(completionMigrationPath)) throw new Error(`Completion migration not found at: ${completionMigrationPath}`);
+if (!existsSync(inventoryLinkMigrationPath)) throw new Error(`Inventory link migration not found at: ${inventoryLinkMigrationPath}`);
+if (!existsSync(statusConstraintRepairPath)) throw new Error(`Status constraint repair migration not found at: ${statusConstraintRepairPath}`);
+if (!existsSync(liveCompletionRepairPath)) throw new Error(`Live completion repair migration not found at: ${liveCompletionRepairPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
 if (!existsSync(adminStorePath)) throw new Error(`Store.tsx not found at: ${adminStorePath}`);
+if (!existsSync(adminDashboardPath)) throw new Error(`Index.tsx not found at: ${adminDashboardPath}`);
 if (!existsSync(aptContextPath)) throw new Error(`AppointmentsContext.tsx not found at: ${aptContextPath}`);
 
 const migrationCode = readFileSync(migrationPath, 'utf8');
+const completionMigrationCode = readFileSync(completionMigrationPath, 'utf8');
+const inventoryLinkMigrationCode = readFileSync(inventoryLinkMigrationPath, 'utf8');
+const statusConstraintRepairCode = readFileSync(statusConstraintRepairPath, 'utf8');
+const liveCompletionRepairCode = readFileSync(liveCompletionRepairPath, 'utf8');
+const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
 const adminStoreCode = readFileSync(adminStorePath, 'utf8');
+const adminDashboardCode = readFileSync(adminDashboardPath, 'utf8');
 const aptContextCode = readFileSync(aptContextPath, 'utf8');
 
 let passedTests = 0;
@@ -67,22 +83,66 @@ assert(
 );
 
 assert(
+  statusConstraintRepairCode.includes('drop constraint if exists store_orders_order_status_check') &&
+  statusConstraintRepairCode.includes("'accepted'") &&
+  statusConstraintRepairCode.includes("'ready_for_pickup'") &&
+  statusConstraintRepairCode.includes("'completed'"),
+  'Production repair migration replaces the legacy order status constraint without swallowing errors'
+);
+
+assert(
+  liveCompletionRepairCode.includes('add column if not exists inventory_deducted_at') &&
+  liveCompletionRepairCode.includes('add column if not exists shop_id') &&
+  liveCompletionRepairCode.includes('create or replace function public.set_store_order_status') &&
+  liveCompletionRepairCode.includes('inventory_deducted_at = now()') &&
+  liveCompletionRepairCode.includes('inventory.stock >= line.quantity'),
+  'Production schema drift repair restores the completion audit marker, item shop scope and atomic RPC'
+);
+
+assert(
   migrationCode.toLowerCase().includes('create or replace function public.get_public_store_tax_fee_configs'),
   'Public RPC get_public_store_tax_fee_configs defined for storefront'
 );
 
 assert(
-  migrationCode.toLowerCase().includes('create or replace function public.create_public_store_order') &&
-  migrationCode.includes('store_products') &&
-  migrationCode.includes('stock = stock -'),
-  'Transactional RPC create_public_store_order handles inventory deduction and snapshot freezing'
+  completionMigrationCode.toLowerCase().includes('create or replace function public.create_public_store_order') &&
+  !completionCreationRpcCode.match(/stock\s*=\s*(?:product\.)?stock\s*-/i),
+  'Transactional public order creation persists items without deducting stock'
 );
 
 assert(
-  migrationCode.toLowerCase().includes('create or replace function public.cancel_public_store_order') &&
-  migrationCode.includes("ord.order_status <> 'pending'") &&
-  migrationCode.includes('stock = stock + item.quantity'),
-  'cancel_public_store_order strictly restricts cancellation to pending orders and replenishes stock'
+  completionMigrationCode.includes('add column if not exists inventory_deducted_at') &&
+  completionMigrationCode.includes('create or replace function public.set_store_order_status') &&
+  completionMigrationCode.includes("if p_status = 'completed'") &&
+  completionMigrationCode.includes('product.stock >= line.quantity'),
+  'Order completion RPC atomically guards idempotency and insufficient inventory'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes('add column if not exists inventory_item_id') &&
+  inventoryLinkMigrationCode.includes('store_products_shop_inventory_unique'),
+  'Store listings can link to exactly one branch inventory product without duplicate posting'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes('sync_linked_store_product_stock') &&
+  inventoryLinkMigrationCode.includes('after update of stock on public.inventory_items'),
+  'Inventory stock changes synchronize linked public store listings'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes('publish_store_product_from_inventory') &&
+  inventoryLinkMigrationCode.includes('returning id into resolved_inventory_id') &&
+  inventoryLinkMigrationCode.includes('This inventory product is already posted'),
+  'Legacy local inventory is materialized with a real UUID before publishing and duplicate posts are rejected'
+);
+
+assert(
+  inventoryLinkMigrationCode.includes("if p_status = 'completed'") &&
+  inventoryLinkMigrationCode.includes('set stock = inventory.stock - line.quantity') &&
+  inventoryLinkMigrationCode.includes('inventory.stock >= line.quantity') &&
+  inventoryLinkMigrationCode.includes('inventory_deducted_at = now()'),
+  'Completed orders atomically deduct linked inventory with stock and idempotency guards'
 );
 
 assert(
@@ -120,15 +180,37 @@ assert(
 
 assert(
   storeContextCode.includes('create_public_store_order') &&
-  storeContextCode.includes('cancel_public_store_order') &&
-  storeContextCode.includes('get_public_customer_orders'),
+  storeContextCode.includes('cancel_current_customer_order') &&
+  storeContextCode.includes('get_current_customer_orders'),
   'StoreContext delegates order placement, cancellation, and customer order fetching to database RPCs'
 );
 
 assert(
   storeContextCode.includes("table: 'store_orders'") &&
+  storeContextCode.includes("table: 'store_order_items'") &&
+  storeContextCode.includes('filter: shopFilter') &&
   storeContextCode.includes("table: 'store_tax_fee_configs'"),
-  'StoreContext configures real-time Supabase listeners for orders and tax/fee configurations'
+  'StoreContext configures shop-scoped realtime listeners for orders, items, products, and tax/fee configurations'
+);
+
+assert(
+  storeContextCode.includes("rpc('set_store_order_status'") &&
+  storeContextCode.includes('await Promise.all([refetchOrders(), fetchProductsFromSupabase(scopedShopId)])'),
+  'Admin status changes use the transactional RPC and refresh orders plus products after success'
+);
+
+assert(
+  storeContextCode.includes('The database did not confirm this order') &&
+  storeContextCode.includes("throw error instanceof Error ? error"),
+  'Public checkout cannot report success after a persistence failure'
+);
+
+assert(
+  storeContextCode.includes('inventoryItemId?: string | null') &&
+  storeContextCode.includes('inventory_item_id: newProduct.inventoryItemId || null') &&
+  storeContextCode.includes("rpc('publish_store_product_from_inventory'") &&
+  storeContextCode.includes("insert(payload).select('*').single()"),
+  'Store product publishing persists the inventory link before reporting success'
 );
 
 // -------------------------------------------------------------
@@ -208,7 +290,7 @@ assert(
 
 assert(
   accountCode.includes('aptToCancel') &&
-  accountCode.includes('cancel_public_appointment') &&
+  accountCode.includes('cancel_current_customer_appointment') &&
   accountCode.includes('Cancel Appointment'),
   'AccountPage provides appointment cancellation flow with confirmation dialog and RPC execution'
 );
@@ -255,10 +337,29 @@ assert(
 );
 
 assert(
+  adminDashboardCode.includes('<SelectItem value="pending"') &&
+  adminDashboardCode.includes('<SelectItem value="accepted"') &&
+  adminDashboardCode.includes('<SelectItem value="ready_for_pickup"') &&
+  adminDashboardCode.includes('<SelectItem value="completed"') &&
+  adminDashboardCode.includes('<SelectItem value="cancelled"') &&
+  adminDashboardCode.includes('await updateOrderStatus(order.id, val)'),
+  'Dashboard Orders tab mirrors Store order statuses and uses the same transactional updater'
+);
+
+assert(
   adminStoreCode.includes('order.taxDetails') &&
   adminStoreCode.includes('order.feeDetails') &&
   adminStoreCode.includes('Price Breakdown'),
   'Admin orders tab displays full financial breakdown (subtotal, itemized taxes, itemized fees, total)'
+);
+
+assert(
+  adminStoreCode.includes('Post from Inventory') &&
+  adminStoreCode.includes('useInventory()') &&
+  adminStoreCode.includes('!postedInventoryIds.has(item.id)') &&
+  adminStoreCode.includes('All inventory products are already posted') &&
+  adminStoreCode.includes('selectedInventoryItemId'),
+  'Admin can select only unposted inventory products, review them, and cannot repost a linked item'
 );
 
 // -------------------------------------------------------------

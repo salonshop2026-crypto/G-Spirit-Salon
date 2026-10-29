@@ -35,8 +35,8 @@ grant select, insert, update, delete on public.store_tax_fee_configs to authenti
 
 drop policy if exists store_tax_fee_configs_admin_all on public.store_tax_fee_configs;
 create policy store_tax_fee_configs_admin_all on public.store_tax_fee_configs for all to authenticated
-  using (public.is_global_admin() or (public.get_auth_user_role() in ('ADMIN', 'MANAGER')))
-  with check (public.is_global_admin() or (public.get_auth_user_role() in ('ADMIN', 'MANAGER')));
+  using (public.is_admin() or (public.get_auth_user_role() in ('ADMIN', 'MANAGER')))
+  with check (public.is_admin() or (public.get_auth_user_role() in ('ADMIN', 'MANAGER')));
 
 -- ============================================================================
 -- 2. STORE ORDERS TABLE ENHANCEMENTS

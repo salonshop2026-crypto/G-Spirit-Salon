@@ -171,7 +171,7 @@ export default function Purchases() {
     setSupplierAddress('');
     setPurchaseDate(format(new Date(), 'yyyy-MM-dd'));
     setPurchaseItems([
-      ...inventoryCatalog.map(item => ({ id: item.id, productName: item.name, quantity: 0, rate: Number(item.cost ?? item.price ?? 0), amount: 0 })),
+      ...inventoryCatalog.map(item => ({ id: item.id, productName: item.name, quantity: 0, rate: 0, amount: 0 })),
       { id: `item-${Date.now()}`, productName: '', quantity: 0, rate: 0, amount: 0 }
     ]);
     setInitialPaidAmount(0);
@@ -687,8 +687,8 @@ export default function Purchases() {
         <CardContent className="p-0">
           {filteredPurchases.length > 0 ? (
             <>
-              {/* Mobile Purchase Cards Feed (Smartphone < 768px) */}
-              <div className="block md:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
+              {/* Compact cards for phone and tablet layouts */}
+              <div className="block lg:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
                 {filteredPurchases.map((purchase) => {
                   const itemsSummary = (purchase.items || [])
                     .map(item => `${item.productName} (x${item.quantity})`)
@@ -848,20 +848,25 @@ export default function Purchases() {
                 })}
               </div>
 
-              {/* Desktop Table View (Tablet & Desktop >= 768px) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-xs text-left">
+              {/* Compact desktop table — all columns fit without horizontal scrolling */}
+              <div className="hidden lg:block overflow-hidden">
+                <table className="w-full table-fixed text-[11px] xl:text-xs text-left">
+                  <colgroup>
+                    <col className="w-[14%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[23%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[16%]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b bg-muted/40 text-foreground font-bold">
-                      <th className="py-3 px-3">Invoice #</th>
-                      <th className="py-3 px-3">Date</th>
-                      <th className="py-3 px-3">Supplier & Contact</th>
-                      <th className="py-3 px-3">Products Purchased</th>
-                      <th className="py-3 px-3 text-right">Total (₹)</th>
-                      <th className="py-3 px-3 text-right">Paid (₹)</th>
-                      <th className="py-3 px-3 text-right">Balance Due</th>
-                      <th className="py-3 px-3 text-center">Payment Status</th>
-                      <th className="py-3 px-3 text-right">Actions</th>
+                      <th className="py-2.5 px-2.5">Invoice / Date</th>
+                      <th className="py-2.5 px-2.5">Supplier</th>
+                      <th className="py-2.5 px-2.5">Products</th>
+                      <th className="py-2.5 px-2.5 text-right">Amount Summary</th>
+                      <th className="py-2.5 px-2.5 text-center">Status</th>
+                      <th className="py-2.5 px-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -889,21 +894,19 @@ export default function Purchases() {
                           }`}
                           title={isPendingOrPartial ? "Click to record full or partial payment" : "Click to view invoice"}
                         >
-                          {/* Invoice # */}
-                          <td className="py-3.5 px-3 font-extrabold text-foreground whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <FileText className={`h-3.5 w-3.5 ${isPendingOrPartial ? 'text-amber-500' : 'text-emerald-500'}`} />
-                              <span>{purchase.invoiceNumber}</span>
+                          {/* Invoice and date */}
+                          <td className="py-2.5 px-2.5 text-foreground">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <FileText className={`h-3.5 w-3.5 shrink-0 ${isPendingOrPartial ? 'text-amber-500' : 'text-emerald-500'}`} />
+                              <span className="font-extrabold truncate" title={purchase.invoiceNumber}>{purchase.invoiceNumber}</span>
+                            </div>
+                            <div className="mt-0.5 pl-5 text-[10px] text-muted-foreground whitespace-nowrap">
+                              {format(new Date(purchase.purchaseDate), 'dd MMM yyyy')}
                             </div>
                           </td>
 
-                          {/* Date */}
-                          <td className="py-3.5 px-3 whitespace-nowrap font-medium text-foreground">
-                            {format(new Date(purchase.purchaseDate), 'dd MMM yyyy')}
-                          </td>
-
                           {/* Supplier */}
-                          <td className="py-3.5 px-3 max-w-[200px]">
+                          <td className="py-2.5 px-2.5 min-w-0">
                             <div className="font-bold text-foreground truncate">{purchase.supplierName}</div>
                             {purchase.supplierPhone && (
                               <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -914,7 +917,7 @@ export default function Purchases() {
                           </td>
 
                           {/* Products */}
-                          <td className="py-3.5 px-3 max-w-[220px]">
+                          <td className="py-2.5 px-2.5 min-w-0">
                             <div className="truncate text-muted-foreground font-medium" title={itemsSummary}>
                               {itemsSummary || 'Salon Materials'}
                             </div>
@@ -923,41 +926,31 @@ export default function Purchases() {
                             </div>
                           </td>
 
-                          {/* Total Amount */}
-                          <td className="py-3.5 px-3 text-right font-extrabold text-foreground whitespace-nowrap">
-                            ₹{purchase.totalAmount.toLocaleString('en-IN')}
-                          </td>
-
-                          {/* Paid Amount */}
-                          <td className="py-3.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            ₹{purchase.paidAmount.toLocaleString('en-IN')}
-                          </td>
-
-                          {/* Balance Due */}
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                            {purchase.balanceAmount > 0 ? (
-                              <span className="font-extrabold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded border border-rose-200">
-                                ₹{purchase.balanceAmount.toLocaleString('en-IN')}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground font-semibold">₹0</span>
-                            )}
+                          {/* Total, paid and balance in one compact cell */}
+                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                            <div className="font-extrabold text-foreground">₹{purchase.totalAmount.toLocaleString('en-IN')}</div>
+                            <div className="mt-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              Paid ₹{purchase.paidAmount.toLocaleString('en-IN')}
+                            </div>
+                            <div className={`text-[10px] font-bold ${purchase.balanceAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-muted-foreground'}`}>
+                              Due ₹{purchase.balanceAmount.toLocaleString('en-IN')}
+                            </div>
                           </td>
 
                           {/* Payment Status */}
-                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                             {getStatusBadge(purchase.paymentStatus)}
                           </td>
 
                           {/* Actions */}
-                          <td className="py-3.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-end gap-0.5 xl:gap-1">
                               {/* Pay button if balance > 0 */}
                               {purchase.balanceAmount > 0 && (
                                 <Button
                                   variant="default"
                                   size="sm"
-                                  className="h-7 text-[11px] px-2.5 font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm cursor-pointer"
+                                  className="h-7 text-[10px] xl:text-[11px] px-1.5 xl:px-2 font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm cursor-pointer"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleOpenPaymentModal(purchase);
@@ -1129,6 +1122,13 @@ export default function Purchases() {
               </div>
 
               <div className="space-y-2 border rounded-lg p-2.5 bg-card">
+                <div className="hidden lg:grid grid-cols-12 gap-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <div className="col-span-5">Item Name</div>
+                  <div className="col-span-2 text-center">Select Quantity</div>
+                  <div className="col-span-2 text-right">Add Purchase Cost</div>
+                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1"><span className="sr-only">Actions</span></div>
+                </div>
                 {purchaseItems.map((item, index) => (
                   <div key={item.id} className="grid grid-cols-12 gap-2 items-center bg-muted/30 p-2 rounded-md">
                     {/* Product Name */}
@@ -1159,9 +1159,8 @@ export default function Purchases() {
                       <Input
                         type="number"
                         min="0"
-                        placeholder="Rate ₹"
+                        placeholder="Purchase cost ₹"
                         value={item.rate || ''}
-                        readOnly={inventoryCatalog.some(catalogItem => catalogItem.id === item.id)}
                         onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
                         className="h-8 text-xs text-right font-semibold"
                       />

@@ -48,7 +48,7 @@ values (true, null)
 on conflict (singleton) do nothing;
 
 -- Auto-configure only when the existing authorization data has exactly one
--- active Admin/Super Admin with one valid available shop. Otherwise remain NULL.
+-- active Admin/Admin with one valid available shop. Otherwise remain NULL.
 update public.app_settings settings
 set public_catalog_shop_id = candidate.shop_id,
     updated_at = now()
@@ -56,7 +56,7 @@ from (
   select min(p.shop_id) as shop_id
   from public.profiles p
   join public.shops s on s.id = p.shop_id and s.is_available = true
-  where p.role in ('SUPER_ADMIN', 'ADMIN') and p.is_active = true
+  where p.role in ('ADMIN') and p.is_active = true
   having count(*) = 1 and count(distinct p.shop_id) = 1
 ) candidate
 where settings.singleton = true
@@ -68,8 +68,8 @@ grant select, insert, update on public.app_settings to authenticated;
 
 drop policy if exists app_settings_admin_manage on public.app_settings;
 create policy app_settings_admin_manage on public.app_settings for all to authenticated
-  using (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'))
-  with check (public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN'));
+  using (public.get_auth_user_role() in ('ADMIN'))
+  with check (public.get_auth_user_role() in ('ADMIN'));
 
 create or replace function public.resolve_public_catalog_shop_id()
 returns bigint
@@ -93,7 +93,7 @@ begin
   from public.profiles p
   join public.shops sh on sh.id = p.shop_id
   where p.shop_id = resolved_shop_id
-    and p.role in ('SUPER_ADMIN', 'ADMIN')
+    and p.role in ('ADMIN')
     and p.is_active = true
     and sh.is_available = true;
 
@@ -118,7 +118,7 @@ create policy authenticated_read_services on public.services for select to authe
     is_active = true and (
       shop_id = public.resolve_public_catalog_shop_id()
       or
-      public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN')
+      public.get_auth_user_role() in ('ADMIN')
       or (public.get_auth_user_role() in ('MANAGER', 'STAFF') and shop_id = public.get_auth_user_shop_id())
     )
   );
@@ -126,11 +126,11 @@ create policy authenticated_read_services on public.services for select to authe
 drop policy if exists services_admin_manager_manage on public.services;
 create policy services_admin_manager_manage on public.services for all to authenticated
   using (
-    (public.get_auth_user_role() = 'SUPER_ADMIN')
+    (public.get_auth_user_role() = 'ADMIN')
     or (public.get_auth_user_role() in ('ADMIN', 'MANAGER') and shop_id = public.get_auth_user_shop_id())
   )
   with check (
-    (public.get_auth_user_role() = 'SUPER_ADMIN')
+    (public.get_auth_user_role() = 'ADMIN')
     or (public.get_auth_user_role() in ('ADMIN', 'MANAGER') and shop_id = public.get_auth_user_shop_id())
   );
 

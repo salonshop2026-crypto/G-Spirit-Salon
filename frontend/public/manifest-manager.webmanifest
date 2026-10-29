@@ -1,6 +1,6 @@
 {
   "id": "/saloniq-manager-pwa",
-  "name": "SALONIQ Manager",
+  "name": "G-Spirit Manager",
   "short_name": "Manager",
   "description": "Branch operations, shop staff management, and daily salon bookings.",
   "start_url": "/manager",

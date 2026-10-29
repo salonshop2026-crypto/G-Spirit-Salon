@@ -55,6 +55,9 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [supplyTargetShop, setSupplyTargetShop] = useState('');
   const [supplyQuantities, setSupplyQuantities] = useState<Record<string, number>>({});
   const [supplyShops, setSupplyShops] = useState<Array<{ id: number; name: string }>>([]);
+  const [isLoadingSupplyShops, setIsLoadingSupplyShops] = useState(false);
+  const [supplyShopsError, setSupplyShopsError] = useState('');
+  const [supplyShopsLoadKey, setSupplyShopsLoadKey] = useState(0);
   const [isSendingSupply, setIsSendingSupply] = useState(false);
   const activeShopId = getActiveShopIdSync();
   const isAdmin = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN'; } catch { return false; } })();
@@ -66,15 +69,48 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       setIsSupplyModalOpen(false);
       return;
     }
-    void supabase.from('shops').select('id, name').eq('is_available', true).order('name').then(({ data, error }) => {
-      if (error) { toast.error('Could not load branches.'); return; }
-      setSupplyShops((data || []).filter(shop => Number(shop.id) !== activeShopId).map(shop => ({ id: Number(shop.id), name: shop.name })));
-    });
-  }, [isSupplyModalOpen, activeShopId]);
+
+    let cancelled = false;
+    setIsLoadingSupplyShops(true);
+    setSupplyShopsError('');
+
+    void supabase
+      .from('shops')
+      .select('id, shop_name')
+      .eq('is_available', true)
+      .order('shop_name')
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setSupplyShops([]);
+          setSupplyShopsError('Branches could not be loaded. Check your connection and try again.');
+          toast.error(`Could not load branches: ${error.message}`);
+          return;
+        }
+
+        const availableBranches = (data || [])
+          .filter(shop => Number(shop.id) !== activeShopId)
+          .map(shop => ({ id: Number(shop.id), name: String(shop.shop_name || `Branch ${shop.id}`) }));
+
+        setSupplyShops(availableBranches);
+        setSupplyTargetShop(current =>
+          current && availableBranches.some(branch => String(branch.id) === current) ? current : ''
+        );
+      })
+      .then(() => {
+        if (!cancelled) setIsLoadingSupplyShops(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupplyModalOpen, activeShopId, supplyShopsLoadKey]);
 
   const handleSendSupply = async () => {
     if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
-    const lines = items.map(item => ({ itemId: item.id, quantity: Number(supplyQuantities[item.id] || 0) })).filter(line => line.quantity > 0);
+    const lines = items
+      .map(item => ({ itemId: item.id, quantity: Math.floor(Number(supplyQuantities[item.id] || 0)) }))
+      .filter(line => line.quantity > 0);
     if (!lines.length) { toast.error('Enter a quantity for at least one item.'); return; }
     setIsSendingSupply(true);
     try {
@@ -300,8 +336,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:shrink-0">
+          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300 whitespace-nowrap">
             <Send className="h-4 w-4 mr-1.5" /> New Supply
           </Button>}
           {!inUseOnly && <Button
@@ -309,7 +345,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               resetForm();
               setIsAddModalOpen(true);
             }}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-md shadow-amber-500/20 text-xs sm:text-sm"
+            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-md shadow-amber-500/20 text-xs sm:text-sm whitespace-nowrap"
           >
             <Plus className="h-4 w-4 mr-1.5" />
             Add New Material
@@ -378,39 +414,42 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3">
-          <div className="overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0">
-            <TabsList className="bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max sm:w-auto flex items-center">
-              {!inUseOnly && <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        <div className="flex flex-col gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3 lg:sticky lg:top-[60px] lg:z-30 lg:bg-background/95 lg:backdrop-blur-md lg:px-2 lg:pt-2 lg:-mx-2 lg:rounded-b-xl lg:shadow-sm">
+          <div className="overflow-x-auto lg:overflow-visible scrollbar-none max-w-full pb-1 lg:pb-0">
+            <TabsList className={cn(
+              "bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max min-w-full lg:w-full grid items-center",
+              inUseOnly ? "grid-cols-1" : "grid-cols-3"
+            )}>
+              {!inUseOnly && <TabsTrigger value="all" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0">
                 <Package className="h-4 w-4" />
-                <span>All Inventory ({items.length})</span>
+                <span className="truncate">All Inventory ({items.length})</span>
               </TabsTrigger>}
-              <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap shrink-0">
+              <TabsTrigger value="in-use" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 whitespace-nowrap min-w-0">
                 <Flame className="h-4 w-4" />
-                <span>(In Used) Products ({inUseRecords.length})</span>
+                <span className="truncate">In Use ({inUseRecords.length})</span>
               </TabsTrigger>
-              {!inUseOnly && <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              {!inUseOnly && <TabsTrigger value="low-stock" className="text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0">
                 <AlertTriangle className="h-4 w-4 text-rose-500" />
-                <span>Low Stock ({lowStockCount})</span>
+                <span className="truncate">Low Stock ({lowStockCount})</span>
               </TabsTrigger>}
             </TabsList>
           </div>
 
           {/* Controls bar (Search, Category, View toggle) */}
           {activeTab !== 'in-use' && (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:flex-initial">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:justify-end">
+              <div className="relative flex-1 min-w-[180px] lg:max-w-sm">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search name or brand..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  className="pl-8 h-8 text-xs w-full sm:w-[180px]"
+                  className="pl-8 h-8 text-xs w-full"
                 />
               </div>
 
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-8 text-xs w-[120px] sm:w-[130px] shrink-0">
+                <SelectTrigger className="h-8 text-xs w-[130px] sm:w-[180px] shrink-0">
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -420,7 +459,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 </SelectContent>
               </Select>
 
-              <div className="flex items-center border rounded-md p-0.5 bg-muted/40">
+              <div className="flex items-center border rounded-md p-0.5 bg-muted/40 shrink-0">
                 <button
                   onClick={() => setViewMode('grid')}
                   className={cn("p-1 rounded text-xs", viewMode === 'grid' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground")}
@@ -1081,31 +1120,46 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5 text-sky-600" /> Send Branch Supply</DialogTitle>
-            <DialogDescription>Choose a receiving branch and enter quantities. Stock will be deducted here and added to that branch together.</DialogDescription>
+            <DialogDescription>Choose a receiving branch and enter the number of product units to send. Stock will be deducted here and added to that branch together.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Receiving Branch</Label>
               <Select value={supplyTargetShop} onValueChange={setSupplyTargetShop}>
-                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <SelectTrigger disabled={isLoadingSupplyShops || Boolean(supplyShopsError)}>
+                  <SelectValue placeholder={isLoadingSupplyShops ? 'Loading branches…' : 'Select branch'} />
+                </SelectTrigger>
                 <SelectContent>{supplyShops.map(shop => <SelectItem key={shop.id} value={String(shop.id)}>{shop.name}</SelectItem>)}</SelectContent>
               </Select>
-              {supplyShops.length === 0 && <p className="text-xs text-muted-foreground">No other available branches were found.</p>}
+              {supplyShopsError ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 px-3 py-2">
+                  <p className="text-xs text-rose-700 dark:text-rose-300">{supplyShopsError}</p>
+                  <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => setSupplyShopsLoadKey(key => key + 1)}>
+                    Retry
+                  </Button>
+                </div>
+              ) : !isLoadingSupplyShops && supplyShops.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No other active branches are available for supply.</p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Supply Quantity (Product Units)</Label>
+              <p className="text-[11px] text-muted-foreground">Enter pack or item counts only—not product weight or volume.</p>
             </div>
             <div className="max-h-[45vh] overflow-y-auto rounded-lg border divide-y">
               {items.map(item => (
-                <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto_92px] items-center gap-3 p-3">
+                <div key={item.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_110px] items-center gap-2 sm:gap-3 p-3">
                   <div className="min-w-0"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-xs text-muted-foreground">{item.brand}</p></div>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: {item.stock} {item.unit || 'units'}</span>
-                  <Input type="number" min="0" max={item.stock} step="any" aria-label={`Supply quantity for ${item.name}`} placeholder="Qty" value={supplyQuantities[item.id] ?? ''}
-                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Number(event.target.value) || 0)) }))} />
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: <strong className="text-foreground">{item.stock} units</strong></span>
+                  <Input type="number" min="0" max={item.stock} step="1" inputMode="numeric" aria-label={`Supply units for ${item.name}`} placeholder="Units" value={supplyQuantities[item.id] ?? ''}
+                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Math.floor(Number(event.target.value) || 0))) }))} />
                 </div>
               ))}
             </div>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsSupplyModalOpen(false)}>Cancel</Button>
-            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
+            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || isLoadingSupplyShops || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
               <Send className="h-4 w-4 mr-2" /> {isSendingSupply ? 'Sending…' : 'Send Supply'}
             </Button>
           </DialogFooter>

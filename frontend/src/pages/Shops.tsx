@@ -183,11 +183,11 @@ export default function Shops() {
             </span>
             <span>Shops Management</span>
             <Badge variant="outline" className="text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 ml-1.5">
-              7 Predefined Branches
+              {totalShopsCount} Real Branches
             </Badge>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Multi-shop salon operations. Manage all 7 branches, assign shop leadership, coordinate staff teams, and monitor branch availability.
+            Manage the real G-Spirit Salon branches, assigned managers, staff teams, and branch availability.
           </p>
         </div>
 
@@ -219,9 +219,9 @@ export default function Shops() {
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Total Predefined Shops</p>
+              <p className="text-xs text-muted-foreground font-medium">Total G-Spirit Shops</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-foreground mt-0.5">{totalShopsCount}</h3>
-              <p className="text-[11px] text-muted-foreground mt-1">7 Initialized Branches</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Live Supabase Branches</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
               <Store className="h-5 w-5" />
@@ -350,7 +350,7 @@ export default function Shops() {
 
       {/* Main Content: Grid vs Table */}
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 items-stretch">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-3 items-stretch">
           {filteredShops.map(shop => {
             const hasManager = Boolean(shop.manager);
             const isAssignedToUser = isManager && String(user.shopId) === String(shop.id);
@@ -363,7 +363,7 @@ export default function Shops() {
                   isAssignedToUser && "ring-2 ring-amber-500/60 border-amber-500"
                 )}
               >
-                <CardHeader className="p-2.5 sm:p-6 pb-2 sm:pb-3">
+                <CardHeader className="p-2.5 sm:p-4 pb-2 sm:pb-3">
                   <div className="flex items-start justify-between gap-1.5 sm:gap-2">
                     <div className="space-y-0.5 sm:space-y-1 min-w-0">
                       <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
@@ -403,7 +403,7 @@ export default function Shops() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-2.5 sm:p-6 pt-0 sm:pt-0 space-y-2 sm:space-y-3 pb-2.5 sm:pb-3 flex-1 flex flex-col justify-between">
+                <CardContent className="p-2.5 sm:p-4 pt-0 sm:pt-0 space-y-2 sm:space-y-3 pb-2.5 sm:pb-3 flex-1 flex flex-col justify-between">
                   {/* Mobile-Only Compact View (< sm) */}
                   <div className="sm:hidden space-y-2 flex-1 flex flex-col justify-between">
                     <div className="rounded-lg border border-border/60 bg-muted/30 p-2 space-y-1 text-xs">
@@ -506,23 +506,23 @@ export default function Shops() {
                   </div>
                 </CardContent>
 
-                <CardFooter className="hidden sm:flex pt-3 border-t-2 border-slate-200 dark:border-slate-800 items-center justify-between gap-2 bg-muted/10">
+                <CardFooter className="hidden sm:flex px-3 xl:px-4 pb-3 pt-3 border-t-2 border-slate-200 dark:border-slate-800 items-center gap-1.5 bg-muted/10">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={(e) => handleQuickEditOpen(shop, e)}
-                    className="h-8 text-xs font-semibold border-slate-300 dark:border-slate-700 cursor-pointer"
+                    className="h-8 flex-1 min-w-0 px-2 text-xs font-semibold border-slate-300 dark:border-slate-700 cursor-pointer"
                   >
-                    <Edit className="h-3.5 w-3.5 mr-1 text-primary" />
-                    Edit Shop
+                    <Edit className="h-3.5 w-3.5 mr-1 text-primary shrink-0" />
+                    <span className="truncate">Edit Shop</span>
                   </Button>
                   <Button
                     size="sm"
                     onClick={() => handleOpenDetails(shop.id)}
-                    className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-xs cursor-pointer"
+                    className="h-8 flex-1 min-w-0 px-2 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-xs cursor-pointer"
                   >
-                    <span>Manage Shop</span>
-                    <ExternalLink className="h-3 w-3 ml-1" />
+                    <span className="truncate">Manage Shop</span>
+                    <ExternalLink className="h-3 w-3 ml-1 shrink-0" />
                   </Button>
                 </CardFooter>
               </Card>
@@ -627,7 +627,7 @@ export default function Shops() {
           </div>
           <h3 className="text-base font-bold text-foreground">No shops match your criteria</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            Try adjusting your search query or clear the active filter to view all 7 predefined salon branches.
+            Try adjusting your search query or clear the active filter to view all G-Spirit Salon branches.
           </p>
           <Button
             variant="outline"

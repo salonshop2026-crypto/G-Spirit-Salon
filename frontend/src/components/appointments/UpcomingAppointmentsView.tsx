@@ -215,10 +215,17 @@ export function UpcomingAppointmentsView({
         return true;
       })
       .sort((a, b) => {
+        const getPriority = (apt: Appointment) => {
+          const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+          return paymentInfo.isPaid || apt.status === 'completed' ? 1 : 0;
+        };
+        const priorityDifference = getPriority(a) - getPriority(b);
+        if (priorityDifference !== 0) return priorityDifference;
+
         const dateComp = (a.date || '').localeCompare(b.date || '');
         if (dateComp !== 0) return dateComp;
         return (a.time || '').localeCompare(b.time || '');
-      });
+    });
   }, [appointments, customers, tallyItems, searchQuery, dateFilter, selectedStaff, paymentFilter, todayStr, tomorrowStr, nextWeekStr, nextMonthStr, mode]);
 
   // KPI Metrics
@@ -431,8 +438,8 @@ export function UpcomingAppointmentsView({
       {/* Appointments List (Table for Desktop, Responsive Cards for Mobile) */}
       {filteredAppointments.length > 0 ? (
         <div className="space-y-4">
-          {/* Mobile Card Feed (<md:) */}
-          <div className="block md:hidden space-y-3">
+          {/* Compact appointment cards across mobile and large screens */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
             {filteredAppointments.map((apt) => {
               const matchedCustomer = findMatchingCustomer(apt, customers);
               const isNewCustomer = !matchedCustomer;
@@ -616,7 +623,7 @@ export function UpcomingAppointmentsView({
           </div>
 
           {/* Desktop & Tablet Table (Preserved 100%) */}
-          <div className="hidden md:block rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
+          <div className="hidden rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto scrollbar-thin">
             <table className="w-full text-xs text-left min-w-[700px]">
               <thead>

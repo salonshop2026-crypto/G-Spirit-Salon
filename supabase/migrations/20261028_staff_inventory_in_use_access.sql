@@ -19,14 +19,14 @@ create policy authenticated_inventory_in_use on public.inventory_in_use
   using (exists (
     select 1 from public.inventory_items i
     where i.id = inventory_in_use.item_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() in ('MANAGER', 'STAFF')
           and i.shop_id = public.current_authorized_shop_id()))
   ))
   with check (exists (
     select 1 from public.inventory_items i
     where i.id = inventory_in_use.item_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() in ('MANAGER', 'STAFF')
           and i.shop_id = public.current_authorized_shop_id()))
   ));

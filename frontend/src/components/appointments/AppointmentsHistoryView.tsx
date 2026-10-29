@@ -199,6 +199,14 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
       }
 
       return true;
+    }).sort((a, b) => {
+      const getPriority = (apt: Appointment) => {
+        if (apt.status === 'cancelled') return 2;
+        const paymentInfo = getAppointmentPaymentInfo(apt, tallyItems);
+        return paymentInfo.isPaid || apt.status === 'completed' ? 1 : 0;
+      };
+
+      return getPriority(a) - getPriority(b);
     });
   }, [allHistoryAppointments, customers, tallyItems, searchQuery, dateFilter, statusFilter, selectedStaff, paymentFilter, todayStr, yesterdayStr, lastWeekStr, lastMonthStr]);
 
@@ -430,9 +438,9 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
 
       {/* History Table Container */}
       {filteredAppointments.length > 0 ? (
-        <div className="rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-card shadow-sm overflow-hidden flex flex-col">
-          {/* Mobile Appointment Cards Feed (< 768px) */}
-          <div className="block md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+        <div className="space-y-4">
+          {/* Compact appointment cards across mobile and large screens */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
             {paginatedAppointments.map((apt) => {
               const matchedCustomer = findMatchingCustomer(apt, customers);
               const isNewCustomer = !matchedCustomer;
@@ -452,7 +460,7 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
               return (
                 <div
                   key={`mobile-${apt.id}`}
-                  className={`p-3.5 space-y-3 transition-colors ${
+                  className={`p-3.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 space-y-3 transition-colors ${
                     isCancelled ? 'bg-rose-50/30 dark:bg-rose-950/20' : 'bg-card'
                   }`}
                 >
@@ -618,7 +626,7 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
           </div>
 
           {/* Desktop Table (>= 768px) */}
-          <div className="hidden md:block overflow-x-auto scrollbar-thin">
+          <div className="hidden overflow-x-auto scrollbar-thin">
             <table className="w-full text-xs text-left min-w-[720px]">
               <thead>
                 <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-muted/40 text-foreground font-bold">

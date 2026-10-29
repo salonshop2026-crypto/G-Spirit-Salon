@@ -4,7 +4,7 @@
 
 begin;
 
-create or replace function public.is_global_admin()
+create or replace function public.is_admin()
 returns boolean
 language sql stable security definer
 set search_path = public, pg_temp
@@ -13,7 +13,7 @@ as $$
     select 1 from public.profiles p
     where p.id = auth.uid()
       and p.is_active = true
-      and p.role in ('SUPER_ADMIN', 'ADMIN')
+      and p.role in ('ADMIN')
   );
 $$;
 
@@ -35,7 +35,7 @@ returns boolean
 language sql stable security definer
 set search_path = public, pg_temp
 as $$
-  select public.is_global_admin()
+  select public.is_admin()
       or target_shop_id = public.current_authorized_shop_id();
 $$;
 
@@ -54,11 +54,11 @@ as $$
   limit 1;
 $$;
 
-revoke all on function public.is_global_admin() from public;
+revoke all on function public.is_admin() from public;
 revoke all on function public.current_authorized_shop_id() from public;
 revoke all on function public.can_access_shop(bigint) from public;
 revoke all on function public.current_staff_member_id() from public;
-grant execute on function public.is_global_admin() to authenticated;
+grant execute on function public.is_admin() to authenticated;
 grant execute on function public.current_authorized_shop_id() to authenticated;
 grant execute on function public.can_access_shop(bigint) to authenticated;
 grant execute on function public.current_staff_member_id() to authenticated;
@@ -90,7 +90,7 @@ begin
   if not exists (
     select 1 from public.profiles p
     where p.shop_id = resolved_shop_id
-      and p.role in ('SUPER_ADMIN', 'ADMIN')
+      and p.role in ('ADMIN')
       and p.is_active = true
   ) then
     raise exception 'Public catalog shop has no active Admin';
@@ -113,9 +113,9 @@ drop policy if exists profiles_self_update_policy on public.profiles;
 drop policy if exists profiles_read_scope on public.profiles;
 drop policy if exists profiles_admin_manage on public.profiles;
 create policy profiles_read_scope on public.profiles for select to authenticated
-  using (public.is_global_admin() or id = auth.uid());
+  using (public.is_admin() or id = auth.uid());
 create policy profiles_admin_manage on public.profiles for all to authenticated
-  using (public.is_global_admin()) with check (public.is_global_admin());
+  using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists authenticated_manage_shops on public.shops;
 drop policy if exists public_read_shops on public.shops;
@@ -124,9 +124,9 @@ drop policy if exists shops_manager_update_policy on public.shops;
 drop policy if exists shops_authenticated_read on public.shops;
 drop policy if exists shops_admin_manage on public.shops;
 create policy shops_authenticated_read on public.shops for select to authenticated
-  using (public.is_global_admin() or id = public.current_authorized_shop_id());
+  using (public.is_admin() or id = public.current_authorized_shop_id());
 create policy shops_admin_manage on public.shops for all to authenticated
-  using (public.is_global_admin()) with check (public.is_global_admin());
+  using (public.is_admin()) with check (public.is_admin());
 create policy public_read_main_shop on public.shops for select to anon
   using (id = public.resolve_public_catalog_shop_id() and is_available = true);
 
@@ -161,9 +161,9 @@ begin
       execute format('drop policy if exists admin_manager_shop_manage on public.%I', table_name);
       execute format(
         'create policy admin_manager_shop_manage on public.%I for all to authenticated
-         using (public.is_global_admin() or
+         using (public.is_admin() or
            (public.get_auth_user_role() = ''MANAGER'' and shop_id = public.current_authorized_shop_id()))
-         with check (public.is_global_admin() or
+         with check (public.is_admin() or
            (public.get_auth_user_role() = ''MANAGER'' and shop_id = public.current_authorized_shop_id()))', table_name
       );
     end if;
@@ -265,13 +265,13 @@ create policy authenticated_inventory_in_use on public.inventory_in_use for all 
   using (exists (
     select 1 from public.inventory_items i
     where i.id = inventory_in_use.item_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() = 'MANAGER' and i.shop_id = public.current_authorized_shop_id()))
   ))
   with check (exists (
     select 1 from public.inventory_items i
     where i.id = inventory_in_use.item_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() = 'MANAGER' and i.shop_id = public.current_authorized_shop_id()))
   ));
 
@@ -281,13 +281,13 @@ create policy authenticated_store_order_items on public.store_order_items for al
   using (exists (
     select 1 from public.store_orders o
     where o.id = store_order_items.order_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() = 'MANAGER' and o.shop_id = public.current_authorized_shop_id()))
   ))
   with check (exists (
     select 1 from public.store_orders o
     where o.id = store_order_items.order_id
-      and (public.is_global_admin() or
+      and (public.is_admin() or
         (public.get_auth_user_role() = 'MANAGER' and o.shop_id = public.current_authorized_shop_id()))
   ));
 

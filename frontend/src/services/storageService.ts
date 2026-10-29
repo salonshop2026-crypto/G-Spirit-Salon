@@ -33,7 +33,7 @@ export async function getAdminUploadSession(): Promise<AdminUploadSessionResult>
         }
 
         const normalizedRole = role ? role.toUpperCase() : 'ADMIN';
-        if (['ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(normalizedRole)) {
+        if (['ADMIN', 'MANAGER'].includes(normalizedRole)) {
           return {
             isAuthenticated: true,
             accessToken: session.access_token,
@@ -57,7 +57,7 @@ export async function getAdminUploadSession(): Promise<AdminUploadSessionResult>
       const storedUser = JSON.parse(storedUserJson);
       const role = String(storedUser.role || '').toUpperCase();
 
-      if (['ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(role)) {
+      if (['ADMIN', 'MANAGER'].includes(role)) {
         // If storedToken is a Supabase JWT, attempt to restore it into the Supabase client
         if (isSupabaseConfigured && supabase) {
           try {
@@ -133,7 +133,7 @@ export async function uploadShowcaseImage(file: File): Promise<string> {
     throw new Error('A valid signed-in session is required to upload images.');
   }
 
-  if (auth.role && !['ADMIN', 'SUPER_ADMIN', 'MANAGER'].includes(auth.role)) {
+  if (auth.role && !['ADMIN', 'MANAGER'].includes(auth.role)) {
     throw new Error('Unauthorized: only administrators and managers can upload showcase images.');
   }
 

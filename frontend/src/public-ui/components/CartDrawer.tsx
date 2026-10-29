@@ -124,7 +124,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
     try {
       const order = await placeOrder({
         customerName: trimmedName,
-        customerPhone: `+91 ${cleanPhone.slice(-10)}`,
+        customerPhone: cleanPhone.slice(-10),
         deliveryType,
         address: deliveryType === 'delivery' ? address.trim() : undefined,
         items: cartItems.map(item => ({

@@ -133,7 +133,7 @@ export default function StaffDashboard() {
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold mx-auto">
               <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-              SALONIQ Stylist PWA
+              G-Spirit Stylist PWA
             </div>
             <CardTitle className="text-2xl font-bold tracking-tight text-white">
               Stylist & Staff Portal
@@ -223,7 +223,7 @@ export default function StaffDashboard() {
     );
   }
 
-  // Authenticated Staff Workspace: Reuses official SALONIQ CRM Layout
+  // Authenticated Staff Workspace: Reuses official G-Spirit layout
   return (
     <Layout>
       {isAttendanceTab ? (

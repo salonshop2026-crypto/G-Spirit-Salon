@@ -78,7 +78,7 @@ export default function AttendanceManagement() {
   const isManagerUser = user?.role === 'MANAGER';
   const isManager = isManagerRoute || isManagerUser;
   const managerLocked = isManager;
-  const isAdmin = !isManager && (user?.role === 'ADMIN' || (user?.role as string) === 'SUPER_ADMIN');
+  const isAdmin = !isManager && user?.role === 'ADMIN';
 
   // Branch Scope: Locked for Managers, Selectable for Admins
   const [selectedShopFilter, setSelectedShopFilter] = useState<number>(() => {

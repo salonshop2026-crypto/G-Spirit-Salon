@@ -120,7 +120,7 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
       return <Navigate to="/staff" replace />;
     } else if (user.role === 'MANAGER') {
       return <Navigate to="/manager" replace />;
-    } else if (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') {
+    } else if (user.role === 'ADMIN') {
       return <Navigate to="/admin" replace />;
     }
     return <Navigate to="/admin" replace />;
@@ -169,7 +169,7 @@ const BookingRouteDispatcher = () => {
     return <Navigate to={`/staff/booking${location.search}${location.hash}`} replace />;
   }
 
-  if (user?.role === 'ADMIN' || (user?.role as string) === 'SUPER_ADMIN') {
+  if (user?.role === 'ADMIN') {
     return <Navigate to={`/admin/booking${location.search}${location.hash}`} replace />;
   }
 
@@ -193,7 +193,7 @@ const RoleRouteRedirect = ({
   const { user } = useAuth();
   const location = useLocation();
 
-  if ((user?.role === 'ADMIN' || (user?.role as string) === 'SUPER_ADMIN') && adminTo) {
+  if (user?.role === 'ADMIN' && adminTo) {
     return <Navigate to={`${adminTo}${location.search}${location.hash}`} replace />;
   }
 

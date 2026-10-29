@@ -14,7 +14,7 @@ create table if not exists public.inventory_transfers (
 alter table public.inventory_transfers enable row level security;
 drop policy if exists inventory_transfers_admin_read on public.inventory_transfers;
 create policy inventory_transfers_admin_read on public.inventory_transfers
-  for select to authenticated using (public.is_global_admin());
+  for select to authenticated using (public.is_admin());
 
 create or replace function public.send_inventory_supply(
   p_source_shop_id bigint,
@@ -31,7 +31,7 @@ declare
   target_item public.inventory_items%rowtype;
   requested_qty numeric;
 begin
-  if not public.is_global_admin() then
+  if not public.is_admin() then
     raise exception 'Only an admin can send inventory between branches';
   end if;
   if p_source_shop_id = p_target_shop_id then

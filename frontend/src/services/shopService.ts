@@ -135,6 +135,75 @@ type LocalStaffRecord = ShopStaff & {
   profileUserId?: string;
 };
 
+interface DatabaseShopRow {
+  id: string | number;
+  shop_name: string;
+  address?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  owner_name?: string | null;
+  opening_hours?: string | null;
+  is_available?: boolean | null;
+  manager_id?: string | null;
+  manager_name?: string | null;
+  manager_phone?: string | null;
+  manager_email?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+interface DatabaseStaffRow {
+  id: string | number;
+  shop_id: string | number;
+  name: string;
+  role?: string | null;
+  phone_number?: string | null;
+  email?: string | null;
+  user_name?: string | null;
+  photo?: string | null;
+  available?: boolean | null;
+  specialties?: string[] | null;
+  rating?: number | string | null;
+  working_start?: string | null;
+  working_end?: string | null;
+  created_at?: string | null;
+}
+
+function managerFromShop(row: DatabaseShopRow): ShopManager | undefined {
+  if (!row.manager_name) return undefined;
+  const shopId = String(row.id);
+  return {
+    id: row.manager_id || `shop-${shopId}-manager`,
+    fullName: row.manager_name,
+    phone: row.manager_phone || '',
+    email: row.manager_email || '',
+    userName: row.manager_email?.split('@')[0] || row.manager_name.toLowerCase().replace(/[^a-z0-9]+/g, '.'),
+    role: 'MANAGER',
+    status: 'active',
+    assignedShopId: shopId,
+    assignedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  };
+}
+
+function mapDatabaseShop(row: DatabaseShopRow, staffCount: number): ShopRecord {
+  return {
+    id: String(row.id),
+    name: row.shop_name,
+    address: row.address || '',
+    phone: row.phone_number || '',
+    email: row.email || '',
+    ownerName: row.owner_name || 'Gaurav C. Shinde',
+    openingHours: row.opening_hours || '09:00 AM - 09:00 PM',
+    status: row.is_available === false ? 'inactive' : 'active',
+    isAvailable: row.is_available !== false,
+    managerId: row.manager_id || undefined,
+    manager: managerFromShop(row),
+    staffCount,
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  };
+}
+
 function getLocalStaff(): LocalStaffRecord[] {
   try {
     const raw = localStorage.getItem(LOCAL_STAFF_KEY);
@@ -447,6 +516,34 @@ export const shopService = {
    * Gets all staff members assigned to a specific shop.
    */
   getShopStaff: async (shopId: string): Promise<ShopStaff[]> => {
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('staff_members')
+        .select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at')
+        .eq('shop_id', Number(shopId))
+        .order('name');
+      if (error) throw new Error(`Failed to load staff: ${error.message}`);
+      return (data || []).map((staff: DatabaseStaffRow) => ({
+        id: String(staff.id),
+        name: staff.name,
+        role: staff.role || 'Stylist',
+        phone: staff.phone_number || '',
+        email: staff.email || '',
+        userName: staff.user_name || '',
+        photo: staff.photo || undefined,
+        available: staff.available !== false,
+        specialties: staff.specialties || [],
+        rating: Number(staff.rating || 0),
+        joiningDate: staff.created_at?.split('T')[0],
+        workingHours: {
+          start: staff.working_start?.slice(0, 5) || '09:00',
+          end: staff.working_end?.slice(0, 5) || '21:00',
+        },
+        shopId: String(staff.shop_id),
+        status: staff.available === false ? 'inactive' : 'active',
+      }));
+    }
+
     const staffList = getLocalStaff();
     return staffList
       .filter(s => String(s.shopId || '1') === String(shopId))
@@ -704,7 +801,7 @@ export const shopService = {
   },
 
   /**
-   * Syncs staff counts across all 7 shop records in storage.
+   * Syncs cached staff counts across G-Spirit shop records.
    */
   syncShopStaffCounts: async () => {
     try {

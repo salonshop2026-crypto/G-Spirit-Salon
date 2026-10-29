@@ -37,9 +37,9 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const appNames: Record<string, string> = {
     customer: 'G-Spirit Salon — Public',
     public: 'G-Spirit Salon — Public',
-    admin: 'SALONIQ Admin',
-    manager: 'SALONIQ Manager',
-    staff: 'SALONIQ Staff',
+    admin: 'G-Spirit Admin',
+    manager: 'G-Spirit Manager',
+    staff: 'G-Spirit Staff',
   };
 
   const appName = appNames[normalizedKind] || 'G-Spirit Salon — Public';
