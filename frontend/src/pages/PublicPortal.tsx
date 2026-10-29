@@ -1528,8 +1528,9 @@ export default function PublicPortal() {
                             variant="outline"
                             onClick={() => {
                               if (window.confirm(`Are you sure you want to cancel your appointment on ${apt.date} at ${apt.time}?`)) {
-                                updateAppointment(apt.id, { status: 'cancelled' });
-                                toast.success(`Appointment on ${apt.date} at ${apt.time} has been cancelled.`);
+                                void updateAppointment(apt.id, { status: 'cancelled' })
+                                  .then(() => toast.success(`Appointment on ${apt.date} at ${apt.time} has been cancelled.`))
+                                  .catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Cancellation was not saved.'));
                               }
                             }}
                             className="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/30 h-8 cursor-pointer"

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDir = path.resolve(__dirname, '..');
-const distDir = path.join(frontendDir, 'dist');
+const distDir = path.resolve(frontendDir, process.env.RELEASE_DIST_DIR || 'dist');
+if(!distDir.startsWith(frontendDir+path.sep))throw new Error('Release output must be inside frontend.');
 const indexHtmlPath = path.join(distDir, 'index.html');
 
 if (!fs.existsSync(indexHtmlPath)) {

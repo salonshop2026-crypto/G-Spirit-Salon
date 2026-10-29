@@ -15,7 +15,7 @@ vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.Mo
   localStorage: { getItem: key => cached.get(key), setItem: (key, value) => cached.set(key, value) },
   require: name => name === '@/lib/supabase' ? {
     isSupabaseConfigured: true,
-    supabase: { from: table => {
+    supabase: { rpc: async name => { assert.equal(name,'get_shop_staff_counts'); return {data:[{shop_id:1,staff_count:1}],error:null}; }, from: table => {
       if (table === 'staff_members') return { select: async () => ({ data: [{ shop_id: 1 }], error: null }) };
       assert.equal(table, 'shops');
       // No insert/upsert method: branch reads must never write sample branches.
@@ -39,7 +39,9 @@ for (const [file, state] of [
   let checked = false;
   function visit(node) {
     if (ts.isVariableDeclaration(node) && ts.isArrayBindingPattern(node.name) && node.name.elements[0]?.name?.getText(ast) === state) {
-      assert.equal(node.initializer.arguments[0].getText(ast), '() => []');
+      const initial = node.initializer.arguments[0];
+      const empty = value => ts.isArrayLiteralExpression(value) && value.elements.length === 0;
+      assert.ok(empty(initial) || (ts.isArrowFunction(initial) && empty(initial.body)), `${file} must start with an empty saved-record list`);
       checked = true;
     }
     ts.forEachChild(node, visit);

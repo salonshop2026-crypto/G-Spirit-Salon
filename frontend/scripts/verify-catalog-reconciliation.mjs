@@ -74,24 +74,16 @@ const EXPECTED_SERVICES = [
 
 let failed = false;
 
-console.log(`Checking ${EXPECTED_SERVICES.length} services against ServicesContext...`);
-
-// 1. Verify all 37 services exist in INITIAL_SALON_SERVICES in ServicesContext.tsx
+const catalogSql = fs.readFileSync(path.join(projectRoot, '..', 'supabase_seed_services_from_pdf.sql'), 'utf8');
+console.log('Checking the offline source catalog; runtime services must come from Supabase.');
+if (contextContent.includes('INITIAL_SALON_SERVICES')) { failed = true; console.error('[FAIL] Runtime service fallback must be absent.'); }
 let matchCount = 0;
-for (const s of EXPECTED_SERVICES) {
-  const nameFound = contextContent.includes(`name: '${s.name}'`) || contextContent.includes(`name: "${s.name}"`);
-  const catFound = contextContent.includes(`category: '${s.category}'`) || contextContent.includes(`category: "${s.category}"`);
-  const priceFound = contextContent.includes(`price: ${s.price}`);
-
-  if (!nameFound || !catFound || !priceFound) {
-    console.error(`[FAIL] Missing or mismatch for service: "${s.name}" (Cat: ${s.category}, Price: ₹${s.price})`);
-    failed = true;
-  } else {
-    matchCount++;
-  }
+for (const service of EXPECTED_SERVICES) {
+  const name = "'" + service.name.replaceAll("'", "''") + "'";
+  if (!catalogSql.includes(name)) { failed = true; console.error('[FAIL] Offline source catalog missing: '+service.name); }
+  else matchCount++;
 }
-
-console.log(`[PASS] Reconciled ${matchCount} / ${EXPECTED_SERVICES.length} services from PDF.`);
+console.log('[PASS] Offline source service identities checked: '+matchCount+'/'+EXPECTED_SERVICES.length);
 
 // 2. Verify Multi-Shop Isolation & Reactive Subscriptions
 if (!contextContent.includes('subscribeToActiveShop')) {

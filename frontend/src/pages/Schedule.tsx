@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { toast } from 'sonner';
+import { useState, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,8 @@ const formatPrice = (price: number) => {
 };
 
 export default function Schedule() {
+  const staffSaving = useRef(false);
+  const [isStaffSaving, setIsStaffSaving] = useState(false);
   const { user } = useAuth();
   const isAdminUser = !user || user.role === 'ADMIN';
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -198,22 +201,23 @@ export default function Schedule() {
         ...prev,
         [name]: value
       };
-      // When adding new staff, auto-suggest username and password from name
+      // Suggest an internal record name; login credentials are managed separately.
       if (!editingStaff && name === 'name') {
         const generatedUser = value.toLowerCase().replace(/[^a-z0-9]/g, '_');
         if (!prev.userName || prev.userName === prev.name.toLowerCase().replace(/[^a-z0-9]/g, '_')) {
           updated.userName = generatedUser;
-          updated.password = generatedUser ? `${generatedUser}@123` : '';
         }
       }
       return updated;
     });
   };
 
-  const handleAddStaff = (e: React.FormEvent) => {
+  const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (staffSaving.current) return;
+    staffSaving.current=true; setIsStaffSaving(true);
+    try {
     const finalUserName = (staffForm.userName || staffForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_')).trim();
-    const finalPassword = staffForm.password || `${finalUserName}@123`;
     const targetShopId = editingStaff?.shopId || (user?.shopId ? String(user.shopId) : String(getActiveShopIdSync() || '1'));
 
     const staffPayload = {
@@ -231,16 +235,15 @@ export default function Schedule() {
       rating: editingStaff?.rating || 5,
       nextAvailable: editingStaff?.nextAvailable || 'Now',
       userName: finalUserName,
-      password: finalPassword,
       shopId: targetShopId,
       staffType: isAdminUser ? (staffForm.staffType || 'REGULAR_STAFF') : (editingStaff?.staffType || 'REGULAR_STAFF')
     };
 
     if (editingStaff) {
-      updateEmployee(editingStaff.id, staffPayload);
+      await updateEmployee(editingStaff.id, staffPayload);
       setEditingStaff(null);
     } else {
-      addEmployee(staffPayload);
+      await addEmployee(staffPayload);
     }
 
     // Reset form
@@ -259,6 +262,7 @@ export default function Schedule() {
     });
     setShowPassword(false);
     setShowAddStaff(false);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Staff save failed.'); } finally { staffSaving.current=false; setIsStaffSaving(false); }
   };
 
   const handleEditStaff = (staff: Employee) => {
@@ -274,7 +278,7 @@ export default function Schedule() {
       photo: staff.photo,
       specialties: staff.specialties || [],
       userName: staff.userName || suggestedUsername,
-      password: staff.password || `${suggestedUsername}@123`,
+      password: '',
       staffType: (staff.staffType || 'REGULAR_STAFF') as StaffType
     });
     setShowPassword(false);
@@ -1284,7 +1288,7 @@ export default function Schedule() {
                           onClick={(e) => {
                             e.stopPropagation();
                             if (window.confirm(`Are you sure you want to remove ${employee.name}?`)) {
-                              removeEmployee(employee.id);
+                              void removeEmployee(employee.id).catch((error: Error) => toast.error(error.message));
                             }
                           }}
                         >
@@ -1514,15 +1518,15 @@ export default function Schedule() {
                   </div>
                 </div>
 
-                {/* Staff Login Credentials (Username & Password) */}
+                {/* Staff Staff record (Username & Password) */}
                 <div className="p-3.5 bg-muted/40 rounded-lg border border-border/60 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       <KeyRound className="h-3.5 w-3.5 text-primary" />
-                      Staff Login Credentials
+                      Staff Staff record
                     </div>
                     <Badge variant="outline" className="text-[10px] text-muted-foreground py-0">
-                      Editable Credentials
+                      Record details
                     </Badge>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1541,34 +1545,7 @@ export default function Schedule() {
                         />
                       </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="staffPassword">Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="staffPassword"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          value={staffForm.password}
-                          onChange={handleStaffInputChange}
-                          placeholder="Password"
-                          className="pr-10 font-mono text-sm"
-                          required
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                          tabIndex={-1}
-                          title={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                    <p className="text-xs text-muted-foreground">This saves the staff record only. Create or manage the verified login account separately through account administration.</p>
                   </div>
                 </div>
 
@@ -1705,7 +1682,7 @@ export default function Schedule() {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" className="w-full sm:w-auto">
+                  <Button type="submit" disabled={isStaffSaving} className="w-full sm:w-auto">
                     {editingStaff ? 'Update Staff' : 'Add Staff'}
                   </Button>
                 </DialogFooter>
@@ -2066,9 +2043,11 @@ export default function Schedule() {
                       variant={apt.status === 'completed' ? 'secondary' : 'default'}
                       disabled={apt.status === 'completed'}
                       className="text-xs h-9 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-                      onClick={() => {
-                        updateAppointment(apt.id, { status: 'completed' });
-                        setSelectedAppointmentForDetails({ ...apt, status: 'completed' });
+                      onClick={async () => {
+                        try {
+                          await updateAppointment(apt.id, { status: 'completed' });
+                          setSelectedAppointmentForDetails({ ...apt, status: 'completed' });
+                        } catch (error) { toast.error(error instanceof Error ? error.message : 'Appointment change was not saved.'); }
                       }}
                     >
                       <Check className="h-3.5 w-3.5 mr-1" />
@@ -2079,9 +2058,11 @@ export default function Schedule() {
                       variant={apt.status === 'cancelled' ? 'secondary' : 'destructive'}
                       disabled={apt.status === 'cancelled'}
                       className="text-xs h-9"
-                      onClick={() => {
-                        updateAppointment(apt.id, { status: 'cancelled' });
-                        setSelectedAppointmentForDetails({ ...apt, status: 'cancelled' });
+                      onClick={async () => {
+                        try {
+                          await updateAppointment(apt.id, { status: 'cancelled' });
+                          setSelectedAppointmentForDetails({ ...apt, status: 'cancelled' });
+                        } catch (error) { toast.error(error instanceof Error ? error.message : 'Appointment change was not saved.'); }
                       }}
                     >
                       <XCircle className="h-3.5 w-3.5 mr-1" />

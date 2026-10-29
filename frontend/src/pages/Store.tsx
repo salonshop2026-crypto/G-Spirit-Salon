@@ -329,14 +329,15 @@ export default function Store() {
     }
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct || !formData.name.trim()) return;
 
     const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
     const primaryImg = currentImgs[0] || formData.image || '';
 
-    updateProduct(selectedProduct.id, {
+    try {
+    await updateProduct(selectedProduct.id, {
       name: formData.name.trim(),
       category: formData.category,
       brand: formData.brand.trim(),
@@ -352,6 +353,7 @@ export default function Store() {
     setIsEditModalOpen(false);
     setSelectedProduct(null);
     resetForm();
+    }catch(error){toast.error(error instanceof Error?error.message:'Product could not be saved.');}
   };
 
   const handleDeleteConfirm = () => {

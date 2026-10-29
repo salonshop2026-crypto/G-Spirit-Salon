@@ -111,8 +111,8 @@ export function checkStaffDurationConflict(
     if (aptStartMin === null) continue;
 
     // Calculate existing appointment duration from services catalog or default to 30 mins
-    let aptDuration = 30;
-    if (servicesCatalog && Array.isArray(apt.serviceIds) && apt.serviceIds.length > 0) {
+    let aptDuration = Number(apt.bookedDurationMinutes) || 30;
+    if (!apt.bookedDurationMinutes && servicesCatalog && Array.isArray(apt.serviceIds) && apt.serviceIds.length > 0) {
       const calcDur = apt.serviceIds.reduce((sum, sId) => {
         const s = servicesCatalog.find(item => item.id === sId);
         return sum + (Number(s?.duration) || 0);
@@ -225,124 +225,23 @@ export function getAppointmentPaymentInfo(
     };
   }
 
-  const total = Number(appointment.total || 0);
-  
-  // 1. Direct explicit paymentStatus on the appointment
-  if (appointment.paymentStatus === 'completed') {
-    const paid = appointment.paidAmount !== undefined ? appointment.paidAmount : total;
-    return {
-      isPaid: true,
-      isPartial: false,
-      isPending: false,
-      total,
-      paidAmount: paid,
-      pendingAmount: Math.max(0, total - paid),
-      paymentMethod: appointment.paymentMethod || 'cash',
-      statusText: 'Paid'
-    };
-  }
-
-  if (appointment.paymentStatus === 'partial') {
-    const paid = Number(appointment.paidAmount || 0);
-    const pending = Math.max(0, total - paid);
-    return {
-      isPaid: pending <= 0,
-      isPartial: pending > 0 && paid > 0,
-      isPending: paid <= 0,
-      total,
-      paidAmount: paid,
-      pendingAmount: pending,
-      paymentMethod: appointment.paymentMethod || 'cash',
-      statusText: pending <= 0 ? 'Paid' : `Partially Paid (₹${paid})`
-    };
-  }
-
-  // 2. Check associated tally items if available
-  if (tallyItems && tallyItems.length > 0) {
-    const matchingTally = tallyItems.find((item) => {
-      const matchDate = item.date === appointment.date;
-      const matchTime = normalizeTimeSlot(item.time) === normalizeTimeSlot(appointment.time);
-      return matchDate && matchTime;
-    });
-
-    if (matchingTally) {
-      if (matchingTally.paymentStatus === 'completed') {
-        return {
-          isPaid: true,
-          isPartial: false,
-          isPending: false,
-          total,
-          paidAmount: total,
-          pendingAmount: 0,
-          paymentMethod: matchingTally.paymentMethod || 'cash',
-          statusText: 'Paid'
-        };
-      }
-      if (matchingTally.paymentStatus === 'pending') {
-        return {
-          isPaid: false,
-          isPartial: false,
-          isPending: true,
-          total,
-          paidAmount: 0,
-          pendingAmount: total,
-          paymentMethod: matchingTally.paymentMethod || 'cash',
-          statusText: 'Pending'
-        };
-      }
-    }
-  }
-
-  // 3. Fallback based on appointment status and paidAmount
-  if (appointment.paidAmount !== undefined && appointment.paidAmount >= total && total > 0) {
-    return {
-      isPaid: true,
-      isPartial: false,
-      isPending: false,
-      total,
-      paidAmount: appointment.paidAmount,
-      pendingAmount: 0,
-      paymentMethod: appointment.paymentMethod || 'cash',
-      statusText: 'Paid'
-    };
-  }
-
-  if (appointment.paidAmount !== undefined && appointment.paidAmount > 0 && appointment.paidAmount < total) {
-    const paid = appointment.paidAmount;
-    const pending = total - paid;
-    return {
-      isPaid: false,
-      isPartial: true,
-      isPending: false,
-      total,
-      paidAmount: paid,
-      pendingAmount: pending,
-      paymentMethod: appointment.paymentMethod || 'cash',
-      statusText: `Partially Paid (₹${paid})`
-    };
-  }
-
-  if (appointment.status === 'completed' && appointment.paymentStatus !== 'pending') {
-    return {
-      isPaid: true,
-      isPartial: false,
-      isPending: false,
-      total,
-      paidAmount: total,
-      pendingAmount: 0,
-      paymentMethod: appointment.paymentMethod || 'cash',
-      statusText: 'Paid'
-    };
-  }
-
+  const total = Math.max(0, Number(appointment.total || 0));
+  if (appointment.paymentReconciliationRequired) return {
+    isPaid: false, isPartial: false, isPending: true, total, paidAmount: 0,
+    pendingAmount: total, statusText: 'Historical payment needs review',
+  };
+  // Only explicit balances or receipts linked by appointment AND branch can
+  // establish payment. A completed service is not proof of payment.
+  const linked = (tallyItems || []).filter(item => (appointment.shopId != null || appointment.shop_id != null) && item.appointmentId === appointment.id
+    && String(item.shopId || item.shop_id) === String(appointment.shopId || appointment.shop_id)
+    && item.paymentStatus === 'completed');
+  const ledgerPaid = linked.reduce((sum, item) => sum + Number(item.totalCost || 0), 0);
+  const paid = appointment.paidAmount !== undefined ? Math.max(0, Number(appointment.paidAmount || 0)) : ledgerPaid;
+  const pending = Math.max(0, Math.round((total - paid) * 100) / 100);
   return {
-    isPaid: false,
-    isPartial: false,
-    isPending: true,
-    total,
-    paidAmount: 0,
-    pendingAmount: total,
-    paymentMethod: undefined,
-    statusText: 'Pending'
+    isPaid: pending === 0 && total > 0, isPartial: paid > 0 && pending > 0, isPending: paid <= 0,
+    total, paidAmount: paid, pendingAmount: pending,
+    paymentMethod: appointment.paymentMethod || linked[linked.length - 1]?.paymentMethod,
+    statusText: pending === 0 && total > 0 ? 'Paid' : paid > 0 ? 'Partially Paid (₹' + paid + ')' : 'Pending',
   };
 }

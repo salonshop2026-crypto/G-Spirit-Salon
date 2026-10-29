@@ -34,7 +34,9 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   // Filter pending tally items for this customer
   const pendingTallyItems = tallyItems.filter(
     (item) =>
-      (item.customerPhone === customer.phone || item.customerName.toLowerCase() === customer.name.toLowerCase()) &&
+      (item.appointmentId
+        ? appointments.some(appointment => appointment.id === item.appointmentId && appointment.customerId === customer.id)
+        : item.customerPhone === customer.phone) &&
       item.paymentStatus === 'pending'
   );
 
@@ -68,15 +70,18 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
       ]
     : [];
 
-  const totalPending = (customer.pendingAmount || 0) > 0 
-    ? customer.pendingAmount 
-    : pendingTallyItems.reduce((sum, item) => sum + item.totalCost, 0);
+  const totalPending = pendingTallyItems.length
+    ? pendingTallyItems.reduce((sum, item) => sum + item.totalCost, 0)
+    : customer.pendingAmount || 0;
 
-  const handleSettlePayment = (itemId: string, amount: number) => {
-    if (itemId !== 'p-default') {
-      updatePaymentStatus(itemId, 'completed');
+  const handleSettlePayment = async (itemId: string, amount: number) => {
+    try {
+      if (itemId === 'p-default') throw new Error('Open the original invoice to reconcile this customer balance.');
+      await updatePaymentStatus(itemId, 'completed');
+      toast.success(`Payment receipt of ₹${amount.toLocaleString('en-IN')} saved.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Payment was not confirmed.');
     }
-    toast.success(`Pending payment of ₹${amount.toLocaleString('en-IN')} marked as paid!`);
   };
 
   return (

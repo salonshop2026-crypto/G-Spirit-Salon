@@ -1,3 +1,4 @@
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { useStaff } from '@/contexts/StaffContext';
@@ -136,6 +137,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshAttendance();
+    return subscribeTableRefresh(['staff_attendance'],refreshAttendance);
   }, [refreshAttendance]);
 
   // Mark Present (Staff punch in for today)

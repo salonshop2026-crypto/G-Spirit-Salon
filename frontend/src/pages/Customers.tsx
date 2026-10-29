@@ -1,3 +1,4 @@
+import {normalizeIndianPhone,findMatchingCustomer} from '@/utils/customerMatching';
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
@@ -157,126 +158,14 @@ export default function Customers() {
   };
 
   // Check if a customer matches the active Shop and Staff filters
-  const doesCustomerMatchShopAndStaff = (customer: Customer): boolean => {
-    const effectiveShop = isManager ? managerShopId : selectedShop;
-
-    // Strict Shop Isolation:
-    // If manager or a specific shop is active, customer MUST belong to that shop ID
-    if (isManager || effectiveShop !== 'all') {
-      const custShopId = String(customer.shopId || '1');
-      if (custShopId !== effectiveShop) {
-        return false;
-      }
-    }
-
-    if (effectiveShop === 'all' && selectedStaff === 'all') {
-      return true;
-    }
-
-    const cleanPhone = customer.phone ? customer.phone.replace(/\D/g, '') : '';
-    
-    // Find all appointments associated with this customer
-    const customerApts = (appointments || []).filter((apt) => {
-      if (!apt) return false;
-      if (apt.customerId && apt.customerId === customer.id) return true;
-      if (cleanPhone && apt.notes) {
-        const aptCleanNotes = apt.notes.replace(/\D/g, '');
-        if (aptCleanNotes.includes(cleanPhone)) return true;
-      }
-      return false;
-    });
-
-    // Find all billing/tally transactions associated with this customer
-    const customerTallies = (tallyItems || []).filter((item) => {
-      if (!item) return false;
-      if (cleanPhone && item.customerPhone) {
-        const tallyCleanPhone = item.customerPhone.replace(/\D/g, '');
-        if (tallyCleanPhone === cleanPhone || tallyCleanPhone.includes(cleanPhone) || cleanPhone.includes(tallyCleanPhone)) {
-          return true;
-        }
-      }
-      if (customer.name && item.customerName) {
-        if (item.customerName.trim().toLowerCase() === customer.name.trim().toLowerCase()) {
-          return true;
-        }
-      }
-      return false;
-    });
-
-    const targetStaff = employees.find((e) => String(e.id) === String(selectedStaff));
-
-    // Case 1: Filter by Shop only
-    if (selectedShop !== 'all' && selectedStaff === 'all') {
-      // Direct customer profile shopId match
-      if (customer.shopId && String(customer.shopId) === String(selectedShop)) {
-        return true;
-      }
-      // Any appointment at the selected shop
-      const hasShopAppointment = customerApts.some((apt) => {
-        const aptShopId = String(apt.shopId || apt.shop_id || '1');
-        return aptShopId === String(selectedShop);
-      });
-      if (hasShopAppointment) return true;
-
-      // Any tally item at the selected shop
-      const hasShopTally = customerTallies.some((item) => {
-        const tallyShopId = String(item.shopId || item.shop_id || '1');
-        return tallyShopId === String(selectedShop);
-      });
-      if (hasShopTally) return true;
-
-      // Fallback for demo customer if no appointments or tallies yet
-      if (!customer.shopId && customerApts.length === 0 && customerTallies.length === 0) {
-        return String(selectedShop) === '1';
-      }
-
-      return false;
-    }
-
-    // Case 2: Filter by Staff only
-    if (selectedShop === 'all' && selectedStaff !== 'all') {
-      // Any appointment with the selected staff member
-      const hasStaffAppointment = customerApts.some((apt) => {
-        if (String(apt.employeeId) === String(selectedStaff)) return true;
-        if (targetStaff && String(apt.employeeId).toLowerCase() === targetStaff.name.toLowerCase()) return true;
-        return false;
-      });
-      if (hasStaffAppointment) return true;
-
-      // Any tally item with the selected staff member
-      if (targetStaff) {
-        const hasStaffTally = customerTallies.some((item) => {
-          return Boolean(item.staffName && item.staffName.toLowerCase() === targetStaff.name.toLowerCase());
-        });
-        if (hasStaffTally) return true;
-      }
-
-      return false;
-    }
-
-    // Case 3: Combined Filter (Shop + Staff)
-    // Must satisfy BOTH conditions for the SAME selected shop and staff member
-    const hasCombinedAppointment = customerApts.some((apt) => {
-      const aptShopId = String(apt.shopId || apt.shop_id || '1');
-      const matchesShop = aptShopId === String(selectedShop);
-      const matchesStaff =
-        String(apt.employeeId) === String(selectedStaff) ||
-        Boolean(targetStaff && String(apt.employeeId).toLowerCase() === targetStaff.name.toLowerCase());
-      return matchesShop && matchesStaff;
-    });
-    if (hasCombinedAppointment) return true;
-
-    if (targetStaff) {
-      const hasCombinedTally = customerTallies.some((item) => {
-        const tallyShopId = String(item.shopId || item.shop_id || '1');
-        const matchesShop = tallyShopId === String(selectedShop);
-        const matchesStaff = Boolean(item.staffName && item.staffName.toLowerCase() === targetStaff.name.toLowerCase());
-        return matchesShop && matchesStaff;
-      });
-      if (hasCombinedTally) return true;
-    }
-
-    return false;
+  const doesCustomerMatchShopAndStaff=(customer:Customer):boolean=>{
+    const branch=isManager?managerShopId:selectedShop;
+    if(!customer.shopId||(branch!=='all'&&String(customer.shopId)!==String(branch)))return false;
+    if(selectedStaff==='all')return true;
+    const staff=employees.find(e=>String(e.id)===String(selectedStaff));
+    const phone=normalizeIndianPhone(customer.phone);
+    return appointments.some(apt=>String(apt.shopId??apt.shop_id)===String(customer.shopId)&&String(apt.employeeId)===String(selectedStaff)&&findMatchingCustomer(apt,[customer],customer.shopId)?.id===customer.id)
+      ||!!staff&&tallyItems.some(tx=>String(tx.shopId)===String(customer.shopId)&&tx.staffName===staff.name&&!!phone&&normalizeIndianPhone(tx.customerPhone)===phone);
   };
 
   const filteredCustomers = useMemo(() => {

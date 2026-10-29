@@ -136,11 +136,11 @@ export default function ManagerDashboard() {
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-gray-200">
-                  Manager Username / Email
+                  Manager Email
                 </Label>
                 <Input
-                  type="text"
-                  placeholder="e.g. rajesh_mgr or amit_mgr"
+                  type="email"
+                  placeholder="Enter your registered manager email"
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
                   className="h-10 text-xs bg-gray-900/90 border-gray-700 text-white placeholder:text-gray-500 focus-visible:ring-amber-500"

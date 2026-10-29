@@ -180,11 +180,11 @@ const staffBlock = staffOptionsMatch[1];
 
 const staffNames = [...staffBlock.matchAll(/name:\s*["']([^"']+)["']/g)].map(m => m[1]);
 assert(
-  staffNames.length === 4,
-  `Staff bottom navbar has exactly 4 options (found: ${staffNames.length})`
+  staffNames.length === 5,
+  `Staff bottom navbar has exactly 5 options (found: ${staffNames.length})`
 );
 assert(
-  JSON.stringify(staffNames) === JSON.stringify(['Appointments', 'Expenses', 'Attendance', 'Profile']),
+  JSON.stringify(staffNames) === JSON.stringify(['Appointments', 'In Use', 'Expenses', 'Attendance', 'Profile']),
   `Staff bottom options in exact order: ${staffNames.join(' -> ')}`
 );
 
@@ -192,7 +192,7 @@ assert(
   staffBlock.includes('href: "/staff"') &&
   staffBlock.includes('href: "/staff/expenses"') &&
   staffBlock.includes('href: "/staff/attendance"') &&
-  staffBlock.includes('href: "/profile"'),
+  staffBlock.includes('href: "/staff/profile"') && staffBlock.includes('href: "/staff/in-use-products"'),
   'Staff bottom navbar links to correct canonical routes'
 );
 
@@ -248,8 +248,8 @@ assert(
 
 // Grid layout responsive columns
 assert(
-  mobileNavCode.includes('const colClass = isStaff ? "grid-cols-4" : "grid-cols-5";'),
-  'Bottom navbar dynamically adapts grid columns (4 for Staff, 5 for Admin and Manager)'
+  mobileNavCode.includes('const colClass = "grid-cols-5";'),
+  'Bottom navbar uses five columns, including the staff In Use tab'
 );
 
 // -------------------------------------------------------------

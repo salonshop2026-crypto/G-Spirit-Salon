@@ -1,37 +1,37 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useStaff, type Employee, type StaffType } from '@/contexts/StaffContext';
 import { useAppointments, Appointment } from '@/contexts/AppointmentsContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useServices } from '@/contexts/ServicesContext';
 import { getActiveShopIdSync, subscribeToActiveShop, isManagerShopLocked } from '@/services/salonDataService';
-import { 
-  StaffDailyExpense, 
-  fetchStaffExpenses, 
-  createStaffExpense, 
-  updateStaffExpense, 
+import {
+  StaffDailyExpense,
+  fetchStaffExpenses,
+  createStaffExpense,
+  updateStaffExpense,
   deleteStaffExpense,
-  subscribeToStaffExpenses 
+  subscribeToStaffExpenses
 } from '@/services/staffExpenseService';
 import StaffCreditModal from '@/components/staff/StaffCreditModal';
-import { 
-  Coins, 
-  Calendar as CalendarIcon, 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  Save, 
-  CheckCircle2, 
-  AlertCircle, 
-  ChevronLeft, 
-  ChevronRight, 
+import {
+  Coins,
+  Calendar as CalendarIcon,
+  Plus,
+  Trash2,
+  Edit3,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   ChevronDown,
   ChevronUp,
   Clock,
-  Store, 
-  User, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  Info, 
+  Store,
+  User,
+  ArrowUpRight,
+  ArrowDownRight,
+  Info,
   X,
   CreditCard,
   Receipt,
@@ -153,22 +153,29 @@ export default function PaymentsTally() {
   const [expenses, setExpenses] = useState<StaffDailyExpense[]>([]);
   const [isLoadingExpenses, setIsLoadingExpenses] = useState<boolean>(false);
 
+  const expenseScope = useRef('');
+  expenseScope.current = `${activeShopId}:${selectedStaff?.id || ""}:${monthYearString}`;
+  const expenseRequest = useRef(0);
   const loadExpenses = async () => {
-    if (!selectedStaff) return;
+    const scope = expenseScope.current, request = ++expenseRequest.current;
+    const current = () => scope === expenseScope.current && request === expenseRequest.current;
+    if (!selectedStaff) { setExpenses([]); setIsLoadingExpenses(false); return; }
     setIsLoadingExpenses(true);
+    setExpenses([]);
     try {
-      const data = await fetchStaffExpenses(activeShopId, selectedStaff.id, monthYearString, selectedStaff.name);
-      setExpenses(data);
-    } catch (err) {
-      console.error('Failed to load expenses:', err);
+      const data = await fetchStaffExpenses(activeShopId, selectedStaff.id, monthYearString);
+      if (current()) setExpenses(data);
+    } catch (error) {
+      if (current()) toast.error(error instanceof Error ? error.message : 'Could not load saved expenses.');
     } finally {
-      setIsLoadingExpenses(false);
+      if (current()) setIsLoadingExpenses(false);
     }
   };
 
   useEffect(() => {
     loadExpenses();
-    return subscribeToStaffExpenses(() => loadExpenses());
+    const unsubscribe = subscribeToStaffExpenses(() => loadExpenses());
+    return () => { expenseRequest.current++; unsubscribe(); };
   }, [activeShopId, selectedStaff?.id, monthYearString]);
 
   // Daily Expense Entry Form State
@@ -310,7 +317,7 @@ export default function PaymentsTally() {
       return;
     }
     try {
-      await deleteStaffExpense(id);
+      await deleteStaffExpense(id, activeShopId);
       toast.success('Expense deleted.');
       loadExpenses();
     } catch (err: unknown) {
@@ -356,14 +363,12 @@ export default function PaymentsTally() {
 
       // Eligible appointments for tally revenue calculation (completed / paid)
       const matchingApts = dayStaffApts.filter(apt => {
-        return apt.status === 'completed' || 
-          apt.paymentStatus === 'completed' || 
-          (typeof apt.paidAmount === 'number' && apt.paidAmount > 0);
+        return !apt.paymentReconciliationRequired && Number(apt.paidAmount || 0) > 0;
       });
 
       // Total daily earning from eligible bookings
       const totalDailyEarning = matchingApts.reduce((sum, apt) => {
-        const amt = (typeof apt.paidAmount === 'number' && apt.paidAmount > 0) ? apt.paidAmount : (apt.total || 0);
+        const amt = Number(apt.paidAmount || 0);
         return sum + amt;
       }, 0);
 
@@ -473,11 +478,12 @@ export default function PaymentsTally() {
   const remainingLoanBalance = staffOutstandingCredits - applicableLoanDeduction;
 
   // Handle Settle Month Execution
-  const handleExecuteSettlement = () => {
+  const handleExecuteSettlement = async () => {
     if (!selectedStaff) return;
+    try {
 
     if (settleLoanDeduction && applicableLoanDeduction > 0) {
-      settleStaffCredit(selectedStaff.id, applicableLoanDeduction, {
+      await settleStaffCredit(selectedStaff.id, applicableLoanDeduction, {
         notes: `Settled via ${monthName} ${selectedYear} Payments Tally commission payout`,
         paymentMode: 'salary_deduction',
         recordedBy: 'Admin'
@@ -500,7 +506,8 @@ export default function PaymentsTally() {
 
     setSettlementSuccessReceipt(receipt);
     setIsSettleModalOpen(false);
-    toast.success(`Monthly settlement recorded for ${selectedStaff.name}!`);
+    toast.success(`Payout summary generated for ${selectedStaff.name}!`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Credit deduction failed.'); }
   };
 
   return (
@@ -643,8 +650,8 @@ export default function PaymentsTally() {
 
                   <div className="flex items-center justify-between pt-1 border-t border-border/40 gap-1 flex-wrap">
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold ${
-                      isSelected 
-                        ? 'bg-slate-950 text-slate-100' 
+                      isSelected
+                        ? 'bg-slate-950 text-slate-100'
                         : 'bg-muted text-muted-foreground'
                     }`}>
                       {empStaffType === 'ADMIN_STAFF' ? '100% Admin' : empStaffType === 'MANAGER_STAFF' ? '100% Manager' : '55% / 45%'}
@@ -652,8 +659,8 @@ export default function PaymentsTally() {
 
                     {hasLoan ? (
                       <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded ${
-                        isSelected 
-                          ? 'bg-slate-950 text-amber-300 font-bold' 
+                        isSelected
+                          ? 'bg-slate-950 text-amber-300 font-bold'
                           : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                       }`}>
                         Loan: ₹{(emp.credits || 0).toLocaleString('en-IN')}
@@ -954,10 +961,10 @@ export default function PaymentsTally() {
                     ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/40 font-semibold'
                     : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 font-semibold'
               }`}>
-                {staffType === 'ADMIN_STAFF' 
-                  ? 'Admin 100% Retained (Owner Services)' 
-                  : staffType === 'MANAGER_STAFF' 
-                    ? 'Manager 100% Payout (0% Admin Cut)' 
+                {staffType === 'ADMIN_STAFF'
+                  ? 'Admin 100% Retained (Owner Services)'
+                  : staffType === 'MANAGER_STAFF'
+                    ? 'Manager 100% Payout (0% Admin Cut)'
                     : 'Split: 55% Admin / 45% Staff'}
               </Badge>
               <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-xs py-1 font-semibold">
@@ -995,8 +1002,8 @@ export default function PaymentsTally() {
                   const hasEarning = row.totalDailyEarning > 0;
                   const hasExpense = row.totalDailyExpenses > 0;
                   const isExpanded = expandedDate === row.dateStr;
-                  const displayApts = showAllBranchForDate && isExpanded 
-                    ? row.allShopAppointments 
+                  const displayApts = showAllBranchForDate && isExpanded
+                    ? row.allShopAppointments
                     : row.appointments;
 
                   return (
@@ -1026,7 +1033,7 @@ export default function PaymentsTally() {
                         </td>
 
                         {/* Date (Clickable to show dropdown) */}
-                        <td 
+                        <td
                           onClick={() => toggleDateDropdown(row.dateStr)}
                           className="py-2.5 px-4 whitespace-nowrap cursor-pointer select-none group hover:bg-amber-500/15 transition-all"
                           title={`Click to ${isExpanded ? 'close' : 'view'} appointments on ${row.formattedDate}`}
@@ -1048,11 +1055,11 @@ export default function PaymentsTally() {
                                 </Badge>
                               )}
                               {row.appointmentCount > 0 ? (
-                                <Badge 
-                                  variant="outline" 
+                                <Badge
+                                  variant="outline"
                                   className={`text-[10px] py-0 px-1.5 font-semibold transition-colors shrink-0 ${
-                                    isExpanded 
-                                      ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-xs' 
+                                    isExpanded
+                                      ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold shadow-xs'
                                       : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 group-hover:bg-amber-500/20 group-hover:text-amber-600 dark:group-hover:text-amber-300'
                                   }`}
                                 >
@@ -1066,10 +1073,10 @@ export default function PaymentsTally() {
                             </div>
 
                             <div className="flex items-center gap-1 shrink-0 pl-1">
-                              <ChevronDown 
+                              <ChevronDown
                                 className={`h-3.5 w-3.5 text-muted-foreground group-hover:text-amber-500 transition-transform duration-200 ${
                                   isExpanded ? 'rotate-180 text-amber-500 font-bold' : ''
-                                }`} 
+                                }`}
                               />
                             </div>
                           </div>
@@ -1172,8 +1179,8 @@ export default function PaymentsTally() {
                                       onClick={() => setShowAllBranchForDate(!showAllBranchForDate)}
                                       className="h-7 text-[11px] px-2.5 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
                                     >
-                                      {showAllBranchForDate 
-                                        ? `Show ${selectedStaff?.name}'s Only (${row.appointments.length})` 
+                                      {showAllBranchForDate
+                                        ? `Show ${selectedStaff?.name}'s Only (${row.appointments.length})`
                                         : `Show All Branch (${row.allShopAppointments.length})`}
                                     </Button>
                                   )}
@@ -1223,16 +1230,14 @@ export default function PaymentsTally() {
                                           const s = services.find(srv => srv.id === sid);
                                           return s ? s.name : sid;
                                         });
-                                        const servicesDisplay = serviceNames.length > 0 
-                                          ? serviceNames.join(', ') 
+                                        const servicesDisplay = serviceNames.length > 0
+                                          ? serviceNames.join(', ')
                                           : (apt.serviceName || apt.service || 'Salon Service');
 
-                                        const cost = (typeof apt.paidAmount === 'number' && apt.paidAmount > 0) 
-                                          ? apt.paidAmount 
-                                          : (apt.total || 0);
+                                        const cost = Number(apt.paidAmount || 0);
 
-                                        const aptNo = apt.id.startsWith('apt-') 
-                                          ? `#${apt.id.toUpperCase()}` 
+                                        const aptNo = apt.id.startsWith('apt-')
+                                          ? `#${apt.id.toUpperCase()}`
                                           : `#APT-${apt.id}`;
 
                                         return (
@@ -1314,7 +1319,7 @@ export default function PaymentsTally() {
                                             Day's Total ({displayApts.length} bookings):
                                           </td>
                                           <td className="py-2 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                                            ₹{displayApts.reduce((sum, a) => sum + ((typeof a.paidAmount === 'number' && a.paidAmount > 0) ? a.paidAmount : (a.total || 0)), 0).toLocaleString('en-IN')}
+                                            ₹{displayApts.reduce((sum, a) => sum + (Number(a.paidAmount || 0)), 0).toLocaleString('en-IN')}
                                           </td>
                                           <td></td>
                                         </tr>
@@ -1492,7 +1497,7 @@ export default function PaymentsTally() {
                   <p className={`text-[11px] font-bold uppercase tracking-wider ${
                     staffType === 'ADMIN_STAFF' ? 'text-amber-700 dark:text-amber-400' : staffType === 'MANAGER_STAFF' ? 'text-indigo-700 dark:text-indigo-400' : 'text-emerald-700 dark:text-emerald-400'
                   }`}>
-                    {staffType === 'ADMIN_STAFF' 
+                    {staffType === 'ADMIN_STAFF'
                       ? `Net Admin Retained Revenue`
                       : staffType === 'MANAGER_STAFF'
                         ? `Final Manager Payment (Payable to ${selectedStaff?.name})`
@@ -1540,8 +1545,8 @@ export default function PaymentsTally() {
             <div className="flex items-center justify-between">
               <CardTitle className="text-base font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-amber-500 fill-amber-500/20" />
-                {staffType === 'ADMIN_STAFF' 
-                  ? 'Salon Owner Net Yield (Admin Services)' 
+                {staffType === 'ADMIN_STAFF'
+                  ? 'Salon Owner Net Yield (Admin Services)'
                   : staffType === 'MANAGER_STAFF'
                     ? 'Salon Owner Yield (Manager Services)'
                     : 'Final Admin Commission (Salon Owner Retained)'}
@@ -1978,23 +1983,21 @@ export default function PaymentsTally() {
                                   <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
                                     {row.appointments.map((apt) => {
                                       const cust = customers.find(c => c.id === apt.customerId);
-                                      const custName = cust?.name || (apt as any).customerName || (apt as any).customer || 'Walk-in Customer';
-                                      const custPhone = cust?.phone || (apt as any).phone || '';
+                                      const custName = cust?.name || apt.customerName || apt.customer || 'Walk-in Customer';
+                                      const custPhone = cust?.phone || apt.phone || '';
 
                                       const serviceNames = (apt.serviceIds || []).map(sid => {
                                         const s = services.find(srv => srv.id === sid);
                                         return s ? s.name : sid;
                                       });
-                                      const servicesDisplay = serviceNames.length > 0 
-                                        ? serviceNames.join(', ') 
-                                        : ((apt as any).serviceName || (apt as any).service || 'Salon Service');
+                                      const servicesDisplay = serviceNames.length > 0
+                                        ? serviceNames.join(', ')
+                                        : 'Salon Service';
 
-                                      const cost = (typeof (apt as any).paidAmount === 'number' && (apt as any).paidAmount > 0)
-                                        ? (apt as any).paidAmount
-                                        : (apt.total || 0);
+                                      const cost = Number(apt.paidAmount || 0);
 
-                                      const aptNo = apt.id.startsWith('apt-') 
-                                        ? `#${apt.id.toUpperCase()}` 
+                                      const aptNo = apt.id.startsWith('apt-')
+                                        ? `#${apt.id.toUpperCase()}`
                                         : `#APT-${apt.id}`;
 
                                       return (
@@ -2431,10 +2434,10 @@ export default function PaymentsTally() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-amber-500" />
-              Settlement Receipt Recorded
+              Payout Summary
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Official monthly settlement confirmation for {settlementSuccessReceipt?.staffName}.
+              Calculation summary for {settlementSuccessReceipt?.staffName}. This does not record a salary payment. Any selected loan deduction is saved separately.
             </DialogDescription>
           </DialogHeader>
 

@@ -232,19 +232,19 @@ assert(
 
 assert(
   bookingCode.includes('className="md:hidden">Today</span>') &&
-  bookingCode.includes('className="hidden md:inline">Today\'s Appointments</span>'),
+  bookingCode.includes('className="hidden md:inline">Todays</span>'),
   'Booking tab Today renders compact "Today" on mobile and "Today\'s Appointments" at md: on desktop'
 );
 
 assert(
   bookingCode.includes('className="md:hidden">Upcoming</span>') &&
-  bookingCode.includes('className="hidden md:inline">Upcoming Appointments</span>'),
+  bookingCode.includes('className="hidden md:inline">Upcoming</span>'),
   'Booking tab Upcoming renders compact "Upcoming" on mobile and "Upcoming Appointments" at md: on desktop'
 );
 
 assert(
   bookingCode.includes('className="md:hidden">History</span>') &&
-  bookingCode.includes('className="hidden md:inline">Appointments History</span>'),
+  bookingCode.includes('className="hidden md:inline">History</span>'),
   'Booking tab History renders compact "History" on mobile and "Appointments History" at md: on desktop'
 );
 

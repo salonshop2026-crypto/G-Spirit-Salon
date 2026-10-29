@@ -1,3 +1,6 @@
+import {businessDay,collectedReceipts} from '@/utils/reporting';
+import {useStore} from '@/contexts/StoreContext';
+import {useActiveBranch} from '@/hooks/useActiveBranch';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart } from 'lucide-react';
@@ -9,20 +12,19 @@ export const BusinessSummaryWidget: React.FC = () => {
   const { appointments } = useAppointments();
   const { branchCustomers: customers } = useCustomers();
   const { tallyItems } = useTally();
+  const {orders}=useStore();const branch=useActiveBranch();
   const now = new Date();
-  const isCurrentMonth = (value: string) => {
-    const date = new Date(value);
-    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-  };
+  const isCurrentMonth=(value:string)=>businessDay(value).slice(0,7)===businessDay(now.toISOString()).slice(0,7);
   const monthlyAppointments = appointments.filter(item => isCurrentMonth(item.date));
-  const monthlyPayments = tallyItems.filter(item => item.paymentStatus === 'completed' && isCurrentMonth(item.date));
-  const monthlyRevenue = monthlyPayments.reduce((sum, item) => sum + item.totalCost, 0);
-  const averageBill = monthlyPayments.length ? Math.round(monthlyRevenue / monthlyPayments.length) : 0;
+  const month=businessDay(now.toISOString()).slice(0,7);
+  const monthlyPayments=collectedReceipts(tallyItems,orders,branch).filter(row=>row.date.startsWith(month));
+  const monthlyRevenue=monthlyPayments.reduce((sum,row)=>sum+row.totalCost,0);
+  const averageBill=monthlyPayments.length?Math.round(monthlyRevenue/monthlyPayments.length*100)/100:0;
   const summary = [
     { id: 'customers', label: 'Total Customers', value: customers.length.toLocaleString('en-IN') },
     { id: 'appointments', label: 'Appointments (This Month)', value: monthlyAppointments.length.toLocaleString('en-IN') },
     { id: 'revenue', label: 'Revenue (This Month)', value: `₹${monthlyRevenue.toLocaleString('en-IN')}` },
-    { id: 'average', label: 'Average Bill Value', value: `₹${averageBill.toLocaleString('en-IN')}` },
+    { id: 'average', label: 'Average Receipt Value', value: `₹${averageBill.toLocaleString('en-IN')}` },
   ];
 
   return (

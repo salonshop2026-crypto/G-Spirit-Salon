@@ -25,3 +25,9 @@ scripts/apply_cloudinary_urls.cjs
 /supabase_consolidated_migration_SECURE.sql
 /supabase_demo_seed_FINAL.sql
 /supabase_demo_seed_SECURE.sql
+
+# Generated local release verification outputs
+/frontend/.release-check/
+/frontend/.phase5-*.json
+
+/frontend/.release-final-check/

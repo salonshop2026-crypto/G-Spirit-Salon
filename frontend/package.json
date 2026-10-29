@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "server": "ts-node-esm server.ts",
-    "seed:demo": "node --loader ts-node/esm scripts/seed-demo-data.ts",
-    "build": "tsc && vite build && node scripts/generate-role-htmls.mjs",
+    "build": "node scripts/verify-build-environment.mjs && tsc && tsc --project tsconfig.api.json && vite build && node scripts/generate-role-htmls.mjs",
     "test:production-safety": "node scripts/verify-production-safety.mjs",
     "test:proxy-config": "node scripts/verify-proxy-config.mjs",
     "test:recovery": "node scripts/verify-password-recovery.mjs",
+    "test:crm-auth": "node scripts/verify-crm-auth-security.mjs",
+    "test:appointment-payments": "node scripts/verify-appointment-payments.mjs",
+    "test:appointment-payments-db": "node scripts/verify-appointment-payments-db.mjs",
     "test:catalog": "node scripts/verify-catalog-reconciliation.mjs",
     "test:attendance": "node scripts/verify-staff-attendance.mjs",
     "test:styles": "node scripts/verify-styles-youtube.mjs",
@@ -28,11 +30,17 @@
     "test:multi-shop": "node scripts/verify-multi-shop-architecture.mjs",
     "test:dob": "node scripts/verify-dob-flow.mjs",
     "start": "node dist/server.js",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "lint": "eslint src",
+    "preview": "vite preview",
+    "test:inventory": "node scripts/verify-manager-purchases.mjs",
+    "test:inventory-db": "node scripts/verify-inventory-transactions-db.mjs",
+    "test:reporting": "node scripts/verify-download-revenue.mjs && node scripts/verify-reporting-providers.mjs",
+    "test:reporting-db": "node scripts/verify-reporting-db.mjs",
+    "release:check": "node scripts/verify-release.mjs",
+    "test:performance": "node scripts/verify-reporting-performance.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.0",
+    "@hookform/resolvers": "6.0.2",
     "@radix-ui/react-accordion": "^1.2.0",
     "@radix-ui/react-alert-dialog": "^1.1.1",
     "@radix-ui/react-aspect-ratio": "^1.1.0",
@@ -76,8 +84,8 @@
     "framer-motion": "^11.0.3",
     "input-otp": "^1.2.4",
     "jsonwebtoken": "^9.0.2",
-    "jspdf": "^3.0.1",
-    "jspdf-autotable": "^5.0.2",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
     "lucide-react": "^0.321.0",
     "multer": "^1.4.5-lts.1",
     "next-themes": "^0.2.1",
@@ -89,7 +97,7 @@
     "react-icons": "^5.0.1",
     "react-markdown": "^9.0.0",
     "react-resizable-panels": "^4.12.4",
-    "react-router-dom": "^6.22.1",
+    "react-router-dom": "7.18.5",
     "recharts": "^2.12.7",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^5.0.1",
@@ -98,23 +106,21 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.0.0",
     "sonner": "^1.5.0",
-    "sqlite3": "^5.1.7",
     "tailwind-merge": "^2.2.1",
     "tailwindcss-animate": "^1.0.7",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3",
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
-    "uuid": "^9.0.1",
     "vaul": "^1.1.2",
     "vite": "^5.1.4",
     "vite-tsconfig-paths": "^4.3.2",
-    "zod": "^3.22.4"
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.13",
     "@tailwindcss/typography": "^0.5.10",
     "@types/bcryptjs": "^2.4.6",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^5.0.3",
     "@types/formidable": "^3.4.5",
     "@types/jsonwebtoken": "^9.0.10",
@@ -122,11 +128,10 @@
     "@types/node": "^20.11.28",
     "@types/react": "^18.2.55",
     "@types/react-dom": "^18.2.19",
-    "@types/uuid": "^9.0.7",
     "@typescript-eslint/eslint-plugin": "^7.0.2",
     "@typescript-eslint/parser": "^7.0.2",
     "@vitejs/plugin-react": "^4.2.1",
-    "@vitejs/plugin-react-swc": "^3.5.0",
+    "@vitejs/plugin-react-swc": "4.3.3",
     "autoprefixer": "^10.4.18",
     "eslint": "^8.56.0",
     "eslint-plugin-react-hooks": "^4.6.0",
@@ -134,7 +139,15 @@
     "postcss": "^8.4.35",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
-    "vite": "^5.1.4",
+    "vite": "7.3.7",
     "vite-tsconfig-paths": "^4.3.2"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "6.1.5"
+    }
   }
 }

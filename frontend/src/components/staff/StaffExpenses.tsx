@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useStaff } from '@/contexts/StaffContext';
 import { getActiveShopIdSync, subscribeToActiveShop } from '@/services/salonDataService';
@@ -141,24 +141,29 @@ export default function StaffExpenses() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }, [expenseDate, todayStr]);
 
+  const expenseScope = useRef('');
+  expenseScope.current = String(activeShopId);
+  const expenseRequest = useRef(0);
   const loadExpenses = async () => {
+    const scope = expenseScope.current, request = ++expenseRequest.current;
+    const current = () => scope === expenseScope.current && request === expenseRequest.current;
+
     setIsLoadingList(true);
+    setBranchExpenses([]);
     try {
-      // Fetch all expenses for this shop
-      const data = await fetchStaffExpenses(activeShopId, undefined, undefined);
-      // Sort newest first
-      data.sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
-      setBranchExpenses(data);
-    } catch (err) {
-      console.error('Failed to load branch expenses:', err);
+      const data = await fetchStaffExpenses(activeShopId);
+      if (current()) setBranchExpenses(data.sort((a,b)=>b.date.localeCompare(a.date)));
+    } catch (error) {
+      if (current()) toast.error(error instanceof Error ? error.message : 'Could not load saved expenses.');
     } finally {
-      setIsLoadingList(false);
+      if (current()) setIsLoadingList(false);
     }
   };
 
   useEffect(() => {
     loadExpenses();
-    return subscribeToStaffExpenses(() => loadExpenses());
+    const unsubscribe = subscribeToStaffExpenses(() => loadExpenses());
+    return () => { expenseRequest.current++; unsubscribe(); };
   }, [activeShopId]);
 
   // Handle Submit
@@ -207,7 +212,7 @@ export default function StaffExpenses() {
       return;
     }
     try {
-      await deleteStaffExpense(id);
+      await deleteStaffExpense(id, activeShopId);
       toast.success('Expense removed.');
       loadExpenses();
     } catch (err: unknown) {

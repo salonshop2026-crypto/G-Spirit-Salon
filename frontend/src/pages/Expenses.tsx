@@ -1,3 +1,6 @@
+import {collectedReceipts,businessCalendarDate} from '@/utils/reporting';
+import {useTally} from '@/contexts/TallyContext';
+import {useActiveBranch} from '@/hooks/useActiveBranch';
 import React, { useState, useEffect } from 'react';
 import { useStaff } from '@/contexts/StaffContext';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -83,7 +86,7 @@ export default function Expenses() {
   const [expensesLoading, setExpensesLoading] = useState(isSupabaseConfigured);
 
   // Date Filtering State
-  const currentDate = new Date();
+  const currentDate = businessCalendarDate();
   const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1).padStart(2, '0'));
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
@@ -100,6 +103,7 @@ export default function Expenses() {
   const [rentStatus, setRentStatus] = useState<PaymentStatus>('pending');
 
   // 3. Material Purchased Quantities Override state { [itemId]: quantityPurchased }
+  const [materialAmounts,setMaterialAmounts]=useState<Record<string,number>>({});
   const [materialQty, setMaterialQty] = useState<Record<string, number>>({});
 
   // 4. Miscellaneous Expenses State
@@ -118,6 +122,8 @@ export default function Expenses() {
 
   useEffect(() => subscribeToActiveShop(setActiveShopId), []);
 
+  const expenseVersion=React.useRef(0);
+  const [loadedExpenseScope,setLoadedExpenseScope]=useState('');
   const expenseMonth = `${selectedYear}-${selectedMonth}-01`;
 
   const loadExpenses = React.useCallback(async () => {
@@ -125,6 +131,7 @@ export default function Expenses() {
       setExpensesLoading(false);
       return;
     }
+    const request=++expenseVersion.current;setLoadedExpenseScope('');
     setExpensesLoading(true);
     const { data, error } = await supabase
       .from('operational_expenses')
@@ -133,6 +140,7 @@ export default function Expenses() {
       .eq('expense_month', expenseMonth)
       .order('expense_date', { ascending: false });
 
+    if(request!==expenseVersion.current||getActiveShopIdSync()!==activeShopId)return;
     if (error) {
       reportPersistenceError('public.operational_expenses:select', error);
       toast.error('Could not load live expenses for this shop.');
@@ -140,9 +148,11 @@ export default function Expenses() {
       return;
     }
 
+    setLoadedExpenseScope(activeShopId+':'+expenseMonth);
     const rows = (data ?? []) as OperationalExpenseRow[];
     const nextSalaries: Record<string, number> = {};
     const nextMaterialQty: Record<string, number> = {};
+    const nextMaterialAmounts:Record<string,number>={};
     const nextMisc: MiscExpense[] = [];
     let nextElectricity = 0;
     let nextElectricityStatus: PaymentStatus = 'pending';
@@ -152,7 +162,7 @@ export default function Expenses() {
     rows.forEach((row) => {
       const amount = Number(row.amount) || 0;
       if (row.expense_type === 'salary') nextSalaries[row.reference_id] = amount;
-      if (row.expense_type === 'material') nextMaterialQty[row.reference_id] = Number(row.quantity) || 0;
+      if (row.expense_type === 'material') {nextMaterialQty[row.reference_id] = Number(row.quantity) || 0;nextMaterialAmounts[row.reference_id]=amount;}
       if (row.expense_type === 'electricity') {
         nextElectricity = amount;
         nextElectricityStatus = row.payment_status;
@@ -174,7 +184,7 @@ export default function Expenses() {
     });
 
     setSalaries(nextSalaries);
-    setMaterialQty(nextMaterialQty);
+    setMaterialQty(nextMaterialQty);setMaterialAmounts(nextMaterialAmounts);
     setMiscExpenses(nextMisc);
     setElectricityBill(nextElectricity);
     setElectricityStatus(nextElectricityStatus);
@@ -195,7 +205,7 @@ export default function Expenses() {
     paymentStatus: PaymentStatus = 'pending',
     quantity: number | null = null,
   ) => {
-    if (!isSupabaseConfigured) return true;
+    if (!isSupabaseConfigured) {toast.error('Expense changes require a database connection.');return false;}
     const existing = await supabase
       .from('operational_expenses')
       .select('id')
@@ -222,7 +232,7 @@ export default function Expenses() {
       updated_at: new Date().toISOString(),
     };
     const result = existing.data?.id
-      ? await supabase.from('operational_expenses').update(payload).eq('id', existing.data.id)
+      ? await supabase.from('operational_expenses').update(payload).eq('id', existing.data.id).eq('shop_id',activeShopId)
       : await supabase.from('operational_expenses').insert(payload);
     if (result.error) {
       reportPersistenceError('public.operational_expenses:save', result.error);
@@ -252,7 +262,7 @@ export default function Expenses() {
   const saveMaterial = async (itemId: string, itemName: string, unitPrice: number) => {
     const quantity = materialQty[itemId] || 0;
     const saved = await saveReferencedExpense('material', itemId, itemName, unitPrice * quantity, 'paid', quantity);
-    if (saved) toast.success('Material expense saved.');
+    if (saved) {setMaterialAmounts(prev=>({...prev,[itemId]:Math.round(unitPrice*quantity*100)/100}));toast.success('Material expense saved.');}
   };
 
   // Add new Miscellaneous Expense
@@ -315,35 +325,21 @@ export default function Expenses() {
   // --- Financial Calculations for Selected Month & Year ---
   const formattedPeriodKey = `${selectedYear}-${selectedMonth}`;
 
-  // 1. Monthly Revenue from Appointments
-  const monthlyAppointmentRevenue = appointments
-    .filter(apt => apt.status !== 'cancelled' && apt.date && apt.date.startsWith(formattedPeriodKey))
-    .reduce((sum, apt) => sum + (Number(apt.total) || 0), 0);
-
-  // 2. Monthly Revenue from Store Product Orders
-  const monthlyStoreRevenue = orders
-    .filter(order => order.orderStatus !== 'cancelled' && order.orderDate && order.orderDate.startsWith(formattedPeriodKey))
-    .reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
-
-  const totalMonthlyRevenue = monthlyAppointmentRevenue + monthlyStoreRevenue;
-
+  const {tallyItems}=useTally();const reportingBranch=useActiveBranch();
+  const monthlyReceipts=collectedReceipts(tallyItems,orders,reportingBranch).filter(row=>row.date.startsWith(formattedPeriodKey));
+  const monthlyAppointmentRevenue=monthlyReceipts.filter(row=>row.kind==='appointment').reduce((sum,row)=>sum+row.totalCost,0);
+  const monthlyStoreRevenue=monthlyReceipts.filter(row=>row.kind==='store').reduce((sum,row)=>sum+row.totalCost,0);
+  const totalMonthlyRevenue=monthlyAppointmentRevenue+monthlyStoreRevenue;
   // 3. Category Expenses Totals
   // Salary Total
-  const totalSalaries = employees.reduce((sum, emp) => {
-    const salary = salaries[emp.id] ?? 0;
-    return sum + salary;
-  }, 0);
+  const totalSalaries=Object.values(salaries).reduce((sum,amount)=>sum+amount,0);
 
   // Electricity & Rent
   const totalElectricity = electricityBill;
   const totalRent = shopRent;
 
   // Material Costs Total
-  const totalMaterialCost = inventoryItems.reduce((sum, item) => {
-    const purchasedQty = materialQty[item.id] ?? 0;
-    const cost = (item.price || 0) * purchasedQty;
-    return sum + cost;
-  }, 0);
+  const totalMaterialCost=Object.values(materialAmounts).reduce((sum,value)=>sum+value,0);
 
   // Miscellaneous Total
   const totalMiscCost = miscExpenses
@@ -777,8 +773,9 @@ export default function Expenses() {
                   <tbody className="divide-y divide-border/40">
                     {filteredInventory.map(item => {
                       const qty = materialQty[item.id] ?? 0;
-                      const cost = (item.price || 0) * qty;
-                      return (
+                      const cost = (item.cost || 0) * qty;
+                      if(loadedExpenseScope!==activeShopId+':'+expenseMonth)return <div role="status" className="p-6">{expensesLoading?'Loading this branch’s expense records…':'Expense records are unavailable. Reload to retry.'}</div>;
+  return (
                         <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                           <td className="py-3 px-4 font-bold flex items-center space-x-3">
                             {item.image && (
@@ -793,7 +790,7 @@ export default function Expenses() {
                             <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
                           </td>
                           <td className="py-3 px-4 font-semibold text-foreground">
-                            ₹{(item.price || 0).toLocaleString('en-IN')}
+                            ₹{(item.cost || 0).toLocaleString('en-IN')}
                           </td>
                           <td className="py-3 px-4">
                             <Input
@@ -801,7 +798,7 @@ export default function Expenses() {
                               min="0"
                               value={qty}
                               onChange={(e) => handleMaterialQtyChange(item.id, e.target.value)}
-                              onBlur={() => void saveMaterial(item.id, item.name, item.price || 0)}
+                              onBlur={() => void saveMaterial(item.id, item.name, item.cost || 0)}
                               className="w-24 h-8 text-xs font-bold"
                             />
                           </td>

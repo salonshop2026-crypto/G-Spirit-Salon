@@ -4,8 +4,8 @@ import assert from 'node:assert';
 
 console.log('--- RUNNING HOMEPAGE CONTENT MANAGEMENT VERIFICATION SUITE ---');
 
-const repoRoot = path.resolve('d:/G-spirit-salon');
-const frontendRoot = path.join(repoRoot, 'code/frontend');
+const frontendRoot = path.resolve(import.meta.dirname,'..');
+const repoRoot = path.resolve(frontendRoot,'..');
 
 // 1. Verify Layout.tsx Sidebar Navigation
 console.log('\n[TEST 1] Verifying Sidebar Navigation in Layout.tsx...');
@@ -66,7 +66,7 @@ console.log('✓ 4-tab interface, segmented Cloudinary uploads, and confirmation
 
 // 4. Verify Supabase Migration SQL
 console.log('\n[TEST 4] Verifying Supabase Migration SQL & RLS Policies...');
-const migrationPath = path.join(repoRoot, 'code/supabase/migrations/20261025_homepage_content_management.sql');
+const migrationPath = path.join(repoRoot, 'supabase/migrations/20261025_homepage_content_management.sql');
 assert(fs.existsSync(migrationPath), 'Migration file 20261025_homepage_content_management.sql must exist');
 const migrationSql = fs.readFileSync(migrationPath, 'utf8');
 
@@ -75,7 +75,7 @@ assert(migrationSql.includes('create table if not exists public.homepage_promoti
 assert(migrationSql.includes('create table if not exists public.homepage_salon_spaces'), 'Must create homepage_salon_spaces table');
 
 // Verify authoritative RLS policies
-assert(migrationSql.includes("public.get_auth_user_role() in ('SUPER_ADMIN', 'ADMIN')"), 'RLS must enforce SUPER_ADMIN and ADMIN role checks');
+assert(migrationSql.includes("public.get_auth_user_role() in ('ADMIN')"), 'RLS must enforce the consolidated ADMIN role');
 assert(migrationSql.includes('homepage_director_public_read'), 'Public read policy for director content must exist');
 assert(migrationSql.includes('homepage_promo_banners_public_read'), 'Public read policy for promotional banners must exist');
 assert(migrationSql.includes('homepage_salon_spaces_public_read'), 'Public read policy for salon spaces must exist');

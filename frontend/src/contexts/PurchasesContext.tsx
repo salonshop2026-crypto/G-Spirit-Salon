@@ -1,10 +1,12 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, getActiveShopIdSync, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
-
+import React, { createContext,useContext,useState,useEffect,useCallback,useRef,ReactNode } from 'react';
+import { supabase,isSupabaseConfigured } from '@/lib/supabase';
+import { createId,getActiveShopIdSync,subscribeToActiveShop,reportPersistenceError } from '@/services/salonDataService';
+import { saveInventoryOperation,type InventoryOperationOptions } from '@/services/inventoryOperations';
 export interface PurchaseItem {
   id: string;
   productName: string;
+  inventoryItemId?: string;
+  unit?: string;
   quantity: number;
   rate: number;
   amount: number;
@@ -23,6 +25,8 @@ export type PaymentStatus = 'Paid' | 'Partially Paid' | 'Pending';
 export interface Purchase {
   id: string;
   shopId?: number;
+  stockVersion?: number;
+  stockReviewRequired?: boolean;
   invoiceNumber: string;
   supplierName: string;
   supplierPhone: string;
@@ -43,6 +47,7 @@ export interface Purchase {
 }
 
 interface PurchaseRow {
+  shop_id?: number; stock_version?: number; stock_review_required?: boolean;
   id: string; invoice_number: string; supplier_name: string; supplier_phone?: string;
   supplier_email?: string; supplier_address?: string; purchase_date: string;
   items?: PurchaseItem[]; total_amount?: number | string; paid_amount?: number | string;
@@ -52,277 +57,63 @@ interface PurchaseRow {
 
 export interface PurchasesContextType {
   purchases: Purchase[];
-  addPurchase: (data: Omit<Purchase, 'id' | 'createdAt' | 'updatedAt' | 'balanceAmount' | 'paymentStatus'>) => Promise<Purchase>;
-  updatePurchase: (id: string, updates: Partial<Omit<Purchase, 'id' | 'createdAt'>>) => Promise<void>;
-  recordPayment: (purchaseId: string, paymentAmount: number, method: string, notes?: string) => Promise<void>;
-  deletePurchase: (id: string) => Promise<void>;
+  addPurchase: (data: Omit<Purchase,'id'|'createdAt'|'updatedAt'|'balanceAmount'|'paymentStatus'>,options?:InventoryOperationOptions) => Promise<Purchase>;
+  updatePurchase: (id:string,updates:Partial<Omit<Purchase,'id'|'createdAt'>>,options?:InventoryOperationOptions) => Promise<void>;
+  recordPayment: (id:string,amount:number,method:string,note?:string,options?:InventoryOperationOptions) => Promise<void>;
+  deletePurchase: (id:string,options?:InventoryOperationOptions) => Promise<void>;
+  reviewPurchase: (id:string,alreadyReceived:boolean,note:string,options?:InventoryOperationOptions) => Promise<void>;
 }
 
-const PurchasesContext = createContext<PurchasesContextType | undefined>(undefined);
-
-
-export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [purchases, setPurchases] = useState<Purchase[]>(() => []);
-  const [activeShopId, setActiveShopId] = useState(getActiveShopIdSync);
-
-  useEffect(() => subscribeToActiveShop(shopId => {
-    setPurchases([]);
-    setActiveShopId(shopId);
-  }), []);
-
-  // Sync to localStorage whenever purchases state changes
-  useEffect(() => {
-    try {
-      localStorage.setItem('saloniq_purchases', JSON.stringify(purchases));
-    } catch (e) {
-      console.error('Failed to save purchases to localStorage', e);
-    }
-  }, [purchases]);
-
-  // Load from Supabase on mount if available
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    let active = true;
-
-    const loadPurchases = async () => {
-      try {
-        const shopId = activeShopId;
-        const { data, error } = await supabase
-          .from('purchases')
-          .select('*')
-          .eq('shop_id', shopId)
-          .order('purchase_date', { ascending: false });
-
-        if (error) throw error;
-        if (!active) return;
-
-        const mapped: Purchase[] = (data || []).map((row: PurchaseRow) => ({
-          id: row.id,
-          shopId,
-          invoiceNumber: row.invoice_number,
-          supplierName: row.supplier_name,
-          supplierPhone: row.supplier_phone || '',
-          supplierEmail: row.supplier_email || '',
-          supplierAddress: row.supplier_address || '',
-          purchaseDate: row.purchase_date,
-          items: Array.isArray(row.items) ? row.items : [],
-          totalAmount: Number(row.total_amount || 0),
-          paidAmount: Number(row.paid_amount || 0),
-          balanceAmount: Number(row.balance_amount || 0),
-          paymentStatus: row.payment_status || 'Pending',
-          paymentMode: row.payment_mode || 'Cash',
-          paymentHistory: Array.isArray(row.payment_history) ? row.payment_history : [],
-          notes: row.notes || '',
-          inventoryReceivedAt: row.inventory_received_at || undefined,
-          createdAt: row.created_at || new Date().toISOString(),
-          updatedAt: row.updated_at || new Date().toISOString()
-        }));
-
-        setPurchases(mapped);
-      } catch (error) {
-        reportPersistenceError('purchases.load', error);
-      }
-    };
-
-    void loadPurchases();
-    return () => { active = false; };
-  }, [activeShopId]);
-
-  const calculateStatus = (total: number, paid: number): PaymentStatus => {
-    if (paid >= total && total > 0) return 'Paid';
-    if (paid > 0 && paid < total) return 'Partially Paid';
-    return 'Pending';
+const PurchasesContext=createContext<PurchasesContextType|undefined>(undefined);
+const mapPurchase=(row:PurchaseRow):Purchase=>({ id:row.id,shopId:Number(row.shop_id),stockVersion:Number(row.stock_version||0),stockReviewRequired:row.stock_review_required!==false,
+  invoiceNumber:row.invoice_number,supplierName:row.supplier_name,supplierPhone:row.supplier_phone||'',supplierEmail:row.supplier_email||'',supplierAddress:row.supplier_address||'',
+  purchaseDate:row.purchase_date,items:row.items||[],totalAmount:Number(row.total_amount||0),paidAmount:Number(row.paid_amount||0),balanceAmount:Number(row.balance_amount||0),
+  paymentStatus:row.payment_status||'Pending',paymentMode:row.payment_mode||'Cash',paymentHistory:row.payment_history||[],notes:row.notes||'',
+  inventoryReceivedAt:row.inventory_received_at||undefined,createdAt:row.created_at||'',updatedAt:row.updated_at||'',
+});
+export const PurchasesProvider:React.FC<{children:ReactNode}>=({children})=>{
+  const [purchases,setPurchases]=useState<Purchase[]>(()=>[]);
+  const [activeShopId,setActiveShopId]=useState(getActiveShopIdSync);
+  const version=useRef(0),requests=useRef(new Map<string,string>());
+  useEffect(()=>subscribeToActiveShop(shop=>{++version.current;setPurchases([]);setActiveShopId(shop);}),[]);
+  const reload=useCallback(async()=>{
+    if(!isSupabaseConfigured)return;
+    const request=++version.current;
+    const {data,error}=await supabase.from('purchases').select('*').eq('shop_id',activeShopId).eq('is_archived',false).order('purchase_date',{ascending:false});
+    if(error)throw error;
+    if(request===version.current&&getActiveShopIdSync()===activeShopId)setPurchases((data||[]).map(mapPurchase));
+  },[activeShopId]);
+  useEffect(()=>{
+    const refresh=()=>{void reload().catch(error=>reportPersistenceError('purchases.load',error));};refresh();
+    window.addEventListener('saloniq_inventory_committed',refresh);window.addEventListener('focus',refresh);
+    const interval=setInterval(()=>{if(document.visibilityState==='visible')refresh();},60000);
+    const channel=isSupabaseConfigured?supabase.channel('purchases-atomic-'+activeShopId).on('postgres_changes',{event:'*',schema:'public',table:'purchases',filter:'shop_id=eq.'+activeShopId},refresh).subscribe():null;
+    return()=>{++version.current;clearInterval(interval);window.removeEventListener('saloniq_inventory_committed',refresh);window.removeEventListener('focus',refresh);if(channel)void supabase.removeChannel(channel);};
+  },[activeShopId,reload]);
+  const find=(id:string)=>{const invoice=purchases.find(p=>p.id===id);if(!invoice)throw new Error('Reload the invoice for this branch.');return invoice;};
+  const run=async(action:string,payload:Record<string,unknown>,options?:InventoryOperationOptions)=>{
+    const key=JSON.stringify([activeShopId,action,payload]);const requestId=options?.requestId||requests.current.get(key)||createId();requests.current.set(key,requestId);
+    const result=await saveInventoryOperation(activeShopId,action,payload,requestId);
+    requests.current.delete(key);
+    const invoice=result.purchase?mapPurchase(result.purchase as PurchaseRow):null;
+    if(invoice&&getActiveShopIdSync()===activeShopId)setPurchases(prev=>{const existing=prev.find(row=>row.id===invoice.id);if(existing&&(existing.stockVersion||0)>(invoice.stockVersion||0))return prev;return [invoice,...prev.filter(row=>row.id!==invoice.id)];});
+    try{await reload();}catch(error){reportPersistenceError('purchases.refreshAfterSave',error);}
+    return invoice;
   };
-
-  const addPurchase = async (
-    data: Omit<Purchase, 'id' | 'createdAt' | 'updatedAt' | 'balanceAmount' | 'paymentStatus'>
-  ): Promise<Purchase> => {
-    const id = createId();
-    const now = new Date().toISOString();
-    const balance = Math.max(0, data.totalAmount - data.paidAmount);
-    const status = calculateStatus(data.totalAmount, data.paidAmount);
-
-    const initialHistory: PurchasePayment[] = data.paidAmount > 0 ? [
-      {
-        id: createId(),
-        date: data.purchaseDate,
-        amount: data.paidAmount,
-        method: data.paymentMode || 'Cash',
-        notes: 'Initial payment recorded during purchase entry'
-      }
-    ] : [];
-
-    const newPurchase: Purchase = {
-      ...data,
-      id,
-      shopId: activeShopId,
-      balanceAmount: balance,
-      paymentStatus: status,
-      paymentHistory: data.paymentHistory && data.paymentHistory.length > 0 ? data.paymentHistory : initialHistory,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    // Confirm the purchase was saved before the page receives its inventory.
-    if (isSupabaseConfigured && supabase) {
-      await (async () => {
-        try {
-          const shopId = activeShopId;
-          const { error } = await supabase.from('purchases').insert({
-            id: newPurchase.id,
-            shop_id: shopId,
-            invoice_number: newPurchase.invoiceNumber,
-            supplier_name: newPurchase.supplierName,
-            supplier_phone: newPurchase.supplierPhone,
-            supplier_email: newPurchase.supplierEmail || null,
-            supplier_address: newPurchase.supplierAddress || null,
-            purchase_date: newPurchase.purchaseDate,
-            items: newPurchase.items,
-            total_amount: newPurchase.totalAmount,
-            paid_amount: newPurchase.paidAmount,
-            balance_amount: newPurchase.balanceAmount,
-            payment_status: newPurchase.paymentStatus,
-            payment_mode: newPurchase.paymentMode,
-            payment_history: newPurchase.paymentHistory,
-            notes: newPurchase.notes || null,
-            inventory_received_at: newPurchase.inventoryReceivedAt || null
-          });
-          if (error) throw error;
-        } catch (err) {
-          reportPersistenceError('purchases.add', err);
-          throw err;
-        }
-      })();
-    }
-
-    if (getActiveShopIdSync() === activeShopId) setPurchases(prev => [newPurchase, ...prev]);
-    return newPurchase;
+  const addPurchase:PurchasesContextType['addPurchase']=async(data,options)=>{
+    const {invoiceNumber,supplierName,supplierPhone,supplierEmail,supplierAddress,purchaseDate,items,paidAmount,paymentMode,notes}=data;
+    const result=await run('purchase_create',{invoiceNumber,supplierName,supplierPhone,supplierEmail:supplierEmail||'',supplierAddress:supplierAddress||'',purchaseDate,items,paidAmount,paymentMode,notes:notes||''},options);
+    if(!result)throw new Error('Purchase confirmation was incomplete.');return result;
   };
-
-  const updatePurchase = async (id: string, updates: Partial<Omit<Purchase, 'id' | 'createdAt'>>) => {
-    const now = new Date().toISOString();
-
-    setPurchases(prev => prev.map(p => {
-      if (p.id !== id) return p;
-
-      const mergedTotal = updates.totalAmount !== undefined ? updates.totalAmount : p.totalAmount;
-      const mergedPaid = updates.paidAmount !== undefined ? updates.paidAmount : p.paidAmount;
-      const balance = Math.max(0, mergedTotal - mergedPaid);
-      const status = calculateStatus(mergedTotal, mergedPaid);
-
-      return {
-        ...p,
-        ...updates,
-        totalAmount: mergedTotal,
-        paidAmount: mergedPaid,
-        balanceAmount: balance,
-        paymentStatus: updates.paymentStatus || status,
-        updatedAt: now
-      };
-    }));
-
-    if (isSupabaseConfigured && supabase) {
-      await (async () => {
-        try {
-          const current = purchases.find(p => p.id === id);
-          if (!current) return;
-          const mergedTotal = updates.totalAmount !== undefined ? updates.totalAmount : current.totalAmount;
-          const mergedPaid = updates.paidAmount !== undefined ? updates.paidAmount : current.paidAmount;
-          const balance = Math.max(0, mergedTotal - mergedPaid);
-          const status = calculateStatus(mergedTotal, mergedPaid);
-
-          const { error } = await supabase.from('purchases').update({
-            invoice_number: updates.invoiceNumber || current.invoiceNumber,
-            supplier_name: updates.supplierName || current.supplierName,
-            supplier_phone: updates.supplierPhone !== undefined ? updates.supplierPhone : current.supplierPhone,
-            supplier_email: updates.supplierEmail !== undefined ? updates.supplierEmail : current.supplierEmail,
-            supplier_address: updates.supplierAddress !== undefined ? updates.supplierAddress : current.supplierAddress,
-            purchase_date: updates.purchaseDate || current.purchaseDate,
-            items: updates.items || current.items,
-            total_amount: mergedTotal,
-            paid_amount: mergedPaid,
-            balance_amount: balance,
-            payment_status: updates.paymentStatus || status,
-            payment_mode: updates.paymentMode || current.paymentMode,
-            payment_history: updates.paymentHistory || current.paymentHistory,
-            notes: updates.notes !== undefined ? updates.notes : current.notes,
-            inventory_received_at: updates.inventoryReceivedAt !== undefined ? updates.inventoryReceivedAt : current.inventoryReceivedAt || null,
-            updated_at: now
-          }).eq('id', id).eq('shop_id', activeShopId);
-
-          if (error) throw error;
-        } catch (err) {
-          reportPersistenceError('purchases.update', err);
-          throw err;
-        }
-      })();
-    }
+  const updatePurchase:PurchasesContextType['updatePurchase']=async(id,updates,options)=>{
+    if(updates.paidAmount!==undefined||updates.inventoryReceivedAt!==undefined||updates.paymentHistory!==undefined)throw new Error('Use the purchase payment or receipt-review operation.');
+    await run('purchase_edit',{...updates,purchaseId:id,expectedVersion:options?.expectedVersion??find(id).stockVersion},options);
   };
-
-  const recordPayment = async (
-    purchaseId: string, 
-    paymentAmount: number, 
-    method: string, 
-    notes?: string
-  ) => {
-    const target = purchases.find(p => p.id === purchaseId);
-    if (!target) return;
-
-    const newPayment: PurchasePayment = {
-      id: createId(),
-      date: new Date().toISOString().split('T')[0],
-      amount: paymentAmount,
-      method,
-      notes: notes || 'Purchase payment recorded'
-    };
-
-    const newPaidTotal = target.paidAmount + paymentAmount;
-    const newBalance = Math.max(0, target.totalAmount - newPaidTotal);
-    const newStatus = calculateStatus(target.totalAmount, newPaidTotal);
-    const updatedHistory = [...(target.paymentHistory || []), newPayment];
-
-    await updatePurchase(purchaseId, {
-      paidAmount: newPaidTotal,
-      balanceAmount: newBalance,
-      paymentStatus: newStatus,
-      paymentMode: method,
-      paymentHistory: updatedHistory
-    });
+  const recordPayment:PurchasesContextType['recordPayment']=async(id,amount,method,note,options)=>{
+    await run('purchase_pay',{purchaseId:id,amount,method,note:note||'',expectedVersion:options?.expectedVersion??find(id).stockVersion},options);
   };
-
-  const deletePurchase = async (id: string) => {
-    setPurchases(prev => prev.filter(p => p.id !== id));
-
-    if (isSupabaseConfigured && supabase) {
-      await (async () => {
-        try {
-          const { error } = await supabase.from('purchases').delete().eq('id', id).eq('shop_id', activeShopId);
-          if (error) throw error;
-        } catch (err) {
-          reportPersistenceError('purchases.delete', err);
-          throw err;
-        }
-      })();
-    }
-  };
-
-  return (
-    <PurchasesContext.Provider value={{
-      purchases: purchases.filter(purchase => purchase.shopId === activeShopId),
-      addPurchase,
-      updatePurchase,
-      recordPayment,
-      deletePurchase
-    }}>
-      {children}
-    </PurchasesContext.Provider>
-  );
+  const deletePurchase:PurchasesContextType['deletePurchase']=async(id,options)=>{await run('purchase_archive',{purchaseId:id,expectedVersion:options?.expectedVersion??find(id).stockVersion},options);};
+  const reviewPurchase:PurchasesContextType['reviewPurchase']=async(id,alreadyReceived,note,options)=>{await run('review_purchase',{purchaseId:id,alreadyReceived,note,expectedVersion:options?.expectedVersion??find(id).stockVersion},options);};
+  return <PurchasesContext.Provider value={{purchases,addPurchase,updatePurchase,recordPayment,deletePurchase,reviewPurchase}}>{children}</PurchasesContext.Provider>;
 };
-
-export const usePurchases = () => {
-  const context = useContext(PurchasesContext);
-  if (!context) {
-    throw new Error('usePurchases must be used within a PurchasesProvider');
-  }
-  return context;
-};
+export const usePurchases=()=>{const context=useContext(PurchasesContext);if(!context)throw new Error('usePurchases must be used within PurchasesProvider');return context;};

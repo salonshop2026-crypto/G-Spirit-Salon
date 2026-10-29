@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import {
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),ts=require('typescript'),exports={};
+const dateCode=ts.transpileModule(fs.readFileSync(new URL('../src/lib/dateUtils.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+new Function('exports',dateCode)(exports);
+const {
   isLeapYear,
   getDaysInMonth,
   isValidCalendarDate,
@@ -9,7 +15,7 @@ import {
   formatDateOfBirth,
   getBirthYearOptions,
   MONTH_OPTIONS,
-} from '../src/lib/dateUtils.ts';
+}=exports;
 
 console.log('🧪 Starting Date of Birth (DOB) Flow Verification Suite...\n');
 

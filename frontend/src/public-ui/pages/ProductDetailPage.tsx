@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "@/contexts/StoreContext";
-import { products as staticProducts, productImg, inr } from "../data";
+import { productImg, inr } from "../data";
 import { useCart } from "@/contexts/CartContext";
 import { ProductCard } from "../components/ProductCard";
 import { 
@@ -33,13 +33,13 @@ export function ProductDetailPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [id]);
 
-  // Find product by id from store products or static products
+  // Resolve only published database products.
   const product = useMemo(() => {
     if (!id) return null;
 
     // Check store context first (database products)
     const storeItem = storeProducts.find(
-      (p) => p.id === id || p.id.toLowerCase() === id.toLowerCase()
+      (p) => p.status !== "draft" && (p.id === id || p.id.toLowerCase() === id.toLowerCase())
     );
 
     if (storeItem) {
@@ -49,35 +49,13 @@ export function ProductDetailPage() {
         brand: storeItem.brand || "G-Spirit Luxury",
         category: storeItem.category || "Haircare",
         price: storeItem.price,
-        stock: storeItem.stock !== undefined ? storeItem.stock : 12,
+        stock: storeItem.stock !== undefined ? storeItem.stock : 0,
         image: storeItem.image || productImg(storeItem.id),
         images: storeItem.images,
         description: storeItem.description || "",
         status: storeItem.status || "active",
-        cashback: storeItem.cashback !== undefined ? storeItem.cashback : (storeItem.price > 3000 ? 3000 : storeItem.price),
+        cashback: storeItem.cashback !== undefined ? storeItem.cashback : 0,
         tags: storeItem.category || "Professional Salon Care",
-      };
-    }
-
-    // Check static catalog products
-    const staticItem = staticProducts.find(
-      (p) => p.id === id || p.id.toLowerCase() === id.toLowerCase()
-    );
-
-    if (staticItem) {
-      return {
-        id: staticItem.id,
-        name: staticItem.name,
-        brand: staticItem.brand,
-        category: staticItem.category,
-        price: staticItem.price,
-        stock: 15,
-        image: productImg(staticItem.id),
-        images: [productImg(staticItem.id)],
-        description: `Premium professional salon ${staticItem.category.toLowerCase()} material by ${staticItem.brand}. Formulated with salon-grade active ingredients to provide visible restoration, superior protection, and enduring luster.`,
-        status: "active" as const,
-        cashback: staticItem.cashback,
-        tags: staticItem.tags,
       };
     }
 
@@ -277,19 +255,7 @@ export function ProductDetailPage() {
     
     // Candidate pool: published active store products
     const liveItems = storeProducts.filter((p) => p.status !== "draft");
-    const sourceList = liveItems.length > 0 ? liveItems : staticProducts.map((sp) => ({
-      id: sp.id,
-      name: sp.name,
-      brand: sp.brand,
-      category: sp.category,
-      price: sp.price,
-      stock: 12,
-      image: productImg(sp.id),
-      description: "",
-      status: "active" as const,
-      createdDate: "",
-      cashback: sp.cashback,
-    }));
+    const sourceList = liveItems;
 
     // Deduplicate by ID and strictly exclude the currently viewed product
     const candidateMap = new Map();

@@ -6,7 +6,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDir = path.resolve(__dirname, '..');
 const publicDir = path.join(frontendDir, 'public');
-const distDir = path.join(frontendDir, 'dist');
+const distDir = path.resolve(frontendDir, process.env.RELEASE_DIST_DIR || 'dist');
+if(!distDir.startsWith(frontendDir+path.sep))throw new Error('Release output must be inside frontend.');
 
 console.log('=== SALONIQ PWA CONFIGURATION & REGRESSION TEST SUITE ===\n');
 
@@ -73,9 +74,9 @@ assert(parsedManifests.staff.start_url === '/staff', 'Staff start_url is /staff'
 
 // Check Names
 assert(parsedManifests.public.name === 'G-Spirit Salon — Public', 'Public name is "G-Spirit Salon — Public"');
-assert(parsedManifests.admin.name === 'SALONIQ Admin', 'Admin name is "SALONIQ Admin"');
-assert(parsedManifests.manager.name === 'SALONIQ Manager', 'Manager name is "SALONIQ Manager"');
-assert(parsedManifests.staff.name === 'SALONIQ Staff', 'Staff name is "SALONIQ Staff"');
+assert(parsedManifests.admin.name === 'G-Spirit Admin', 'Admin name is "G-Spirit Admin"');
+assert(parsedManifests.manager.name === 'G-Spirit Manager', 'Manager name is "G-Spirit Manager"');
+assert(parsedManifests.staff.name === 'G-Spirit Staff', 'Staff name is "G-Spirit Staff"');
 
 // Check Short Names
 assert(parsedManifests.public.short_name === 'G-Spirit', 'Public short_name is "G-Spirit"');
@@ -96,7 +97,7 @@ for (const [key, manifest] of Object.entries(parsedManifests)) {
 const swPath = path.join(publicDir, 'sw.js');
 assert(fs.existsSync(swPath), 'sw.js exists on disk');
 const swContent = fs.readFileSync(swPath, 'utf-8');
-assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v12'"), 'sw.js uses CACHE_NAME = gspirit-shell-v12');
+assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v13'"), 'sw.js uses CACHE_NAME = gspirit-shell-v13');
 assert(swContent.includes('/index-admin.html'), 'sw.js APP_SHELL includes /index-admin.html');
 assert(swContent.includes('/index-manager.html'), 'sw.js APP_SHELL includes /index-manager.html');
 assert(swContent.includes('/index-staff.html'), 'sw.js APP_SHELL includes /index-staff.html');
@@ -216,13 +217,14 @@ const layoutPath = path.join(frontendDir, 'src', 'components', 'Layout.tsx');
 const layoutContent = fs.readFileSync(layoutPath, 'utf-8');
 assert(layoutContent.includes('<PwaInstallButton kind={isStaff ? \'staff\' : isManager ? \'manager\' : \'admin\'} compact className="w-full" />'), 'Layout.tsx contains PwaInstallButton in avatar dropdown');
 
+if(process.env.RELEASE_DIST_DIR&&!fs.existsSync(distDir))throw new Error('Release bundle is missing');
 // 9. Audit dist role-specific HTML files (if dist directory exists)
 if (fs.existsSync(distDir)) {
   const distRoleFiles = [
     { file: 'index-pwa-public.html', browserFile: 'index.html', manifest: '/manifest-public.webmanifest', role: 'public', title: 'G-Spirit Salon — Public' },
-    { file: 'index-pwa-admin.html', browserFile: 'index-admin.html', manifest: '/manifest-admin.webmanifest', role: 'admin', title: 'SALONIQ Admin' },
-    { file: 'index-pwa-manager.html', browserFile: 'index-manager.html', manifest: '/manifest-manager.webmanifest', role: 'manager', title: 'SALONIQ Manager' },
-    { file: 'index-pwa-staff.html', browserFile: 'index-staff.html', manifest: '/manifest-staff.webmanifest', role: 'staff', title: 'SALONIQ Staff' },
+    { file: 'index-pwa-admin.html', browserFile: 'index-admin.html', manifest: '/manifest-admin.webmanifest', role: 'admin', title: 'G-Spirit Admin' },
+    { file: 'index-pwa-manager.html', browserFile: 'index-manager.html', manifest: '/manifest-manager.webmanifest', role: 'manager', title: 'G-Spirit Manager' },
+    { file: 'index-pwa-staff.html', browserFile: 'index-staff.html', manifest: '/manifest-staff.webmanifest', role: 'staff', title: 'G-Spirit Staff' },
   ];
 
   for (const item of distRoleFiles) {
@@ -235,7 +237,8 @@ if (fs.existsSync(distDir)) {
       const browserContent = fs.readFileSync(path.join(distDir, item.browserFile), 'utf-8');
       assert(!browserContent.includes('rel="manifest"'), `dist/${item.browserFile} has no installable manifest on the main domain`);
     } else {
-      console.log(`ℹ️ dist/${item.file} not yet generated (run npm run build)`);
+      if(process.env.RELEASE_DIST_DIR)assert(false,'Missing generated role HTML: '+item.file);
+      else console.log(`ℹ️ dist/${item.file} not yet generated (run npm run build)`);
     }
   }
 }

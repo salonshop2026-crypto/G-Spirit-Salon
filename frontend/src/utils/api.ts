@@ -1,6 +1,6 @@
 import { useAuth } from '../contexts/AuthContext-Loginpage';
 import { useEffect } from 'react';
-import { apiBaseUrl, demoModeEnabled } from '../config/runtime';
+import { apiBaseUrl } from '../config/runtime';
 
 class ApiClient {
   private static instance: ApiClient;
@@ -47,22 +47,17 @@ class ApiClient {
   }
 
   public async get<T>(endpoint: string, requiresAuth: boolean = true): Promise<T> {
-    try {
-      if (requiresAuth && !(await this.checkToken())) {
-        throw new Error('Not authenticated');
-      }
-
-      const response = await fetch(`${this.baseUrl}${endpoint}`, {
-        method: 'GET',
-        headers: this.getHeaders(requiresAuth),
-        credentials: 'include',
-      });
-
-      return await this.handleResponse<T>(response);
-    } catch (error) {
-      if (demoModeEnabled) return { success: true, data: [] } as any;
-      throw error;
+    if (requiresAuth && !(await this.checkToken())) {
+      throw new Error('Not authenticated');
     }
+
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      method: 'GET',
+      headers: this.getHeaders(requiresAuth),
+      credentials: 'include',
+    });
+
+    return await this.handleResponse<T>(response);
   }
 
   public async post<T>(
@@ -70,23 +65,18 @@ class ApiClient {
     data: unknown = {},
     requiresAuth: boolean = true
   ): Promise<T> {
-    try {
-      if (requiresAuth && !(await this.checkToken())) {
-        throw new Error('Not authenticated');
-      }
-
-      const response = await fetch(`${this.baseUrl}${endpoint}`, {
-        method: 'POST',
-        headers: this.getHeaders(requiresAuth),
-        credentials: 'include',
-        body: JSON.stringify(data),
-      });
-
-      return await this.handleResponse<T>(response);
-    } catch (error) {
-      if (demoModeEnabled) return { success: true, message: 'Action completed (Demo)', data } as any;
-      throw error;
+    if (requiresAuth && !(await this.checkToken())) {
+      throw new Error('Not authenticated');
     }
+
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      method: 'POST',
+      headers: this.getHeaders(requiresAuth),
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+
+    return await this.handleResponse<T>(response);
   }
 
   public async put<T>(
@@ -94,45 +84,35 @@ class ApiClient {
     data: unknown = {},
     requiresAuth: boolean = true
   ): Promise<T> {
-    try {
-      if (requiresAuth && !(await this.checkToken())) {
-        throw new Error('Not authenticated');
-      }
-
-      const response = await fetch(`${this.baseUrl}${endpoint}`, {
-        method: 'PUT',
-        headers: this.getHeaders(requiresAuth),
-        credentials: 'include',
-        body: JSON.stringify(data),
-      });
-
-      return await this.handleResponse<T>(response);
-    } catch (error) {
-      if (demoModeEnabled) return { success: true, message: 'Updated (Demo)', data } as any;
-      throw error;
+    if (requiresAuth && !(await this.checkToken())) {
+      throw new Error('Not authenticated');
     }
+
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      method: 'PUT',
+      headers: this.getHeaders(requiresAuth),
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+
+    return await this.handleResponse<T>(response);
   }
 
   public async delete<T>(
     endpoint: string,
     requiresAuth: boolean = true
   ): Promise<T> {
-    try {
-      if (requiresAuth && !(await this.checkToken())) {
-        throw new Error('Not authenticated');
-      }
-
-      const response = await fetch(`${this.baseUrl}${endpoint}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(requiresAuth),
-        credentials: 'include',
-      });
-
-      return await this.handleResponse<T>(response);
-    } catch (error) {
-      if (demoModeEnabled) return { success: true, message: 'Deleted (Demo)' } as any;
-      throw error;
+    if (requiresAuth && !(await this.checkToken())) {
+      throw new Error('Not authenticated');
     }
+
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(requiresAuth),
+      credentials: 'include',
+    });
+
+    return await this.handleResponse<T>(response);
   }
 
   private async handleResponse<T>(response: Response): Promise<T> {

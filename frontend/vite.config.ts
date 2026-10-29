@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import apiHandler from './server-api/handler';
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
@@ -16,7 +17,21 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'salon-local-api',
+    configureServer(server) {
+      const env=loadEnv(server.config.mode,server.config.root,'');
+      for(const key of ['SUPABASE_URL','SUPABASE_ANON_KEY','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY','CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET','API_ALLOWED_ORIGINS']) {
+        if(process.env[key]===undefined&&env[key])process.env[key]=env[key];
+      }
+      server.middlewares.use((req,res,next)=>{
+        const path=(req.url||'').split('?')[0];
+        if(path==='/api/auth/me'||path==='/api/cloudinary/upload')void apiHandler(req,res);
+        else next();
+      });
+    },
+  }],
+  build: { manifest: true },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

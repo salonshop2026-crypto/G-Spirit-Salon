@@ -34,7 +34,7 @@ import {
   Sparkles,
   Navigation
 } from "lucide-react";
-import { products } from "../data";
+
 import { ProductCard } from "../components/ProductCard";
 import { useStore } from "@/contexts/StoreContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,6 +42,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 const IMG = "https://storage.googleapis.com/media.enrichbeauty.com";
 
 export interface HeroBanner {
+  subtitle?: string;
   id: string;
   src: string;
   alt: string;
@@ -96,118 +97,6 @@ export interface FeaturedServiceItem {
   img: string;
   to: string;
 }
-
-// 4 Primary Featured Service Cards for Women (matching reference image)
-const FEATURED_WOMEN_SERVICES: FeaturedServiceItem[] = [
-  {
-    id: "srv-color-full",
-    name: "Hair Colour & Balayage",
-    subtitle: "Trendy shades, expert application",
-    price: "From ₹1,200",
-    duration: "90 min",
-    tag: "Popular",
-    tagType: "popular",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754512/saloniq/public/general/gen_1522337360788-8.jpg",
-    to: "/services?selected=srv-color-full&serviceName=Hair%20Colour%20%26%20Balayage&gender=Women",
-  },
-  {
-    id: "srv-styling-ironing",
-    name: "Haircut & Styling",
-    subtitle: "Precision cut, perfect style",
-    price: "From ₹400",
-    duration: "45 min",
-    tag: "Essential",
-    tagType: "essential",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754514/saloniq/public/general/gen_1562322140-8bae.jpg",
-    to: "/services?selected=srv-styling-ironing&serviceName=Haircut%20%26%20Styling&gender=Women",
-  },
-  {
-    id: "srv-skin-facial",
-    name: "Facial & Skin Care",
-    subtitle: "Healthy, glowing skin",
-    price: "From ₹800",
-    duration: "60 min",
-    tag: "Skin Glow",
-    tagType: "skinglow",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754516/saloniq/public/general/gen_1570172619644-d.jpg",
-    to: "/services?selected=srv-skin-facial&serviceName=Facial%20%26%20Skin%20Care&gender=Women",
-  },
-  {
-    id: "srv-massage-regular-oil",
-    name: "Head Massage & Spa",
-    subtitle: "Deep relaxation, stress relief",
-    price: "From ₹500",
-    duration: "30 min",
-    tag: "Relax",
-    tagType: "relax",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
-    to: "/services?selected=srv-massage-regular-oil&serviceName=Head%20Massage%20%26%20Spa&gender=Women",
-  },
-];
-
-// 4 Primary Featured Service Cards for Men
-const FEATURED_MEN_SERVICES: FeaturedServiceItem[] = [
-  {
-    id: "srv-haircut-men-dry",
-    name: "Haircut & Styling",
-    subtitle: "Precision cut, perfect style",
-    price: "From ₹400",
-    duration: "45 min",
-    tag: "Popular",
-    tagType: "popular",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754518/saloniq/public/general/gen_1622286342621-4.jpg",
-    to: "/services?selected=srv-haircut-men-dry&serviceName=Haircut%20%26%20Styling&gender=Men",
-  },
-  {
-    id: "srv-shave-beardshape",
-    name: "Beard Sculpt & Trim",
-    subtitle: "Razor-sharp lines & hot towel",
-    price: "From ₹300",
-    duration: "25 min",
-    tag: "Essential",
-    tagType: "essential",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754520/saloniq/public/general/gen_1621605815971-f.jpg",
-    to: "/services?selected=srv-shave-beardshape&serviceName=Beard%20Sculpt%20%26%20Trim&gender=Men",
-  },
-  {
-    id: "srv-cleanup-dtan",
-    name: "Men's Detan Facial",
-    subtitle: "Deep pore cleanse & detox",
-    price: "From ₹750",
-    duration: "45 min",
-    tag: "Skin Glow",
-    tagType: "skinglow",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754522/saloniq/public/general/gen_1540555700478-4.jpg",
-    to: "/services?selected=srv-cleanup-dtan&serviceName=Men%27s%20Detan%20Facial&gender=Men",
-  },
-  {
-    id: "srv-massage-regular-oil",
-    name: "Head Massage & Spa",
-    subtitle: "Deep relaxation, stress relief",
-    price: "From ₹500",
-    duration: "30 min",
-    tag: "Relax",
-    tagType: "relax",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754447/saloniq/public/general/gen_1519823551278-6.jpg",
-    to: "/services?selected=srv-massage-regular-oil&serviceName=Head%20Massage%20%26%20Spa&gender=Men",
-  },
-];
-
-// Complete Catalog for Live Search Fallback
-const WOMEN_CATALOG = [
-  ...FEATURED_WOMEN_SERVICES,
-  { id: "w-wash", name: "Hair Wash & Blow Dry", subtitle: "Express volume & shine", price: "From ₹550", duration: "35 min", tag: "Express", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-wash-female-a7fd5772-800w.webp`, to: "/services?selected=w-wash" },
-  { id: "w-kerastase", name: "Kérastase Fusio-Dose", subtitle: "Custom ritual elixir", price: "From ₹2,450", duration: "45 min", tag: "Luxury Ritual", tagType: "popular" as const, img: `${IMG}/website/assets/card-l2-kerastase-female-9efb09cd-800w.webp`, to: "/services?selected=w-kerastase" },
-  { id: "w-smooth", name: "Texture & Keratin Smooth", subtitle: "Silky frizz-free finish", price: "From ₹5,500", duration: "120 min", tag: "Signature", tagType: "essential" as const, img: `${IMG}/website/assets/card-l2-texture-female-0cf8ae2d-800w.webp`, to: "/services?selected=w-smooth" },
-  { id: "w-hydra", name: "Hydra Deep Cleanse", subtitle: "Nourishing facial glow", price: "From ₹1,300", duration: "60 min", tag: "Skin Glow", tagType: "skinglow" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754524/saloniq/public/general/gen_1570172619644-d.jpg", to: "/services?selected=w-hydra" },
-];
-
-const MEN_CATALOG = [
-  ...FEATURED_MEN_SERVICES,
-  { id: "m-colour", name: "Men's Colour & Grey Blend", subtitle: "Natural undetectable coverage", price: "From ₹1,200", duration: "40 min", tag: "Popular", tagType: "popular" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754526/saloniq/public/general/gen_1503951914875-4.jpg", to: "/services?selected=m-colour" },
-  { id: "m-scalp", name: "Scalp Therapy Anti-Dandruff", subtitle: "Clinical tea-tree treatment", price: "From ₹1,400", duration: "45 min", tag: "Clinical Care", tagType: "essential" as const, img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754528/saloniq/public/general/gen_1582095133179-b.jpg", to: "/services?selected=m-scalp" },
-  { id: "m-beardspa", name: "Royal Beard Spa", subtitle: "Hydration & aromatic balm", price: "From ₹750", duration: "30 min", tag: "Relax", tagType: "relax" as const, img: "https://images.unsplash.com/photo-1507081323647-4d2504a4b919?auto=format&fit=crop&w=600&q=80", to: "/services?selected=m-beardspa" },
-];
 
 // High-resolution Salon Spaces
 const SALON_SPACES = [
@@ -279,15 +168,11 @@ export function HomePage() {
         icon: resolveSpaceIcon(s.iconName),
       }));
     }
-    return SALON_SPACES;
+    return [];
   }, [activeSalonSpaces]);
 
   // Store products & orders from Admin Context (Data-driven sales ranking)
   const { products: storeProducts, orders } = useStore();
-  const displayProducts = useMemo(() => {
-    const published = storeProducts.filter(p => p.status !== 'draft');
-    return published.length > 0 ? published : products;
-  }, [storeProducts]);
 
   // Bestsellers Sales Ranking Engine (Issue 2A)
   // Ranks products by confirmed completed orders (units sold -> revenue -> order count)
@@ -316,7 +201,7 @@ export function HomePage() {
 
     // 3. Pool of active, published products (non-draft)
     const activeProducts = storeProducts.filter((p) => p.status !== 'draft');
-    const catalogPool = activeProducts.length > 0 ? activeProducts : products;
+    const catalogPool = activeProducts;
 
     // 4. Products with verified sales ranked by volume -> revenue -> order count
     const productsWithSales = catalogPool
@@ -484,7 +369,7 @@ export function HomePage() {
     heroTouchStartY.current = null;
   };
 
-  const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
+  const currentBanner = bannersList[activeBannerIndex] || bannersList[0] || DEFAULT_BANNERS[0];
   const bannerMeta = DEFAULT_BANNERS[activeBannerIndex % DEFAULT_BANNERS.length];
   const headline = currentBanner.headline !== undefined ? currentBanner.headline : (bannerMeta?.headline ?? "");
   const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : (currentBanner.subhead !== undefined ? currentBanner.subhead : (bannerMeta?.subhead ?? ""));
@@ -492,10 +377,7 @@ export function HomePage() {
   const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
 
   // Services filtering from verified catalog
-  const fallbackFeatured = g === "Men" ? FEATURED_MEN_SERVICES : FEATURED_WOMEN_SERVICES;
-  const baseFeatured = dynamicGenderCatalog.length >= 4
-    ? dynamicGenderCatalog.slice(0, 4)
-    : (dynamicGenderCatalog.length > 0 ? dynamicGenderCatalog : fallbackFeatured);
+  const baseFeatured = dynamicGenderCatalog.slice(0, 4);
 
   const displayedServices = searchQuery.trim()
     ? dynamicGenderCatalog.filter((s) =>
@@ -506,7 +388,7 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
-  const renderHeroBanner = (isDesktop: boolean) => (
+  const renderHeroBanner = (isDesktop: boolean) => bannersList.length===0 ? null : (
     <section
       className={
         isDesktop
@@ -685,7 +567,7 @@ export function HomePage() {
         <section className="mt-2.5 sm:mt-3 flex-1 flex flex-col justify-between">
           {displayedServices.length === 0 ? (
             <div className="p-8 text-center bg-white rounded-2xl border border-[#EAE4D9] text-xs text-stone-500">
-              No services found matching "{searchQuery}".
+              {catalogError ? "Services are temporarily unavailable. Please try again later." : searchQuery.trim() ? `No services found matching "${searchQuery}".` : "No services are currently available for this selection."}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 flex-1">
@@ -783,6 +665,9 @@ export function HomePage() {
 
         {/* 2x2 Grid of Compact Product Cards (Ranked by Sales) */}
         <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mt-2 flex-1">
+          {bestsellerProducts.length === 0 && (
+            <p className="col-span-2 p-8 text-center text-sm text-stone-500">Products are currently unavailable. Please check back later.</p>
+          )}
           {bestsellerProducts.map((p) => (
             <ProductCard key={p.id} p={p} variant="compact" />
           ))}

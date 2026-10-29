@@ -3,64 +3,97 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { AppointmentsProvider } from "./contexts/AppointmentsContext";
 import { TallyProvider } from "./contexts/TallyContext";
 import { CustomersProvider } from "./contexts/CustomersContext";
 import { StaffProvider } from "./contexts/StaffContext";
 import { AttendanceProvider } from "./contexts/AttendanceContext";
-import AttendanceManagement from "./pages/AttendanceManagement";
+
 import { AuthProvider, useAuth } from "./contexts/AuthContext-Loginpage";
 import ForgotPasswordPage from "@/components/ForgotPasswordPage";
 import { ChangePassword } from "@/components/ChangePassword";
 import Layout from "@/components/Layout";
-import Dashboard from "@/pages/Index";
-import Booking from "@/pages/Booking";
-import Store from "@/pages/Store";
-import Customers from "@/pages/Customers";
-import Shops from "@/pages/Shops";
-import Schedule from "@/pages/Schedule";
-import Tally from "@/pages/Tally";
-import PaymentsTally from "@/pages/PaymentsTally";
-import Inventory from "@/pages/Inventory";
+
+
+
+
+
+
+
+
+
 import Login from "@/components/LoginPage";
-import Profile from "@/pages/profile";
-import NotFound from "@/pages/NotFound";
+
+
 import { Loader2 } from "lucide-react";
-import StaffDashboard from "./pages/StaffDashboard";
-import ManagerDashboard from "./pages/ManagerDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
+
+
+
 import { InventoryProvider } from "./contexts/InventoryContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { StoreProvider } from "./contexts/StoreContext";
-import PublicPortal from "./pages/PublicPortal";
+
 import { PublicLayout } from "./public-ui/components/PublicLayout";
-import HomePage from "./public-ui/pages/HomePage";
-import ServicesPage from "./public-ui/pages/ServicesPage";
-import ProductsPage from "./public-ui/pages/ProductsPage";
-import ProductDetailPage from "./public-ui/pages/ProductDetailPage";
-import StoresPage from "./public-ui/pages/StoresPage";
-import StylesPage from "./public-ui/pages/StylesPage";
-import AccountPage from "./public-ui/pages/AccountPage";
-import CustomerResetPasswordPage from "./public-ui/pages/CustomerResetPasswordPage";
+
+
+
+
+
+
+
+
 import { CustomerAuthProvider } from "./contexts/CustomerAuthContext";
-import Reports from "./pages/Reports";
-import Expenses from "./pages/Expenses";
-import Purchases from "./pages/Purchases";
+
+
+
 import { PurchasesProvider } from "./contexts/PurchasesContext";
 import { ServicesProvider } from "./contexts/ServicesContext";
 import { AdminThemeProvider } from "./contexts/AdminThemeContext";
-import StylesManagement from "./pages/StylesManagement";
+
 import { StylesProvider } from "./contexts/StylesContext";
-import HeroManagement from "./pages/HeroManagement";
-import HomepageContentManagement from "./pages/HomepageContentManagement";
-import PushNotificationsManagement from "./pages/PushNotificationsManagement";
-import ServicesManagement from "./pages/ServicesManagement";
+
+
+
+
 import { HeroBannersProvider } from "./contexts/HeroBannersContext";
 import { HomepageContentProvider } from "./contexts/HomepageContentContext";
 import { PublicNotificationsProvider } from "./contexts/PublicNotificationsContext";
 import { CartProvider } from "./contexts/CartContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
+
+const AttendanceManagement = lazy(() => import("./pages/AttendanceManagement"));
+const Dashboard = lazy(() => import("@/pages/Index"));
+const Booking = lazy(() => import("@/pages/Booking"));
+const Store = lazy(() => import("@/pages/Store"));
+const Customers = lazy(() => import("@/pages/Customers"));
+const Shops = lazy(() => import("@/pages/Shops"));
+const Schedule = lazy(() => import("@/pages/Schedule"));
+const Tally = lazy(() => import("@/pages/Tally"));
+const PaymentsTally = lazy(() => import("@/pages/PaymentsTally"));
+const Inventory = lazy(() => import("@/pages/Inventory"));
+const Profile = lazy(() => import("@/pages/profile"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
+const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const HomePage = lazy(() => import("./public-ui/pages/HomePage"));
+const ServicesPage = lazy(() => import("./public-ui/pages/ServicesPage"));
+const ProductsPage = lazy(() => import("./public-ui/pages/ProductsPage"));
+const ProductDetailPage = lazy(() => import("./public-ui/pages/ProductDetailPage"));
+const StoresPage = lazy(() => import("./public-ui/pages/StoresPage"));
+const StylesPage = lazy(() => import("./public-ui/pages/StylesPage"));
+const AccountPage = lazy(() => import("./public-ui/pages/AccountPage"));
+const CustomerResetPasswordPage = lazy(() => import("./public-ui/pages/CustomerResetPasswordPage"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Expenses = lazy(() => import("./pages/Expenses"));
+const Purchases = lazy(() => import("./pages/Purchases"));
+const StylesManagement = lazy(() => import("./pages/StylesManagement"));
+const HeroManagement = lazy(() => import("./pages/HeroManagement"));
+const HomepageContentManagement = lazy(() => import("./pages/HomepageContentManagement"));
+const PushNotificationsManagement = lazy(() => import("./pages/PushNotificationsManagement"));
+const ServicesManagement = lazy(() => import("./pages/ServicesManagement"));
 
 const queryClient = new QueryClient();
 
@@ -210,7 +243,7 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter>
           <PwaIdentitySync />
           <AuthProvider>
             <CustomerAuthProvider>
@@ -230,6 +263,8 @@ const App = () => {
                             <PublicNotificationsProvider>
                             <AdminThemeProvider>
                             <CartProvider>
+                            <RouteErrorBoundary>
+                            <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" aria-label="Loading page" /></div>}>
                             <Routes>
                             {/* Public Website Routes (powered by public-ui) */}
                             <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
@@ -246,7 +281,7 @@ const App = () => {
                             <Route path="/account" element={<PublicLayout><AccountPage /></PublicLayout>} />
                             <Route path="/account/reset-password" element={<PublicLayout><CustomerResetPasswordPage /></PublicLayout>} />
                             <Route path="/customer" element={<Navigate to="/account" replace />} />
-                            <Route path="/legacy-portal" element={<PublicPortal />} />
+                            <Route path="/legacy-portal" element={<Navigate to="/" replace />} />
 
                             {/* Manager PWA Routes */}
                             <Route path="/manager" element={<ManagerDashboard />} />
@@ -602,6 +637,8 @@ const App = () => {
                             } />
                             <Route path="*" element={<NotFound />} />
                           </Routes>
+                          </Suspense>
+                          </RouteErrorBoundary>
                           </CartProvider>
                         </AdminThemeProvider>
                         </PublicNotificationsProvider>

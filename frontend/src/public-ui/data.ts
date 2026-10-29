@@ -35,29 +35,6 @@ export const brands = [
 
 export type Product = { id: string; name: string; brand: string; tags: string; price: number; cashback: number; category: string };
 
-export const products: Product[] = [
-  { id: "RFG26QYTYM", name: "Chroma Absolu Bain Respect 250 ml", brand: "Kérastase", tags: "Colour Protection, Sulphate Free, Shine", price: 3400, cashback: 3400, category: "Haircare" },
-  { id: "RB4J1XE6KI", name: "Chroma Absolu Masque Chroma Filler 200 ml", brand: "Kérastase", tags: "Colour Care, Nourishing", price: 4600, cashback: 4600, category: "Haircare" },
-  { id: "RVSHJDWNBH", name: "Discipline Bain Fluidealiste Shampoo Sulphate Free 250 ml", brand: "Kérastase", tags: "Frizz Control, Smoothening", price: 2960, cashback: 2960, category: "Haircare" },
-  { id: "RR8Y53K66V", name: "Discipline Maskeratine Hair Mask 200 Ml", brand: "Kérastase", tags: "Smoothens Hair, 72H Frizz Control, 72H Anti-Humidity Control", price: 3950, cashback: 3950, category: "Haircare" },
-  { id: "RYCY6TEZ2D", name: "Elixir Ultime L'Huile Originale Hair Oil 75 ml (Refillable)", brand: "Kérastase", tags: "2X Shinier Hair, Heat Protection 230ºC, 96 Hours Anti-Frizz Action", price: 5900, cashback: 5000, category: "Haircare" },
-  { id: "RAKFA2DRMH", name: "Genesis Bain Nutri-Fortifiant Shampoo 250 Ml", brand: "Kérastase", tags: "Nourishing, Healthy Hair, Reduce Breakage", price: 2960, cashback: 2960, category: "Haircare" },
-  { id: "R7U7I9LJKG", name: "Genesis Masque Reconstituant Hair Mask 200 Ml", brand: "Kérastase", tags: "Nourishing, Detangles Hair, Reduces Breakage", price: 3950, cashback: 3950, category: "Haircare" },
-  { id: "RHOT132XCD", name: "Genesis Serum Anti-Chute Fortifiant 90 Ml", brand: "Kérastase", tags: "Nourishing, Healthy Hair, Silicone Free, Reduce Breakage", price: 5100, cashback: 5000, category: "Haircare" },
-  { id: "RCKT7P9YE8", name: "Premiere Bain Decalcifiant Reparateur 250 ml", brand: "Kérastase", tags: "Repairing, Damaged Hair, Strengthening, Remove Calcium", price: 3400, cashback: 3400, category: "Haircare" },
-  { id: "ROSBODL82S", name: "Premiere Masque Filler Reparateur 200 ml", brand: "Kérastase", tags: "Moisture, Repairing, Strengthen, Anti-breakage", price: 4600, cashback: 4600, category: "Haircare" },
-  { id: "RZ5XAJFM8J", name: "Scalp Advanced Anti Dandruff Shampoo 300 ml", brand: "L'Oréal Professionnel", tags: "Soothing, Anti Fungal, Anti Bacterial, Dandruff Control", price: 990, cashback: 990, category: "Haircare" },
-  { id: "RVP9LUYJZU", name: "Serie Expert Absolut Repair Masque 250 Gm", brand: "L'Oréal Professionnel", tags: "Hydrating, Nourishing, Damage Repair", price: 999, cashback: 999, category: "Haircare" },
-  { id: "RC6UULU3WT", name: "Serie Expert Absolut Repair Shampoo 300 Ml", brand: "L'Oréal Professionnel", tags: "Repairing, Adds Shine, Moisturising", price: 795, cashback: 795, category: "Haircare" },
-  { id: "RKSDHTY5KL", name: "Serie Expert Inforcer Shampoo 300 Ml", brand: "L'Oréal Professionnel", tags: "Moisturising, Strengthening, Gentle Cleansing", price: 795, cashback: 795, category: "Haircare" },
-  { id: "RFR6C53UEN", name: "Serie Expert Liss Unlimited Blow Dry Serum 125 Ml", brand: "L'Oréal Professionnel", tags: "Shine, Smoothening, Frizz Control", price: 1200, cashback: 1200, category: "Haircare" },
-  { id: "RHE4SHR1IY", name: "Serie Expert Liss Unlimited Masque 250 Gm", brand: "L'Oréal Professionnel", tags: "Softening, Detangling, Frizz Control", price: 999, cashback: 999, category: "Haircare" },
-  { id: "RB9Z7UAKG3", name: "Acidic Bonding Concentrate Shampoo 300 ml", brand: "Redken", tags: "Ultimate bond repair, Intense conditioning, Colour fade protection", price: 2500, cashback: 2500, category: "Haircare" },
-  { id: "RVZIVXOR2R", name: "Aesthetics Vita-Toning Collagen Mask 24 gm", brand: "The Face Shop", tags: "Sheet Mask", price: 399, cashback: 399, category: "Skincare" },
-  { id: "R8UNAIRZ8Q", name: "Source Marine Hydrating Cream 50 ml", brand: "Thalgo", tags: "Hydrating, Marine Actives", price: 5200, cashback: 5000, category: "Skincare" },
-  { id: "R3KG4MPRAF", name: "Moroccanoil Treatment Original 100 ml", brand: "Moroccanoil", tags: "Argan Oil, Shine, Frizz Control", price: 3990, cashback: 3990, category: "Haircare" },
-];
-
 export const productImg = (id: string) => p(id);
 
 export type Service = { name: string; price: string; from?: boolean; duration: string; options?: string };

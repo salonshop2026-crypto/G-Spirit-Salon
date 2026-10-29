@@ -31,7 +31,7 @@ import { PwaInstallButton } from '@/components/PwaInstallButton';
 
 export default function StaffProfile() {
   const { user, changePassword, logout } = useAuth();
-  const { employees, updateEmployee } = useStaff();
+  const { employees } = useStaff();
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -105,10 +105,6 @@ export default function StaffProfile() {
         return;
       }
 
-      // Also persist to local employee record if present
-      if (matchedEmployee?.id) {
-        updateEmployee(matchedEmployee.id, { password: newPassword });
-      }
 
       toast.success('Password changed successfully!');
       setCurrentPassword('');

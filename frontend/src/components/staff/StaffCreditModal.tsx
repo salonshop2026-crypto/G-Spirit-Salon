@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -14,14 +14,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Coins, 
-  HandCoins, 
-  PlusCircle, 
-  CheckCircle2, 
-  Trash2, 
-  History, 
-  Calendar, 
+import {
+  Coins,
+  HandCoins,
+  PlusCircle,
+  CheckCircle2,
+  Trash2,
+  History,
+  Calendar,
   AlertCircle,
   Building2,
   ArrowUpRight,
@@ -67,6 +67,8 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
   const [removeReason, setRemoveReason] = useState<string>('');
   const [removeConfirmChecked, setRemoveConfirmChecked] = useState<boolean>(false);
 
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
   // Status message
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -83,21 +85,24 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
       setRemoveConfirmChecked(false);
       setActiveTab('add');
     }
-  }, [isOpen, staff]);
+  }, [isOpen, staff?.id]);
 
   if (!staff) return null;
 
   const currentBalance = staff.credits || 0;
   const historyList = staff.creditHistory || [];
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true; setIsSaving(true);
+    try {
     const parsed = parseFloat(addAmount);
     if (isNaN(parsed) || parsed <= 0) {
       setNotification({ type: 'error', message: 'Please enter a valid loan/credit amount greater than 0.' });
       return;
     }
-    addStaffCredit(staff.id, parsed, {
+    await addStaffCredit(staff.id, parsed, {
       notes: addNotes.trim() || 'Internal loan/advance granted by Admin',
       paymentMode: addMode,
       date: new Date(addDate).toISOString(),
@@ -109,23 +114,27 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
     });
     setAddAmount('');
     setAddNotes('');
+    } catch (error) { setNotification({type: 'error', message: error instanceof Error ? error.message : 'Staff credit was not confirmed.'}); } finally { saving.current = false; setIsSaving(false); }
   };
 
-  const handleSettleSubmit = (e: React.FormEvent) => {
+  const handleSettleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true; setIsSaving(true);
+    try {
     const parsed = parseFloat(settleAmount);
     if (isNaN(parsed) || parsed <= 0) {
       setNotification({ type: 'error', message: 'Please enter a valid repayment amount.' });
       return;
     }
     if (parsed > currentBalance) {
-      setNotification({ 
-        type: 'error', 
-        message: `Settlement amount cannot exceed current outstanding balance (${formatCurrency(currentBalance)}).` 
+      setNotification({
+        type: 'error',
+        message: `Settlement amount cannot exceed current outstanding balance (${formatCurrency(currentBalance)}).`
       });
       return;
     }
-    settleStaffCredit(staff.id, parsed, {
+    await settleStaffCredit(staff.id, parsed, {
       notes: settleNotes.trim() || 'Repayment/Salary deduction',
       paymentMode: settleMode,
       date: new Date(settleDate).toISOString(),
@@ -137,16 +146,20 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
     });
     setSettleAmount('');
     setSettleNotes('');
+    } catch (error) { setNotification({type: 'error', message: error instanceof Error ? error.message : 'Staff credit was not confirmed.'}); } finally { saving.current = false; setIsSaving(false); }
   };
 
-  const handleRemoveSubmit = (e: React.FormEvent) => {
+  const handleRemoveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true; setIsSaving(true);
+    try {
     if (!removeReason.trim()) {
       setNotification({ type: 'error', message: 'Please provide a mandatory reason for clearing/waiving this loan.' });
       return;
     }
     const clearedAmt = currentBalance;
-    removeStaffCredit(staff.id, {
+    await removeStaffCredit(staff.id, {
       reason: removeReason.trim(),
       recordedBy: 'Admin'
     });
@@ -156,6 +169,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
     });
     setRemoveReason('');
     setRemoveConfirmChecked(false);
+    } catch (error) { setNotification({type: 'error', message: error instanceof Error ? error.message : 'Staff credit was not confirmed.'}); } finally { saving.current = false; setIsSaving(false); }
   };
 
   return (
@@ -234,8 +248,8 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
         {/* Notification Alert Banner */}
         {notification && (
           <div className={`px-4 sm:px-6 py-2 sm:py-2.5 text-xs font-medium flex items-center justify-between ${
-            notification.type === 'success' 
-              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800' 
+            notification.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800'
               : 'bg-destructive/10 text-destructive border-b border-destructive/20'
           }`}>
             <div className="flex items-center gap-2">
@@ -246,7 +260,7 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
               )}
               <span>{notification.message}</span>
             </div>
-            <button 
+            <button
               onClick={() => setNotification(null)}
               className="opacity-70 hover:opacity-100 text-xs font-bold shrink-0 ml-2"
             >
@@ -381,9 +395,9 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                   <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                     Cancel
                   </Button>
-                  <Button 
-                    type="submit" 
-                    size="sm" 
+                  <Button
+                    type="submit" disabled={isSaving}
+                    size="sm"
                     className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
                   >
                     <PlusCircle className="h-4 w-4" />
@@ -524,9 +538,9 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                       <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                         Cancel
                       </Button>
-                      <Button 
-                        type="submit" 
-                        size="sm" 
+                      <Button
+                        type="submit" disabled={isSaving}
+                        size="sm"
                         className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
                       >
                         <CheckCircle2 className="h-4 w-4" />
@@ -592,11 +606,11 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                       <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
                         Cancel
                       </Button>
-                      <Button 
-                        type="submit" 
+                      <Button
+                        type="submit"
                         variant="destructive"
-                        size="sm" 
-                        disabled={!removeConfirmChecked || !removeReason.trim()}
+                        size="sm"
+                        disabled={isSaving || !removeConfirmChecked || !removeReason.trim()}
                         className="w-full sm:w-auto font-medium gap-1.5"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -643,10 +657,10 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
                       <div key={tx.id} className="p-2.5 sm:p-3 hover:bg-muted/30 transition-colors flex items-center justify-between gap-2 sm:gap-3 text-xs">
                         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                           <div className={`p-1.5 sm:p-2 rounded-lg shrink-0 ${
-                            isGrant 
-                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' 
-                              : isSettle 
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' 
+                            isGrant
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : isSettle
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                               : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           }`}>
                             {isGrant ? (
@@ -675,10 +689,10 @@ export default function StaffCreditModal({ staff, isOpen, onClose }: StaffCredit
 
                         <div className="text-right shrink-0">
                           <div className={`font-mono font-bold text-xs sm:text-sm ${
-                            isGrant 
-                              ? 'text-amber-600 dark:text-amber-400' 
-                              : isSettle 
-                              ? 'text-emerald-600 dark:text-emerald-400' 
+                            isGrant
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : isSettle
+                              ? 'text-emerald-600 dark:text-emerald-400'
                               : 'text-rose-600 dark:text-rose-400'
                           }`}>
                             {isGrant ? `+${formatCurrency(tx.amount)}` : `-${formatCurrency(tx.amount)}`}

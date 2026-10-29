@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const assetDir = fileURLToPath(new URL('../dist/assets/', import.meta.url));
+const assetDir = resolve(import.meta.dirname,'..',process.env.RELEASE_DIST_DIR || 'dist','assets');
 const js = readdirSync(assetDir).filter((name) => name.endsWith('.js'))
   .map((name) => readFileSync(join(assetDir, name), 'utf8')).join('\n');
 

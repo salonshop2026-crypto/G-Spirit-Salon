@@ -8,37 +8,69 @@
     {
       "source": "/(.*)\\.webmanifest",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        }
       ]
     },
     {
       "source": "/sw.js",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Content-Type", "value": "application/javascript; charset=utf-8" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/javascript; charset=utf-8"
+        }
       ]
     }
   ],
   "rewrites": [
     {
       "source": "/install(.*)",
-      "has": [{ "type": "host", "value": "app.gspiritsalon.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "app.gspiritsalon.com"
+        }
+      ],
       "destination": "/index-pwa-public.html"
     },
     {
       "source": "/admin(.*)",
-      "has": [{ "type": "host", "value": "admin.gspiritsalon.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "admin.gspiritsalon.com"
+        }
+      ],
       "destination": "/index-pwa-admin.html"
     },
     {
       "source": "/manager(.*)",
-      "has": [{ "type": "host", "value": "manager.gspiritsalon.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "manager.gspiritsalon.com"
+        }
+      ],
       "destination": "/index-pwa-manager.html"
     },
     {
       "source": "/staff(.*)",
-      "has": [{ "type": "host", "value": "staff.gspiritsalon.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "staff.gspiritsalon.com"
+        }
+      ],
       "destination": "/index-pwa-staff.html"
     },
     {
@@ -66,7 +98,7 @@
       "destination": "/index-staff.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]
