@@ -78,7 +78,6 @@ const NotFound = lazy(() => import("@/pages/NotFound"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
 const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
-const PublicPortal = lazy(() => import("./pages/PublicPortal"));
 const HomePage = lazy(() => import("./public-ui/pages/HomePage"));
 const ServicesPage = lazy(() => import("./public-ui/pages/ServicesPage"));
 const ProductsPage = lazy(() => import("./public-ui/pages/ProductsPage"));
@@ -282,7 +281,7 @@ const App = () => {
                             <Route path="/account" element={<PublicLayout><AccountPage /></PublicLayout>} />
                             <Route path="/account/reset-password" element={<PublicLayout><CustomerResetPasswordPage /></PublicLayout>} />
                             <Route path="/customer" element={<Navigate to="/account" replace />} />
-                            <Route path="/legacy-portal" element={<PublicPortal />} />
+                            <Route path="/legacy-portal" element={<Navigate to="/" replace />} />
 
                             {/* Manager PWA Routes */}
                             <Route path="/manager" element={<ManagerDashboard />} />

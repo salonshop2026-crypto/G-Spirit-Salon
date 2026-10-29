@@ -8,7 +8,7 @@ function provider(file,exportName,user){
   let value;const writes=[];
   const React={createContext:()=>({Provider:'provider'}),createElement:(_,props)=>{value=props.value;},useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useMemo:fn=>fn(),useEffect:()=>{}};
   const query={update:payload=>{writes.push(payload);return query;},insert:payload=>{writes.push(payload);return query;},eq:()=>query,then:resolve=>Promise.resolve({error:null}).then(resolve)};
-  const mocks={react:React,'@/lib/supabase':{isSupabaseConfigured:true,supabase:{from:()=>query}},'@/services/salonDataService':{isUuid,createId:()=>uuid,reportPersistenceError:()=>{}},'@/contexts/AuthContext-Loginpage':{useAuth:()=>({user})}};
+  const mocks={'@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},react:React,'@/lib/supabase':{isSupabaseConfigured:true,supabase:{from:()=>query}},'@/services/salonDataService':{isUuid,createId:()=>uuid,reportPersistenceError:()=>{}},'@/contexts/AuthContext-Loginpage':{useAuth:()=>({user})}};
   const exports={};const source=fs.readFileSync(new URL('../src/contexts/'+file,import.meta.url),'utf8');
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true,target:ts.ScriptTarget.ES2020}}).outputText;
   new Function('exports','require','localStorage',code)(exports,name=>{if(!(name in mocks))throw Error('Unexpected import '+name);return mocks[name];},{getItem:()=>JSON.stringify([{id:'promo-team',isActive:true}])});

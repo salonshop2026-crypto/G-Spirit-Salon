@@ -1,3 +1,4 @@
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
@@ -231,6 +232,8 @@ const HomepageContentContext = createContext<HomepageContentContextType | undefi
 
 export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // 1. Director State
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>subscribeTableRefresh(["homepage_director_content","homepage_promotional_banners","homepage_salon_spaces"],()=>setRefreshKey(value=>value+1)),[]);
   const [director, setDirector] = useState<DirectorContent>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_DIRECTOR);
@@ -400,18 +403,18 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   // Filter Active collections for public rendering
   const activePromotionalBanners = useMemo(() => {
     const filtered = promotionalBanners.filter((b) => b.isActive);
-    if (filtered.length === 0) return INITIAL_PROMOTIONAL_BANNERS;
+
     return filtered.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }, [promotionalBanners]);
 
   const activeSalonSpaces = useMemo(() => {
     const filtered = salonSpaces.filter((s) => s.isActive);
-    if (filtered.length === 0) return INITIAL_SALON_SPACES;
+
     return filtered.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }, [salonSpaces]);
 
@@ -517,7 +520,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
         const { error } = await supabase
           .from('homepage_promotional_banners')
           .update(payload)
-          .eq('id', id);
+          .eq('id', id).select('id').single();
 
         if (error) {
           reportPersistenceError('homepage_promotional_banners.update', error);
@@ -541,7 +544,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
         const { error } = await supabase
           .from('homepage_promotional_banners')
           .delete()
-          .eq('id', id);
+          .eq('id', id).select('id').single();
 
         if (error) {
           reportPersistenceError('homepage_promotional_banners.delete', error);
@@ -561,36 +564,10 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     await updatePromotionalBanner(id, { isActive: !target.isActive });
   };
 
-  const reorderPromotionalBanners = async (newList: PromotionalBanner[]) => {
-    if (isSupabaseConfigured && newList.some((banner) => !isUuid(banner.id))) throw new Error('Reload Homepage Content before reordering saved banners.');
-    setIsSaving(true);
-    try {
-      const updated = newList.map((banner, index) => ({
-        ...banner,
-        order: index,
-      }));
-
-      if (isSupabaseConfigured && supabase) {
-        const results = await Promise.all(
-          updated.map((b) =>
-            supabase
-              .from('homepage_promotional_banners')
-              .update({ display_order: b.order, updated_at: new Date().toISOString() })
-              .eq('id', b.id)
-          )
-        );
-        const firstError = results.find((r) => r.error)?.error;
-        if (firstError) {
-          reportPersistenceError('homepage_promotional_banners.reorder', firstError);
-          throw new Error(firstError.message || 'Failed to reorder promotional banners in database.');
-        }
-      }
-
-      setPromotionalBanners(updated);
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const reorderPromotionalBanners=async(newList:PromotionalBanner[])=>{
+ if(!isSupabaseConfigured||newList.some(item=>!isUuid(item.id)))throw new Error('Reload saved homepage content before reordering.');
+ setIsSaving(true);try{const {data,error}=await supabase.rpc('reorder_homepage_collection',{p_kind:'promotions',p_ids:newList.map(item=>item.id)});if(error)throw new Error(error.message);if(!Array.isArray(data)||data.some((r:PromoRow)=>!isUuid(r.id)))throw new Error('Order confirmation was incomplete. Reload content.');setPromotionalBanners(data.map((r:PromoRow)=>({id:r.id,imageUrl:r.image_url,title:r.title||'',order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,updatedAt:r.updated_at})));}finally{setIsSaving(false);}
+};
 
   // 3. Salon Spaces
   const addSalonSpace = async (
@@ -649,7 +626,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
         const { error } = await supabase
           .from('homepage_salon_spaces')
           .update(payload)
-          .eq('id', id);
+          .eq('id', id).select('id').single();
 
         if (error) {
           reportPersistenceError('homepage_salon_spaces.update', error);
@@ -673,7 +650,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
         const { error } = await supabase
           .from('homepage_salon_spaces')
           .delete()
-          .eq('id', id);
+          .eq('id', id).select('id').single();
 
         if (error) {
           reportPersistenceError('homepage_salon_spaces.delete', error);
@@ -693,36 +670,10 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     await updateSalonSpace(id, { isActive: !target.isActive });
   };
 
-  const reorderSalonSpaces = async (newList: SalonSpace[]) => {
-    if (isSupabaseConfigured && newList.some((space) => !isUuid(space.id))) throw new Error('Reload Homepage Content before reordering saved salon spaces.');
-    setIsSaving(true);
-    try {
-      const updated = newList.map((space, index) => ({
-        ...space,
-        order: index,
-      }));
-
-      if (isSupabaseConfigured && supabase) {
-        const results = await Promise.all(
-          updated.map((s) =>
-            supabase
-              .from('homepage_salon_spaces')
-              .update({ display_order: s.order, updated_at: new Date().toISOString() })
-              .eq('id', s.id)
-          )
-        );
-        const firstError = results.find((r) => r.error)?.error;
-        if (firstError) {
-          reportPersistenceError('homepage_salon_spaces.reorder', firstError);
-          throw new Error(firstError.message || 'Failed to reorder salon spaces in database.');
-        }
-      }
-
-      setSalonSpaces(updated);
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const reorderSalonSpaces=async(newList:SalonSpace[])=>{
+ if(!isSupabaseConfigured||newList.some(item=>!isUuid(item.id)))throw new Error('Reload saved homepage content before reordering.');
+ setIsSaving(true);try{const {data,error}=await supabase.rpc('reorder_homepage_collection',{p_kind:'spaces',p_ids:newList.map(item=>item.id)});if(error)throw new Error(error.message);if(!Array.isArray(data)||data.some((r:SpaceRow)=>!isUuid(r.id)))throw new Error('Order confirmation was incomplete. Reload content.');setSalonSpaces(data.map((r:SpaceRow)=>({id:r.id,title:r.title,subtitle:r.subtitle||'',imageUrl:r.image_url,iconName:r.icon_name||'Scissors',order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,updatedAt:r.updated_at})));}finally{setIsSaving(false);}
+};
 
   // ============================================================================
   // RESET ACTIONS WITH DATABASE PERSISTENCE
@@ -733,49 +684,24 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const resetPromotionsToDefaults = async () => {
+    if (!isSupabaseConfigured) throw new Error('Homepage resets require a database connection.');
     setIsSaving(true);
     try {
-      if (isSupabaseConfigured && supabase) {
-        // Delete all and re-seed
-        await supabase.from('homepage_promotional_banners').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-        for (const item of INITIAL_PROMOTIONAL_BANNERS) {
-          await supabase.from('homepage_promotional_banners').insert({
-            id: createId(),
-            image_url: item.imageUrl,
-            title: item.title,
-            display_order: item.order,
-            is_active: item.isActive,
-          });
-        }
-      }
-      setPromotionalBanners(INITIAL_PROMOTIONAL_BANNERS);
-    } finally {
-      setIsSaving(false);
-    }
+      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'promotions',p_items:INITIAL_PROMOTIONAL_BANNERS});
+      if(error)throw new Error(error.message);
+      if(!Array.isArray(data)||data.some((row:PromoRow)=>!isUuid(row.id)))throw new Error('Reset confirmation was incomplete. Reload saved content.');
+      setPromotionalBanners(data.map((row:PromoRow)=>({id:row.id,imageUrl:row.image_url,title:row.title||'',order:row.display_order??0,isActive:Boolean(row.is_active),createdAt:row.created_at,updatedAt:row.updated_at})));
+    } finally {setIsSaving(false);}
   };
-
   const resetSpacesToDefaults = async () => {
+    if (!isSupabaseConfigured) throw new Error('Homepage resets require a database connection.');
     setIsSaving(true);
     try {
-      if (isSupabaseConfigured && supabase) {
-        // Delete all and re-seed
-        await supabase.from('homepage_salon_spaces').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-        for (const item of INITIAL_SALON_SPACES) {
-          await supabase.from('homepage_salon_spaces').insert({
-            id: createId(),
-            title: item.title,
-            subtitle: item.subtitle,
-            image_url: item.imageUrl,
-            icon_name: item.iconName,
-            display_order: item.order,
-            is_active: item.isActive,
-          });
-        }
-      }
-      setSalonSpaces(INITIAL_SALON_SPACES);
-    } finally {
-      setIsSaving(false);
-    }
+      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'spaces',p_items:INITIAL_SALON_SPACES});
+      if(error)throw new Error(error.message);
+      if(!Array.isArray(data)||data.some((row:SpaceRow)=>!isUuid(row.id)))throw new Error('Reset confirmation was incomplete. Reload saved content.');
+      setSalonSpaces(data.map((row:SpaceRow)=>({id:row.id,title:row.title,subtitle:row.subtitle||'',imageUrl:row.image_url,iconName:row.icon_name||'Scissors',order:row.display_order??0,isActive:Boolean(row.is_active),createdAt:row.created_at,updatedAt:row.updated_at})));
+    } finally {setIsSaving(false);}
   };
 
   return (

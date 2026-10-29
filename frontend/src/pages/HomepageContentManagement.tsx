@@ -758,7 +758,7 @@ export default function HomepageContentManagement() {
                           <Switch
                             id={`hero-switch-${banner.id}`}
                             checked={banner.isActive}
-                            onCheckedChange={() => togglePublishHero(banner.id)}
+                            onCheckedChange={() => { void togglePublishHero(banner.id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Banner update failed.')); }}
                             aria-label="Toggle active status"
                           />
                           <span className="text-xs text-muted-foreground md:hidden font-medium">
@@ -1843,11 +1843,7 @@ export default function HomepageContentManagement() {
             </Button>
             <Button
               size="sm"
-              onClick={() => {
-                resetHeroDefaults();
-                setResetHeroConfirmOpen(false);
-                toast.success('Hero carousel restored to defaults');
-              }}
+              onClick={async () => { try { await resetHeroDefaults(); setResetHeroConfirmOpen(false); toast.success('Hero carousel restored to saved defaults'); } catch(error) { toast.error(error instanceof Error ? error.message : 'Reset failed.'); } }}
               className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold"
             >
               Confirm Reset

@@ -17,6 +17,10 @@ backend/.env.*
 # Local build artifacts
 dist
 frontend/dist
+.release-check
+.release-final-check
+frontend/.release-check
+frontend/.release-final-check
 backend/target
 
 # Temporary and scratch files

@@ -1,3 +1,4 @@
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
@@ -78,6 +79,8 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
   const clientDeviceId = useMemo(() => getClientDeviceId(), []);
 
   // All notifications list (for admin management)
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>subscribeTableRefresh(["public_notifications"],()=>setRefreshKey(value=>value+1)),[]);
   const [notifications, setNotifications] = useState<PublicNotificationItem[]>(() => {
     if (isSupabaseConfigured) return [];
     try {
@@ -238,7 +241,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     return () => {
       active = false;
     };
-  }, [currentUserId, clientDeviceId]);
+  }, [currentUserId, clientDeviceId, refreshKey]);
 
   // Compute public notifications for THIS user (filters out items dismissed by this user)
   const publicNotifications = useMemo(() => {

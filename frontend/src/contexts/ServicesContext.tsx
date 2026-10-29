@@ -1,3 +1,4 @@
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import { createContext, ReactNode, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -257,6 +258,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [isPublicCatalog, loadServicesForShop, resolvePublicShopId]);
+
+  useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop,isPublicCatalog);}});return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
     if (isPublicCatalog) throw new Error('Catalog mutations are not allowed from public routes.');

@@ -17,8 +17,8 @@ export async function uploadImageToCloudinary(
   prefix: string,
 ): Promise<string> {
   if (!file) throw new Error('No file provided for upload.');
-  if (!file.type || !file.type.startsWith('image/')) throw new Error('Please select an image file.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('Image file exceeds the 10MB size limit.');
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Please select a JPEG, PNG or WebP image.');
+  if (file.size > 4 * 1024 * 1024) throw new Error('Image file exceeds the 4MB size limit.');
 
   // Validate authenticated Admin/Manager session
   const auth = await getAdminUploadSession();
@@ -40,7 +40,7 @@ export async function uploadImageToCloudinary(
         body,
       });
 
-      if (response.ok) {
+      if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
         const payload = (await response.json()) as CloudinaryUploadResponse;
         const secureUrl = payload.data?.secure_url;
 

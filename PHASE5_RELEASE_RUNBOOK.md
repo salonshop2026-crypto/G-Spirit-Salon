@@ -25,6 +25,10 @@ The GitHub workflow `.github/workflows/release-check.yml` runs the same checks f
 
 ## Migration order and review
 
+The later staff-persistence remediation also requires `20261111_atomic_staff_credit.sql` after the existing canonical prerequisites. Coordinate staff-credit clients and the database guard: older clients that directly edit credit fields will be rejected. Review existing balances/history rather than rebuilding or guessing them. `HANDOVER_FIX_PROGRESS.md` records the local staff fix and verification; no live application of this migration is implied.
+
+The homepage/privacy/realtime remediation additionally requires `20261112_homepage_privacy_realtime.sql`. It checks existing secure public booking/profile/order RPCs and RLS before changing grants/publication. Deploy the matching directory clients and homepage RPC callers together. `VERCEL_API_ROLLOUT.md` covers the native API functions, server configuration and actual preview acceptance checks.
+
 Apply all outstanding canonical migrations in order to **staging first**, including the Phase 2 payment, Phase 3 inventory, Phase 4 collection-date and `20261110_assigned_booking_overlap_guard.sql` migrations. Do not run demo seed files. Do not assume a clean fixture proves compatibility with custom production views, policies, triggers or invalid historical data.
 
 The booking migration preserves existing appointments and does not delete overlaps. Existing duration snapshots are initialized using the current branch service catalog, or the existing 30-minute fallback when there are no matching services. Verify future legacy bookings and their durations against original records before reopening booking. Later catalog duration edits do not silently change saved appointment durations. Unassigned requests need a separate operational capacity/assignment review.

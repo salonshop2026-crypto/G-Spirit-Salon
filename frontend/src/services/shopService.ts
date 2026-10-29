@@ -222,14 +222,14 @@ export const shopService = {
     if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
     const { data, error } = await supabase.from('shops').select('*').order('id');
     if (error) throw error;
-    const { data: staff, error: staffError } = await supabase.from('staff_members').select('shop_id');
+    const { data: staff, error: staffError } = await supabase.rpc('get_shop_staff_counts');
     if (staffError) throw staffError;
     const shops: ShopRecord[] = (data || []).map(row => ({
       id: String(row.id), name: row.shop_name, address: row.address || '',
       phone: row.phone_number || '', email: row.email || '', ownerName: row.owner_name || '',
       openingHours: row.opening_hours || '', status: row.is_available === false ? 'inactive' : 'active',
       isAvailable: row.is_available !== false,
-      staffCount: (staff || []).filter(member => String(member.shop_id) === String(row.id)).length,
+      staffCount: Number((staff || []).find((member: {shop_id: number;staff_count: number}) => String(member.shop_id) === String(row.id))?.staff_count || 0),
       createdAt: row.created_at || '', updatedAt: row.updated_at || '',
       managerId: row.manager_id ? String(row.manager_id) : undefined,
       manager: row.manager_name ? {

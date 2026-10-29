@@ -26,6 +26,7 @@ async function run(name,args){
   console.log((status===0?'PASS ':'FAIL ')+name);if(status!==0)failed=true;return status===0;
 }
 await run('types',['node_modules/typescript/bin/tsc','--noEmit','--incremental','false']);
+await run('api-types',['node_modules/typescript/bin/tsc','--project','tsconfig.api.json','--noEmit','--incremental','false']);
 await run('lint',['node_modules/eslint/bin/eslint.js','src']);
 const built=await run('build-env',['scripts/verify-build-environment.mjs'])&&await run('build',['node_modules/vite/bin/vite.js','build','--outDir',buildDir]);
 if(built){await run('role-html',['scripts/generate-role-htmls.mjs']);await run('bundle-safety',['scripts/verify-production-safety.mjs']);await run('bundle-budget',['scripts/verify-bundle-budget.mjs']);}

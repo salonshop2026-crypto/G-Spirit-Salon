@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),ts=require('typescript');
+let tick=0,removed=0,calls=0,release;const pending=new Map(),events=new Map(),rows=[];let status;
+const channel={on:(_,filter,fn)=>{rows.push([filter.table,fn]);return channel;},subscribe:fn=>{status=fn;return channel;}};
+const exports={};new Function('exports','require','window','setTimeout','clearTimeout',ts.transpileModule(fs.readFileSync(new URL('../src/services/realtimeRefresh.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(exports,()=>({isSupabaseConfigured:true,supabase:{channel:()=>channel,removeChannel:()=>{removed++;}}}),{addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)},fn=>{pending.set(++tick,fn);return tick;},id=>pending.delete(id));
+const flush=async()=>{const tasks=[...pending.values()];pending.clear();tasks.forEach(fn=>fn());await Promise.resolve();await Promise.resolve();};
+const cleanup=exports.subscribeTableRefresh(['appointments','purchases'],()=>{calls++;return new Promise(resolve=>{release=resolve;});});
+assert.deepEqual(rows.map(row=>row[0]),['appointments','purchases']);
+status('SUBSCRIBED');rows[0][1]();rows[1][1]();assert.equal(pending.size,1);await flush();assert.equal(calls,1);
+rows[0][1]();await flush();assert.equal(calls,1);release();await Promise.resolve();await flush();assert.equal(calls,2);
+release();await Promise.resolve();events.get('focus')();await flush();assert.equal(calls,3);release();await Promise.resolve();
+events.get('online')();cleanup();await flush();assert.equal(calls,3);assert.equal(events.size,0);assert.equal(removed,1);
+console.log('Realtime refresh checks passed: subscriptions, burst coalescing, serialized refresh, resync and cleanup.');

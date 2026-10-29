@@ -12,6 +12,8 @@
   "verify-dob-flow.mjs",
   "verify-download-revenue.mjs",
   "verify-homepage-content.mjs",
+  "verify-homepage-privacy-db.mjs",
+  "verify-hosted-api.mjs",
   "verify-image-upload-auth.mjs",
   "verify-inventory-transactions-db.mjs",
   "verify-manager-booking-flow.mjs",
@@ -35,7 +37,12 @@
   "verify-reporting-providers.mjs",
   "verify-saved-salon-data.mjs",
   "verify-staff-attendance.mjs",
+  "verify-staff-credit-db.mjs",
+  "verify-staff-expense-persistence.mjs",
+  "verify-staff-persistence.mjs",
   "verify-staff-mobile-responsiveness.mjs",
   "verify-store-order-flow.mjs",
-  "verify-styles-youtube.mjs"
+  "verify-styles-youtube.mjs",
+  "verify-homepage-reset-persistence.mjs",
+  "verify-realtime-refresh.mjs"
 ]

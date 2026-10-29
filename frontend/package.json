@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "server": "ts-node-esm server.ts",
-    "build": "node scripts/verify-build-environment.mjs && tsc && vite build && node scripts/generate-role-htmls.mjs",
+    "build": "node scripts/verify-build-environment.mjs && tsc && tsc --project tsconfig.api.json && vite build && node scripts/generate-role-htmls.mjs",
     "test:production-safety": "node scripts/verify-production-safety.mjs",
     "test:proxy-config": "node scripts/verify-proxy-config.mjs",
     "test:recovery": "node scripts/verify-password-recovery.mjs",

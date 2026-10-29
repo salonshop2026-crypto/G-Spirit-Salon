@@ -10,6 +10,8 @@ bun.lockb
 # Local build artifacts
 dist
 .output
+.release-check
+.release-final-check
 
 # Temporary and scratch files
 scratch

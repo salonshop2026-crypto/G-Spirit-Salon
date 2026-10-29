@@ -42,6 +42,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 const IMG = "https://storage.googleapis.com/media.enrichbeauty.com";
 
 export interface HeroBanner {
+  subtitle?: string;
   id: string;
   src: string;
   alt: string;
@@ -167,7 +168,7 @@ export function HomePage() {
         icon: resolveSpaceIcon(s.iconName),
       }));
     }
-    return SALON_SPACES;
+    return [];
   }, [activeSalonSpaces]);
 
   // Store products & orders from Admin Context (Data-driven sales ranking)
@@ -368,7 +369,7 @@ export function HomePage() {
     heroTouchStartY.current = null;
   };
 
-  const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
+  const currentBanner = bannersList[activeBannerIndex] || bannersList[0] || DEFAULT_BANNERS[0];
   const bannerMeta = DEFAULT_BANNERS[activeBannerIndex % DEFAULT_BANNERS.length];
   const headline = currentBanner.headline !== undefined ? currentBanner.headline : (bannerMeta?.headline ?? "");
   const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : (currentBanner.subhead !== undefined ? currentBanner.subhead : (bannerMeta?.subhead ?? ""));
@@ -387,7 +388,7 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
-  const renderHeroBanner = (isDesktop: boolean) => (
+  const renderHeroBanner = (isDesktop: boolean) => bannersList.length===0 ? null : (
     <section
       className={
         isDesktop
