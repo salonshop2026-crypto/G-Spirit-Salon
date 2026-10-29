@@ -126,99 +126,6 @@ export function maskPan(pan?: string): string {
   return `${clean.slice(0, 2)}XXX${clean.slice(-2)}`;
 }
 
-const PREDEFINED_7_SHOPS: Omit<ShopRecord, 'manager' | 'staffCount'>[] = [
-  {
-    id: '1',
-    name: 'Shop 1 - Glow & Style Salon',
-    address: 'Koregaon Park, Pune, Maharashtra 411001',
-    phone: '+91 98765 43210',
-    email: 'shop1@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    name: 'Shop 2 - Bandra West',
-    address: 'Linking Road, Bandra West, Mumbai 400050',
-    phone: '+91 98765 43211',
-    email: 'shop2@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-02T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    name: 'Shop 3 - Indiranagar',
-    address: '100ft Road, Indiranagar, Bengaluru 560038',
-    phone: '+91 98765 43212',
-    email: 'shop3@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-03T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '4',
-    name: 'Shop 4 - Jubilee Hills',
-    address: 'Road No. 36, Jubilee Hills, Hyderabad 500033',
-    phone: '+91 98765 43213',
-    email: 'shop4@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-04T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '5',
-    name: 'Shop 5 - Connaught Place',
-    address: 'Inner Circle, Connaught Place, New Delhi 110001',
-    phone: '+91 98765 43214',
-    email: 'shop5@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-05T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '6',
-    name: 'Shop 6 - Salt Lake',
-    address: 'Sector 1, Salt Lake, Kolkata 700064',
-    phone: '+91 98765 43215',
-    email: 'shop6@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-06T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '7',
-    name: 'Shop 7 - Anna Nagar',
-    address: '2nd Avenue, Anna Nagar, Chennai 600040',
-    phone: '+91 98765 43216',
-    email: 'shop7@saloniq.demo',
-    ownerName: 'Saloniq Owner',
-    openingHours: '09:00 AM - 09:00 PM',
-    status: 'active',
-    isAvailable: true,
-    createdAt: '2026-01-07T00:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-];
 
 const LOCAL_STORAGE_KEY = 'saloniq_shops_records';
 const LOCAL_STAFF_KEY = 'saloniq_staff';
@@ -238,169 +145,34 @@ function getLocalStaff(): LocalStaffRecord[] {
 }
 
 export const shopService = {
-  /**
-   * Idempotently seeds exactly 7 predefined shops into storage and Supabase.
-   * Preserves existing custom changes and never duplicates on subsequent runs.
-   */
-  seedPredefinedShops: async (): Promise<ShopRecord[]> => {
-    try {
-      let currentRecords: ShopRecord[] = [];
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
-        try {
-          currentRecords = JSON.parse(stored);
-        } catch (e) {
-          currentRecords = [];
-        }
-      }
+  /** Loads existing branches without creating sample data. */
+  // Kept for older callers; reading branches never creates sample records.
+  seedPredefinedShops: async (): Promise<ShopRecord[]> => shopService.getShopsList(),
 
-      // Check if we need to sync with Supabase
-      if (isSupabaseConfigured && supabase) {
-        try {
-          const { data: dbShops, error } = await supabase.from('shops').select('*').order('id');
-          if (!error && dbShops && dbShops.length > 0) {
-            // Build map of existing db shops
-            const dbMap = new Map<string, { id: string | number }>(
-              dbShops.map((s: { id: string | number }) => [String(s.id), s]),
-            );
-
-            // If fewer than 7 shops exist in DB, insert the missing predefined shops
-            for (const predefined of PREDEFINED_7_SHOPS) {
-              if (!dbMap.has(predefined.id)) {
-                await supabase.from('shops').insert({
-                  id: Number(predefined.id),
-                  shop_name: predefined.name,
-                  address: predefined.address,
-                  phone_number: predefined.phone,
-                  email: predefined.email,
-                  owner_name: predefined.ownerName,
-                  is_available: predefined.isAvailable,
-                });
-              }
-            }
-          }
-        } catch (dbErr) {
-          console.warn('Supabase shop sync fallback:', dbErr);
-        }
-      }
-
-      // Ensure all 7 shops exist in local storage records
-      const existingIdMap = new Map<string, ShopRecord>();
-      currentRecords.forEach(s => existingIdMap.set(String(s.id), s));
-
-      const staffList = getLocalStaff();
-
-      const mergedShops: ShopRecord[] = PREDEFINED_7_SHOPS.map(predefined => {
-        const existing = existingIdMap.get(predefined.id);
-        const assignedStaffCount = staffList.filter(st => String(st.shopId || '1') === predefined.id).length;
-
-        if (existing) {
-          return {
-            ...predefined,
-            ...existing,
-            staffCount: assignedStaffCount || existing.staffCount || 0,
-            status: existing.status || (existing.isAvailable ? 'active' : 'inactive'),
-            isAvailable: existing.status === 'active' || existing.isAvailable !== false,
-          };
-        }
-
-        let managerForShop: ShopManager | undefined = undefined;
-        let managerIdForShop: string | undefined = undefined;
-
-        if (predefined.id === '1') {
-          managerForShop = {
-            id: 'mgr-1',
-            fullName: 'Rajesh Khanna',
-            phone: '+91 98765 00001',
-            email: 'rajesh.manager@saloniq.com',
-            userName: 'rajesh_mgr',
-            password: 'rajesh@123',
-            role: 'MANAGER',
-            status: 'active',
-            assignedShopId: '1',
-            assignedAt: '2026-01-10T09:00:00.000Z',
-          };
-          managerIdForShop = 'mgr-1';
-        } else if (predefined.id === '2') {
-          managerForShop = {
-            id: 'mgr-2',
-            fullName: 'Amit Patel',
-            phone: '+91 98765 00002',
-            email: 'amit.manager@saloniq.com',
-            userName: 'amit_mgr',
-            password: 'amit@123',
-            role: 'MANAGER',
-            status: 'active',
-            assignedShopId: '2',
-            assignedAt: '2026-01-15T09:00:00.000Z',
-          };
-          managerIdForShop = 'mgr-2';
-        }
-
-        return {
-          ...predefined,
-          staffCount: assignedStaffCount || (predefined.id === '1' ? 3 : predefined.id === '2' ? 2 : 0),
-          manager: managerForShop,
-          managerId: managerIdForShop,
-          status: 'active',
-          isAvailable: true,
-        };
-      });
-
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedShops));
-      return mergedShops;
-    } catch (error) {
-      console.error('Error seeding predefined shops:', error);
-      return PREDEFINED_7_SHOPS.map(p => ({
-        ...p,
-        staffCount: p.id === '1' ? 3 : 0,
-        status: 'active',
-        isAvailable: true,
-      }));
-    }
-  },
-
-  /**
-   * Returns list of all 7 predefined shops with live manager and staff count.
-   */
   getShopsList: async (): Promise<ShopRecord[]> => {
-    try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (!stored) {
-        return await shopService.seedPredefinedShops();
-      }
-
-      const shops: ShopRecord[] = JSON.parse(stored);
-      if (!Array.isArray(shops) || shops.length < 7) {
-        return await shopService.seedPredefinedShops();
-      }
-
-      // Update staff counts dynamically
-      const staffList = getLocalStaff();
-      return shops.map(shop => {
-        const count = staffList.filter(s => String(s.shopId || '1') === String(shop.id)).length;
-        const managerWithPassword = shop.manager
-          ? {
-              ...shop.manager,
-              password: shop.manager.password || `${shop.manager.userName || 'manager'}@123`,
-            }
-          : undefined;
-
-        return {
-          ...shop,
-          manager: managerWithPassword,
-          staffCount: count,
-        };
-      });
-    } catch (error) {
-      console.error('Error getting shops list:', error);
-      return await shopService.seedPredefinedShops();
-    }
+    if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
+    const { data, error } = await supabase.from('shops').select('*').order('id');
+    if (error) throw error;
+    const { data: staff, error: staffError } = await supabase.from('staff_members').select('shop_id');
+    if (staffError) throw staffError;
+    const shops: ShopRecord[] = (data || []).map(row => ({
+      id: String(row.id), name: row.shop_name, address: row.address || '',
+      phone: row.phone_number || '', email: row.email || '', ownerName: row.owner_name || '',
+      openingHours: row.opening_hours || '', status: row.is_available === false ? 'inactive' : 'active',
+      isAvailable: row.is_available !== false,
+      staffCount: (staff || []).filter(member => String(member.shop_id) === String(row.id)).length,
+      createdAt: row.created_at || '', updatedAt: row.updated_at || '',
+      managerId: row.manager_id ? String(row.manager_id) : undefined,
+      manager: row.manager_name ? {
+        id: String(row.manager_id || `shop-${row.id}-manager`), fullName: row.manager_name,
+        phone: row.manager_phone || '', email: row.manager_email || '', userName: '',
+        role: 'MANAGER', status: 'active', assignedShopId: String(row.id), assignedAt: row.updated_at || '',
+      } : undefined,
+    }));
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(shops));
+    return shops;
   },
 
-  /**
-   * Retrieves single shop by ID.
-   */
   getShopById: async (shopId: string): Promise<ShopRecord | null> => {
     const list = await shopService.getShopsList();
     return list.find(s => String(s.id) === String(shopId)) || null;
@@ -966,15 +738,7 @@ export const shopService = {
       return shopMap;
     } catch (error) {
       console.error('Error fetching shops map:', error);
-      return {
-        '1': 'Shop 1 - Glow & Style Salon',
-        '2': 'Shop 2 - Bandra West',
-        '3': 'Shop 3 - Indiranagar',
-        '4': 'Shop 4 - Jubilee Hills',
-        '5': 'Shop 5 - Connaught Place',
-        '6': 'Shop 6 - Salt Lake',
-        '7': 'Shop 7 - Anna Nagar',
-      };
+      throw error;
     }
   },
 

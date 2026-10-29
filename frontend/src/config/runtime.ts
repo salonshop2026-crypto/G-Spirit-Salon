@@ -1,7 +1,7 @@
 const configuredApiUrl = (import.meta.env.VITE_API_URL || '/api').trim();
 
 export const apiBaseUrl = configuredApiUrl.replace(/\/$/, '');
-export const demoModeEnabled = import.meta.env.VITE_ENABLE_DEMO_AUTH !== 'false';
+export const demoModeEnabled = false;
 export const demoAdminPassword = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || 'admin123';
 export const demoTokenSignature = import.meta.env.VITE_DEMO_TOKEN_SIGNATURE || 'saloniq-demo-secret-key-2026';
 export const demoStaffPasswords = {

@@ -7,7 +7,7 @@ import { useTally } from '@/contexts/TallyContext';
 
 export const BusinessSummaryWidget: React.FC = () => {
   const { appointments } = useAppointments();
-  const { customers } = useCustomers();
+  const { branchCustomers: customers } = useCustomers();
   const { tallyItems } = useTally();
   const now = new Date();
   const isCurrentMonth = (value: string) => {

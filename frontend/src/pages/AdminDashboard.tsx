@@ -202,51 +202,7 @@ export default function AdminDashboard() {
               </Button>
             </form>
 
-            {/* Quick Demo Credentials helper */}
-            <div className="pt-3 border-t border-gray-800 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
-                  Quick Demo Credentials:
-                </p>
-                <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-mono border border-amber-500/30">
-                  Ready to test
-                </span>
-              </div>
 
-              <div className="p-3 rounded-xl bg-gray-900/90 border border-amber-500/30 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-white">Admin Master:</span>{" "}
-                    <span className="text-amber-300 font-mono">admin@gmail.com</span>
-                  </div>
-                  <span className="text-gray-400 font-mono text-[11px]">Pass: admin123</span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isSubmitting}
-                    onClick={() => handleFillDemo("admin@gmail.com", "admin123", false)}
-                    className="h-8 text-xs border-amber-500/40 hover:bg-amber-500/10 text-amber-300 font-medium cursor-pointer"
-                  >
-                    Auto-Fill
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={isSubmitting}
-                    onClick={() => handleFillDemo("admin@gmail.com", "admin123", true)}
-                    className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-sm cursor-pointer"
-                  >
-                    <Zap className="h-3 w-3 mr-1 fill-current" />
-                    1-Click Login
-                  </Button>
-                </div>
-              </div>
-            </div>
 
             {/* PWA Installation Button for Admin App */}
             <div className="pt-2">

@@ -30,6 +30,7 @@ interface CustomerRow {
 
 interface CustomersContextType {
   customers: Customer[];
+  branchCustomers: Customer[];
   addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => Customer;
   updateCustomer: (id: string, updates: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
@@ -41,134 +42,7 @@ interface CustomersContextType {
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);
 
 export function CustomersProvider({ children }: { children: ReactNode }) {
-  const [customers, setCustomers] = useState<Customer[]>(() => {
-    const defaultCustomers: Customer[] = [
-      {
-        id: 'cust-demo-1',
-        name: 'Ananya Gupta',
-        phone: '+91 98765 43210',
-        email: 'ananya@gmail.com',
-        gender: 'female',
-        visitCount: 3,
-        totalSpent: 1850,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Haircut & Style', 'Facial Glow'],
-        notes: 'VIP Client - Shop 1',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
-        shopId: '1'
-      },
-      {
-        id: 'cust-demo-2',
-        name: 'Vikram Malhotra',
-        phone: '+91 98765 43299',
-        email: 'vikram.m@gmail.com',
-        gender: 'male',
-        visitCount: 2,
-        totalSpent: 1200,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Premium Haircut', 'Beard Trim'],
-        notes: 'Bandra West Regular Client - Shop 2',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754408/saloniq/public/general/gen_1507003211169-0.jpg',
-        shopId: '2'
-      },
-      {
-        id: 'cust-demo-3',
-        name: 'Rohan Mehra',
-        phone: '+91 98765 43233',
-        email: 'rohan.mehra@gmail.com',
-        gender: 'male',
-        visitCount: 4,
-        totalSpent: 2400,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Haircut', 'Hair Spa'],
-        notes: 'Indiranagar Regular Client - Shop 3',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754417/saloniq/public/general/gen_1500648767791-0.jpg',
-        shopId: '3'
-      },
-      {
-        id: 'cust-demo-4',
-        name: 'Sneha Reddy',
-        phone: '+91 98765 43244',
-        email: 'sneha.reddy@gmail.com',
-        gender: 'female',
-        visitCount: 5,
-        totalSpent: 3800,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Bridal Makeup', 'Manicure'],
-        notes: 'Jubilee Hills VIP Client - Shop 4',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754450/saloniq/public/general/gen_1494790108377-b.jpg',
-        shopId: '4'
-      },
-      {
-        id: 'cust-demo-5',
-        name: 'Priya Sharma',
-        phone: '+91 98765 43255',
-        email: 'priya.sharma@gmail.com',
-        gender: 'female',
-        visitCount: 3,
-        totalSpent: 1950,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Basic Facial', 'Waxing'],
-        notes: 'Connaught Place Regular Client - Shop 5',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754419/saloniq/public/general/gen_1544005313-94dd.jpg',
-        shopId: '5'
-      },
-      {
-        id: 'cust-demo-6',
-        name: 'Amitav Banerjee',
-        phone: '+91 98765 43266',
-        email: 'amitav.b@gmail.com',
-        gender: 'male',
-        visitCount: 2,
-        totalSpent: 1100,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Beard Styling', 'Haircut'],
-        notes: 'Salt Lake Regular Client - Shop 6',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754421/saloniq/public/general/gen_1506794778202-c.jpg',
-        shopId: '6'
-      },
-      {
-        id: 'cust-demo-7',
-        name: 'Meera Sundaram',
-        phone: '+91 98765 43277',
-        email: 'meera.s@gmail.com',
-        gender: 'female',
-        visitCount: 6,
-        totalSpent: 4500,
-        pendingAmount: 0,
-        lastVisit: new Date().toISOString(),
-        preferredServices: ['Saree Draping', 'Bridal Makeup', 'Pedicure'],
-        notes: 'Anna Nagar VIP Client - Shop 7',
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754452/saloniq/public/general/gen_1517841905240-4.jpg',
-        shopId: '7'
-      }
-    ];
-
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('saloniq_customers') : null;
-    if (!saved) return defaultCustomers;
-    try {
-      const parsed = JSON.parse(saved);
-      const list = parsed.map((c: Customer) => ({
-        ...c,
-        shopId: c.shopId || '1'
-      }));
-      // Auto-heal missing shops 1..7 so demo data covers all 7 shops
-      for (const def of defaultCustomers) {
-        if (!list.some((c: Customer) => String(c.shopId) === String(def.shopId))) {
-          list.push(def);
-        }
-      }
-      return list;
-    } catch {
-      return defaultCustomers;
-    }
-  });
+  const [customers, setCustomers] = useState<Customer[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
   useEffect(() => {
@@ -547,12 +421,14 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   };
 
   const isLocked = isManagerShopLocked();
+  // Dashboard metrics always follow the branch selector, including for admins.
+  const branchCustomers = customers.filter(c => Number(c.shopId || 1) === activeShopId);
   const visibleCustomers = isLocked
-    ? customers.filter(c => Number(c.shopId || 1) === activeShopId)
+    ? branchCustomers
     : customers;
 
   return (
-    <CustomersContext.Provider value={{ customers: visibleCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer, refreshCustomers: loadCustomers }}>
+    <CustomersContext.Provider value={{ customers: visibleCustomers, branchCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer, refreshCustomers: loadCustomers }}>
       {children}
     </CustomersContext.Provider>
   );

@@ -21,42 +21,9 @@ interface TallyContextType {
 
 const TallyContext = createContext<TallyContextType | undefined>(undefined);
 
-const initialTallyItems: TallyItem[] = [
-  {
-    id: 'tally-demo-1',
-    date: new Date().toISOString().split('T')[0],
-    time: '10:30 AM',
-    customerName: 'Ananya Gupta',
-    customerPhone: '+91 98765 43210',
-    staffName: 'Priyanka Patil',
-    services: [{ name: 'Basic Haircut', price: 200 }, { name: 'Hair Spa', price: 700 }],
-    totalCost: 900,
-    paymentMethod: 'upi',
-    paymentStatus: 'completed',
-    paymentDate: new Date().toISOString().split('T')[0],
-    shopId: '1',
-  },
-  {
-    id: 'tally-demo-2',
-    date: new Date().toISOString().split('T')[0],
-    time: '11:15 AM',
-    customerName: 'Rahul Varma',
-    customerPhone: '+91 98765 43211',
-    staffName: 'Deepak Verma',
-    services: [{ name: 'Premium Haircut', price: 350 }, { name: 'De-Tan Treatment', price: 500 }],
-    totalCost: 850,
-    paymentMethod: 'card',
-    paymentStatus: 'completed',
-    paymentDate: new Date().toISOString().split('T')[0],
-    shopId: '2',
-  }
-];
 
 export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [tallyItems, setTallyItems] = useState<TallyItem[]>(() => {
-    const saved = localStorage.getItem('saloniq_tally');
-    return saved ? JSON.parse(saved) : initialTallyItems;
-  });
+  const [tallyItems, setTallyItems] = useState<TallyItem[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
   useEffect(() => {

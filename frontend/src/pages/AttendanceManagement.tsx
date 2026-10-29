@@ -1,3 +1,4 @@
+import { shopService, type ShopRecord } from '@/services/shopService';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
@@ -54,6 +55,13 @@ import { toast } from 'sonner';
 
 export default function AttendanceManagement() {
   const { user } = useAuth();
+  const [branches, setBranches] = useState<ShopRecord[]>([]);
+  useEffect(() => {
+    let active = true;
+    void shopService.getShopsList().then(rows => { if (active) setBranches(rows.filter(row => row.isAvailable)); })
+      .catch(() => toast.error('Unable to load saved branches.'));
+    return () => { active = false; };
+  }, []);
   const { employees } = useStaff();
   const location = useLocation();
   const {
@@ -282,9 +290,7 @@ export default function AttendanceManagement() {
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border text-foreground">
                   <SelectItem value="0" className="text-xs font-medium">All Branches</SelectItem>
-                  <SelectItem value="1" className="text-xs font-medium">Shop 1 - Glow & Style Salon</SelectItem>
-                  <SelectItem value="2" className="text-xs font-medium">Shop 2 - Bandra West</SelectItem>
-                  <SelectItem value="3" className="text-xs font-medium">Shop 3 - Indiranagar</SelectItem>
+                  {branches.map(branch => <SelectItem key={branch.id} value={branch.id} className="text-xs font-medium">{branch.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

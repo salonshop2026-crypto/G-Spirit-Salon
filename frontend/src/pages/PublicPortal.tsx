@@ -157,7 +157,7 @@ const BOOKING_SERVICES_LIST = [
 
 export default function PublicPortal() {
   const navigate = useNavigate();
-  const { products, orders, placeOrder, updateOrderStatus } = useStore();
+  const { products, orders, placeOrder, cancelCustomerOrder } = useStore();
   const { appointments, addAppointment, updateAppointment } = useAppointments();
   const { employees } = useStaff();
   const { addCustomer } = useCustomers();
@@ -1417,8 +1417,10 @@ export default function PublicPortal() {
                           variant="outline"
                           onClick={() => {
                             if (window.confirm(`Are you sure you want to cancel Order #${order.orderNumber}?`)) {
-                              updateOrderStatus(order.id, 'cancelled');
-                              toast.success(`Order #${order.orderNumber} has been cancelled.`);
+                              void cancelCustomerOrder(order.id, customerProfile?.phone || order.customerPhone).then(result => {
+                                if (result.success) toast.success(`Order #${order.orderNumber} has been cancelled.`);
+                                else toast.error(result.message);
+                              });
                             }
                           }}
                           className="rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/30 h-8 cursor-pointer"

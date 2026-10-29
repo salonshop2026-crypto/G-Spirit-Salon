@@ -201,6 +201,7 @@ export function DownloadDataTab() {
 
     // Filter appointments
     const filteredAppointments = appointments.filter(appt => {
+      if (Number(appt.shopId || appt.shop_id || 1) !== activeShopId) return false;
       if (!appt.date) return false;
       const apptDate = appt.date.split('T')[0];
       return reportMode === 'daily' ? apptDate === periodKey : apptDate.startsWith(periodKey);
@@ -208,6 +209,7 @@ export function DownloadDataTab() {
 
     // Filter tally transactions
     const filteredTransactions = tallyItems.filter(item => {
+      if (Number(item.shopId || 1) !== activeShopId) return false;
       if (!item.date) return false;
       const itemDate = item.date.split('T')[0];
       return reportMode === 'daily' ? itemDate === periodKey : itemDate.startsWith(periodKey);
@@ -215,6 +217,7 @@ export function DownloadDataTab() {
 
     // Filter store product orders
     const filteredStoreOrders = storeOrders.filter(order => {
+      if (Number(order.shopId) !== activeShopId) return false;
       if (!order.orderDate) return false;
       const orderDate = order.orderDate.split('T')[0];
       return reportMode === 'daily' ? orderDate === periodKey : orderDate.startsWith(periodKey);
@@ -236,15 +239,12 @@ export function DownloadDataTab() {
     const completedTransactions = filteredTransactions.filter(tx => tx.paymentStatus === 'completed');
     const tallyRevenue = completedTransactions.reduce((sum, tx) => sum + tx.totalCost, 0);
 
-    const completedStoreOrders = filteredStoreOrders.filter(o => o.orderStatus !== 'cancelled');
+    const completedStoreOrders = filteredStoreOrders.filter(o => o.paymentStatus === 'completed' && o.orderStatus !== 'cancelled');
     const storeRevenue = completedStoreOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
 
-    const appointmentRevenue = filteredAppointments
-      .filter(a => a.status === 'completed')
-      .reduce((sum, a) => sum + (a.total || 0), 0);
-
-    // Total gross revenue (using tally completed + store completed, fallback to appointment revenue if tally is 0)
-    const totalRevenue = Math.max(tallyRevenue + storeRevenue, appointmentRevenue + storeRevenue);
+    // Billing records are the source of collected appointment revenue. Appointment
+    // completion alone does not prove payment, and must not override billing.
+    const totalRevenue = tallyRevenue + storeRevenue;
 
     const completedAppointments = filteredAppointments.filter(appt => appt.status === 'completed').length;
     const cancelledAppointments = filteredAppointments.filter(appt => appt.status === 'cancelled').length;
@@ -438,7 +438,7 @@ export function DownloadDataTab() {
       tallyRecords,
       dailySchedule: timeSlotsArr
     };
-  }, [reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, inventoryItems, customers, services, loadExpensesData]);
+  }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, inventoryItems, customers, services, loadExpensesData]);
 
   // Export to CSV Function
   const exportAllToCSV = () => {
@@ -951,7 +951,7 @@ export function DownloadDataTab() {
             <div className="bg-emerald-50 dark:bg-emerald-950/20 p-4 rounded-xl border-2 border-emerald-300 dark:border-emerald-800">
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Total Revenue</p>
               <p className="text-xl font-black text-foreground mt-1">₹{filteredData.stats.totalRevenue.toLocaleString('en-IN')}</p>
-              <p className="text-[10px] text-muted-foreground mt-1">Appts + Store Sales</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Paid billing + paid store sales · Selected branch</p>
             </div>
 
             {/* Total Expenses */}

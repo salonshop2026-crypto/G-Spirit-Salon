@@ -40,6 +40,7 @@ export interface StoreTaxFeeConfig {
 
 export interface StoreOrder {
   id: string;
+  shopId?: number;
   orderNumber: string;
   customerName: string;
   customerPhone: string;
@@ -80,6 +81,7 @@ interface StoreOrderItemRow {
 }
 
 interface StoreOrderRow {
+  shop_id?: string | number;
   id: string | number; order_number: string; customer_name: string; customer_phone: string;
   delivery_type: StoreOrder['deliveryType']; address?: string; store_order_items?: StoreOrderItemRow[];
   subtotal_amount?: number | string; tax_amount?: number | string; fee_amount?: number | string;
@@ -97,7 +99,7 @@ interface StoreContextType {
   updateProduct: (id: string, updates: Partial<StoreProduct>) => void;
   deleteProduct: (id: string) => void;
   placeOrder: (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>) => Promise<StoreOrder>;
-  updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => void;
+  updateOrderStatus: (orderId: string, status: StoreOrder['orderStatus']) => Promise<void>;
   refetchProducts: () => Promise<void>;
   refetchOrders: () => Promise<void>;
   addTaxFeeConfig: (config: Omit<StoreTaxFeeConfig, 'id'>) => Promise<void>;
@@ -130,229 +132,7 @@ export const initialTaxFeeConfigs: StoreTaxFeeConfig[] = [
   },
 ];
 
-export const initialStoreProducts: StoreProduct[] = [
-  {
-    id: '11111111-1111-4111-8111-111111111101',
-    name: 'Professional Shampoo & Haircare Kit',
-    category: 'Hair Care',
-    brand: 'SalonPro',
-    price: 850,
-    stock: 20,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
-    description: 'Sulfate-free professional shampoo and repair serum set for glossy hair.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 850,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111102',
-    name: 'Hydrating Keratin Hair Mask',
-    category: 'Hair Care',
-    brand: 'SalonPro',
-    price: 1200,
-    stock: 15,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
-    description: 'Deep nourishing conditioning hair mask for damaged hair treatment.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 1200,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111103',
-    name: 'Vitamin C Radiance Glow Serum',
-    category: 'Skin Care',
-    brand: 'BeautyLux',
-    price: 1850,
-    stock: 10,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
-    description: 'Premium anti-aging antioxidant face serum for glowing skin.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 1850,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111104',
-    name: 'Luxury Gel Nail Polish Collection',
-    category: 'Nails',
-    brand: 'ColorPop',
-    price: 650,
-    stock: 25,
-    image: 'https://images.unsplash.com/photo-1586706040906-c5250b9241e3?w=300&h=300&fit=crop',
-    description: 'Set of 5 trending long-lasting salon gel nail shades.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 650,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111105',
-    name: 'Organic Face Cleanser & Scrub',
-    category: 'Skin Care',
-    brand: 'GlowNat',
-    price: 950,
-    stock: 8,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754400/saloniq/public/general/gen_1556228720-195a.jpg',
-    description: 'Natural organic cleanser for gentle facial exfoliation.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 950,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111106',
-    name: 'Chroma Absolu Bain Respect 250 ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 3400,
-    stock: 12,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg',
-    description: 'Color-protecting hydrating shampoo for color-treated hair.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111107',
-    name: 'Elixir Ultime L\'Huile Original Hair Oil 100 ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 4900,
-    stock: 15,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754420/saloniq/public/general/gen_1571781926291-c.jpg',
-    description: 'Versatile nourishing hair oil for all hair types with long-lasting shine.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111108',
-    name: 'Genesis Bain Hydra-Fortifiant 250 ml',
-    category: 'Hair Care',
-    brand: 'Kérastase',
-    price: 3400,
-    stock: 10,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754425/saloniq/public/general/gen_1620916566398-3.jpg',
-    description: 'Anti hair-fall fortifying shampoo for weakened hair prone to falling.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111109',
-    name: 'Serie Expert Absolut Repair Molecular Shampoo 300 ml',
-    category: 'Hair Care',
-    brand: 'L\'Oréal Professionnel',
-    price: 1350,
-    stock: 18,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754430/saloniq/public/general/gen_1556228720-195a.jpg',
-    description: 'Patented peptide bond repair technology for severely damaged hair.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 1350,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111110',
-    name: 'Serie Expert Scalp Advanced Anti-Dandruff Dermo-Clarifier 300 ml',
-    category: 'Hair Care',
-    brand: 'L\'Oréal Professionnel',
-    price: 1400,
-    stock: 14,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754435/saloniq/public/general/gen_1556228578-0d85.jpg',
-    description: 'Targeted anti-dandruff clarifying shampoo with Piroctone Olamine.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 1400,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111111',
-    name: 'Skin Radiance Vitamin C + E Treatment Fluid 50 ml',
-    category: 'Skin Care',
-    brand: 'Dermalogica',
-    price: 4500,
-    stock: 9,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754440/saloniq/public/general/gen_1620916566398-3.jpg',
-    description: 'Clinical grade dual antioxidant fluid defending against environmental aging.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 3000,
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111112',
-    name: 'Special Cleansing Gel 250 ml',
-    category: 'Skin Care',
-    brand: 'Dermalogica',
-    price: 2900,
-    stock: 16,
-    image: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754445/saloniq/public/general/gen_1556228720-195a.jpg',
-    description: 'Soap-free foaming cleanser gently washes away impurities.',
-    status: 'active',
-    createdDate: new Date().toISOString().split('T')[0],
-    cashback: 2900,
-  },
-];
 
-export const initialOrdersData: StoreOrder[] = [
-  {
-    id: 'ord-101',
-    orderNumber: 'ORD-9821',
-    customerName: 'Priya Sharma',
-    customerPhone: '+91 98765 43210',
-    deliveryType: 'delivery',
-    address: 'Flat 402, Sunshine Heights, Bandra West, Mumbai',
-    items: [
-      {
-        productId: '11111111-1111-4111-8111-111111111101',
-        productName: 'Professional Shampoo & Haircare Kit',
-        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg',
-        price: 850,
-        quantity: 2
-      },
-      {
-        productId: '11111111-1111-4111-8111-111111111103',
-        productName: 'Vitamin C Radiance Glow Serum',
-        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754380/saloniq/public/general/gen_1620916566398-3.jpg',
-        price: 1850,
-        quantity: 1
-      }
-    ],
-    subtotalAmount: 3550,
-    taxAmount: 639,
-    feeAmount: 50,
-    taxDetails: [{ name: 'GST', rate: 18, amount: 639 }],
-    feeDetails: [{ name: 'Delivery Fee', amount: 50 }],
-    totalAmount: 4239,
-    paymentMethod: 'upi',
-    paymentStatus: 'completed',
-    orderStatus: 'accepted',
-    orderDate: '2026-04-12',
-    notes: 'Please deliver after 6 PM.'
-  },
-  {
-    id: 'ord-102',
-    orderNumber: 'ORD-9822',
-    customerName: 'Aarav Patel',
-    customerPhone: '+91 91234 56789',
-    deliveryType: 'pickup',
-    items: [
-      {
-        productId: '11111111-1111-4111-8111-111111111102',
-        productName: 'Hydrating Keratin Hair Mask',
-        productImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754378/saloniq/public/general/gen_1571781926291-c.jpg',
-        price: 1200,
-        quantity: 1
-      }
-    ],
-    subtotalAmount: 1200,
-    taxAmount: 216,
-    feeAmount: 0,
-    taxDetails: [{ name: 'GST', rate: 18, amount: 216 }],
-    feeDetails: [],
-    totalAmount: 1416,
-    paymentMethod: 'cash',
-    paymentStatus: 'pending',
-    orderStatus: 'pending',
-    orderDate: '2026-04-14',
-    notes: 'Will pick up during Saturday salon visit.'
-  }
-];
 
 export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
@@ -364,31 +144,9 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
   const [scopedShopId, setScopedShopId] = useState<number | null>(null);
 
-  const [products, setProducts] = useState<StoreProduct[]>(() => {
-    try {
-      const saved = localStorage.getItem('saloniq_products');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn('Failed parsing saloniq_products', e);
-    }
-    return initialStoreProducts;
-  });
+  const [products, setProducts] = useState<StoreProduct[]>(() => []);
 
-  const [orders, setOrders] = useState<StoreOrder[]>(() => {
-    try {
-      const saved = localStorage.getItem('saloniq_orders');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn('Failed parsing saloniq_orders', e);
-    }
-    return initialOrdersData;
-  });
+  const [orders, setOrders] = useState<StoreOrder[]>(() => []);
 
   const [taxFeeConfigs, setTaxFeeConfigs] = useState<StoreTaxFeeConfig[]>(() => {
     try {
@@ -530,9 +288,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem('saloniq_products', JSON.stringify(fetchedProducts));
       }
 
-      if (orderRows && orderRows.length > 0) {
+      if (orderRows) {
         const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
           id: String(row.id),
+          shopId: Number(row.shop_id || shopId),
           orderNumber: row.order_number,
           customerName: row.customer_name,
           customerPhone: row.customer_phone,
@@ -579,6 +338,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       if (orderRows) {
         const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
           id: String(row.id),
+          shopId: Number(row.shop_id || scopedShopId),
           orderNumber: row.order_number,
           customerName: row.customer_name,
           customerPhone: row.customer_phone,
@@ -624,6 +384,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     })();
 
     const unsubscribe = isPublicStore ? () => undefined : subscribeToActiveShop((shopId) => {
+      setOrders([]);
       setScopedShopId(shopId);
       void fetchProductsFromSupabase(shopId);
       void fetchTaxFeeConfigs(shopId);
@@ -785,6 +546,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     let newOrder: StoreOrder = {
       ...orderData,
+      shopId: scopedShopId || undefined,
       id: createId(),
       orderNumber: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
       orderDate: new Date().toISOString().split('T')[0],
@@ -796,24 +558,6 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       totalAmount: orderData.totalAmount || breakdown.totalAmount,
       orderStatus: 'pending'
     };
-
-    // Deduct stock for each purchased item locally
-    setProducts(prev => {
-      const updated = prev.map(prod => {
-        const purchasedItem = orderData.items.find(i => i.productId === prod.id);
-        if (purchasedItem) {
-          const remainingStock = Math.max(0, prod.stock - purchasedItem.quantity);
-          return {
-            ...prod,
-            stock: remainingStock,
-            status: remainingStock === 0 ? ('out_of_stock' as const) : prod.status
-          };
-        }
-        return prod;
-      });
-      localStorage.setItem('saloniq_products', JSON.stringify(updated));
-      return updated;
-    });
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -894,28 +638,48 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     return newOrder;
   };
 
-  const updateOrderStatus = (orderId: string, status: StoreOrder['orderStatus']) => {
+  const updateOrderStatus = async (orderId: string, status: StoreOrder['orderStatus']): Promise<void> => {
     if (isPublicStore || !scopedShopId) throw new Error('Orders cannot be managed outside an authorized shop scope.');
-    setOrders(prev => prev.map(ord => {
-      if (ord.id === orderId) {
-        return {
-          ...ord,
-          orderStatus: status,
-          paymentStatus: status === 'completed' ? 'completed' : ord.paymentStatus
-        };
+    const targetOrder = orders.find(order => order.id === orderId);
+    if (!targetOrder) throw new Error('Order not found. Refresh the order list and try again.');
+
+    let stockAdjustment: 'deducted' | 'restored' | 'none' = 'none';
+    if (isSupabaseConfigured && supabase && isUuid(orderId)) {
+      const { data, error } = await supabase.rpc('admin_update_store_order_status', {
+        p_order_id: orderId,
+        p_order_status: status
+      });
+      if (error) {
+        reportPersistenceError('store.order.update', error);
+        throw new Error(error.message || 'Could not update the order status.');
       }
-      return ord;
-    }));
+      const result = Array.isArray(data) ? data[0] : data;
+      if (result?.stock_adjustment === 'deducted' || result?.stock_adjustment === 'restored') {
+        stockAdjustment = result.stock_adjustment;
+      }
+    } else if (targetOrder.orderStatus !== status) {
+      if (status === 'completed' && targetOrder.orderStatus !== 'completed') stockAdjustment = 'deducted';
+      else if (targetOrder.orderStatus === 'completed' && status !== 'completed') stockAdjustment = 'restored';
+    }
 
-    if (!isSupabaseConfigured || !supabase) return;
+    const timestamp = new Date().toISOString();
+    const updatedOrders = orders.map(order => order.id === orderId
+      ? { ...order, orderStatus: status, paymentStatus: status === 'completed' ? 'completed' as const : order.paymentStatus }
+      : order);
+    setOrders(updatedOrders);
+    localStorage.setItem('saloniq_orders', JSON.stringify(updatedOrders));
 
-    if (isUuid(orderId)) {
-      void supabase.from('store_orders').update({
-        order_status: status,
-        payment_status: status === 'completed' ? 'completed' : undefined,
-        updated_at: new Date().toISOString(),
-      }).eq('id', orderId).eq('shop_id', scopedShopId).then(({ error }) => {
-        if (error) reportPersistenceError('store.order.update', error);
+    if (stockAdjustment !== 'none') {
+      const quantityDelta = stockAdjustment === 'deducted' ? -1 : 1;
+      setProducts(prev => {
+        const updated = prev.map(product => {
+          const orderItem = targetOrder.items.find(item => item.productId === product.id);
+          if (!orderItem) return product;
+          const nextStock = Math.max(0, product.stock + quantityDelta * orderItem.quantity);
+          return { ...product, stock: nextStock, status: nextStock === 0 ? 'out_of_stock' as const : product.status === 'out_of_stock' ? 'active' as const : product.status };
+        });
+        localStorage.setItem('saloniq_products', JSON.stringify(updated));
+        return updated;
       });
     }
 
@@ -934,9 +698,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       };
     }
 
+    let restoreStockLocally = false;
     if (isSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase.rpc('cancel_current_customer_order', {
+        const { data, error } = await supabase.rpc('cancel_current_customer_order', {
           p_order_id: orderId
         });
         if (error) {
@@ -945,6 +710,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
             message: error.message || 'Failed to cancel order.'
           };
         }
+        restoreStockLocally = data === true;
       } catch (err: unknown) {
         return {
           success: false,
@@ -961,7 +727,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     });
 
     // Restore inventory locally
-    if (targetOrder) {
+    if (targetOrder && restoreStockLocally) {
       setProducts(prev => {
         const updated = prev.map(prod => {
           const item = targetOrder.items.find(i => i.productId === prod.id);

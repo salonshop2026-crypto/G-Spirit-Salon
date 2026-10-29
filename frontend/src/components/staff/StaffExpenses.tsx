@@ -217,8 +217,6 @@ export default function StaffExpenses() {
 
   // Get Shop Name
   const branchName = useMemo(() => {
-    if (activeShopId === 2) return 'Bandra West Branch (Shop 2)';
-    if (activeShopId === 3) return 'Andheri East Branch (Shop 3)';
     return 'Glow & Style Salon (Shop 1)';
   }, [activeShopId]);
 

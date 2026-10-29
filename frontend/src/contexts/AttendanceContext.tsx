@@ -59,114 +59,17 @@ export const formatLocalTimeAmPm = (d: Date = new Date()): string => {
 
 export const getShopNameById = (shopId: number | string): string => {
   const idStr = String(shopId);
-  if (idStr === '1') return 'Shop 1 - Glow & Style Salon';
-  if (idStr === '2') return 'Shop 2 - Bandra West';
-  if (idStr === '3') return 'Shop 3 - Indiranagar';
-  return `Shop ${idStr}`;
+  return `Branch #${idStr}`;
 };
 
-// Generate realistic default seed attendance for the current month
-const generateSeedAttendance = (): StaffAttendanceRecord[] => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const monthStr = String(now.getMonth() + 1).padStart(2, '0');
-  const todayNum = now.getDate();
-
-  const seeds: StaffAttendanceRecord[] = [];
-
-  // Helper to push record
-  const pushSeed = (
-    staffId: string,
-    staffName: string,
-    shopId: number,
-    day: number,
-    time: string,
-    status: AttendanceStatus,
-    approved: boolean,
-    approver?: string,
-    notes?: string
-  ) => {
-    if (day <= 0) return;
-    const dateStr = `${year}-${monthStr}-${String(day).padStart(2, '0')}`;
-    seeds.push({
-      id: `seed-att-${staffId}-${dateStr}`,
-      staffId,
-      staffName,
-      shopId,
-      shopName: getShopNameById(shopId),
-      date: dateStr,
-      punchInTime: status === 'PRESENT' ? time : undefined,
-      status,
-      isApproved: approved,
-      approvedBy: approver,
-      approvedAt: approved ? `${dateStr}T10:30:00.000Z` : undefined,
-      notes,
-      createdAt: `${dateStr}T09:00:00.000Z`,
-      updatedAt: `${dateStr}T09:00:00.000Z`
-    });
-  };
-
-  // Priyanka Patil (Staff 1, Shop 1)
-  pushSeed('1', 'Priyanka Patil', 1, todayNum, '09:15 AM', 'PRESENT', false, undefined, 'Morning bridal appointment on time');
-  if (todayNum > 1) pushSeed('1', 'Priyanka Patil', 1, todayNum - 1, '09:20 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-  if (todayNum > 2) pushSeed('1', 'Priyanka Patil', 1, todayNum - 2, '09:30 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-  if (todayNum > 3) pushSeed('1', 'Priyanka Patil', 1, todayNum - 3, '09:10 AM', 'PRESENT', true, 'Admin');
-
-  // Rahul Sharma (Staff 2, Shop 1)
-  pushSeed('2', 'Rahul Sharma', 1, todayNum, '09:40 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-  if (todayNum > 1) pushSeed('2', 'Rahul Sharma', 1, todayNum - 1, '09:35 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-  if (todayNum > 2) pushSeed('2', 'Rahul Sharma', 1, todayNum - 2, '', 'ABSENT', true, 'System (Auto-Absent)', 'Weekly rest day');
-  if (todayNum > 3) pushSeed('2', 'Rahul Sharma', 1, todayNum - 3, '09:45 AM', 'PRESENT', true, 'Admin');
-
-  // Sneha Kapur (Staff 3, Shop 1)
-  if (todayNum > 1) pushSeed('3', 'Sneha Kapur', 1, todayNum - 1, '10:00 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-  if (todayNum > 2) pushSeed('3', 'Sneha Kapur', 1, todayNum - 2, '09:50 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-
-  // Amit Trivedi (Staff 6, Shop 1)
-  pushSeed('6', 'Amit Trivedi', 1, todayNum, '10:05 AM', 'PRESENT', false, undefined, 'Late train commute');
-  if (todayNum > 1) pushSeed('6', 'Amit Trivedi', 1, todayNum - 1, '09:25 AM', 'PRESENT', true, 'Rajesh Khanna (Manager)');
-
-  // Deepak Verma (Staff 4, Shop 2)
-  pushSeed('4', 'Deepak Verma', 2, todayNum, '09:30 AM', 'PRESENT', true, 'Shop 2 Manager');
-  if (todayNum > 1) pushSeed('4', 'Deepak Verma', 2, todayNum - 1, '09:28 AM', 'PRESENT', true, 'Shop 2 Manager');
-
-  // Kavita Sen (Staff 5, Shop 2)
-  pushSeed('5', 'Kavita Sen', 2, todayNum, '09:55 AM', 'PRESENT', false, undefined);
-  if (todayNum > 1) pushSeed('5', 'Kavita Sen', 2, todayNum - 1, '09:40 AM', 'PRESENT', true, 'Shop 2 Manager');
-
-  return seeds;
-};
-
+// Attendance is loaded from the saved database records.
 export function AttendanceProvider({ children }: { children: ReactNode }) {
   const { employees } = useStaff();
   const [activeShopId, setActiveShopId] = useState<number>(() => getActiveShopIdSync());
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Initialize records from storage or seeds
-  const [records, setRecords] = useState<StaffAttendanceRecord[]>(() => {
-    // In configured environments Supabase is authoritative. Never present
-    // browser-local demo attendance while the live query is loading/empty.
-    if (isSupabaseConfigured) return [];
-    if (typeof window === 'undefined') return generateSeedAttendance();
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (err) {
-      console.warn('[AttendanceContext] Failed reading stored attendance records:', err);
-    }
-    const initial = generateSeedAttendance();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-    } catch {
-      // storage unavailable
-    }
-    return initial;
-  });
+  // Never substitute sample attendance for saved records.
+  const [records, setRecords] = useState<StaffAttendanceRecord[]>(() => []);
 
   // Keep records synchronized with localStorage
   const saveRecordsLocally = useCallback((newRecords: StaffAttendanceRecord[]) => {

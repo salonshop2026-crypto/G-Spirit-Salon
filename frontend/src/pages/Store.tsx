@@ -710,8 +710,9 @@ export default function Store() {
                         <Select 
                           value={order.orderStatus} 
                           onValueChange={(val: StoreOrder['orderStatus']) => {
-                            updateOrderStatus(order.id, val);
-                            toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`);
+                            void updateOrderStatus(order.id, val)
+                              .then(() => toast.success(`Updated order #${order.orderNumber} status to "${val.toUpperCase()}".`))
+                              .catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Could not update order status.'));
                           }}
                         >
                           <SelectTrigger className="h-8 text-xs w-[145px] font-semibold bg-background">

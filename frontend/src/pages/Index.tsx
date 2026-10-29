@@ -244,7 +244,7 @@ const Dashboard = () => {
   
   const { appointments, updateAppointment, addAppointment } = useAppointments();
   const { tallyItems, addTallyItem, updatePaymentStatus } = useTally();
-  const { customers, addPendingAmount } = useCustomers();
+  const { branchCustomers: customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
   const { services } = useServices();
   const { user } = useAuth();
@@ -253,7 +253,7 @@ const Dashboard = () => {
   const isAdmin = Boolean(user && (user.role === 'ADMIN' || (user.role as string) === 'SUPER_ADMIN') && !isManagerView);
   const { orders, updateOrderStatus } = useStore();
   const [mobileAptSubTab, setMobileAptSubTab] = useState<'today' | 'tomorrow' | 'history'>('today');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'pending' | 'accepted' | 'ready_for_pickup' | 'processing' | 'completed' | 'cancelled' | 'all'>('all');
   const navigate = useNavigate();
   const bookingBasePath = isManagerView ? '/manager/booking' : (isStaff ? '/staff/booking' : '/booking');
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
@@ -488,9 +488,9 @@ const Dashboard = () => {
       });
   }, [appointments, selectedDateKey]);
 
-  // Count of uncompleted store orders (pending or processing)
+  // Count all active orders, matching the Store tab's order lifecycle.
   const uncompletedOrdersCount = useMemo(() => {
-    return orders.filter(o => o.orderStatus === 'pending' || o.orderStatus === 'processing').length;
+    return orders.filter(o => !['completed', 'cancelled'].includes(o.orderStatus)).length;
   }, [orders]);
 
   // Orders counts by status
@@ -498,6 +498,8 @@ const Dashboard = () => {
     return {
       all: orders.length,
       pending: orders.filter(o => o.orderStatus === 'pending').length,
+      accepted: orders.filter(o => o.orderStatus === 'accepted').length,
+      ready_for_pickup: orders.filter(o => o.orderStatus === 'ready_for_pickup').length,
       processing: orders.filter(o => o.orderStatus === 'processing').length,
       completed: orders.filter(o => o.orderStatus === 'completed').length,
       cancelled: orders.filter(o => o.orderStatus === 'cancelled').length,
@@ -947,7 +949,7 @@ const Dashboard = () => {
                   {todaysAppointments.length > 0 ? (
                     <>
                       {/* Mobile Card Feed (<md:) */}
-                      <div className="block md:hidden space-y-2.5 flex-1">
+                      <div className="block space-y-2.5 flex-1">
                         {todaysAppointments.map((apt) => {
                           const customer = customers.find(c => c.id === apt.customerId);
                           const employee = employees.find(e => e.id === apt.employeeId);
@@ -1086,7 +1088,7 @@ const Dashboard = () => {
                       </div>
 
                       {/* Desktop Table (>=md:) */}
-                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                      <div className="hidden">
                         <table className="w-full text-xs text-left min-w-[460px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
@@ -1377,7 +1379,7 @@ const Dashboard = () => {
                   {displayedUpcomingAppointments.length > 0 ? (
                     <>
                       {/* Mobile Card Feed (<md:) */}
-                      <div className="block md:hidden space-y-2.5 flex-1">
+                      <div className="block space-y-2.5 flex-1">
                         {displayedUpcomingAppointments.map((apt) => {
                           const customer = customers.find(c => c.id === apt.customerId);
                           const employee = employees.find(e => e.id === apt.employeeId);
@@ -1494,7 +1496,7 @@ const Dashboard = () => {
                       </div>
 
                       {/* Desktop Table (>=md:) */}
-                      <div className="hidden md:block overflow-x-auto scrollbar-thin flex-1">
+                      <div className="hidden">
                         <table className="w-full text-xs text-left min-w-[500px]">
                         <thead>
                           <tr className="border-b-2 border-slate-300 dark:border-slate-700 text-foreground font-bold">
@@ -2394,6 +2396,8 @@ const Dashboard = () => {
                   <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-3 pb-1">
                     {[
                       { id: 'pending', label: 'Pending', count: orderCounts.pending, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-300' },
+                      { id: 'accepted', label: 'Accepted', count: orderCounts.accepted, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300' },
+                      { id: 'ready_for_pickup', label: 'Ready for Pickup', count: orderCounts.ready_for_pickup, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 border-teal-300' },
                       { id: 'processing', label: 'Processing', count: orderCounts.processing, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-300' },
                       { id: 'completed', label: 'Completed', count: orderCounts.completed, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300' },
                       { id: 'cancelled', label: 'Cancelled', count: orderCounts.cancelled, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-300' },
@@ -2455,9 +2459,17 @@ const Dashboard = () => {
                       {filteredOrders.map((order) => {
                         const statusBadgeStyle = 
                           order.orderStatus === 'completed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300' :
+                          order.orderStatus === 'accepted' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300' :
+                          order.orderStatus === 'ready_for_pickup' ? 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300' :
                           order.orderStatus === 'processing' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300' :
                           order.orderStatus === 'cancelled' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300' :
                           'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300';
+
+                        const statusLabel = order.orderStatus === 'pending' ? 'ORDER PENDING' :
+                          order.orderStatus === 'accepted' ? 'ORDER ACCEPTED' :
+                          order.orderStatus === 'ready_for_pickup' ? 'READY FOR PICKUP' :
+                          order.orderStatus === 'processing' ? 'PROCESSING' :
+                          order.orderStatus === 'completed' ? 'COMPLETED' : 'ORDER CANCELLED';
 
                         return (
                           <div
@@ -2480,15 +2492,16 @@ const Dashboard = () => {
 
                               <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                                 <Badge className={cn('text-xs font-bold px-2 py-0.5 border', statusBadgeStyle)}>
-                                  {order.orderStatus.toUpperCase()}
+                                  {statusLabel}
                                 </Badge>
 
                                 {/* Status Update Dropdown */}
                                 <Select 
                                   value={order.orderStatus} 
                                   onValueChange={(val: StoreOrder['orderStatus']) => {
-                                    updateOrderStatus(order.id, val);
-                                    toast.success(`Updated order #${order.orderNumber} to "${val.toUpperCase()}".`);
+                                    void updateOrderStatus(order.id, val)
+                                      .then(() => toast.success(`Updated order #${order.orderNumber} to "${val.toUpperCase()}".`))
+                                      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Could not update order status.'));
                                   }}
                                 >
                                   <SelectTrigger className="h-8 text-xs w-[125px] font-semibold bg-background border-slate-300 dark:border-slate-700">
@@ -2496,6 +2509,8 @@ const Dashboard = () => {
                                   </SelectTrigger>
                                   <SelectContent className="border-2 border-slate-300 dark:border-slate-700">
                                     <SelectItem value="pending" className="text-xs font-bold text-amber-600">Pending</SelectItem>
+                                    <SelectItem value="accepted" className="text-xs font-bold text-indigo-600">Order Accepted</SelectItem>
+                                    <SelectItem value="ready_for_pickup" className="text-xs font-bold text-teal-600">Ready for Pickup</SelectItem>
                                     <SelectItem value="processing" className="text-xs font-bold text-blue-600">Processing</SelectItem>
                                     <SelectItem value="completed" className="text-xs font-bold text-emerald-600">Completed</SelectItem>
                                     <SelectItem value="cancelled" className="text-xs font-bold text-rose-600">Cancelled</SelectItem>

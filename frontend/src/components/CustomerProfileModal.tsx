@@ -10,15 +10,7 @@ import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, Us
 import { toast } from 'sonner';
 import { formatDateOfBirth } from '@/lib/dateUtils';
 
-const DEFAULT_SHOPS: Record<string, string> = {
-  '1': 'Shop 1 - Glow & Style Salon (Pune)',
-  '2': 'Shop 2 - Bandra West (Mumbai)',
-  '3': 'Shop 3 - Indiranagar (Bengaluru)',
-  '4': 'Shop 4 - Jubilee Hills (Hyderabad)',
-  '5': 'Shop 5 - Connaught Place (New Delhi)',
-  '6': 'Shop 6 - Salt Lake (Kolkata)',
-  '7': 'Shop 7 - Anna Nagar (Chennai)',
-};
+const DEFAULT_SHOPS: Record<string, string> = {};
 
 interface CustomerProfileModalProps {
   customer: Customer | null;

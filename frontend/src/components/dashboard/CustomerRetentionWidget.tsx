@@ -4,7 +4,7 @@ import { Users, RotateCw, Calendar, ArrowRight, Sparkles } from 'lucide-react';
 import { useCustomers } from '@/contexts/CustomersContext';
 
 export const CustomerRetentionWidget: React.FC = () => {
-  const { customers } = useCustomers();
+  const { branchCustomers: customers } = useCustomers();
   const totalCustomers = customers.length;
   const returningCustomers = customers.filter(customer => customer.visitCount > 1).length;
   const repeatRate = totalCustomers ? Math.round((returningCustomers / totalCustomers) * 100) : 0;

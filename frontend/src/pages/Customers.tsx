@@ -53,15 +53,7 @@ interface ShopOption {
   name: string;
 }
 
-const DEFAULT_SHOPS: ShopOption[] = [
-  { id: '1', name: 'Shop 1 - Glow & Style Salon' },
-  { id: '2', name: 'Shop 2 - Bandra West' },
-  { id: '3', name: 'Shop 3 - Indiranagar' },
-  { id: '4', name: 'Shop 4 - Jubilee Hills' },
-  { id: '5', name: 'Shop 5 - Connaught Place' },
-  { id: '6', name: 'Shop 6 - Salt Lake' },
-  { id: '7', name: 'Shop 7 - Anna Nagar' },
-];
+const DEFAULT_SHOPS: ShopOption[] = [];
 
 interface ZoomedImage {
   src: string;
@@ -403,7 +395,7 @@ export default function Customers() {
                   <div className="flex items-center gap-1.5 h-9 px-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-500 shrink-0 col-span-1" title="Assigned Shop (Locked)">
                     <Store className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                     <span className="truncate max-w-[120px] sm:max-w-[140px]">
-                      {shops.find(s => s.id === managerShopId)?.name || (managerShopId === '2' ? 'Bandra West' : 'Glow & Style Salon')}
+                      {shops.find(s => s.id === managerShopId)?.name || `Branch #${managerShopId}`}
                     </span>
                     <span className="text-[9px] uppercase tracking-wider font-bold px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-0.5">Assigned</span>
                   </div>

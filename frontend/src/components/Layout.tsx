@@ -234,9 +234,7 @@ export default function Layout({ children }: LayoutProps) {
     if (!targetShopId) return selectedBranch;
     const matched = branches.find(b => String(b.id) === targetShopId);
     if (matched) return matched.name;
-    if (targetShopId === '2') return 'Bandra West Branch';
-    if (targetShopId === '3') return 'Andheri East Branch';
-    return 'Glow & Style Salon';
+    return `Branch #${targetShopId}`;
   })();
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
   const [mounted, setMounted] = useState(false);
@@ -274,42 +272,34 @@ export default function Layout({ children }: LayoutProps) {
   }, []);
 
   useEffect(() => {
-    const fallbackBranches = [
-      { id: 1, name: 'Glow & Style Salon' },
-      { id: 2, name: 'Bandra West Branch' },
-      { id: 3, name: 'Andheri East Branch' }
-    ];
-
-    if (isSupabaseConfigured && supabase) {
-      void (async () => {
-        try {
-          const { data, error } = await supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id');
-          let availableBranches = (data || []).map((shop: { id: string | number; shop_name: string }) => ({ id: Number(shop.id), name: shop.shop_name }));
-          if (availableBranches.length === 0) {
-            availableBranches = fallbackBranches;
-          }
-          setBranches(availableBranches);
-          const activeId = getActiveShopIdSync();
-          const current = availableBranches.find(b => b.id === activeId);
-          if (current) setSelectedBranch(current.name);
-          else if (availableBranches[0]) setSelectedBranch(availableBranches[0].name);
-        } catch (err) {
-          console.warn('Failed to load branches from Supabase, using defaults:', err);
-          setBranches(fallbackBranches);
-          const activeId = getActiveShopIdSync();
-          const current = fallbackBranches.find(b => b.id === activeId);
-          if (current) setSelectedBranch(current.name);
-          else if (fallbackBranches[0]) setSelectedBranch(fallbackBranches[0].name);
-        }
-      })();
-    } else {
-      setBranches(fallbackBranches);
-      const activeId = getActiveShopIdSync();
-      const current = fallbackBranches.find(b => b.id === activeId);
-      if (current) setSelectedBranch(current.name);
-      else if (fallbackBranches[0]) setSelectedBranch(fallbackBranches[0].name);
+    if (!isSupabaseConfigured) {
+      toast.error('Database connection is not configured. Branches could not be loaded.');
+      return;
     }
-  }, []);
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id');
+        if (error) throw error;
+        if (!active) return;
+        const available = (data || []).map(shop => ({ id: Number(shop.id), name: shop.shop_name }));
+        setBranches(available);
+        const current = available.find(branch => branch.id === getActiveShopIdSync()) || available[0];
+        if (current) {
+          if (isAdmin && current.id !== getActiveShopIdSync()) setActiveShopId(current.id);
+          setSelectedBranch(current.name);
+        } else setSelectedBranch('No available branches');
+      } catch (error) {
+        if (active) {
+          setBranches([]);
+          setSelectedBranch('Branches unavailable');
+          toast.error('Unable to load saved branches. Please check your database connection and sign in again.');
+          console.error('Failed to load saved branches:', error);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.email, isAdmin]);
 
   useEffect(() => {
     return subscribeToActiveShop((newShopId) => {
@@ -605,7 +595,7 @@ export default function Layout({ children }: LayoutProps) {
                 <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
                   <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
                   <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
-                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || (String(user?.shopId) === '2' ? 'Bandra West Branch' : selectedBranch)}
+                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || selectedBranch}
                   </span>
                   <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned</span>
                 </div>
