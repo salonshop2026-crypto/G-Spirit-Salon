@@ -468,7 +468,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     const movements: StockMovement[] = [];
     for (const line of lines) {
       if (!line.productName.trim() || line.quantity <= 0) continue;
-      let item = next.find(entry => entry.name.trim().toLowerCase() === line.productName.trim().toLowerCase());
+      let item = next.find(entry => Number(entry.shopId || 1) === activeShopId && entry.name.trim().toLowerCase() === line.productName.trim().toLowerCase());
       if (!item) {
         item = {
           id: createId(), name: line.productName.trim(), category: 'Consumables & Tools', brand: 'General Salon',
@@ -490,8 +490,9 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
       setStockMovements(prev => { const updated = [...movements, ...prev]; localStorage.setItem('saloniq_stock_movements', JSON.stringify(updated)); return updated; });
     }
     if (isSupabaseConfigured && supabase) void (async () => {
-      const shopId = await getActiveShopId();
+      const shopId = activeShopId;
       for (const item of next) {
+        if (Number(item.shopId || 1) !== shopId) continue;
         if (!lines.some(line => line.productName.trim().toLowerCase() === item.name.trim().toLowerCase())) continue;
         const { error } = await supabase.from('inventory_items').upsert({ id: item.id, shop_id: shopId, name: item.name, category: item.category,
           brand: item.brand, sku: item.sku || `SKU-${Date.now().toString().slice(-6)}`, unit: item.unit || 'pcs', stock: item.stock,

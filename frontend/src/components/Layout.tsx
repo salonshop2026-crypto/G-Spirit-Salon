@@ -139,8 +139,8 @@ const allNavigation: NavItemDef[] = [
   {
     name: "Purchase",
     href: "/purchases",
+    managerHref: "/manager/purchases",
     icon: ShoppingBag,
-    adminOnly: true,
   },
   {
     name: "Reports",

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { createId, getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
+import { createId, getActiveShopIdSync, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 
 export interface PurchaseItem {
   id: string;
@@ -22,6 +22,7 @@ export type PaymentStatus = 'Paid' | 'Partially Paid' | 'Pending';
 
 export interface Purchase {
   id: string;
+  shopId?: number;
   invoiceNumber: string;
   supplierName: string;
   supplierPhone: string;
@@ -62,6 +63,12 @@ const PurchasesContext = createContext<PurchasesContextType | undefined>(undefin
 
 export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [purchases, setPurchases] = useState<Purchase[]>(() => []);
+  const [activeShopId, setActiveShopId] = useState(getActiveShopIdSync);
+
+  useEffect(() => subscribeToActiveShop(shopId => {
+    setPurchases([]);
+    setActiveShopId(shopId);
+  }), []);
 
   // Sync to localStorage whenever purchases state changes
   useEffect(() => {
@@ -79,7 +86,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     const loadPurchases = async () => {
       try {
-        const shopId = await getActiveShopId();
+        const shopId = activeShopId;
         const { data, error } = await supabase
           .from('purchases')
           .select('*')
@@ -87,10 +94,11 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
           .order('purchase_date', { ascending: false });
 
         if (error) throw error;
-        if (!active || !data || data.length === 0) return;
+        if (!active) return;
 
-        const mapped: Purchase[] = data.map((row: PurchaseRow) => ({
+        const mapped: Purchase[] = (data || []).map((row: PurchaseRow) => ({
           id: row.id,
+          shopId,
           invoiceNumber: row.invoice_number,
           supplierName: row.supplier_name,
           supplierPhone: row.supplier_phone || '',
@@ -118,7 +126,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     void loadPurchases();
     return () => { active = false; };
-  }, []);
+  }, [activeShopId]);
 
   const calculateStatus = (total: number, paid: number): PaymentStatus => {
     if (paid >= total && total > 0) return 'Paid';
@@ -147,6 +155,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
     const newPurchase: Purchase = {
       ...data,
       id,
+      shopId: activeShopId,
       balanceAmount: balance,
       paymentStatus: status,
       paymentHistory: data.paymentHistory && data.paymentHistory.length > 0 ? data.paymentHistory : initialHistory,
@@ -154,13 +163,11 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
       updatedAt: now
     };
 
-    setPurchases(prev => [newPurchase, ...prev]);
-
-    // Async sync to Supabase
+    // Confirm the purchase was saved before the page receives its inventory.
     if (isSupabaseConfigured && supabase) {
-      void (async () => {
+      await (async () => {
         try {
-          const shopId = await getActiveShopId();
+          const shopId = activeShopId;
           const { error } = await supabase.from('purchases').insert({
             id: newPurchase.id,
             shop_id: shopId,
@@ -183,10 +190,12 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
           if (error) throw error;
         } catch (err) {
           reportPersistenceError('purchases.add', err);
+          throw err;
         }
       })();
     }
 
+    if (getActiveShopIdSync() === activeShopId) setPurchases(prev => [newPurchase, ...prev]);
     return newPurchase;
   };
 
@@ -213,7 +222,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
     }));
 
     if (isSupabaseConfigured && supabase) {
-      void (async () => {
+      await (async () => {
         try {
           const current = purchases.find(p => p.id === id);
           if (!current) return;
@@ -239,11 +248,12 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
             notes: updates.notes !== undefined ? updates.notes : current.notes,
             inventory_received_at: updates.inventoryReceivedAt !== undefined ? updates.inventoryReceivedAt : current.inventoryReceivedAt || null,
             updated_at: now
-          }).eq('id', id);
+          }).eq('id', id).eq('shop_id', activeShopId);
 
           if (error) throw error;
         } catch (err) {
           reportPersistenceError('purchases.update', err);
+          throw err;
         }
       })();
     }
@@ -263,7 +273,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
       date: new Date().toISOString().split('T')[0],
       amount: paymentAmount,
       method,
-      notes: notes || `Payment recorded by admin`
+      notes: notes || 'Purchase payment recorded'
     };
 
     const newPaidTotal = target.paidAmount + paymentAmount;
@@ -284,12 +294,13 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
     setPurchases(prev => prev.filter(p => p.id !== id));
 
     if (isSupabaseConfigured && supabase) {
-      void (async () => {
+      await (async () => {
         try {
-          const { error } = await supabase.from('purchases').delete().eq('id', id);
+          const { error } = await supabase.from('purchases').delete().eq('id', id).eq('shop_id', activeShopId);
           if (error) throw error;
         } catch (err) {
           reportPersistenceError('purchases.delete', err);
+          throw err;
         }
       })();
     }
@@ -297,7 +308,7 @@ export const PurchasesProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   return (
     <PurchasesContext.Provider value={{
-      purchases,
+      purchases: purchases.filter(purchase => purchase.shopId === activeShopId),
       addPurchase,
       updatePurchase,
       recordPayment,
