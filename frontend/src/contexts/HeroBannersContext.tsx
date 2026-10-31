@@ -89,7 +89,6 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>subscribeTableRefresh(["hero_banners"],()=>setRefreshKey(value=>value+1)),[]);
   const [banners, setBanners] = useState<HeroBanner[]>(() => {
-    if(isSupabaseConfigured)return [];
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (saved) {
@@ -147,8 +146,11 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
             to: row.cta_url || undefined,
             mobileSrc: row.mobile_image_url || undefined,
           }));
-          setBanners(mapped);
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mapped));
+          // Keep the public homepage usable when the shared hero collection has
+          // not been seeded yet. Valid saved rows still remain the source of truth.
+          const resolved = mapped.length > 0 ? mapped : INITIAL_HERO_BANNERS;
+          setBanners(resolved);
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(resolved));
         }
       } catch (err) {
         reportPersistenceError('hero_banners.load', err);
