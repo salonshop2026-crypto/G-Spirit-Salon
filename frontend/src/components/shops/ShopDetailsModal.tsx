@@ -48,6 +48,8 @@ import { StaffFormModal } from './StaffFormModal';
 import { ReassignStaffModal } from './ReassignStaffModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { CredentialsGeneratedDialog, CredentialsAccountData } from './CredentialsGeneratedDialog';
+import { cn } from '@/lib/utils';
+import { normalizeShopName, parseOpeningHours, serializeOpeningHours } from '@/lib/shopHours';
 
 interface ShopDetailsModalProps {
   isOpen: boolean;
@@ -99,7 +101,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
   const [infoAddress, setInfoAddress] = useState('');
   const [infoPhone, setInfoPhone] = useState('');
   const [infoEmail, setInfoEmail] = useState('');
-  const [infoHours, setInfoHours] = useState('');
+  const [infoOpensAt, setInfoOpensAt] = useState('09:00');
+  const [infoClosesAt, setInfoClosesAt] = useState('21:00');
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
   const loadData = async () => {
@@ -116,7 +119,9 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
         setInfoAddress(shopData.address);
         setInfoPhone(shopData.phone);
         setInfoEmail(shopData.email);
-        setInfoHours(shopData.openingHours || '09:00 AM - 09:00 PM');
+        const hours = parseOpeningHours(shopData.openingHours);
+        setInfoOpensAt(hours.opensAt);
+        setInfoClosesAt(hours.closesAt);
       }
       setAllShops(all);
       setStaffList(staff);
@@ -134,6 +139,12 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
   if (!shop) return null;
 
+  const infoNameExists = Boolean(
+    infoName.trim() && allShops.some(
+      candidate => candidate.id !== shop.id && normalizeShopName(candidate.name) === normalizeShopName(infoName)
+    )
+  );
+
   const handleToggleShopStatus = async () => {
     const newStatus = shop.status === 'active' ? 'inactive' : 'active';
     try {
@@ -148,6 +159,10 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (infoNameExists) {
+      toast.error('Shop name already exists.');
+      return;
+    }
     setIsSavingInfo(true);
     try {
       const updated = await shopService.updateShop(shop.id, {
@@ -155,7 +170,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
         address: infoAddress.trim(),
         phone: infoPhone.trim(),
         email: infoEmail.trim(),
-        openingHours: infoHours.trim(),
+        openingHours: serializeOpeningHours(infoOpensAt, infoClosesAt),
       });
       setShop(updated);
       onShopUpdated();
@@ -594,7 +609,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 font-mono">
-                            Username: <strong className="text-foreground">{shop.manager.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{shop.manager.password || `${shop.manager.userName}@123`}</strong>
+                            Login email: <strong className="text-foreground">{shop.manager.email}</strong> • Username: <strong className="text-foreground">{shop.manager.userName}</strong>
                           </p>
                         </div>
                       </div>
@@ -814,7 +829,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                               <h4 className="text-sm font-bold text-foreground truncate">{staff.name}</h4>
                               <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{staff.role}</p>
                               <p className="text-[10px] text-muted-foreground font-mono truncate">
-                                @{staff.userName} • Pass: <span className="font-semibold text-foreground">{staff.password || `${staff.userName}@123`}</span>
+                                {staff.email} • @{staff.userName}
                               </p>
                             </div>
                           </div>
@@ -944,9 +959,20 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     <Input
                       value={infoName}
                       onChange={e => setInfoName(e.target.value)}
-                      className="h-9 text-xs bg-background border-input text-foreground"
+                      aria-invalid={infoNameExists}
+                      aria-describedby={infoNameExists ? 'shop-info-name-error' : undefined}
+                      className={cn(
+                        'h-9 text-xs bg-background text-foreground',
+                        infoNameExists && 'border-destructive focus-visible:ring-destructive'
+                      )}
                       required
                     />
+                    {infoNameExists && (
+                      <div id="shop-info-name-error" role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>Shop name already exists. Enter a different branch name.</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -970,14 +996,15 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold text-foreground">Hours of Operation</Label>
-                    <Input
-                      value={infoHours}
-                      onChange={e => setInfoHours(e.target.value)}
-                      placeholder="09:00 AM - 09:00 PM"
-                      className="h-9 text-xs bg-background border-input text-foreground"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-foreground">Opens At</Label>
+                      <Input type="time" value={infoOpensAt} onChange={e => setInfoOpensAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-foreground">Closes At</Label>
+                      <Input type="time" value={infoClosesAt} onChange={e => setInfoClosesAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                    </div>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
@@ -994,7 +1021,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                 <div className="pt-3 border-t border-border flex justify-end">
                   <Button
                     type="submit"
-                    disabled={isSavingInfo}
+                    disabled={isSavingInfo || infoNameExists}
                     className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 text-xs"
                   >
                     {isSavingInfo ? 'Saving Changes...' : 'Save Shop Information'}
@@ -1029,7 +1056,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                            Username: <strong className="text-foreground">{shop.manager.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{shop.manager.password || `${shop.manager.userName}@123`}</strong> • Email: {shop.manager.email}
+                            Login email: <strong className="text-foreground">{shop.manager.email}</strong> • Username: <strong className="text-foreground">{shop.manager.userName}</strong>
                           </p>
                         </div>
                       </div>
@@ -1076,7 +1103,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                            Username: <strong className="text-foreground">{staff.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{staff.password || `${staff.userName}@123`}</strong> • Email: {staff.email}
+                            Login email: <strong className="text-foreground">{staff.email}</strong> • Username: <strong className="text-foreground">{staff.userName}</strong>
                           </p>
                         </div>
                       </div>

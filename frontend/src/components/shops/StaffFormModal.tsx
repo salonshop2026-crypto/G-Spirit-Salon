@@ -103,9 +103,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         setPhone(staffMember.phone || '');
         setUserName(staffMember.userName || '');
         setEmail(staffMember.email || '');
-        const staffPass = staffMember.password || `${staffMember.userName || 'staff'}@123`;
-        setPassword(staffPass);
-        setConfirmPassword(staffPass);
+        setPassword('');
+        setConfirmPassword('');
         setPhoto(staffMember.photo);
         setSpecialties(staffMember.specialties?.length ? staffMember.specialties : ['Haircut', 'Styling']);
         setWorkStart(staffMember.workingHours?.start || '09:00');
@@ -181,15 +180,15 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     }
 
     // Password validation for staff
-    if (!password) {
+    if (mode !== 'edit' && !password) {
       toast.error('Admin must set a password for the staff account');
       return;
     }
-    if (password.length < 6) {
+    if (password && password.length < 6) {
       toast.error('Password must be at least 6 characters long');
       return;
     }
-    if (password !== confirmPassword) {
+    if (password && password !== confirmPassword) {
       toast.error('Passwords do not match');
       return;
     }
@@ -203,7 +202,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
           phone: phone.trim(),
           userName: userName.trim(),
           email: email.trim().toLowerCase(),
-          password: password,
+          password: password || undefined,
           photo,
           specialties,
           workingHours: { start: workStart, end: workEnd },
@@ -211,12 +210,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
           panDoc,
         });
 
-        if (password && password !== staffMember.password) {
-          await shopService.resetStaffCredentials(staffMember.id, password);
-        }
-
         toast.success(`Staff member ${name} updated successfully`);
-        onSuccess({ staff: updated, temporaryPassword: password });
+        onSuccess({ staff: updated, temporaryPassword: password || undefined });
         onClose();
       } else {
         const result = await shopService.addShopStaff(shop.id, {
@@ -418,11 +413,11 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter password (min. 6 chars)"
+                    placeholder={mode === 'edit' ? 'Leave blank to keep current password' : 'Enter password (min. 6 chars)'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode !== 'edit'}
                   />
                   <button
                     type="button"
@@ -443,11 +438,11 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Confirm password"
+                    placeholder={mode === 'edit' ? 'Confirm only when changing password' : 'Confirm password'}
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode !== 'edit'}
                   />
                   <button
                     type="button"
@@ -462,7 +457,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
               </div>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Click the eye icon to view or hide the password. Password can be updated directly by admin.
+              {mode === 'edit' ? 'Leave both password fields blank to keep the current login password.' : 'The saved password will be shown once after the account is created.'}
             </p>
           </div>
 

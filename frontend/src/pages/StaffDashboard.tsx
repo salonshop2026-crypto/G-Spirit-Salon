@@ -125,20 +125,22 @@ export default function StaffDashboard() {
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
-        <Card className="w-full max-w-md bg-slate-900 border-2 border-amber-500/30 text-slate-100 shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
+        <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
+        <Card className="w-full max-w-md bg-card border border-border text-card-foreground shadow-card rounded-2xl">
           <CardHeader className="space-y-2 text-center pb-4">
-            <div className="mx-auto h-14 w-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-amber-500/20 mb-2">
+            <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-500 flex items-center justify-center text-amber-950 font-bold shadow-lg shadow-amber-500/20 mb-2">
               <Scissors className="h-7 w-7" />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold mx-auto">
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold mx-auto">
+              <ShieldCheck className="h-3.5 w-3.5" />
               G-Spirit Stylist PWA
             </div>
-            <CardTitle className="text-2xl font-bold tracking-tight text-white">
+            <CardTitle className="text-2xl font-bold tracking-tight text-card-foreground">
               Stylist & Staff Portal
             </CardTitle>
-            <CardDescription className="text-slate-400 text-xs">
+            <CardDescription className="text-muted-foreground text-xs">
               Access your assigned client bookings, today's schedule, and services
             </CardDescription>
           </CardHeader>
@@ -146,7 +148,7 @@ export default function StaffDashboard() {
           <CardContent className="space-y-4">
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-slate-300">
+                <Label className="text-xs font-semibold text-foreground">
                   Staff Email
                 </Label>
                 <Input
@@ -154,13 +156,13 @@ export default function StaffDashboard() {
                   placeholder="Enter your registered staff email"
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
-                  className="h-10 text-xs bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 focus-visible:ring-amber-500"
+                  className="h-10 text-sm bg-background border-input text-foreground placeholder:text-muted-foreground focus-visible:ring-amber-500"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-slate-300">
+                <Label className="text-xs font-semibold text-foreground">
                   Password
                 </Label>
                 <Input
@@ -168,7 +170,7 @@ export default function StaffDashboard() {
                   placeholder="Enter staff password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="h-10 text-xs bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 font-mono focus-visible:ring-amber-500"
+                  className="h-10 text-sm bg-background border-input text-foreground placeholder:text-muted-foreground focus-visible:ring-amber-500"
                   required
                 />
               </div>
@@ -176,7 +178,7 @@ export default function StaffDashboard() {
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-10 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-md mt-2"
+                className="w-full h-10 bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold text-xs shadow-md shadow-amber-500/20 mt-2"
               >
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
@@ -196,12 +198,12 @@ export default function StaffDashboard() {
             <div className="pt-2">
               <PwaInstallButton
                 kind="staff"
-                className="w-full h-10 bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/25 cursor-pointer"
+                className="w-full h-10 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold shadow-none cursor-pointer"
               />
             </div>
 
             {/* Links */}
-            <div className="pt-2 text-center text-xs text-slate-400 flex items-center justify-between">
+            <div className="pt-2 text-center text-xs text-muted-foreground flex items-center justify-between font-semibold">
               <button
                 type="button"
                 onClick={() => navigate("/admin")}

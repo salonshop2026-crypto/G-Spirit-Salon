@@ -53,7 +53,7 @@ export const CredentialsGeneratedDialog: React.FC<CredentialsGeneratedDialogProp
   const isReset = data.actionType === 'reset';
 
   const handleCopy = () => {
-    const textToCopy = `SALONIQ CRM Credentials:
+    const textToCopy = `G-SPIRIT CRM Credentials:
 Name: ${data.fullName}
 Shop: ${data.shopName}
 Role: ${data.role}
@@ -106,7 +106,7 @@ Password: ${data.temporaryPassword || 'N/A'}`;
                 <span className="text-sm font-bold text-foreground">{data.fullName}</span>
               </div>
               <Badge className="bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 text-[11px] font-semibold">
-                {data.role === 'ADMIN' ? 'Shop Manager' : (data.role === 'STAFF' ? 'Staff' : data.role)}
+                {data.role === 'MANAGER' || data.role === 'Shop Manager' ? 'Shop Manager' : (data.role === 'STAFF' ? 'Staff' : data.role)}
               </Badge>
             </div>
 

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useNotifications, NotificationItem } from '@/contexts/NotificationsContext';
+import { usePublicNotifications } from '@/contexts/PublicNotificationsContext';
 import { cn } from '@/lib/utils';
 
 export interface NotificationPopoverProps {
@@ -25,12 +26,33 @@ export interface NotificationPopoverProps {
 }
 
 export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ triggerClassName }) => {
-  const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useNotifications();
+  const { notifications: operationalNotifications, unreadCount: operationalUnreadCount, markAsRead: markOperationalRead, markAllAsRead: markAllOperationalRead, clearNotification } = useNotifications();
+  const { publicNotifications: broadcasts, unreadCount: broadcastUnreadCount, markAsRead: markBroadcastRead, markAllAsRead: markAllBroadcastRead, dismissNotificationUser, isRead: isBroadcastRead } = usePublicNotifications();
   const [filter, setFilter] = useState<'all' | 'unread' | 'alerts' | 'appointments'>('all');
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
 
-  const getIcon = (type: NotificationItem['type']) => {
+  type DisplayNotification = NotificationItem & { source?: 'operational' | 'broadcast'; sourceId?: string };
+  const notifications: DisplayNotification[] = [
+    ...broadcasts.map(item => ({
+      id: `broadcast-${item.id}`,
+      sourceId: item.id,
+      source: 'broadcast' as const,
+      type: 'staff' as const,
+      title: item.title,
+      message: item.message,
+      time: new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      read: isBroadcastRead(item.id),
+      actionUrl: '',
+      priority: 'medium' as const,
+    })),
+    ...operationalNotifications.map(item => ({ ...item, source: 'operational' as const })),
+  ];
+  const unreadCount = operationalUnreadCount + broadcastUnreadCount;
+
+  const getIcon = (item: DisplayNotification) => {
+    if (item.source === 'broadcast') return <Bell className="h-4 w-4 text-violet-500" />;
+    const type = item.type;
     switch (type) {
       case 'stock':
         return <Package className="h-4 w-4 text-amber-500" />;
@@ -63,12 +85,23 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
     return true;
   });
 
-  const handleNotificationClick = (item: NotificationItem) => {
-    markAsRead(item.id);
+  const handleNotificationClick = (item: DisplayNotification) => {
+    if (item.source === 'broadcast' && item.sourceId) void markBroadcastRead(item.sourceId);
+    else markOperationalRead(item.id);
     setIsOpen(false);
     if (item.actionUrl) {
       navigate(item.actionUrl);
     }
+  };
+
+  const handleMarkAllRead = () => {
+    markAllOperationalRead();
+    void markAllBroadcastRead();
+  };
+
+  const handleDismiss = (item: DisplayNotification) => {
+    if (item.source === 'broadcast' && item.sourceId) void dismissNotificationUser(item.sourceId);
+    else clearNotification(item.id);
   };
 
   return (
@@ -97,9 +130,9 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
         <div className="bg-muted/40 p-3 px-4 border-b border-border/50 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-amber-500" />
-            <h3 className="font-bold text-sm text-foreground">Admin Notifications</h3>
+            <h3 className="font-bold text-sm text-foreground">Notifications</h3>
             {unreadCount > 0 && (
-              <Badge className="bg-amber-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.2">
+              <Badge className="bg-amber-500 text-amber-950 text-[10px] font-extrabold px-1.5 py-0.2">
                 {unreadCount} new
               </Badge>
             )}
@@ -107,7 +140,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
 
           {unreadCount > 0 && (
             <button 
-              onClick={markAllAsRead}
+              onClick={handleMarkAllRead}
               className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
             >
               <CheckCheck className="h-3.5 w-3.5" />
@@ -163,7 +196,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
                 )}
               >
                 <div className="w-8 h-8 rounded-lg bg-card border border-border/60 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                  {getIcon(item.type)}
+                  {getIcon(item)}
                 </div>
 
                 <div className="flex-1 min-w-0 pr-4">
@@ -183,9 +216,9 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    clearNotification(item.id);
+                    handleDismiss(item);
                   }}
-                  className="opacity-0 group-hover:opacity-100 absolute right-2 top-2 p-1 text-muted-foreground hover:text-rose-500 transition-opacity"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 absolute right-2 top-2 p-1 text-muted-foreground hover:text-rose-500 transition-opacity"
                   title="Dismiss notification"
                 >
                   <Trash2 className="h-3 w-3" />

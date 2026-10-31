@@ -1,5 +1,6 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
 
 const limit=4*1024*1024+64*1024;
 class ApiError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -20,16 +21,77 @@ async function identity(request:Request){
   if(!profile||profile.id!==user.id||profile.is_active!==true||!['ADMIN','MANAGER','STAFF','CUSTOMER'].includes(profile.role))throw new ApiError(403,'An active account profile is required.');
   return {id:user.id,email:user.email,role:profile.role,shopId:profile.shop_id};
 }
+type CrmAccountPayload={role:'MANAGER'|'STAFF';email:string;password?:string;userName:string;fullName:string;phone:string;shopId:number;userId?:string;staffId?:string};
+function serverSupabase(){
+  const url=(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
+  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(url)||!key)throw new ApiError(503,'Secure account management is not configured on the server.');
+  return createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});
+}
+async function parseAccountPayload(request:Request):Promise<CrmAccountPayload>{
+  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new ApiError(415,'Use a JSON request body.');
+  const raw=await request.text();if(Buffer.byteLength(raw)>32*1024)throw new ApiError(413,'Account request is too large.');
+  let value:unknown;try{value=JSON.parse(raw);}catch{throw new ApiError(400,'Invalid JSON request.');}
+  const body=value as Partial<CrmAccountPayload>;
+  const role=body.role,email=String(body.email||'').trim().toLowerCase(),password=body.password==null||body.password===''?undefined:String(body.password),userName=String(body.userName||'').trim(),fullName=String(body.fullName||'').trim(),phone=String(body.phone||'').trim(),shopId=Number(body.shopId);
+  if(!['MANAGER','STAFF'].includes(String(role)))throw new ApiError(400,'Choose a valid CRM role.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'Enter a valid login email.');
+  if(password!==undefined&&password.length<6)throw new ApiError(400,'Password must contain at least 6 characters.');
+  if(!userName||!fullName||!Number.isSafeInteger(shopId)||shopId<=0)throw new ApiError(400,'Name, username, and branch are required.');
+  return {role:role as 'MANAGER'|'STAFF',email,password,userName,fullName,phone,shopId,userId:body.userId,staffId:body.staffId};
+}
+async function upsertCrmAccount(request:Request,user:{role:string}){
+  if(user.role!=='ADMIN')throw new ApiError(403,'Only an administrator can manage login accounts.');
+  const body=await parseAccountPayload(request),client=serverSupabase();
+  const {data:shop,error:shopError}=await client.from('shops').select('id,is_available').eq('id',body.shopId).maybeSingle();
+  if(shopError||!shop)throw new ApiError(400,'The selected branch does not exist.');
+  let authUserId=body.userId&&/^[0-9a-f-]{36}$/i.test(body.userId)?body.userId:undefined;
+  if(!authUserId){
+    const {data:profile,error}=await client.from('profiles').select('id').eq('email',body.email).maybeSingle();
+    if(error)throw new ApiError(502,'Could not check the existing login account.');
+    authUserId=profile?.id;
+  }
+  // Older UI versions could create an Auth user without successfully saving its
+  // profile. Reuse that orphaned account instead of failing with "already registered".
+  if(!authUserId){
+    for(let page=1;page<=10&&!authUserId;page+=1){
+      const {data,error}=await client.auth.admin.listUsers({page,perPage:100});
+      if(error)throw new ApiError(502,'Could not check existing authentication accounts.');
+      authUserId=data.users.find(candidate=>candidate.email?.trim().toLowerCase()===body.email)?.id;
+      if(data.users.length<100)break;
+    }
+  }
+  if(authUserId){
+    const {data,error}=await client.auth.admin.updateUserById(authUserId,{email:body.email,...(body.password?{password:body.password}:{}),email_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId}});
+    if(error||!data.user)throw new ApiError(400,error?.message||'Could not update the login account.');
+  }else{
+    if(!body.password)throw new ApiError(400,'A password is required when creating a login account.');
+    const {data,error}=await client.auth.admin.createUser({email:body.email,password:body.password,email_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId}});
+    if(error||!data.user)throw new ApiError(400,error?.message||'Could not create the login account.');
+    authUserId=data.user.id;
+  }
+  const {error:profileError}=await client.from('profiles').upsert({id:authUserId,email:body.email,user_name:body.userName,full_name:body.fullName,phone_number:body.phone,role:body.role,shop_id:body.shopId,is_active:true,first_login:true,updated_at:new Date().toISOString()},{onConflict:'id'});
+  if(profileError)throw new ApiError(502,'Login was created, but its CRM profile could not be saved.');
+  if(body.role==='MANAGER'){
+    const {error}=await client.from('shops').update({manager_id:authUserId,manager_name:body.fullName,manager_phone:body.phone,manager_email:body.email,updated_at:new Date().toISOString()}).eq('id',body.shopId);
+    if(error)throw new ApiError(502,'Login was created, but the manager could not be linked to the branch.');
+  }else if(body.staffId){
+    const {error}=await client.from('staff_members').update({profile_user_id:authUserId,email:body.email,user_name:body.userName,shop_id:body.shopId}).eq('id',body.staffId);
+    if(error)throw new ApiError(502,'Login was created, but the staff member could not be linked to it.');
+  }
+  return json(200,{success:true,data:{userId:authUserId,email:body.email,role:body.role,shopId:body.shopId}});
+}
 export async function handleApi(request:Request):Promise<Response>{
   try {
     const path=new URL(request.url).pathname;
-    if(!['/api/auth/me','/api/cloudinary/upload'].includes(path))return json(404,{success:false,error:'API route not found.'});
+    if(!['/api/auth/me','/api/cloudinary/upload','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
     if(request.method!==(path==='/api/auth/me'?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
     const origin=request.headers.get('origin');
     const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
     if(origin&&!allowed.has(origin)&&!(process.env.NODE_ENV!=='production'&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))throw new ApiError(403,'Origin is not permitted.');
     const user=await identity(request);
     if(path==='/api/auth/me')return json(200,{success:true,data:user});
+    if(path==='/api/admin/crm-account')return upsertCrmAccount(request,user);
     if(!['ADMIN','MANAGER'].includes(user.role))throw new ApiError(403,'Only administrators and managers may upload images.');
     const cloud=process.env.CLOUDINARY_CLOUD_NAME||'',apiKey=process.env.CLOUDINARY_API_KEY||'',secret=process.env.CLOUDINARY_API_SECRET||'';
     if(!/^[a-z0-9_-]+$/i.test(cloud)||!apiKey||!secret)throw new ApiError(503,'Server image-upload configuration is missing.');

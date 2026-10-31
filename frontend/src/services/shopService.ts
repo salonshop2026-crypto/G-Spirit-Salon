@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { getPasswordResetRedirectUrl } from '@/config/passwordRecovery';
+import { normalizeShopName } from '@/lib/shopHours';
+import { saveCrmLoginAccount } from '@/services/adminCrmAccountService';
 
 export interface Shop {
   [key: string]: string; // Map of shopId to shopName
@@ -224,6 +225,11 @@ export const shopService = {
     if (error) throw error;
     const { data: staff, error: staffError } = await supabase.rpc('get_shop_staff_counts');
     if (staffError) throw staffError;
+    const managerIds = (data || []).map(row => row.manager_id).filter(Boolean);
+    const managerProfiles = managerIds.length
+      ? await supabase.from('profiles').select('id, user_name, is_active').in('id', managerIds)
+      : { data: [], error: null };
+    if (managerProfiles.error) throw managerProfiles.error;
     const shops: ShopRecord[] = (data || []).map(row => ({
       id: String(row.id), name: row.shop_name, address: row.address || '',
       phone: row.phone_number || '', email: row.email || '', ownerName: row.owner_name || '',
@@ -234,8 +240,9 @@ export const shopService = {
       managerId: row.manager_id ? String(row.manager_id) : undefined,
       manager: row.manager_name ? {
         id: String(row.manager_id || `shop-${row.id}-manager`), fullName: row.manager_name,
-        phone: row.manager_phone || '', email: row.manager_email || '', userName: '',
-        role: 'MANAGER', status: 'active', assignedShopId: String(row.id), assignedAt: row.updated_at || '',
+        phone: row.manager_phone || '', email: row.manager_email || '',
+        userName: managerProfiles.data?.find(profile => profile.id === row.manager_id)?.user_name || row.manager_email || '',
+        role: 'MANAGER', status: managerProfiles.data?.find(profile => profile.id === row.manager_id)?.is_active === false ? 'inactive' : 'active', assignedShopId: String(row.id), assignedAt: row.updated_at || '',
       } : undefined,
     }));
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(shops));
@@ -257,6 +264,15 @@ export const shopService = {
       throw new Error(`Shop with ID ${shopId} not found`);
     }
 
+    if (updates.name !== undefined) {
+      const normalizedName = normalizeShopName(updates.name);
+      if (!normalizedName) throw new Error('Shop name is required.');
+      const duplicate = list.some(
+        shop => String(shop.id) !== String(shopId) && normalizeShopName(shop.name) === normalizedName
+      );
+      if (duplicate) throw new Error('Shop name already exists. Please enter a different branch name.');
+    }
+
     const updatedShop: ShopRecord = {
       ...list[index],
       ...updates,
@@ -269,26 +285,30 @@ export const shopService = {
       updatedShop.status = updates.isAvailable ? 'active' : 'inactive';
     }
 
-    list[index] = updatedShop;
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-
     if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from('shops')
-          .update({
-            shop_name: updatedShop.name,
-            address: updatedShop.address,
-            phone_number: updatedShop.phone,
-            email: updatedShop.email,
-            is_available: updatedShop.isAvailable,
-            updated_at: updatedShop.updatedAt,
-          })
-          .eq('id', Number(shopId));
-      } catch (err) {
-        console.warn('Supabase shop update sync error:', err);
+      const { error } = await supabase
+        .from('shops')
+        .update({
+          shop_name: updatedShop.name,
+          address: updatedShop.address,
+          phone_number: updatedShop.phone,
+          email: updatedShop.email,
+          opening_hours: updatedShop.openingHours,
+          is_available: updatedShop.isAvailable,
+          updated_at: updatedShop.updatedAt,
+        })
+        .eq('id', Number(shopId));
+
+      if (error) {
+        if (error.code === '23505' || error.message.toLowerCase().includes('shop name already exists')) {
+          throw new Error('Shop name already exists. Please enter a different branch name.');
+        }
+        throw error;
       }
     }
+
+    list[index] = updatedShop;
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
 
     return updatedShop;
   },
@@ -345,7 +365,17 @@ export const shopService = {
     }
 
     const tempPassword = managerData.password || generateSecureTemporaryPassword();
-    const managerId = `mgr-${Date.now()}`;
+    const account = await saveCrmLoginAccount({
+      role: 'MANAGER',
+      email: managerData.email.trim().toLowerCase(),
+      password: tempPassword,
+      userName: managerData.userName.trim(),
+      fullName: managerData.fullName.trim(),
+      phone: managerData.phone.trim(),
+      shopId: Number(shopId),
+      userId: targetShop.managerId,
+    });
+    const managerId = account.userId;
 
     const newManager: ShopManager = {
       id: managerId,
@@ -370,43 +400,6 @@ export const shopService = {
     const shopIndex = list.findIndex(s => String(s.id) === String(shopId));
     list[shopIndex] = targetShop;
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-
-    // Register user in Supabase Auth if configured (using server-side secure auth flow)
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data: authData, error: authErr } = await supabase.auth.signUp({
-          email: managerData.email,
-          password: tempPassword,
-        });
-
-        if (!authErr && authData.user) {
-          await supabase.from('profiles').upsert({
-            id: authData.user.id,
-            user_name: managerData.userName,
-            full_name: managerData.fullName,
-            email: managerData.email,
-            phone_number: managerData.phone,
-            role: 'ADMIN',
-            shop_id: Number(shopId),
-            photo_url: managerData.photoUrl || null,
-            aadhaar_doc_url: managerData.aadhaarDoc?.url || null,
-            aadhaar_number: managerData.aadhaarDoc?.maskedNumber || null,
-            pan_doc_url: managerData.panDoc?.url || null,
-            pan_number: managerData.panDoc?.maskedNumber || null,
-            is_active: true,
-          });
-
-          await supabase.from('shops').update({
-            manager_id: authData.user.id,
-            manager_name: managerData.fullName,
-            manager_phone: managerData.phone,
-            manager_email: managerData.email,
-          }).eq('id', Number(shopId));
-        }
-      } catch (authErr) {
-        console.warn('Supabase manager account sync warning:', authErr);
-      }
-    }
 
     return {
       success: true,
@@ -451,26 +444,11 @@ export const shopService = {
 
     const tempPassword = newPassword || generateSecureTemporaryPassword();
 
-    // Persist new password to local manager record
-    if (shop.manager) {
-      shop.manager.password = tempPassword;
-      const shopIndex = list.findIndex(s => String(s.id) === String(shopId));
-      if (shopIndex !== -1) {
-        list[shopIndex] = shop;
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      }
-    }
-
-    // If Supabase is configured, trigger secure password update
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.auth.resetPasswordForEmail(shop.manager.email, {
-          redirectTo: getPasswordResetRedirectUrl(),
-        });
-      } catch (e) {
-        console.warn('Supabase password reset warning:', e);
-      }
-    }
+    await saveCrmLoginAccount({
+      role: 'MANAGER', email: shop.manager.email, password: tempPassword,
+      userName: shop.manager.userName, fullName: shop.manager.fullName, phone: shop.manager.phone,
+      shopId: Number(shopId), userId: shop.manager.id,
+    });
 
     return {
       success: true,
@@ -588,7 +566,7 @@ export const shopService = {
     }
   ): Promise<{ success: boolean; staff: ShopStaff; temporaryPassword?: string }> => {
     const tempPassword = staffData.password || generateSecureTemporaryPassword();
-    const staffId = `staff-${Date.now()}`;
+    let staffId = `staff-${Date.now()}`;
 
     const newStaff: ShopStaff = {
       id: staffId,
@@ -610,25 +588,8 @@ export const shopService = {
       status: 'active',
     };
 
-    // Update local staff list
-    const currentStaff = getLocalStaff();
-    currentStaff.push(newStaff);
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-
-    // Update shop staff count in shops records
-    await shopService.syncShopStaffCounts();
-
-    // Supabase insert if configured
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data: authUser } = await supabase.auth.signUp({
-          email: staffData.email,
-          password: tempPassword,
-        });
-
-        const profileId = authUser?.user?.id;
-
-        await supabase.from('staff_members').insert({
+    if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
+    const { data: insertedStaff, error: insertError } = await supabase.from('staff_members').insert({
           shop_id: Number(shopId),
           name: staffData.name,
           role: staffData.role,
@@ -645,12 +606,21 @@ export const shopService = {
           aadhaar_number: staffData.aadhaarDoc?.maskedNumber || null,
           pan_doc_url: staffData.panDoc?.url || null,
           pan_number: staffData.panDoc?.maskedNumber || null,
-          profile_user_id: profileId || null,
-        });
-      } catch (err) {
-        console.warn('Supabase staff insert warning:', err);
-      }
+          profile_user_id: null,
+        }).select('id').single();
+    if (insertError || !insertedStaff) throw new Error(insertError?.message || 'Failed to create staff record.');
+    staffId = String(insertedStaff.id);
+    newStaff.id = staffId;
+    try {
+      await saveCrmLoginAccount({role:'STAFF',email:staffData.email.trim().toLowerCase(),password:tempPassword,userName:staffData.userName.trim(),fullName:staffData.name.trim(),phone:staffData.phone.trim(),shopId:Number(shopId),staffId});
+    } catch (error) {
+      await supabase.from('staff_members').delete().eq('id', staffId);
+      throw error;
     }
+    const currentStaff = getLocalStaff();
+    currentStaff.push(newStaff);
+    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
+    await shopService.syncShopStaffCounts();
 
     return {
       success: true,
@@ -667,32 +637,16 @@ export const shopService = {
     staffId: string,
     updates: Partial<ShopStaff>
   ): Promise<ShopStaff> => {
-    const currentStaff = getLocalStaff();
-    const index = currentStaff.findIndex(s => s.id === staffId);
-    if (index === -1) {
-      throw new Error(`Staff member with ID ${staffId} not found`);
-    }
-
-    const updated = {
-      ...currentStaff[index],
-      ...updates,
-      shopId: updates.shopId || currentStaff[index].shopId || shopId,
+    if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
+    const { data: current, error: loadError } = await supabase.from('staff_members')
+      .select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at, profile_user_id')
+      .eq('id', staffId).maybeSingle();
+    if (loadError || !current) throw new Error(loadError?.message || `Staff member with ID ${staffId} not found`);
+    const updated: ShopStaff = {
+      id:String(current.id),name:updates.name ?? current.name,role:updates.role ?? current.role ?? 'Stylist',phone:updates.phone ?? current.phone_number ?? '',email:updates.email ?? current.email ?? '',userName:updates.userName ?? current.user_name ?? '',photo:updates.photo ?? current.photo ?? undefined,available:updates.available ?? current.available !== false,specialties:updates.specialties ?? current.specialties ?? [],rating:Number(current.rating||0),joiningDate:current.created_at?.split('T')[0],workingHours:updates.workingHours ?? {start:current.working_start?.slice(0,5)||'09:00',end:current.working_end?.slice(0,5)||'18:00'},shopId:String(updates.shopId ?? current.shop_id),status:updates.status ?? (current.available===false?'inactive':'active')
     };
-
-    if (updates.password) {
-      updated.password = updates.password;
-    }
-    if (updates.userName) {
-      updated.userName = updates.userName;
-    }
-
-    currentStaff[index] = updated;
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-    await shopService.syncShopStaffCounts();
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
+    await saveCrmLoginAccount({role:'STAFF',email:updated.email,password:updates.password||undefined,userName:updated.userName,fullName:updated.name,phone:updated.phone,shopId:Number(updated.shopId),userId:current.profile_user_id||undefined,staffId});
+    const { error: updateError } = await supabase
           .from('staff_members')
           .update({
             name: updated.name,
@@ -707,11 +661,8 @@ export const shopService = {
             phone_number: updated.phone,
           })
           .eq('id', staffId);
-      } catch (err) {
-        console.warn('Supabase staff update warning:', err);
-      }
-    }
-
+    if (updateError) throw new Error(updateError.message);
+    await shopService.syncShopStaffCounts();
     return updated;
   },
 
@@ -759,25 +710,10 @@ export const shopService = {
     staffId: string,
     newPassword?: string
   ): Promise<{ success: boolean; message: string; temporaryPassword: string }> => {
-    const currentStaff = getLocalStaff();
-    const staff = currentStaff.find(s => s.id === staffId);
-    if (!staff) {
-      throw new Error('Staff member not found');
-    }
-
     const tempPassword = newPassword || generateSecureTemporaryPassword();
-    staff.password = tempPassword;
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-
-    if (isSupabaseConfigured && supabase && staff.email) {
-      try {
-        await supabase.auth.resetPasswordForEmail(staff.email, {
-          redirectTo: getPasswordResetRedirectUrl(),
-        });
-      } catch (e) {
-        console.warn('Supabase staff password reset warning:', e);
-      }
-    }
+    const {data:staff,error}=await supabase.from('staff_members').select('id,shop_id,name,phone_number,email,user_name,profile_user_id').eq('id',staffId).maybeSingle();
+    if(error||!staff)throw new Error(error?.message||'Staff member not found');
+    await saveCrmLoginAccount({role:'STAFF',email:staff.email,password:tempPassword,userName:staff.user_name,fullName:staff.name,phone:staff.phone_number||'',shopId:Number(staff.shop_id),userId:staff.profile_user_id||undefined,staffId:String(staff.id)});
 
     return {
       success: true,
@@ -862,10 +798,15 @@ export const shopService = {
    */
   registerShop: async (shopData: RegisterShopRequest, token?: string) => {
     try {
+      const requestedName = shopData.shopName?.trim() || 'New Salon';
+      const existingShops = await shopService.getShopsList();
+      if (existingShops.some(shop => normalizeShopName(shop.name) === normalizeShopName(requestedName))) {
+        throw new Error('Shop name already exists. Please enter a different branch name.');
+      }
       if (isSupabaseConfigured && supabase) {
         const { data, error } = await supabase.from('shops').insert([
           {
-            shop_name: shopData.shopName || 'New Salon',
+            shop_name: requestedName,
             address: shopData.address || '',
             phone_number: shopData.phoneNumber || '',
             email: shopData.email || '',
@@ -874,7 +815,12 @@ export const shopService = {
           },
         ]).select().single();
 
-        if (error) throw error;
+        if (error) {
+          if (error.code === '23505') {
+            throw new Error('Shop name already exists. Please enter a different branch name.');
+          }
+          throw error;
+        }
         return { success: true, message: 'Shop registered successfully', data };
       }
 
