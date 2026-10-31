@@ -119,6 +119,17 @@ const PwaIdentitySync = () => {
   return null;
 };
 
+const CanonicalNotFound = () => {
+  const location = useLocation();
+  const normalizedPath = location.pathname.replace(/\/{2,}/g, '/');
+
+  if (normalizedPath !== location.pathname) {
+    return <Navigate to={`${normalizedPath}${location.search}${location.hash}`} replace />;
+  }
+
+  return <NotFound />;
+};
+
 // Protected route component with role-based access control
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -635,7 +646,7 @@ const App = () => {
                                 </RoleRouteRedirect>
                               </ProtectedRoute>
                             } />
-                            <Route path="*" element={<NotFound />} />
+                            <Route path="*" element={<CanonicalNotFound />} />
                           </Routes>
                           </Suspense>
                           </RouteErrorBoundary>
