@@ -241,14 +241,9 @@ const Dashboard = () => {
   const [upcomingViewMode, setUpcomingViewMode] = useState<'tomorrow' | 'week'>('tomorrow');
 
   const [showAllStats, setShowAllStats] = useState<boolean>(false);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  
+
   const scrollToTabs = useCallback(() => {
-    setTimeout(() => {
-      if (tabsRef.current) {
-        tabsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 10);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
   
   const [transactionSearch, setTransactionSearch] = useState("");
@@ -794,7 +789,7 @@ const Dashboard = () => {
       <div className="my-6 border-b-2 border-slate-300 dark:border-slate-700" />
 
       {/* Main 4 Dashboard Tabs */}
-      <div ref={tabsRef} id="tabs-section">
+      <div id="tabs-section">
         <Tabs defaultValue="schedule" className="space-y-6" onValueChange={scrollToTabs}>
           <TabsList className="flex w-full justify-start border-b-2 border-slate-300 dark:border-slate-700 rounded-none p-0 bg-transparent space-x-2 sm:space-x-4 overflow-x-auto scrollbar-none">
             <TabsTrigger 

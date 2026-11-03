@@ -54,6 +54,7 @@ import {
 } from '@/contexts/HomepageContentContext';
 import { toast } from 'sonner';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 
 // Available icons for Salon Spaces
 const SPACE_ICONS = [
@@ -862,6 +863,7 @@ export default function HomepageContentManagement() {
                         </label>
                       </div>
                       <p className="text-[10px] text-muted-foreground">Max 5MB. Cloudinary folder: saloniq/public/director</p>
+                      <ImageUploadHint kind="profile" />
                     </div>
                   </div>
 
@@ -1447,6 +1449,7 @@ export default function HomepageContentManagement() {
                   />
                 </label>
               </div>
+              <ImageUploadHint kind="hero" />
 
               <Input
                 placeholder="Paste Cloudinary URL or click Upload File"
@@ -1576,6 +1579,7 @@ export default function HomepageContentManagement() {
                   />
                 </label>
               </div>
+              <ImageUploadHint kind="promotion" />
 
               <Input
                 placeholder="Paste Cloudinary URL or click Upload File"
@@ -1709,6 +1713,7 @@ export default function HomepageContentManagement() {
                   />
                 </label>
               </div>
+              <ImageUploadHint kind="space" />
 
               <Input
                 placeholder="Paste Cloudinary URL or click Upload File"

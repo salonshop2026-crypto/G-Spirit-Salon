@@ -14,6 +14,7 @@ import {
   X 
 } from "lucide-react";
 import { useOverlayHistory } from "../../hooks/useOverlayHistory";
+import { useSalonLogo } from "@/hooks/useSalonLogo";
 
 interface SocialModalProps {
   isOpen: boolean;
@@ -159,6 +160,7 @@ function SocialContactModal({ isOpen, onClose }: SocialModalProps) {
 }
 
 export function Footer() {
+  const { logo } = useSalonLogo();
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
 
   const handlePopStateClose = useCallback((overlayId: string) => {
@@ -231,11 +233,11 @@ export function Footer() {
           {/* Column 1: Brand & Bio */}
           <div className="space-y-4">
             <Link to="/" className="inline-flex items-center group">
-              <img
-                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754285/saloniq/public/branding/g-spirit-logo.png"
+              {logo ? <img
+                src={logo}
                 alt="G-Spirit Saloon"
                 className="h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
-              />
+              /> : <span className="font-bold">G-SPIRIT</span>}
             </Link>
             <p className="text-xs text-stone-600 leading-relaxed font-normal">
               A premier luxury salon dedicated to precision haircuts, couture hair colouring, bespoke scalp rituals, and revitalizing skin treatments for men and women.

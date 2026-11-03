@@ -37,6 +37,8 @@ import { InventoryStockReview } from '@/components/InventoryReviews';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { isSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopIdSync, createId, subscribeToActiveShop } from '@/services/salonDataService';
 
@@ -162,7 +164,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     stock: 0, unit: 'pcs', cost: 0,
     minThreshold: 5,
     price: 0,
-    image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+    image: '',
     description: ''
   });
 
@@ -223,6 +225,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   // Submit Add Material
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.image && !isSalonCloudinaryUrl(formData.image)) { toast.error('Upload the inventory image to the salon Cloudinary account first.'); return; }
     if (!formData.name.trim()) {
       toast.error('Please provide a material name.');
       return;
@@ -235,7 +238,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       stock: Number(formData.stock) || 0,
       minThreshold: Number(formData.minThreshold) || 0,
       price: Number(formData.price) || 0,
-      image: formData.image || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+      image: formData.image,
       description: formData.description.trim(), unit:formData.unit, cost:Number(formData.cost)
     },{requestId:operationId.current});
     toast.success(`Added "${formData.name}" to inventory!`);
@@ -247,6 +250,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   // Submit Edit Material
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.image && !isSalonCloudinaryUrl(formData.image)) { toast.error('Upload the inventory image to the salon Cloudinary account first.'); return; }
     if (!selectedItem || !formData.name.trim()) return;
 
     void perform(async()=>{
@@ -320,7 +324,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       stock: 0, unit: 'pcs', cost: 0,
       minThreshold: 5,
       price: 0,
-      image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
+      image: '',
       description: ''
     });
     setImagePreview('');
@@ -523,14 +527,14 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                     <div>
                       {/* Product Image */}
                       <div className="relative h-28 sm:h-44 w-full bg-muted/30 overflow-hidden">
-                        <img 
-                          src={item.image} 
+                        {item.image && <img
+                          src={item.image}
                           alt={item.name}
                           className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
+                            (e.target as HTMLImageElement).style.display = 'none';
                           }}
-                        />
+                        />}
                         <Badge className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 bg-slate-950/80 text-amber-400 backdrop-blur-xs text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0 sm:py-0.5 border-amber-500/30">
                           {item.brand}
                         </Badge>
@@ -883,6 +887,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                       className="hidden" 
                       id="product-photo-upload"
                     />
+                    <ImageUploadHint kind="inventory" />
                     <label 
                       htmlFor="product-photo-upload" 
                       className="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-md border border-border/80 text-xs font-semibold bg-muted/30 hover:bg-muted transition-colors"
@@ -1027,6 +1032,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                     className="hidden" 
                     id="edit-photo-upload"
                   />
+                  <ImageUploadHint kind="inventory" />
                   <label 
                     htmlFor="edit-photo-upload" 
                     className="cursor-pointer inline-flex items-center px-3 py-1.5 rounded-md border text-xs font-semibold bg-muted/30 hover:bg-muted"

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import {
   Scissors,
   Plus,
@@ -1031,13 +1032,14 @@ export default function ServicesManagement() {
                       </div>
                     )}
                   </div>
+                  <ImageUploadHint kind="service" />
                 </div>
 
                 {/* Direct Image URL */}
                 <div className="space-y-1">
                   <span className="text-[11px] text-muted-foreground">Or enter an image URL</span>
                   <Input
-                    placeholder="https://images.unsplash.com/..."
+                    placeholder="Cloudinary image URL"
                     value={formImageUrl}
                     onChange={(e) => setFormImageUrl(e.target.value)}
                     className="text-xs h-9 rounded-lg"

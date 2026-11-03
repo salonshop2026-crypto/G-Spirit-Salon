@@ -195,7 +195,7 @@ export function RegisterCustomerModal({
         gender: gender,
         preferredServices: appointment.serviceIds || [],
         notes: notes.trim() || `First registered from appointment (${appointment.date} at ${appointment.time})`,
-        photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+        photo: '',
         shopId: String(authoritativeShopId),
         totalSpent: Number(appointment.total) || 0,
         visitCount: 1,

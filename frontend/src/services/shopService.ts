@@ -1,5 +1,8 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getPasswordResetRedirectUrl } from '@/config/passwordRecovery';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
+import { normalizedShopName } from '@/utils/shopFields';
+import { provisionAccount, setStaffPassword } from '@/services/accountProvisioning';
 
 export interface Shop {
   [key: string]: string; // Map of shopId to shopName
@@ -39,6 +42,14 @@ export interface ShopManager {
   status: 'active' | 'inactive';
   assignedShopId: string;
   assignedAt: string;
+}
+
+export interface ShopAdmin {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  photoUrl?: string;
 }
 
 export interface ManagerHistoryItem {
@@ -86,6 +97,7 @@ export interface ShopRecord {
   isAvailable: boolean;
   managerId?: string;
   manager?: ShopManager;
+  adminManagers?: ShopAdmin[];
   managerHistory?: ManagerHistoryItem[];
   staffCount: number;
   createdAt: string;
@@ -167,6 +179,10 @@ interface DatabaseStaffRow {
   working_start?: string | null;
   working_end?: string | null;
   created_at?: string | null;
+  aadhaar_doc_url?: string | null;
+  aadhaar_number?: string | null;
+  pan_doc_url?: string | null;
+  pan_number?: string | null;
 }
 
 function managerFromShop(row: DatabaseShopRow): ShopManager | undefined {
@@ -224,6 +240,20 @@ export const shopService = {
     if (error) throw error;
     const { data: staff, error: staffError } = await supabase.rpc('get_shop_staff_counts');
     if (staffError) throw staffError;
+    let adminManagers: ShopAdmin[] = [];
+    if ((data || []).some(row => String(row.id) === '1')) {
+      const { data: admins, error: adminsError } = await supabase.from('profiles')
+        .select('id, full_name, user_name, email, phone_number, photo_url')
+        .eq('role', 'ADMIN').eq('is_active', true).order('full_name');
+      if (adminsError) throw adminsError;
+      adminManagers = (admins || []).map(admin => ({
+        id: admin.id,
+        fullName: admin.full_name || admin.user_name || admin.email || 'Admin',
+        email: admin.email || '',
+        phone: admin.phone_number || '',
+        photoUrl: admin.photo_url || undefined,
+      }));
+    }
     const shops: ShopRecord[] = (data || []).map(row => ({
       id: String(row.id), name: row.shop_name, address: row.address || '',
       phone: row.phone_number || '', email: row.email || '', ownerName: row.owner_name || '',
@@ -232,6 +262,7 @@ export const shopService = {
       staffCount: Number((staff || []).find((member: {shop_id: number;staff_count: number}) => String(member.shop_id) === String(row.id))?.staff_count || 0),
       createdAt: row.created_at || '', updatedAt: row.updated_at || '',
       managerId: row.manager_id ? String(row.manager_id) : undefined,
+      adminManagers: String(row.id) === '1' ? adminManagers : undefined,
       manager: row.manager_name ? {
         id: String(row.manager_id || `shop-${row.id}-manager`), fullName: row.manager_name,
         phone: row.manager_phone || '', email: row.manager_email || '', userName: '',
@@ -242,19 +273,39 @@ export const shopService = {
     return shops;
   },
 
-  getShopById: async (shopId: string): Promise<ShopRecord | null> => {
-    const list = await shopService.getShopsList();
-    return list.find(s => String(s.id) === String(shopId)) || null;
+  getShopById: async (shopId: string, knownShop?: ShopRecord): Promise<ShopRecord | null> => {
+    const shop = knownShop && String(knownShop.id) === String(shopId)
+      ? { ...knownShop, manager: knownShop.manager ? { ...knownShop.manager } : undefined }
+      : (await shopService.getShopsList()).find(s => String(s.id) === String(shopId));
+    if (!shop || !shop.managerId || !shop.manager) return shop || null;
+    const { data: profile, error } = await supabase.from('profiles')
+      .select('photo_url, aadhaar_doc_url, aadhaar_number, pan_doc_url, pan_number')
+      .eq('id', shop.managerId).eq('shop_id', Number(shopId)).maybeSingle();
+    if (error) throw error;
+    if (profile) {
+      shop.manager.photoUrl = profile.photo_url || undefined;
+      shop.manager.aadhaarDoc = profile.aadhaar_doc_url ? { name: 'Aadhaar document', url: profile.aadhaar_doc_url, uploadedAt: shop.manager.assignedAt, maskedNumber: profile.aadhaar_number || undefined, isPrivate: true } : undefined;
+      shop.manager.panDoc = profile.pan_doc_url ? { name: 'PAN document', url: profile.pan_doc_url, uploadedAt: shop.manager.assignedAt, maskedNumber: profile.pan_number || undefined, isPrivate: true } : undefined;
+    }
+    return shop;
   },
 
   /**
    * Updates shop details (name, address, phone, email, opening hours, status).
    */
   updateShop: async (shopId: string, updates: Partial<ShopRecord>): Promise<ShopRecord> => {
+    if (updates.manager) {
+      requireSalonCloudinaryUrl(updates.manager.photoUrl || '', 'Manager photo');
+      requireSalonCloudinaryUrl(updates.manager.aadhaarDoc?.url || '', 'Aadhaar document');
+      requireSalonCloudinaryUrl(updates.manager.panDoc?.url || '', 'PAN document');
+    }
     const list = await shopService.getShopsList();
     const index = list.findIndex(s => String(s.id) === String(shopId));
     if (index === -1) {
       throw new Error(`Shop with ID ${shopId} not found`);
+    }
+    if (updates.name && list.some(s => s.id !== String(shopId) && normalizedShopName(s.name) === normalizedShopName(updates.name!))) {
+      throw new Error('A shop with this name already exists.');
     }
 
     const updatedShop: ShopRecord = {
@@ -269,26 +320,45 @@ export const shopService = {
       updatedShop.status = updates.isAvailable ? 'active' : 'inactive';
     }
 
-    list[index] = updatedShop;
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is not configured.');
+    if (updates.manager) {
+      const managerId = list[index].managerId;
+      if (!managerId || updates.manager.id !== managerId) throw new Error('The saved manager account could not be identified.');
+      const { data: profile, error: profileError } = await supabase.from('profiles').update({
+        full_name: updates.manager.fullName,
+        user_name: updates.manager.userName,
+        email: updates.manager.email,
+        phone_number: updates.manager.phone,
+        photo_url: updates.manager.photoUrl || null,
+        aadhaar_doc_url: updates.manager.aadhaarDoc?.url || null,
+        aadhaar_number: updates.manager.aadhaarDoc?.maskedNumber || null,
+        pan_doc_url: updates.manager.panDoc?.url || null,
+        pan_number: updates.manager.panDoc?.maskedNumber || null,
+      }).eq('id', managerId).eq('shop_id', Number(shopId)).select('id').single();
+      if (profileError) throw profileError;
+      if (!profile) throw new Error('Manager profile update was not confirmed.');
+    }
+    const { data: savedShop, error: shopError } = await supabase
           .from('shops')
           .update({
             shop_name: updatedShop.name,
+            opening_hours: updatedShop.openingHours,
             address: updatedShop.address,
             phone_number: updatedShop.phone,
             email: updatedShop.email,
             is_available: updatedShop.isAvailable,
             updated_at: updatedShop.updatedAt,
+            ...(updates.manager ? {
+              manager_name: updates.manager.fullName,
+              manager_phone: updates.manager.phone,
+              manager_email: updates.manager.email,
+            } : {}),
           })
-          .eq('id', Number(shopId));
-      } catch (err) {
-        console.warn('Supabase shop update sync error:', err);
-      }
-    }
+          .eq('id', Number(shopId)).select('id').single();
+    if (shopError) throw shopError;
+    if (!savedShop) throw new Error('Shop update was not confirmed.');
+    list[index] = updatedShop;
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
 
     return updatedShop;
   },
@@ -311,6 +381,9 @@ export const shopService = {
       password?: string;
     }
   ): Promise<{ success: boolean; message: string; manager: ShopManager; temporaryPassword?: string }> => {
+    requireSalonCloudinaryUrl(managerData.photoUrl || '', 'Manager photo');
+    requireSalonCloudinaryUrl(managerData.aadhaarDoc?.url || '', 'Aadhaar document');
+    requireSalonCloudinaryUrl(managerData.panDoc?.url || '', 'PAN document');
     const list = await shopService.getShopsList();
     const targetShop = list.find(s => String(s.id) === String(shopId));
     if (!targetShop) {
@@ -519,7 +592,7 @@ export const shopService = {
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
         .from('staff_members')
-        .select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at')
+        .select('id, shop_id, name, role, phone_number, email, user_name, photo, available, specialties, rating, working_start, working_end, created_at, aadhaar_doc_url, aadhaar_number, pan_doc_url, pan_number')
         .eq('shop_id', Number(shopId))
         .order('name');
       if (error) throw new Error(`Failed to load staff: ${error.message}`);
@@ -531,6 +604,8 @@ export const shopService = {
         email: staff.email || '',
         userName: staff.user_name || '',
         photo: staff.photo || undefined,
+        aadhaarDoc: staff.aadhaar_doc_url ? { name: 'Aadhaar document', url: staff.aadhaar_doc_url, uploadedAt: staff.created_at || '', maskedNumber: staff.aadhaar_number || undefined, isPrivate: true } : undefined,
+        panDoc: staff.pan_doc_url ? { name: 'PAN document', url: staff.pan_doc_url, uploadedAt: staff.created_at || '', maskedNumber: staff.pan_number || undefined, isPrivate: true } : undefined,
         available: staff.available !== false,
         specialties: staff.specialties || [],
         rating: Number(staff.rating || 0),
@@ -587,7 +662,10 @@ export const shopService = {
       password?: string;
     }
   ): Promise<{ success: boolean; staff: ShopStaff; temporaryPassword?: string }> => {
-    const tempPassword = staffData.password || generateSecureTemporaryPassword();
+    requireSalonCloudinaryUrl(staffData.photo || '', 'Staff photo');
+    requireSalonCloudinaryUrl(staffData.aadhaarDoc?.url || '', 'Aadhaar document');
+    requireSalonCloudinaryUrl(staffData.panDoc?.url || '', 'PAN document');
+    if (!staffData.password) throw new Error('Admin must enter the initial staff password.');
     const staffId = `staff-${Date.now()}`;
 
     const newStaff: ShopStaff = {
@@ -597,7 +675,6 @@ export const shopService = {
       phone: staffData.phone,
       email: staffData.email,
       userName: staffData.userName,
-      password: tempPassword,
       photo: staffData.photo,
       available: true,
       specialties: staffData.specialties || ['Styling'],
@@ -610,52 +687,24 @@ export const shopService = {
       status: 'active',
     };
 
-    // Update local staff list
-    const currentStaff = getLocalStaff();
-    currentStaff.push(newStaff);
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-
-    // Update shop staff count in shops records
-    await shopService.syncShopStaffCounts();
-
-    // Supabase insert if configured
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data: authUser } = await supabase.auth.signUp({
-          email: staffData.email,
-          password: tempPassword,
-        });
-
-        const profileId = authUser?.user?.id;
-
-        await supabase.from('staff_members').insert({
-          shop_id: Number(shopId),
-          name: staffData.name,
-          role: staffData.role,
-          photo: staffData.photo || null,
-          available: true,
-          specialties: staffData.specialties || [],
-          rating: 4.8,
-          working_start: staffData.workingHours?.start || '09:00',
-          working_end: staffData.workingHours?.end || '18:00',
-          email: staffData.email,
-          phone_number: staffData.phone,
-          user_name: staffData.userName,
-          aadhaar_doc_url: staffData.aadhaarDoc?.url || null,
-          aadhaar_number: staffData.aadhaarDoc?.maskedNumber || null,
-          pan_doc_url: staffData.panDoc?.url || null,
-          pan_number: staffData.panDoc?.maskedNumber || null,
-          profile_user_id: profileId || null,
-        });
-      } catch (err) {
-        console.warn('Supabase staff insert warning:', err);
-      }
-    }
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is not configured.');
+    const created = await provisionAccount({
+      type: 'STAFF', name: staffData.name, email: staffData.email, phone: staffData.phone,
+      password: staffData.password, shopId: Number(shopId), designation: staffData.role,
+      photo: staffData.photo, specialties: staffData.specialties,
+      workingStart: staffData.workingHours?.start, workingEnd: staffData.workingHours?.end,
+      aadhaarDocUrl: staffData.aadhaarDoc?.url, panDocUrl: staffData.panDoc?.url,
+      aadhaarNumber: staffData.aadhaarDoc?.maskedNumber, panNumber: staffData.panDoc?.maskedNumber,
+    });
+    if (!created.staffId) throw new Error('Staff save was not confirmed.');
+    newStaff.id = created.staffId;
+    newStaff.phone = created.phone;
+    newStaff.userName = created.userName;
 
     return {
       success: true,
       staff: newStaff,
-      temporaryPassword: tempPassword,
+      temporaryPassword: staffData.password,
     };
   },
 
@@ -667,16 +716,19 @@ export const shopService = {
     staffId: string,
     updates: Partial<ShopStaff>
   ): Promise<ShopStaff> => {
+    if (updates.photo !== undefined) requireSalonCloudinaryUrl(updates.photo, 'Staff photo');
+    if (updates.aadhaarDoc?.url) requireSalonCloudinaryUrl(updates.aadhaarDoc.url, 'Aadhaar document');
+    if (updates.panDoc?.url) requireSalonCloudinaryUrl(updates.panDoc.url, 'PAN document');
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is not configured.');
     const currentStaff = getLocalStaff();
     const index = currentStaff.findIndex(s => s.id === staffId);
-    if (index === -1) {
-      throw new Error(`Staff member with ID ${staffId} not found`);
-    }
+    const existing = index >= 0 ? currentStaff[index] : (await shopService.getShopStaff(shopId)).find(s => s.id === staffId);
+    if (!existing) throw new Error(`Staff member with ID ${staffId} not found`);
 
     const updated = {
-      ...currentStaff[index],
+      ...existing,
       ...updates,
-      shopId: updates.shopId || currentStaff[index].shopId || shopId,
+      shopId: updates.shopId || existing.shopId || shopId,
     };
 
     if (updates.password) {
@@ -686,13 +738,7 @@ export const shopService = {
       updated.userName = updates.userName;
     }
 
-    currentStaff[index] = updated;
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-    await shopService.syncShopStaffCounts();
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
+    const { data: savedStaff, error: staffError } = await supabase
           .from('staff_members')
           .update({
             name: updated.name,
@@ -705,12 +751,18 @@ export const shopService = {
             working_end: updated.workingHours?.end || '18:00',
             email: updated.email,
             phone_number: updated.phone,
+            aadhaar_doc_url: updates.aadhaarDoc?.url ?? existing.aadhaarDoc?.url ?? null,
+            aadhaar_number: updates.aadhaarDoc?.maskedNumber ?? existing.aadhaarDoc?.maskedNumber ?? null,
+            pan_doc_url: updates.panDoc?.url ?? existing.panDoc?.url ?? null,
+            pan_number: updates.panDoc?.maskedNumber ?? existing.panDoc?.maskedNumber ?? null,
           })
-          .eq('id', staffId);
-      } catch (err) {
-        console.warn('Supabase staff update warning:', err);
-      }
-    }
+          .eq('id', staffId).eq('shop_id', Number(shopId)).select('id').single();
+    if (staffError) throw staffError;
+    if (!savedStaff) throw new Error('Staff update was not confirmed.');
+    if (index >= 0) currentStaff[index] = updated;
+    else currentStaff.push(updated);
+    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
+    await shopService.syncShopStaffCounts();
 
     return updated;
   },
@@ -759,29 +811,12 @@ export const shopService = {
     staffId: string,
     newPassword?: string
   ): Promise<{ success: boolean; message: string; temporaryPassword: string }> => {
-    const currentStaff = getLocalStaff();
-    const staff = currentStaff.find(s => s.id === staffId);
-    if (!staff) {
-      throw new Error('Staff member not found');
-    }
-
     const tempPassword = newPassword || generateSecureTemporaryPassword();
-    staff.password = tempPassword;
-    localStorage.setItem(LOCAL_STAFF_KEY, JSON.stringify(currentStaff));
-
-    if (isSupabaseConfigured && supabase && staff.email) {
-      try {
-        await supabase.auth.resetPasswordForEmail(staff.email, {
-          redirectTo: getPasswordResetRedirectUrl(),
-        });
-      } catch (e) {
-        console.warn('Supabase staff password reset warning:', e);
-      }
-    }
+    await setStaffPassword(staffId, tempPassword);
 
     return {
       success: true,
-      message: `Credentials for ${staff.name} have been reset successfully`,
+      message: 'Staff password updated successfully',
       temporaryPassword: tempPassword,
     };
   },

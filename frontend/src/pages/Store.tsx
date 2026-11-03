@@ -46,6 +46,8 @@ import { useStore, StoreProduct, StoreOrder, StoreTaxFeeConfig } from '@/context
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { isSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { useInventory, InventoryItem } from '@/contexts/InventoryContext';
 
 export default function Store() {
@@ -98,8 +100,8 @@ export default function Store() {
     brand: 'SalonPro',
     price: 499,
     stock: 15,
-    image: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop',
-    images: ['https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop'] as string[],
+    image: '',
+    images: [] as string[],
     description: '',
     status: 'active' as 'active' | 'out_of_stock' | 'draft'
   });
@@ -187,6 +189,7 @@ export default function Store() {
   const handleAddImageUrl = () => {
     const trimmed = urlInput.trim();
     if (!trimmed) return;
+    if (!isSalonCloudinaryUrl(trimmed)) { toast.error('Upload this image to the salon Cloudinary account first.'); return; }
     const currentImages = formData.images && formData.images.length > 0 
       ? formData.images 
       : (formData.image ? [formData.image] : []);
@@ -246,7 +249,7 @@ export default function Store() {
   };
 
   const resetForm = () => {
-    const defaultImg = 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
+    const defaultImg = '';
     setFormData({
       name: '',
       category: 'Hair Care',
@@ -254,7 +257,7 @@ export default function Store() {
       price: 499,
       stock: 15,
       image: defaultImg,
-      images: [defaultImg],
+      images: [],
       description: '',
       status: 'active'
     });
@@ -295,7 +298,9 @@ export default function Store() {
       return;
     }
     const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
-    const primaryImg = currentImgs[0] || 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
+    if (currentImgs.length > 3) { toast.error('Maximum 3 images allowed per product.'); return; }
+    if (currentImgs.some(url => !isSalonCloudinaryUrl(url))) { toast.error('Store images must be in the salon Cloudinary account.'); return; }
+    const primaryImg = currentImgs[0] || '';
 
     setIsPublishingProduct(true);
     try {
@@ -334,6 +339,8 @@ export default function Store() {
     if (!selectedProduct || !formData.name.trim()) return;
 
     const currentImgs = formData.images && formData.images.length > 0 ? formData.images : (formData.image ? [formData.image] : []);
+    if (currentImgs.length > 3) { toast.error('Maximum 3 images allowed per product.'); return; }
+    if (currentImgs.some(url => !isSalonCloudinaryUrl(url))) { toast.error('Store images must be in the salon Cloudinary account.'); return; }
     const primaryImg = currentImgs[0] || formData.image || '';
 
     try {
@@ -673,14 +680,14 @@ export default function Store() {
               <Card key={product.id} className="border-2 border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between bg-card">
                 <div>
                   <div className="relative h-44 w-full bg-muted/30 overflow-hidden">
-                    <img 
-                      src={product.image} 
+                    {product.image && <img
+                      src={product.image}
                       alt={product.name}
                       className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?w=300&h=300&fit=crop';
+                        (e.target as HTMLImageElement).style.display = 'none';
                       }}
-                    />
+                    />}
                     <Badge className="absolute top-2 left-2 bg-slate-950/80 text-amber-400 text-[10px] border-amber-500/30">
                       {product.brand}
                     </Badge>
@@ -1158,6 +1165,7 @@ export default function Store() {
                 className="hidden" 
                 id="store-product-photo-add"
               />
+              <ImageUploadHint kind="product" />
 
               {/* Add by URL input */}
               {(formData.images?.length || 0) < 3 && (
@@ -1377,6 +1385,7 @@ export default function Store() {
                 className="hidden" 
                 id="edit-store-photo"
               />
+              <ImageUploadHint kind="product" />
 
               {/* Add by URL input */}
               {(formData.images?.length || 0) < 3 && (

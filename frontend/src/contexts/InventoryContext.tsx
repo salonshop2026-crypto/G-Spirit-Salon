@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { createId, getActiveShopIdSync, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 import { useAppointments, type AppointmentMaterialUsage } from '@/contexts/AppointmentsContext';
 import { saveInventoryOperation, type InventoryOperationOptions } from '@/services/inventoryOperations';
@@ -16,7 +17,7 @@ export interface InventoryItem {
   price: number;          // Unit selling price / MRP
   cost?: number;          // Unit purchase cost
   sellingPrice?: number;
-  image: string;          // Image URL or Base64 data URL
+  image: string;          // Cloudinary URL only
   description?: string;
   supplier?: string;
   lastUpdated?: string;
@@ -136,10 +137,12 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
   const item = (id: string) => { const row=items.find(i=>i.id===id); if(!row) throw new Error('Reload this branch inventory before saving.'); return row; };
   const addItem: InventoryContextType['addItem'] = async (data,options) => {
+    requireSalonCloudinaryUrl(data.image || '', 'Inventory image');
     const result=await run('create_item',{...data,stock:data.stock ?? 0},options);
     return mapInventoryItem(result.item as InventoryRow);
   };
   const updateItem: InventoryContextType['updateItem'] = async (id,updates,options) => {
+    if (updates.image !== undefined) requireSalonCloudinaryUrl(updates.image, 'Inventory image');
     await run('edit_item',{...updates,itemId:id,expectedVersion:options?.expectedVersion ?? item(id).stockVersion},options);
   };
   const deleteItem: InventoryContextType['deleteItem'] = async (id,options) => { await run('archive_item',{itemId:id},options); };

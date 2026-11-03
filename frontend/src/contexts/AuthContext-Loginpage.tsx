@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { normalizeIndianPhone } from '@/utils/phoneLogin';
 import { setTrustedUserShop } from '@/services/salonDataService';
 import { resolveCrmSession, type CrmUser } from '@/services/crmSession';
 
@@ -118,9 +119,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setIsLoading(true);
     try {
       if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
-      const email = userName.trim();
-      if (!email.includes('@')) throw new Error('Please sign in with your registered email address.');
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const loginId = userName.trim();
+      const phone = normalizeIndianPhone(loginId);
+      if (!loginId.includes('@') && !phone) throw new Error('Enter a registered email or 10-digit mobile number.');
+      const { error } = await supabase.auth.signInWithPassword(phone ? { phone, password } : { email: loginId, password });
       if (error) throw error;
       if (loginRequest !== revision.current) throw new Error('Sign-in was cancelled. Please try again.');
       const resolved = await resolveCrmSession();

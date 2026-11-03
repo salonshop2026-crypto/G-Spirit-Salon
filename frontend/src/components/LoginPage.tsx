@@ -102,20 +102,21 @@ const LoginPage = () => {
                 control={form.control}
                 name="userName"
                 rules={{
-                  required: "Email is required",
+                  required: "Email or mobile number is required",
                   minLength: {
                     value: 3,
-                    message: "Email must be at least 3 characters"
+                    message: "Enter a valid email or mobile number"
                   }
                 }}
                 render={({ field }) => (
                   <FormItem>
-                    <Label>Email</Label>
+                    <Label>Email or mobile number</Label>
                     <FormControl>
                       <div className="relative">
                         <Input
-                          type="email"
-                          placeholder="Enter your registered email"
+                          type="text"
+                          inputMode="email"
+                          placeholder="Email or 10-digit mobile number"
                           {...field}
                           disabled={isLoading}
                         />

@@ -2,6 +2,7 @@ import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
 export interface HeroBanner {
   id: string;
@@ -42,44 +43,7 @@ interface HeroBannersContextType {
   resetToDefaults: () => Promise<void>;
 }
 
-export const INITIAL_HERO_BANNERS: HeroBanner[] = [
-  {
-    id: 'banner-vip',
-    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754272/saloniq/public/banners/hero-banner-3.jpg',
-    durationType: 'permanent',
-    order: 0,
-    isActive: true,
-    tag: '',
-    headline: '',
-    subtitle: '',
-    ctaText: '',
-    to: '/services',
-  },
-  {
-    id: 'banner-fire',
-    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754270/saloniq/public/banners/hero-banner-2.jpg',
-    durationType: 'permanent',
-    order: 1,
-    isActive: true,
-    tag: '',
-    headline: '',
-    subtitle: '',
-    ctaText: '',
-    to: '/services',
-  },
-  {
-    id: 'banner-stylist',
-    src: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754265/saloniq/public/banners/hero-banner-1.jpg',
-    durationType: 'permanent',
-    order: 2,
-    isActive: true,
-    tag: '',
-    headline: '',
-    subtitle: '',
-    ctaText: '',
-    to: '/services',
-  },
-];
+export const INITIAL_HERO_BANNERS: HeroBanner[] = [];
 
 const LOCAL_STORAGE_KEY = 'gspirit_hero_banners_v5';
 
@@ -108,6 +72,7 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   // Sync to localStorage
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(banners));
     } catch (e) {
@@ -148,7 +113,6 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
             mobileSrc: row.mobile_image_url || undefined,
           }));
           setBanners(mapped);
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mapped));
         }
       } catch (err) {
         reportPersistenceError('hero_banners.load', err);
@@ -179,9 +143,9 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
     return filtered.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }, [banners]);
 
-  const addBanner=async(b:Omit<HeroBanner,'id'|'order'|'createdAt'>):Promise<HeroBanner>=>{if(!isSupabaseConfigured)throw new Error('Saved banners require a database connection.');const {data,error}=await supabase.from('hero_banners').insert({id:createId(),shop_id:null,image_url:b.src,duration_type:b.durationType,end_date:b.durationType==='specific_date'?b.endDate||null:null,display_order:banners.length,is_active:b.isActive,title:b.title||'',headline:b.headline||'',subtitle:b.subtitle||'',badge:b.tag||'',cta_text:b.ctaText||'',cta_url:b.to||'/services',mobile_image_url:b.mobileSrc||null}).select('*').single();if(error)throw new Error(error.message);if(!data)throw new Error('Banner save was not confirmed.');const r:HeroBannerRow=data;const saved:HeroBanner=({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url});setBanners(prev=>[...prev,saved]);return saved;};
+  const addBanner=async(b:Omit<HeroBanner,'id'|'order'|'createdAt'>):Promise<HeroBanner>=>{requireSalonCloudinaryUrl(b.src, 'Banner image');requireSalonCloudinaryUrl(b.mobileSrc||'', 'Mobile banner image');if(!isSupabaseConfigured)throw new Error('Saved banners require a database connection.');const {data,error}=await supabase.from('hero_banners').insert({id:createId(),shop_id:null,image_url:b.src,duration_type:b.durationType,end_date:b.durationType==='specific_date'?b.endDate||null:null,display_order:banners.length,is_active:b.isActive,title:b.title||'',headline:b.headline||'',subtitle:b.subtitle||'',badge:b.tag||'',cta_text:b.ctaText||'',cta_url:b.to||'/services',mobile_image_url:b.mobileSrc||null}).select('*').single();if(error)throw new Error(error.message);if(!data)throw new Error('Banner save was not confirmed.');const r:HeroBannerRow=data;const saved:HeroBanner=({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url});setBanners(prev=>[...prev,saved]);return saved;};
 
-  const updateBanner=async(id:string,b:Partial<HeroBanner>)=>{if(!isSupabaseConfigured||!isUuid(id))throw new Error('Select a saved banner.');const payload:Record<string,unknown>={updated_at:new Date().toISOString()};for(const [key,col]of [['src','image_url'],['durationType','duration_type'],['endDate','end_date'],['order','display_order'],['isActive','is_active'],['title','title'],['headline','headline'],['subtitle','subtitle'],['tag','badge'],['ctaText','cta_text'],['to','cta_url'],['mobileSrc','mobile_image_url']]as const)if(b[key]!==undefined)payload[col]=b[key];const {data,error}=await supabase.from('hero_banners').update(payload).eq('id',id).is('shop_id',null).select('*').single();if(error)throw new Error(error.message);if(!data)throw new Error('Update was not confirmed.');const r:HeroBannerRow=data;setBanners(prev=>prev.map(old=>old.id===id?({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url}):old));};
+  const updateBanner=async(id:string,b:Partial<HeroBanner>)=>{if(b.src!==undefined)requireSalonCloudinaryUrl(b.src, 'Banner image');if(b.mobileSrc!==undefined)requireSalonCloudinaryUrl(b.mobileSrc, 'Mobile banner image');if(!isSupabaseConfigured||!isUuid(id))throw new Error('Select a saved banner.');const payload:Record<string,unknown>={updated_at:new Date().toISOString()};for(const [key,col]of [['src','image_url'],['durationType','duration_type'],['endDate','end_date'],['order','display_order'],['isActive','is_active'],['title','title'],['headline','headline'],['subtitle','subtitle'],['tag','badge'],['ctaText','cta_text'],['to','cta_url'],['mobileSrc','mobile_image_url']]as const)if(b[key]!==undefined)payload[col]=b[key];const {data,error}=await supabase.from('hero_banners').update(payload).eq('id',id).is('shop_id',null).select('*').single();if(error)throw new Error(error.message);if(!data)throw new Error('Update was not confirmed.');const r:HeroBannerRow=data;setBanners(prev=>prev.map(old=>old.id===id?({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url}):old));};
 
   const deleteBanner=async(id:string)=>{if(!isSupabaseConfigured||!isUuid(id))throw new Error('Select a saved banner.');const {data,error}=await supabase.from('hero_banners').delete().eq('id',id).is('shop_id',null).select('id').single();if(error)throw new Error(error.message);if(!data)throw new Error('Deletion was not confirmed.');setBanners(prev=>prev.filter(b=>b.id!==id));};
 
@@ -193,7 +157,7 @@ export const HeroBannersProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const reorderBanners=async(list:HeroBanner[])=>{if(!isSupabaseConfigured||list.some(b=>!isUuid(b.id)))throw new Error('Reload saved banners before reordering.');const {data,error}=await supabase.rpc('reorder_homepage_collection',{p_kind:'hero',p_ids:list.map(b=>b.id)});if(error)throw new Error(error.message);if(!Array.isArray(data))throw new Error('Order confirmation missing.');setBanners(data.map((r:HeroBannerRow)=>({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url})));};
 
-  const resetToDefaults=async()=>{if(!isSupabaseConfigured)throw new Error('Homepage resets require a database connection.');const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'hero',p_items:INITIAL_HERO_BANNERS.map(b=>({...b,imageUrl:b.src,title:b.title||'Salon Banner'}))});if(error)throw new Error(error.message);if(!Array.isArray(data)||data.some((r:HeroBannerRow)=>!isUuid(r.id)))throw new Error('Reset confirmation was incomplete.');setBanners(data.map((r:HeroBannerRow)=>({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url})));};
+  const resetToDefaults=async()=>{if(!isSupabaseConfigured)throw new Error('Homepage resets require a database connection.');const {data:template,error:templateError}=await supabase.from('homepage_reset_templates').select('items').eq('kind','hero').single();if(templateError||!Array.isArray(template?.items))throw new Error('Saved hero defaults are unavailable.');const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'hero',p_items:template.items});if(error)throw new Error(error.message);if(!Array.isArray(data)||data.some((r:HeroBannerRow)=>!isUuid(r.id)))throw new Error('Reset confirmation was incomplete.');setBanners(data.map((r:HeroBannerRow)=>({id:r.id,src:r.image_url,durationType:r.duration_type||'permanent',endDate:r.end_date,order:r.display_order??0,isActive:Boolean(r.is_active),createdAt:r.created_at,title:r.title,headline:r.headline,subtitle:r.subtitle,tag:r.badge,ctaText:r.cta_text,to:r.cta_url,mobileSrc:r.mobile_image_url})));};
 
   return (
     <HeroBannersContext.Provider

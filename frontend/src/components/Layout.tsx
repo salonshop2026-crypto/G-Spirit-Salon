@@ -65,6 +65,7 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopIdSync, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
+import { imageHint } from '@/services/imageUploadPolicy';
 
 interface NavItemDef {
   name: string;
@@ -223,6 +224,12 @@ export default function Layout({ children }: LayoutProps) {
   const [selectedBranch, setSelectedBranch] = useState('Your Salon');
   const location = useLocation();
   const navigate = useNavigate();
+  const dashboardTab = location.pathname.startsWith('/staff')
+    ? new URLSearchParams(location.search).get('tab')
+    : null;
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [location.pathname, dashboardTab]);
   const { user, isAuthenticated, logout } = useAuth();
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
@@ -339,16 +346,13 @@ export default function Layout({ children }: LayoutProps) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== 'string' || !(await saveLogo(reader.result))) {
+    void (async () => {
+      if (!(await saveLogo(file))) {
         toast.error('Logo could not be saved. Try a smaller image.');
         return;
       }
       toast.success('Logo updated on admin and public pages.');
-    };
-    reader.onerror = () => toast.error('Logo could not be read. Please try another image.');
-    reader.readAsDataURL(file);
+    })();
   };
 
   return (
@@ -387,7 +391,7 @@ export default function Layout({ children }: LayoutProps) {
                   className="group relative w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 flex items-center justify-center overflow-hidden shadow-lg shadow-amber-500/20 text-slate-950 font-bold shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
                   onClick={() => logoInputRef.current?.click()}
                   aria-label={logo ? 'Change salon logo' : 'Upload salon logo'}
-                  title={logo ? 'Change salon logo' : 'Upload salon logo'}
+                  title={`${logo ? 'Change salon logo' : 'Upload salon logo'}. ${imageHint('logo')}`}
                 >
                   {logo ? (
                     <img src={logo} alt="Salon logo" className="h-full w-full object-contain bg-white" />

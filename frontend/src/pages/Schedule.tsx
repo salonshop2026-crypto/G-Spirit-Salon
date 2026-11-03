@@ -1,4 +1,6 @@
 import { toast } from 'sonner';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { useState, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -1224,18 +1226,18 @@ export default function Schedule() {
               {employees.map((employee) => (
                 <div
                   key={employee.id}
-                  className="group flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors gap-2"
+                  className="group flex min-w-0 flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors gap-2"
                 >
-                  <div className="flex items-center space-x-3 min-w-0">
+                  <div className="flex w-full min-w-0 items-center space-x-3 sm:w-auto">
                     <Avatar className="h-9 w-9 shrink-0">
                       <AvatarImage src={employee.photo} alt={employee.name} />
                       <AvatarFallback>
                         {employee.name.split(' ').map(n => n[0]).join('')}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-medium text-sm truncate">{employee.name}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <p className="min-w-0 max-w-full truncate font-medium text-sm" title={employee.name}>{employee.name}</p>
                         {employee.staffType === 'ADMIN_STAFF' && (
                           <Badge variant="outline" className="text-[9px] py-0 px-1 font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 flex items-center gap-0.5">
                             <Crown className="h-2.5 w-2.5" /> Admin Staff
@@ -1252,10 +1254,10 @@ export default function Schedule() {
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <p className="text-xs text-muted-foreground truncate">{employee.role}</p>
+                      <div className="flex min-w-0 items-center gap-2 mt-0.5">
+                        <p className="min-w-0 truncate text-xs text-muted-foreground">{employee.role}</p>
                         {employee.userName && (
-                          <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-mono text-primary/80 bg-primary/10">
+                          <Badge variant="secondary" className="min-w-0 max-w-[45%] truncate text-[10px] py-0 px-1.5 font-mono text-primary/80 bg-primary/10">
                             @{employee.userName}
                           </Badge>
                         )}
@@ -1631,20 +1633,15 @@ export default function Schedule() {
                         id="staffPhoto"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (event) => {
-                              setStaffForm(prev => ({
-                                ...prev,
-                                photo: event.target?.result as string
-                              }));
-                            };
-                            reader.readAsDataURL(file);
+                            try { const photo = await uploadImageToCloudinary(file, 'saloniq/admin/staff', 'staff'); setStaffForm(prev => ({ ...prev, photo })); }
+                            catch (error) { toast.error(error instanceof Error ? error.message : 'Photo upload failed.'); }
                           }
                         }}
                       />
+                      <ImageUploadHint kind="profile" />
                       <Button
                         type="button"
                         variant="outline"

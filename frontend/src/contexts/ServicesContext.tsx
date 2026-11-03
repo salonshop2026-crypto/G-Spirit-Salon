@@ -3,6 +3,7 @@ import { createContext, ReactNode, useContext, useEffect, useState, useCallback,
 import { useLocation } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import {
   getActiveShopIdSync,
   subscribeToActiveShop,
@@ -262,6 +263,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop,isPublicCatalog);}});return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
+    requireSalonCloudinaryUrl(service.imageUrl || '', 'Service image');
     if (isPublicCatalog) throw new Error('Catalog mutations are not allowed from public routes.');
     const currentShopId = activeShopIdRef.current;
     const newId = `srv-${Date.now()}`;
@@ -331,6 +333,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   };
 
   const updateService = async (id: string, updates: Partial<SalonService>) => {
+    if (updates.imageUrl !== undefined) requireSalonCloudinaryUrl(updates.imageUrl, 'Service image');
     if (isPublicCatalog) throw new Error('Catalog mutations are not allowed from public routes.');
     const currentShopId = activeShopIdRef.current;
 

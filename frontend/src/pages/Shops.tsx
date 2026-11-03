@@ -37,6 +37,7 @@ import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { ShopRecord, shopService } from '@/services/shopService';
 import { ShopDetailsModal } from '@/components/shops/ShopDetailsModal';
 import { cn } from '@/lib/utils';
+import { formatOperatingHours, normalizedShopName, parseOperatingHours } from '@/utils/shopFields';
 
 export default function Shops() {
   const { shopId: routeShopId } = useParams<{ shopId?: string }>();
@@ -59,7 +60,8 @@ export default function Shops() {
   const [editAddress, setEditAddress] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editHours, setEditHours] = useState('');
+  const [editOpen, setEditOpen] = useState('09:00');
+  const [editClose, setEditClose] = useState('21:00');
   const [isSavingQuickEdit, setIsSavingQuickEdit] = useState(false);
 
   const fetchShops = async () => {
@@ -106,12 +108,16 @@ export default function Shops() {
     setEditAddress(shop.address);
     setEditPhone(shop.phone);
     setEditEmail(shop.email);
-    setEditHours(shop.openingHours || '09:00 AM - 09:00 PM');
+    const hours = parseOperatingHours(shop.openingHours || '');
+    setEditOpen(hours.open);
+    setEditClose(hours.close);
   };
 
   const handleQuickEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickEditShop) return;
+    if (shops.some(s => s.id !== quickEditShop.id && normalizedShopName(s.name) === normalizedShopName(editName))) return;
+    if (editOpen >= editClose) { toast.error('Closing time must be later than opening time.'); return; }
     setIsSavingQuickEdit(true);
     try {
       await shopService.updateShop(quickEditShop.id, {
@@ -119,7 +125,7 @@ export default function Shops() {
         address: editAddress.trim(),
         phone: editPhone.trim(),
         email: editEmail.trim(),
-        openingHours: editHours.trim(),
+        openingHours: formatOperatingHours(editOpen, editClose),
       });
       toast.success(`${editName} updated successfully`);
       setQuickEditShop(null);
@@ -146,7 +152,9 @@ export default function Shops() {
   // KPIs
   const totalShopsCount = shops.length;
   const activeShopsCount = shops.filter(s => s.status === 'active').length;
-  const managersAssignedCount = shops.filter(s => Boolean(s.manager && s.manager.status === 'active')).length;
+  const managersAssignedCount = shops.filter(s => s.id === '1'
+    ? Boolean(s.adminManagers?.length)
+    : Boolean(s.manager && s.manager.status === 'active')).length;
   const totalStaffCount = shops.reduce((acc, s) => acc + (s.staffCount || 0), 0);
 
   // Filtered Shops
@@ -157,7 +165,8 @@ export default function Shops() {
         !q ||
         shop.name.toLowerCase().includes(q) ||
         shop.address.toLowerCase().includes(q) ||
-        (shop.manager && shop.manager.fullName.toLowerCase().includes(q));
+        (shop.id !== '1' && shop.manager && shop.manager.fullName.toLowerCase().includes(q)) ||
+        Boolean(shop.adminManagers?.some(admin => admin.fullName.toLowerCase().includes(q)));
 
       const matchesStatus =
         statusFilter === 'all'
@@ -170,7 +179,8 @@ export default function Shops() {
     });
   }, [shops, searchQuery, statusFilter]);
 
-  const isManager = user?.role === 'ADMIN' && user?.shopId;
+  const isManager = user?.role === 'MANAGER' && Boolean(user.shopId);
+  const duplicateQuickName = Boolean(quickEditShop && shops.some(s => s.id !== quickEditShop.id && normalizedShopName(s.name) === normalizedShopName(editName)));
 
   return (
     <div className="space-y-6 pb-12">
@@ -216,8 +226,8 @@ export default function Shops() {
 
       {/* KPI Cards Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
-          <CardContent className="p-4 flex items-center justify-between">
+        <Card className="h-full border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
+          <CardContent className="p-4 h-full min-h-[112px] flex items-center justify-between gap-2">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Total G-Spirit Shops</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-foreground mt-0.5">{totalShopsCount}</h3>
@@ -229,8 +239,8 @@ export default function Shops() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
-          <CardContent className="p-4 flex items-center justify-between">
+        <Card className="h-full border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
+          <CardContent className="p-4 h-full min-h-[112px] flex items-center justify-between gap-2">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Active Branches</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{activeShopsCount}</h3>
@@ -242,8 +252,8 @@ export default function Shops() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
-          <CardContent className="p-4 flex items-center justify-between">
+        <Card className="h-full border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
+          <CardContent className="p-4 h-full min-h-[112px] flex items-center justify-between gap-2">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Assigned Managers</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{managersAssignedCount}</h3>
@@ -255,8 +265,8 @@ export default function Shops() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
-          <CardContent className="p-4 flex items-center justify-between">
+        <Card className="h-full border-2 border-slate-300 dark:border-slate-700 shadow-md bg-gradient-card hover:border-amber-500/80 transition-all">
+          <CardContent className="p-4 h-full min-h-[112px] flex items-center justify-between gap-2">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Total Staff Members</p>
               <h3 className="text-xl sm:text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-0.5">{totalStaffCount}</h3>
@@ -352,7 +362,8 @@ export default function Shops() {
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-3 items-stretch">
           {filteredShops.map(shop => {
-            const hasManager = Boolean(shop.manager);
+            const displayManager = shop.id === '1' ? shop.adminManagers?.[0] : shop.manager;
+            const hasManager = shop.id === '1' ? Boolean(shop.adminManagers?.length) : Boolean(shop.manager);
             const isAssignedToUser = isManager && String(user.shopId) === String(shop.id);
 
             return (
@@ -370,6 +381,7 @@ export default function Shops() {
                         <Badge variant="outline" className="text-[9px] sm:text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 px-1 sm:px-2 py-0">
                           Shop #{shop.id}
                         </Badge>
+                        {shop.id === '1' && <Badge className="bg-amber-500 text-slate-950 font-bold text-[8px] sm:text-[10px] px-1 py-0">Admin Shop</Badge>}
                         {isAssignedToUser && (
                           <Badge className="bg-amber-500 text-slate-950 font-bold text-[8px] sm:text-[10px] px-1 py-0">
                             Your Shop
@@ -412,7 +424,7 @@ export default function Shops() {
                           <UserCheck className="h-3 w-3 text-primary" /> Manager
                         </span>
                         <span className="font-bold text-foreground truncate max-w-[80px]">
-                          {shop.manager?.fullName || 'Unassigned'}
+                          {displayManager?.fullName || 'Unassigned'}{shop.id === '1' && (shop.adminManagers?.length || 0) > 1 ? ` +${shop.adminManagers!.length - 1}` : ''}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[10px] pt-1 border-t border-border/40">
@@ -442,7 +454,7 @@ export default function Shops() {
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                           <UserCheck className="h-3.5 w-3.5 text-primary" />
-                          Branch Manager
+                          {shop.id === '1' ? 'Admin Managers' : 'Branch Manager'}
                         </span>
                         {hasManager ? (
                           <Badge variant="outline" className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300">
@@ -458,21 +470,21 @@ export default function Shops() {
                       {hasManager ? (
                         <div className="flex items-center gap-2.5 pt-0.5">
                           <div className="w-10 h-10 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-xs overflow-hidden shrink-0 shadow-xs">
-                            {shop.manager?.photoUrl ? (
-                              <img src={shop.manager.photoUrl} alt={shop.manager.fullName} className="w-full h-full object-cover" />
+                            {displayManager?.photoUrl ? (
+                              <img src={displayManager.photoUrl} alt={displayManager.fullName} className="w-full h-full object-cover" />
                             ) : (
-                              shop.manager?.fullName.slice(0, 2).toUpperCase()
+                              displayManager?.fullName.slice(0, 2).toUpperCase()
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-foreground truncate">{shop.manager?.fullName}</p>
+                            <p className="text-xs font-bold text-foreground truncate">{displayManager?.fullName}{shop.id === '1' && (shop.adminManagers?.length || 0) > 1 ? ` +${shop.adminManagers!.length - 1}` : ''}</p>
                             <a
-                              href={`tel:${shop.manager?.phone}`}
+                              href={`tel:${displayManager?.phone}`}
                               onClick={e => e.stopPropagation()}
                               className="text-[11px] text-muted-foreground hover:text-primary flex items-center gap-1 truncate"
                             >
                               <Phone className="h-2.5 w-2.5 text-primary" />
-                              {shop.manager?.phone}
+                              {displayManager?.phone}
                             </a>
                           </div>
                         </div>
@@ -557,7 +569,7 @@ export default function Shops() {
                       #{shop.id}
                     </td>
                     <td className="p-3 font-bold text-foreground">
-                      {shop.name}
+                      {shop.name} {shop.id === '1' && <Badge className="ml-2 bg-amber-500 text-slate-950 text-[10px]">Admin Shop</Badge>}
                     </td>
                     <td className="p-3">
                       <Badge
@@ -572,19 +584,19 @@ export default function Shops() {
                       </Badge>
                     </td>
                     <td className="p-3 font-semibold text-foreground">
-                      {shop.manager ? (
+                      {(shop.id === '1' ? shop.adminManagers?.length : shop.manager) ? (
                         <div className="flex items-center gap-2">
                           <div className="w-6 h-6 rounded-full bg-gradient-primary text-white text-[10px] flex items-center justify-center font-bold">
-                            {shop.manager.fullName.slice(0, 2).toUpperCase()}
+                            {(shop.id === '1' ? shop.adminManagers![0] : shop.manager!).fullName.slice(0, 2).toUpperCase()}
                           </div>
-                          <span>{shop.manager.fullName}</span>
+                          <span>{shop.id === '1' ? shop.adminManagers!.map(admin => admin.fullName).join(', ') : shop.manager!.fullName}</span>
                         </div>
                       ) : (
                         <span className="text-muted-foreground italic text-xs">Unassigned</span>
                       )}
                     </td>
                     <td className="p-3 text-muted-foreground">
-                      {shop.manager?.phone || '—'}
+                      {(shop.id === '1' ? shop.adminManagers?.map(admin => admin.phone).filter(Boolean).join(', ') : shop.manager?.phone) || '—'}
                     </td>
                     <td className="p-3 font-bold text-foreground">
                       <Badge variant="secondary" className="text-xs">
@@ -649,6 +661,8 @@ export default function Shops() {
           isOpen={isDetailsOpen}
           onClose={handleCloseDetails}
           shopId={selectedShopId}
+          initialShop={shops.find(s => s.id === selectedShopId)}
+          knownShops={shops}
           onShopUpdated={fetchShops}
         />
       )}
@@ -675,9 +689,11 @@ export default function Shops() {
                 <Input
                   value={editName}
                   onChange={e => setEditName(e.target.value)}
-                  className="h-9 text-xs bg-background border-input text-foreground"
+                  aria-invalid={duplicateQuickName}
+                  className={cn('h-9 text-xs bg-background border-input text-foreground', duplicateQuickName && 'border-red-500 focus-visible:ring-red-500')}
                   required
                 />
+                {duplicateQuickName && <p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-600">A shop with this name already exists.</p>}
               </div>
 
               <div className="space-y-1">
@@ -702,12 +718,11 @@ export default function Shops() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold text-foreground">Operating Hours</Label>
-                  <Input
-                    value={editHours}
-                    onChange={e => setEditHours(e.target.value)}
-                    placeholder="09:00 AM - 09:00 PM"
-                    className="h-9 text-xs bg-background border-input text-foreground"
-                  />
+                  <div className="flex items-center gap-1">
+                    <Input aria-label="Opening time" type="time" value={editOpen} onChange={e => setEditOpen(e.target.value)} className="h-9 text-xs" required />
+                    <span>–</span>
+                    <Input aria-label="Closing time" type="time" value={editClose} onChange={e => setEditClose(e.target.value)} className="h-9 text-xs" required />
+                  </div>
                 </div>
               </div>
 
@@ -736,7 +751,7 @@ export default function Shops() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isSavingQuickEdit}
+                  disabled={isSavingQuickEdit || duplicateQuickName}
                   className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4"
                 >
                   {isSavingQuickEdit ? 'Saving...' : 'Save Changes'}

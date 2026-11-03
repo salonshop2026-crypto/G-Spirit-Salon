@@ -26,6 +26,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DocumentUploadField } from './DocumentUploadField';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { normalizeIndianPhone } from '@/utils/phoneLogin';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import {
   ShopRecord,
   ShopStaff,
@@ -103,9 +106,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         setPhone(staffMember.phone || '');
         setUserName(staffMember.userName || '');
         setEmail(staffMember.email || '');
-        const staffPass = staffMember.password || `${staffMember.userName || 'staff'}@123`;
-        setPassword(staffPass);
-        setConfirmPassword(staffPass);
+        setPassword('');
+        setConfirmPassword('');
         setPhoto(staffMember.photo);
         setSpecialties(staffMember.specialties?.length ? staffMember.specialties : ['Haircut', 'Styling']);
         setWorkStart(staffMember.workingHours?.start || '09:00');
@@ -138,7 +140,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     );
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoError(null);
     const file = e.target.files?.[0];
     if (!file) return;
@@ -153,11 +155,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      setPhoto(uploadEvent.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    try { setPhoto(await uploadImageToCloudinary(file, 'saloniq/admin/staff', 'staff')); }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : 'Photo upload failed.'); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -167,12 +166,13 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       toast.error('Staff name is required');
       return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 10) {
+    const normalizedPhone = normalizeIndianPhone(phone);
+    if (!normalizedPhone) {
       toast.error('Valid 10-digit mobile number is required');
       return;
     }
-    if (!userName.trim() || userName.length < 3) {
-      toast.error('Username must be at least 3 characters');
+    if (mode === 'add' && userName !== normalizedPhone) {
+      toast.error('Login username must match the mobile number.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
@@ -181,12 +181,12 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     }
 
     // Password validation for staff
-    if (!password) {
+    if (mode === 'add' && !password) {
       toast.error('Admin must set a password for the staff account');
       return;
     }
-    if (password.length < 6) {
-      toast.error('Password must be at least 6 characters long');
+    if (password && password.length < 8) {
+      toast.error('Password must be at least 8 characters long');
       return;
     }
     if (password !== confirmPassword) {
@@ -200,10 +200,9 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         const updated = await shopService.updateShopStaff(shop.id, staffMember.id, {
           name: name.trim(),
           role,
-          phone: phone.trim(),
-          userName: userName.trim(),
-          email: email.trim().toLowerCase(),
-          password: password,
+          phone: staffMember.phone,
+          userName: staffMember.userName,
+          email: staffMember.email,
           photo,
           specialties,
           workingHours: { start: workStart, end: workEnd },
@@ -211,19 +210,19 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
           panDoc,
         });
 
-        if (password && password !== staffMember.password) {
+        if (password) {
           await shopService.resetStaffCredentials(staffMember.id, password);
         }
 
         toast.success(`Staff member ${name} updated successfully`);
-        onSuccess({ staff: updated, temporaryPassword: password });
+        onSuccess({ staff: updated, temporaryPassword: password || undefined });
         onClose();
       } else {
         const result = await shopService.addShopStaff(shop.id, {
           name: name.trim(),
           role,
-          phone: phone.trim(),
-          userName: userName.trim().toLowerCase(),
+          phone: normalizedPhone,
+          userName: normalizedPhone,
           email: email.trim().toLowerCase(),
           photo,
           specialties,
@@ -322,6 +321,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
               <p className="text-[10px] text-muted-foreground mt-1">
                 JPG, PNG, or WEBP up to 5MB. Visible on booking schedules and appointment cards.
               </p>
+              <ImageUploadHint kind="profile" />
               {photoError && <p className="text-[10px] text-destructive mt-0.5">{photoError}</p>}
             </div>
           </div>
@@ -365,7 +365,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
               <Input
                 placeholder="+91 98765 43210"
                 value={phone}
-                onChange={e => setPhone(e.target.value)}
+                onChange={e => { setPhone(e.target.value); if (mode === 'add') setUserName(normalizeIndianPhone(e.target.value) || ''); }}
+                readOnly={mode === 'edit'}
                 className="h-9 text-xs bg-background border-input text-foreground"
                 required
               />
@@ -376,13 +377,13 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 Login Username <span className="text-amber-500">*</span>
               </Label>
               <Input
-                placeholder="e.g. sneha_stylist or tejas@2000"
+                placeholder="Filled from mobile number"
                 value={userName}
-                onChange={e => setUserName(e.target.value.replace(/\s+/g, ''))}
+                readOnly
                 className="h-9 text-xs bg-background border-input text-foreground font-mono"
                 required
               />
-              <p className="text-[10px] text-muted-foreground">Admin panel & staff login credential.</p>
+              <p className="text-[10px] text-muted-foreground">New staff sign in with this mobile number. Existing account numbers stay unchanged here.</p>
             </div>
 
             <div className="space-y-1 sm:col-span-2">
@@ -394,6 +395,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 placeholder="sneha.roy@saloniq.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
+                readOnly={mode === 'edit'}
                 className="h-9 text-xs bg-background border-input text-foreground"
                 required
               />
@@ -413,16 +415,16 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px] text-foreground font-medium">
-                  Password <span className="text-amber-500">*</span>
+                  Password {mode === 'add' && <span className="text-amber-500">*</span>}
                 </Label>
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter password (min. 6 chars)"
+                    placeholder={mode === 'add' ? 'Enter password (min. 8 chars)' : 'Leave blank to keep password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode === 'add'}
                   />
                   <button
                     type="button"
@@ -438,7 +440,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
 
               <div className="space-y-1">
                 <Label className="text-[11px] text-foreground font-medium">
-                  Confirm Password <span className="text-amber-500">*</span>
+                  Confirm Password {mode === 'add' && <span className="text-amber-500">*</span>}
                 </Label>
                 <div className="relative">
                   <Input
@@ -447,7 +449,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode === 'add' || Boolean(password)}
                   />
                   <button
                     type="button"

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gspirit-shell-v13';
+const CACHE_NAME = 'gspirit-shell-v14';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -28,11 +28,7 @@ const APP_SHELL = [
   '/pwa-manager-512.png',
   '/pwa-staff-180.png',
   '/pwa-staff-192.png',
-  '/pwa-staff-512.png',
-  '/spaces/styling-arena.jpg',
-  '/spaces/salon-floor.jpg',
-  '/spaces/salon-entrance.jpg',
-  '/spaces/salon-reception.jpg'
+  '/pwa-staff-512.png'
 ];
 
 self.addEventListener('install', (event) => {

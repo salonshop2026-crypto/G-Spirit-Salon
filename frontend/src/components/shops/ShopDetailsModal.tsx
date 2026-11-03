@@ -48,11 +48,14 @@ import { StaffFormModal } from './StaffFormModal';
 import { ReassignStaffModal } from './ReassignStaffModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { CredentialsGeneratedDialog, CredentialsAccountData } from './CredentialsGeneratedDialog';
+import { formatOperatingHours, normalizedShopName, parseOperatingHours } from '@/utils/shopFields';
 
 interface ShopDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   shopId: string | null;
+  initialShop?: ShopRecord;
+  knownShops?: ShopRecord[];
   onShopUpdated: () => void;
 }
 
@@ -60,10 +63,12 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
   isOpen,
   onClose,
   shopId,
+  initialShop,
+  knownShops = [],
   onShopUpdated,
 }) => {
-  const [shop, setShop] = useState<ShopRecord | null>(null);
-  const [allShops, setAllShops] = useState<ShopRecord[]>([]);
+  const [shop, setShop] = useState<ShopRecord | null>(initialShop || null);
+  const [allShops, setAllShops] = useState<ShopRecord[]>(knownShops);
   const [staffList, setStaffList] = useState<ShopStaff[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'manager' | 'staff' | 'info' | 'accounts'>('overview');
   const [staffSearch, setStaffSearch] = useState('');
@@ -99,15 +104,15 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
   const [infoAddress, setInfoAddress] = useState('');
   const [infoPhone, setInfoPhone] = useState('');
   const [infoEmail, setInfoEmail] = useState('');
-  const [infoHours, setInfoHours] = useState('');
+  const [infoOpen, setInfoOpen] = useState('09:00');
+  const [infoClose, setInfoClose] = useState('21:00');
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
   const loadData = async () => {
     if (!shopId) return;
     try {
-      const [shopData, all, staff] = await Promise.all([
-        shopService.getShopById(shopId),
-        shopService.getShopsList(),
+      const [shopData, staff] = await Promise.all([
+        shopService.getShopById(shopId, initialShop),
         shopService.getShopStaff(shopId),
       ]);
       if (shopData) {
@@ -116,9 +121,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
         setInfoAddress(shopData.address);
         setInfoPhone(shopData.phone);
         setInfoEmail(shopData.email);
-        setInfoHours(shopData.openingHours || '09:00 AM - 09:00 PM');
+        const hours = parseOperatingHours(shopData.openingHours || '');
+        setInfoOpen(hours.open);
+        setInfoClose(hours.close);
       }
-      setAllShops(all);
+      setAllShops(knownShops);
       setStaffList(staff);
     } catch (e) {
       console.error('Error loading shop details:', e);
@@ -127,12 +134,14 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
   useEffect(() => {
     if (isOpen && shopId) {
+      if (initialShop) setShop(initialShop);
       loadData();
       setActiveTab('overview');
     }
   }, [isOpen, shopId]);
 
   if (!shop) return null;
+  const duplicateInfoName = allShops.some(s => s.id !== shop.id && normalizedShopName(s.name) === normalizedShopName(infoName));
 
   const handleToggleShopStatus = async () => {
     const newStatus = shop.status === 'active' ? 'inactive' : 'active';
@@ -148,6 +157,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (allShops.some(s => s.id !== shop.id && normalizedShopName(s.name) === normalizedShopName(infoName))) return;
+    if (infoOpen >= infoClose) { toast.error('Closing time must be later than opening time.'); return; }
     setIsSavingInfo(true);
     try {
       const updated = await shopService.updateShop(shop.id, {
@@ -155,7 +166,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
         address: infoAddress.trim(),
         phone: infoPhone.trim(),
         email: infoEmail.trim(),
-        openingHours: infoHours.trim(),
+        openingHours: formatOperatingHours(infoOpen, infoClose),
       });
       setShop(updated);
       onShopUpdated();
@@ -286,8 +297,9 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                   <Store className="h-6 w-6" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold text-foreground tracking-tight">{shop.name}</h2>
+                    {shop.id === '1' && <Badge className="bg-amber-500 text-slate-950 text-[10px]">Admin Shop</Badge>}
                     <Badge
                       className={
                         shop.status === 'active'
@@ -327,7 +339,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
             <div className="flex items-center space-x-1 mt-4 pt-3 border-t border-border overflow-x-auto scrollbar-none">
               {([
                 { id: 'overview', label: 'Overview', icon: Store },
-                { id: 'manager', label: 'Manager', count: shop.manager ? '1' : 'None', icon: UserCheck },
+                { id: 'manager', label: shop.id === '1' ? 'Admin Managers' : 'Manager', count: shop.id === '1' ? String(shop.adminManagers?.length || 0) : shop.manager ? '1' : 'None', icon: UserCheck },
                 { id: 'staff', label: 'Staff Members', count: String(staffList.length), icon: Users },
                 { id: 'info', label: 'Shop Info', icon: Edit },
                 { id: 'accounts', label: 'Account Management', icon: ShieldCheck },
@@ -368,9 +380,9 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-card border border-border shadow-sm flex items-center justify-between">
                     <div>
-                      <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Assigned Manager</p>
+                      <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">{shop.id === '1' ? 'Admin Managers' : 'Assigned Manager'}</p>
                       <p className="text-base font-bold text-foreground mt-0.5 truncate">
-                        {shop.manager ? shop.manager.fullName : 'Not Assigned'}
+                        {shop.id === '1' ? `${shop.adminManagers?.length || 0} active admins` : shop.manager ? shop.manager.fullName : 'Not Assigned'}
                       </p>
                     </div>
                     <div className="h-9 w-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
@@ -420,7 +432,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     </Button>
                   </div>
 
-                  {shop.manager ? (
+                  {shop.id === '1' ? (
+                    <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+                      {shop.adminManagers?.length ? shop.adminManagers.map(admin => admin.fullName).join(', ') : 'No active admin profiles found'}
+                    </div>
+                  ) : shop.manager ? (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-muted/40 border border-border">
                       <div className="flex items-center space-x-3">
                         <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-amber-500/40 bg-muted flex items-center justify-center text-foreground font-bold text-sm shrink-0">
@@ -519,6 +535,30 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
             {/* TAB 2: MANAGER */}
             {activeTab === 'manager' && (
               <div className="space-y-4">
+                {shop.id === '1' ? (
+                  <>
+                    <div className="pb-2 border-b border-border">
+                      <h3 className="text-sm font-bold text-foreground">Admin Managers</h3>
+                      <p className="text-xs text-muted-foreground">Active admin accounts manage the main shop. Update each account in Admin Details.</p>
+                    </div>
+                    {shop.adminManagers?.length ? shop.adminManagers.map(admin => (
+                      <div key={admin.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-4">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-amber-500/40 bg-muted grid place-items-center font-bold">
+                          {admin.photoUrl ? <img src={admin.photoUrl} alt={admin.fullName} className="h-full w-full object-cover" /> : admin.fullName.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="min-w-0 truncate font-bold text-foreground">{admin.fullName}</p>
+                            <Badge className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs">Admin Manager</Badge>
+                          </div>
+                          <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
+                          {admin.phone && <p className="text-xs text-muted-foreground">{admin.phone}</p>}
+                        </div>
+                      </div>
+                    )) : <p className="text-sm text-muted-foreground">No active admin profiles found.</p>}
+                  </>
+                ) : (
+                  <>
                 <div className="flex items-center justify-between pb-2 border-b border-border">
                   <div>
                     <h3 className="text-sm font-bold text-foreground">Shop Manager</h3>
@@ -594,7 +634,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 font-mono">
-                            Username: <strong className="text-foreground">{shop.manager.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{shop.manager.password || `${shop.manager.userName}@123`}</strong>
+                            Username: <strong className="text-foreground">{shop.manager.userName}</strong>
                           </p>
                         </div>
                       </div>
@@ -740,6 +780,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     </div>
                   </div>
                 )}
+                  </>
+                )}
               </div>
             )}
 
@@ -799,10 +841,10 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     {filteredStaff.map(staff => (
                       <div
                         key={staff.id}
-                        className="rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-card p-4 space-y-3 hover:border-amber-500/50 transition-all shadow-sm"
+                        className="min-w-0 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-card p-4 space-y-3 hover:border-amber-500/50 transition-all shadow-sm"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center space-x-3 min-w-0">
+                          <div className="flex min-w-0 flex-1 items-center space-x-3">
                             <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-amber-500/40 bg-muted flex items-center justify-center text-foreground font-bold text-sm shrink-0">
                               {staff.photo ? (
                                 <img src={staff.photo} alt={staff.name} className="h-full w-full object-cover" />
@@ -810,11 +852,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                                 staff.name.slice(0, 2).toUpperCase()
                               )}
                             </div>
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-bold text-foreground truncate">{staff.name}</h4>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="truncate text-sm font-bold text-foreground" title={staff.name}>{staff.name}</h4>
                               <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{staff.role}</p>
                               <p className="text-[10px] text-muted-foreground font-mono truncate">
-                                @{staff.userName} • Pass: <span className="font-semibold text-foreground">{staff.password || `${staff.userName}@123`}</span>
+                                @{staff.userName}
                               </p>
                             </div>
                           </div>
@@ -944,9 +986,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     <Input
                       value={infoName}
                       onChange={e => setInfoName(e.target.value)}
-                      className="h-9 text-xs bg-background border-input text-foreground"
+                      aria-invalid={duplicateInfoName}
+                      className={`h-9 text-xs bg-background border-input text-foreground ${duplicateInfoName ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                       required
                     />
+                    {duplicateInfoName && <p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-600">A shop with this name already exists.</p>}
                   </div>
 
                   <div className="space-y-1">
@@ -972,12 +1016,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold text-foreground">Hours of Operation</Label>
-                    <Input
-                      value={infoHours}
-                      onChange={e => setInfoHours(e.target.value)}
-                      placeholder="09:00 AM - 09:00 PM"
-                      className="h-9 text-xs bg-background border-input text-foreground"
-                    />
+                    <div className="flex items-center gap-2">
+                      <Input aria-label="Opening time" type="time" value={infoOpen} onChange={e => setInfoOpen(e.target.value)} className="h-9 text-xs" required />
+                      <span>–</span>
+                      <Input aria-label="Closing time" type="time" value={infoClose} onChange={e => setInfoClose(e.target.value)} className="h-9 text-xs" required />
+                    </div>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
@@ -994,7 +1037,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                 <div className="pt-3 border-t border-border flex justify-end">
                   <Button
                     type="submit"
-                    disabled={isSavingInfo}
+                    disabled={isSavingInfo || duplicateInfoName}
                     className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 text-xs"
                   >
                     {isSavingInfo ? 'Saving Changes...' : 'Save Shop Information'}
@@ -1015,7 +1058,14 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
 
                 <div className="space-y-2">
                   {/* Manager Account Row */}
-                  {shop.manager ? (
+                  {shop.id === '1' ? (
+                    <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-2">
+                      <p className="text-xs font-semibold text-foreground">Admin accounts ({shop.adminManagers?.length || 0})</p>
+                      {shop.adminManagers?.map(admin => (
+                        <p key={admin.id} className="min-w-0 truncate text-xs text-muted-foreground">{admin.fullName} · {admin.email}</p>
+                      ))}
+                    </div>
+                  ) : shop.manager ? (
                     <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center space-x-3">
                         <div className="h-10 w-10 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-700 dark:text-amber-300 font-bold text-xs shrink-0">
@@ -1029,7 +1079,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                            Username: <strong className="text-foreground">{shop.manager.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{shop.manager.password || `${shop.manager.userName}@123`}</strong> • Email: {shop.manager.email}
+                            Username: <strong className="text-foreground">{shop.manager.userName}</strong> • Email: {shop.manager.email}
                           </p>
                         </div>
                       </div>
@@ -1076,7 +1126,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                            Username: <strong className="text-foreground">{staff.userName}</strong> • Password: <strong className="text-amber-600 dark:text-amber-400">{staff.password || `${staff.userName}@123`}</strong> • Email: {staff.email}
+                            Username: <strong className="text-foreground">{staff.userName}</strong> • Email: {staff.email}
                           </p>
                         </div>
                       </div>

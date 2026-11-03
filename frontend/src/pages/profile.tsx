@@ -28,6 +28,10 @@ import {
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
+import { provisionAccount } from '@/services/accountProvisioning';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -35,6 +39,9 @@ export default function ProfilePage() {
   const navigate = useNavigate();
 
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const adminPhotoInputRef = useRef<HTMLInputElement>(null);
+  const [adminPhoto, setAdminPhoto] = useState('');
+  const [uploadingAdminPhoto, setUploadingAdminPhoto] = useState(false);
 
   // Tab State: 'shop' | 'admin' | 'password'
   const [activeTab, setActiveTab] = useState<'shop' | 'admin' | 'password'>('shop');
@@ -50,11 +57,11 @@ export default function ProfilePage() {
 
   // Admin Form State
   const [adminData, setAdminData] = useState({
-    name: user?.userName || 'Salon Owner',
-    email: user?.email || 'demo@example.com',
-    phone: '+91 98765 43210',
+    name: user?.userName || '',
+    email: user?.email || '',
+    phone: '',
     role: user?.role || 'ADMIN',
-    gender: 'Male'
+    gender: ''
   });
 
   // Password Form State
@@ -66,6 +73,9 @@ export default function ProfilePage() {
 
   const [savingShop, setSavingShop] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
+  const [adminAccounts, setAdminAccounts] = useState<Array<{ id: string; full_name: string | null; email: string; phone_number: string | null }>>([]);
+  const [newAdmin, setNewAdmin] = useState({ name: '', email: '', phone: '', password: '', gender: '' });
+  const [addingAdmin, setAddingAdmin] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
@@ -80,6 +90,24 @@ export default function ProfilePage() {
     }
 
     if (user) {
+      if (user.authUserId) {
+        void supabase.from('profiles').select('full_name, email, phone_number, gender, photo_url').eq('id', user.authUserId).maybeSingle().then(({ data, error }) => {
+          if (error) {
+            reportPersistenceError('settings.admin.load', error);
+            return;
+          }
+          if (data) {
+            setAdminPhoto(data.photo_url && isSalonCloudinaryUrl(data.photo_url) ? data.photo_url : '');
+            setAdminData(prev => ({
+              ...prev,
+              name: data.full_name || user.userName || '',
+              email: data.email || user.email || '',
+              phone: data.phone_number || '',
+              gender: data.gender || '',
+            }));
+          }
+        });
+      }
       setAdminData(prev => ({
         ...prev,
         name: user.userName || prev.name,
@@ -103,11 +131,6 @@ export default function ProfilePage() {
               phone: data.phone_number || prev.phone,
               address: data.address || prev.address
             }));
-            setAdminData(prev => ({
-              ...prev,
-              name: data.owner_name || prev.name,
-              phone: data.phone_number || prev.phone
-            }));
           }
         } catch (error) {
           reportPersistenceError('settings.load', error);
@@ -115,6 +138,32 @@ export default function ProfilePage() {
       })();
     }
   }, [isAuthenticated, isLoading, navigate, user]);
+
+  const loadAdminAccounts = async () => {
+    const { data, error } = await supabase.from('profiles')
+      .select('id, full_name, email, phone_number').eq('role', 'ADMIN').eq('is_active', true).order('full_name');
+    if (error) throw error;
+    setAdminAccounts(data || []);
+  };
+
+  useEffect(() => {
+    if (user?.role === 'ADMIN') void loadAdminAccounts().catch(error => reportPersistenceError('settings.admin.list', error));
+  }, [user?.role]);
+
+  const handleAddAdmin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (adminAccounts.length >= 3) { toast.error('Maximum three active admins allowed.'); return; }
+    setAddingAdmin(true);
+    try {
+      await provisionAccount({ type: 'ADMIN', name: newAdmin.name.trim(), email: newAdmin.email.trim(),
+        phone: newAdmin.phone, password: newAdmin.password, gender: newAdmin.gender });
+      await loadAdminAccounts();
+      setNewAdmin({ name: '', email: '', phone: '', password: '', gender: '' });
+      toast.success('Admin account created.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Admin account could not be created.');
+    } finally { setAddingAdmin(false); }
+  };
 
   // Handle Logo Change
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -124,15 +173,29 @@ export default function ProfilePage() {
         toast.error('Logo file size must be less than 2MB.');
         return;
       }
-      const reader = new FileReader();
-      reader.onload = async () => {
-        if (typeof reader.result === 'string') {
-          const ok = await saveLogo(reader.result);
-          if (ok) toast.success('Salon logo updated successfully!');
-          else toast.error('Could not save logo.');
-        }
-      };
-      reader.readAsDataURL(file);
+      void saveLogo(file).then(ok => {
+        if (ok) toast.success('Salon logo updated successfully!');
+        else toast.error('Could not save logo.');
+      });
+    }
+  };
+
+  const handleAdminPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !user?.authUserId) return;
+    setUploadingAdminPhoto(true);
+    try {
+      const photoUrl = await uploadImageToCloudinary(file, 'saloniq/admin/profiles', 'profile');
+      const { data, error } = await supabase.from('profiles').update({ photo_url: photoUrl })
+        .eq('id', user.authUserId).select('photo_url').single();
+      if (error || data?.photo_url !== photoUrl) throw error || new Error('Profile photo save was not confirmed.');
+      setAdminPhoto(photoUrl);
+      toast.success('Profile photo saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Profile photo could not be saved.');
+    } finally {
+      setUploadingAdminPhoto(false);
     }
   };
 
@@ -142,19 +205,20 @@ export default function ProfilePage() {
     setSavingShop(true);
     try {
       const shopId = await getActiveShopId();
-      if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.from('shops').update({
+      if (!isSupabaseConfigured) throw new Error('Database connection is required.');
+      {
+        const { data, error } = await supabase.from('shops').update({
           shop_name: shopData.shopName,
           phone_number: shopData.phone,
           address: shopData.address,
           updated_at: new Date().toISOString(),
-        }).eq('id', shopId);
-        if (error) throw error;
+        }).eq('id', shopId).select('id').single();
+        if (error || !data) throw error || new Error('Shop save was not confirmed.');
       }
       toast.success('Shop details saved successfully!');
     } catch (error) {
-      console.error('Error saving shop details:', error);
-      toast.success('Shop details saved locally!');
+      reportPersistenceError('settings.shop.save', error);
+      toast.error('Shop details could not be saved.');
     } finally {
       setSavingShop(false);
     }
@@ -165,18 +229,23 @@ export default function ProfilePage() {
     e.preventDefault();
     setSavingAdmin(true);
     try {
-      const shopId = await getActiveShopId();
-      if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.from('shops').update({
-          owner_name: adminData.name,
-          phone_number: adminData.phone,
+      if (!isSupabaseConfigured) throw new Error('Database connection is required.');
+      if (!user?.authUserId || user.role !== 'ADMIN') throw new Error('An active admin account is required.');
+      if (!adminData.name.trim()) throw new Error('Admin name is required.');
+      {
+        const { data, error } = await supabase.from('profiles').update({
+          full_name: adminData.name.trim(),
+          phone_number: adminData.phone.trim(),
+          gender: adminData.gender || null,
           updated_at: new Date().toISOString(),
-        }).eq('id', shopId);
-        if (error) throw error;
+        }).eq('id', user.authUserId).eq('role', 'ADMIN').select('id').single();
+        if (error || !data) throw error || new Error('Admin save was not confirmed.');
       }
+      await loadAdminAccounts();
       toast.success('Admin profile details updated!');
     } catch (error) {
-      toast.success('Admin profile details updated!');
+      reportPersistenceError('settings.admin.save', error);
+      toast.error('Admin profile details could not be saved.');
     } finally {
       setSavingAdmin(false);
     }
@@ -222,15 +291,15 @@ export default function ProfilePage() {
 
       {/* Settings Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full space-y-6">
-        <TabsList className="grid grid-cols-3 w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50">
+        <TabsList className={`grid ${user?.role === 'ADMIN' ? 'grid-cols-3' : 'grid-cols-2'} w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50`}>
           <TabsTrigger value="shop" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-500" />
             Shop Details
           </TabsTrigger>
-          <TabsTrigger value="admin" className="rounded-xl text-xs font-bold flex items-center gap-2">
+          {user?.role === 'ADMIN' && <TabsTrigger value="admin" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <UserIcon className="h-4 w-4 text-emerald-500" />
             Admin Details
-          </TabsTrigger>
+          </TabsTrigger>}
           <TabsTrigger value="password" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Lock className="h-4 w-4 text-rose-500" />
             Change Password
@@ -272,6 +341,7 @@ export default function ProfilePage() {
                       className="hidden"
                       onChange={handleLogoUpload}
                     />
+                    <ImageUploadHint kind="logo" />
                     <Button
                       type="button"
                       variant="outline"
@@ -365,6 +435,16 @@ export default function ProfilePage() {
 
             <form onSubmit={handleSaveAdminDetails}>
               <CardContent className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="h-16 w-16 rounded-full bg-muted grid place-items-center overflow-hidden">
+                    {adminPhoto ? <img src={optimizedSalonImageUrl(adminPhoto, 160)} alt="Account profile" className="h-full w-full object-cover" /> : <UserIcon className="h-8 w-8 text-muted-foreground" />}
+                  </div>
+                  <input ref={adminPhotoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleAdminPhotoUpload} />
+                  <ImageUploadHint kind="profile" />
+                  <Button type="button" variant="outline" disabled={uploadingAdminPhoto} onClick={() => adminPhotoInputRef.current?.click()}>
+                    {uploadingAdminPhoto ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />} Upload profile photo
+                  </Button>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="adminName">Admin Full Name</Label>
@@ -394,9 +474,10 @@ export default function ProfilePage() {
                       id="adminEmail"
                       type="email"
                       value={adminData.email}
-                      onChange={(e) => setAdminData({ ...adminData, email: e.target.value })}
-                      required
+                      readOnly
+                      className="bg-muted text-muted-foreground"
                     />
+                    <p className="text-xs text-muted-foreground">Login email changes require account verification.</p>
                   </div>
 
                   <div className="space-y-2">
@@ -435,6 +516,33 @@ export default function ProfilePage() {
                 </Button>
               </CardFooter>
             </form>
+          </Card>
+          <Card className="mt-5 border-2 border-slate-300 dark:border-slate-700">
+            <CardHeader>
+              <CardTitle>Admin Accounts ({adminAccounts.length}/3)</CardTitle>
+              <CardDescription>Each active admin can manage the main shop and the other branches.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                {adminAccounts.map(account => (
+                  <div key={account.id} className="rounded-lg border border-border p-3 text-sm">
+                    <strong>{account.full_name || account.email}</strong>
+                    <p className="text-xs text-muted-foreground">{account.email}{account.phone_number ? ` · ${account.phone_number}` : ''}</p>
+                  </div>
+                ))}
+              </div>
+              {adminAccounts.length < 3 && <form onSubmit={handleAddAdmin} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input aria-label="New admin name" placeholder="Full name" value={newAdmin.name} onChange={e => setNewAdmin({ ...newAdmin, name: e.target.value })} required />
+                <Input aria-label="New admin email" type="email" placeholder="Login email" value={newAdmin.email} onChange={e => setNewAdmin({ ...newAdmin, email: e.target.value })} required />
+                <Input aria-label="New admin mobile" type="tel" placeholder="Mobile number" value={newAdmin.phone} onChange={e => setNewAdmin({ ...newAdmin, phone: e.target.value })} required />
+                <Input aria-label="New admin password" type="password" placeholder="Initial password (8+ characters)" minLength={8} value={newAdmin.password} onChange={e => setNewAdmin({ ...newAdmin, password: e.target.value })} required />
+                <Select value={newAdmin.gender} onValueChange={gender => setNewAdmin({ ...newAdmin, gender })}>
+                  <SelectTrigger aria-label="New admin gender"><SelectValue placeholder="Gender (optional)" /></SelectTrigger>
+                  <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+                </Select>
+                <Button type="submit" disabled={addingAdmin}>{addingAdmin ? 'Creating…' : 'Add Admin'}</Button>
+              </form>}
+            </CardContent>
           </Card>
         </TabsContent>
 

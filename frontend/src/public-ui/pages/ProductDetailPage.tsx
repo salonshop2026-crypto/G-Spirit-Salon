@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "@/contexts/StoreContext";
-import { productImg, inr } from "../data";
+import { inr } from "../data";
+import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 import { useCart } from "@/contexts/CartContext";
 import { ProductCard } from "../components/ProductCard";
 import { 
@@ -50,7 +51,7 @@ export function ProductDetailPage() {
         category: storeItem.category || "Haircare",
         price: storeItem.price,
         stock: storeItem.stock !== undefined ? storeItem.stock : 0,
-        image: storeItem.image || productImg(storeItem.id),
+        image: storeItem.image || '',
         images: storeItem.images,
         description: storeItem.description || "",
         status: storeItem.status || "active",
@@ -76,25 +77,7 @@ export function ProductDetailPage() {
       }));
     }
 
-    const primary = product.image || productImg(product.id);
-    const cat = (product.category || "").toLowerCase();
-
-    let sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754537/saloniq/public/general/gen_1535585209827-a.jpg";
-    let sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754449/saloniq/public/general/gen_1522337360788-8.jpg";
-
-    if (cat.includes("skin") || cat.includes("facial")) {
-      sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754540/saloniq/public/general/gen_1556228720-195a.jpg";
-      sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754542/saloniq/public/general/gen_1570172619644-d.jpg";
-    } else if (cat.includes("styling") || cat.includes("oil")) {
-      sec1 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754546/saloniq/public/general/gen_1527799820374-d.jpg";
-      sec2 = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754548/saloniq/public/general/gen_1560066984-138d.jpg";
-    }
-
-    return [
-      { id: "img-1", url: primary, label: "Front Bottle" },
-      { id: "img-2", url: sec1, label: "Formula & Swatch" },
-      { id: "img-3", url: sec2, label: "Salon Ritual" },
-    ];
+    return product.image ? [{ id: "img-1", url: product.image, label: "Product photo" }] : [];
   }, [product]);
 
   // Selected image index
@@ -433,14 +416,12 @@ export function ProductDetailPage() {
             </button>
 
             {/* Main Product Image */}
-            <img
-              src={activeImage.url}
+            {activeImage ? <img
+              src={optimizedSalonImageUrl(activeImage.url, 960)}
               alt={product.name}
               className="max-h-full max-w-full object-contain transition-all duration-300 group-hover:scale-105 pointer-events-none"
-              onError={(e) => {
-                e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754550/saloniq/public/general/gen_1556228578-0d85.jpg";
-              }}
-            />
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            /> : <ShoppingBag aria-label="No product photo" className="h-20 w-20 text-stone-300" />}
 
             {/* Mobile Image Slide Counter Dots */}
             {productImages.length > 1 && (
@@ -475,12 +456,10 @@ export function ProductDetailPage() {
                   aria-label={`View ${img.label}`}
                 >
                   <img
-                    src={img.url}
+                    src={optimizedSalonImageUrl(img.url, 240)}
                     alt={img.label}
                     className="h-full w-full object-cover rounded-lg"
-                    onError={(e) => {
-                      e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg";
-                    }}
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
                   {isSelected && (
                     <div className="absolute inset-0 bg-[#C9982E]/10 rounded-lg pointer-events-none" />
