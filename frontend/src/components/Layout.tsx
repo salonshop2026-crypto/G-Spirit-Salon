@@ -655,8 +655,11 @@ export default function Layout({ children }: LayoutProps) {
                           <DropdownMenuItem
                             key={branch.id}
                             onClick={() => {
-                              setSelectedBranch(branch.name);
-                              setActiveShopId(branch.id);
+                              if (setActiveShopId(branch.id, isAdmin)) {
+                                setSelectedBranch(branch.name);
+                              } else {
+                                toast.error('This account is locked to its assigned branch.');
+                              }
                             }}
                             className={cn(
                               "text-xs px-2.5 py-2.5 rounded-lg cursor-pointer flex items-center justify-between gap-2 transition-colors",

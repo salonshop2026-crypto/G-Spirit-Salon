@@ -1,8 +1,8 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { getPasswordResetRedirectUrl } from '@/config/passwordRecovery';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
-import { normalizedShopName } from '@/utils/shopFields';
 import { provisionAccount, setStaffPassword } from '@/services/accountProvisioning';
+import { normalizeShopName } from '@/lib/shopHours';
+import { saveCrmLoginAccount } from '@/services/adminCrmAccountService';
 
 export interface Shop {
   [key: string]: string; // Map of shopId to shopName
@@ -254,6 +254,11 @@ export const shopService = {
         photoUrl: admin.photo_url || undefined,
       }));
     }
+    const managerIds = (data || []).map(row => row.manager_id).filter(Boolean);
+    const managerProfiles = managerIds.length
+      ? await supabase.from('profiles').select('id, user_name, is_active').in('id', managerIds)
+      : { data: [], error: null };
+    if (managerProfiles.error) throw managerProfiles.error;
     const shops: ShopRecord[] = (data || []).map(row => ({
       id: String(row.id), name: row.shop_name, address: row.address || '',
       phone: row.phone_number || '', email: row.email || '', ownerName: row.owner_name || '',
@@ -265,8 +270,9 @@ export const shopService = {
       adminManagers: String(row.id) === '1' ? adminManagers : undefined,
       manager: row.manager_name ? {
         id: String(row.manager_id || `shop-${row.id}-manager`), fullName: row.manager_name,
-        phone: row.manager_phone || '', email: row.manager_email || '', userName: '',
-        role: 'MANAGER', status: 'active', assignedShopId: String(row.id), assignedAt: row.updated_at || '',
+        phone: row.manager_phone || '', email: row.manager_email || '',
+        userName: managerProfiles.data?.find(profile => profile.id === row.manager_id)?.user_name || row.manager_email || '',
+        role: 'MANAGER', status: managerProfiles.data?.find(profile => profile.id === row.manager_id)?.is_active === false ? 'inactive' : 'active', assignedShopId: String(row.id), assignedAt: row.updated_at || '',
       } : undefined,
     }));
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(shops));
@@ -304,8 +310,13 @@ export const shopService = {
     if (index === -1) {
       throw new Error(`Shop with ID ${shopId} not found`);
     }
-    if (updates.name && list.some(s => s.id !== String(shopId) && normalizedShopName(s.name) === normalizedShopName(updates.name!))) {
-      throw new Error('A shop with this name already exists.');
+    if (updates.name !== undefined) {
+      const normalizedName = normalizeShopName(updates.name);
+      if (!normalizedName) throw new Error('Shop name is required.');
+      const duplicate = list.some(
+        shop => String(shop.id) !== String(shopId) && normalizeShopName(shop.name) === normalizedName
+      );
+      if (duplicate) throw new Error('Shop name already exists. Please enter a different branch name.');
     }
 
     const updatedShop: ShopRecord = {
@@ -355,7 +366,12 @@ export const shopService = {
             } : {}),
           })
           .eq('id', Number(shopId)).select('id').single();
-    if (shopError) throw shopError;
+    if (shopError) {
+      if (shopError.code === '23505' || shopError.message.toLowerCase().includes('shop name already exists')) {
+        throw new Error('Shop name already exists. Please enter a different branch name.');
+      }
+      throw shopError;
+    }
     if (!savedShop) throw new Error('Shop update was not confirmed.');
     list[index] = updatedShop;
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
@@ -418,7 +434,17 @@ export const shopService = {
     }
 
     const tempPassword = managerData.password || generateSecureTemporaryPassword();
-    const managerId = `mgr-${Date.now()}`;
+    const account = await saveCrmLoginAccount({
+      role: 'MANAGER',
+      email: managerData.email.trim().toLowerCase(),
+      password: tempPassword,
+      userName: managerData.userName.trim(),
+      fullName: managerData.fullName.trim(),
+      phone: managerData.phone.trim(),
+      shopId: Number(shopId),
+      userId: targetShop.managerId,
+    });
+    const managerId = account.userId;
 
     const newManager: ShopManager = {
       id: managerId,
@@ -443,43 +469,6 @@ export const shopService = {
     const shopIndex = list.findIndex(s => String(s.id) === String(shopId));
     list[shopIndex] = targetShop;
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-
-    // Register user in Supabase Auth if configured (using server-side secure auth flow)
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data: authData, error: authErr } = await supabase.auth.signUp({
-          email: managerData.email,
-          password: tempPassword,
-        });
-
-        if (!authErr && authData.user) {
-          await supabase.from('profiles').upsert({
-            id: authData.user.id,
-            user_name: managerData.userName,
-            full_name: managerData.fullName,
-            email: managerData.email,
-            phone_number: managerData.phone,
-            role: 'ADMIN',
-            shop_id: Number(shopId),
-            photo_url: managerData.photoUrl || null,
-            aadhaar_doc_url: managerData.aadhaarDoc?.url || null,
-            aadhaar_number: managerData.aadhaarDoc?.maskedNumber || null,
-            pan_doc_url: managerData.panDoc?.url || null,
-            pan_number: managerData.panDoc?.maskedNumber || null,
-            is_active: true,
-          });
-
-          await supabase.from('shops').update({
-            manager_id: authData.user.id,
-            manager_name: managerData.fullName,
-            manager_phone: managerData.phone,
-            manager_email: managerData.email,
-          }).eq('id', Number(shopId));
-        }
-      } catch (authErr) {
-        console.warn('Supabase manager account sync warning:', authErr);
-      }
-    }
 
     return {
       success: true,
@@ -524,26 +513,11 @@ export const shopService = {
 
     const tempPassword = newPassword || generateSecureTemporaryPassword();
 
-    // Persist new password to local manager record
-    if (shop.manager) {
-      shop.manager.password = tempPassword;
-      const shopIndex = list.findIndex(s => String(s.id) === String(shopId));
-      if (shopIndex !== -1) {
-        list[shopIndex] = shop;
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      }
-    }
-
-    // If Supabase is configured, trigger secure password update
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.auth.resetPasswordForEmail(shop.manager.email, {
-          redirectTo: getPasswordResetRedirectUrl(),
-        });
-      } catch (e) {
-        console.warn('Supabase password reset warning:', e);
-      }
-    }
+    await saveCrmLoginAccount({
+      role: 'MANAGER', email: shop.manager.email, password: tempPassword,
+      userName: shop.manager.userName, fullName: shop.manager.fullName, phone: shop.manager.phone,
+      shopId: Number(shopId), userId: shop.manager.id,
+    });
 
     return {
       success: true,
@@ -897,10 +871,15 @@ export const shopService = {
    */
   registerShop: async (shopData: RegisterShopRequest, token?: string) => {
     try {
+      const requestedName = shopData.shopName?.trim() || 'New Salon';
+      const existingShops = await shopService.getShopsList();
+      if (existingShops.some(shop => normalizeShopName(shop.name) === normalizeShopName(requestedName))) {
+        throw new Error('Shop name already exists. Please enter a different branch name.');
+      }
       if (isSupabaseConfigured && supabase) {
         const { data, error } = await supabase.from('shops').insert([
           {
-            shop_name: shopData.shopName || 'New Salon',
+            shop_name: requestedName,
             address: shopData.address || '',
             phone_number: shopData.phoneNumber || '',
             email: shopData.email || '',
@@ -909,7 +888,12 @@ export const shopService = {
           },
         ]).select().single();
 
-        if (error) throw error;
+        if (error) {
+          if (error.code === '23505') {
+            throw new Error('Shop name already exists. Please enter a different branch name.');
+          }
+          throw error;
+        }
         return { success: true, message: 'Shop registered successfully', data };
       }
 

@@ -11,7 +11,7 @@ import {
   StaffAttendanceRecord,
   AttendanceStatus
 } from '@/contexts/AttendanceContext';
-import { getActiveShopIdSync, isManagerShopLocked } from '@/services/salonDataService';
+import { getActiveShopIdSync, isManagerShopLocked, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -85,7 +85,7 @@ export default function AttendanceManagement() {
     if (isManager) {
       return user?.shopId ? Number(user.shopId) : getActiveShopIdSync();
     }
-    return 0; // 0 = All Branches for Admins
+    return getActiveShopIdSync();
   });
 
   useEffect(() => {
@@ -94,6 +94,12 @@ export default function AttendanceManagement() {
       setSelectedShopFilter(branchId);
     }
   }, [isManager, user]);
+
+  useEffect(() => subscribeToActiveShop((shopId) => {
+    setSelectedShopFilter(isManager && user?.shopId ? Number(user.shopId) : shopId);
+    setSearchQuery('');
+    setStatusFilter('ALL');
+  }), [isManager, user?.shopId]);
 
   // Main View Switch: 'daily' vs 'monthly'
   const [activeTab, setActiveTab] = useState<'daily' | 'monthly'>('daily');
@@ -208,7 +214,7 @@ export default function AttendanceManagement() {
       ['SALONIQ CRM - Monthly Staff Attendance Report'],
       [
         `Month/Year: ${selectedMonth}/${selectedYear}`,
-        `Branch Filter: ${selectedShopFilter === 0 ? 'All Branches' : getShopNameById(selectedShopFilter)}`
+        `Branch Filter: ${getShopNameById(selectedShopFilter)}`
       ],
       [''],
       ['Staff Name', 'Role', 'Branch', 'Date', 'Status', 'Punch In Time', 'Approval Status', 'Approved By', 'Notes']
@@ -283,13 +289,18 @@ export default function AttendanceManagement() {
             <div className="min-w-[190px]">
               <Select
                 value={String(selectedShopFilter)}
-                onValueChange={(val) => setSelectedShopFilter(Number(val))}
+                onValueChange={(val) => {
+                  const shopId = Number(val);
+                  if (!setActiveShopId(shopId, isAdmin)) {
+                    toast.error('This branch cannot be selected for the current account.');
+                    setSelectedShopFilter(getActiveShopIdSync());
+                  }
+                }}
               >
                 <SelectTrigger className="bg-background border-input text-foreground text-xs h-9 font-semibold">
                   <SelectValue placeholder="Select Branch" />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border text-foreground">
-                  <SelectItem value="0" className="text-xs font-medium">All Branches</SelectItem>
                   {branches.map(branch => <SelectItem key={branch.id} value={branch.id} className="text-xs font-medium">{branch.name}</SelectItem>)}
                 </SelectContent>
               </Select>

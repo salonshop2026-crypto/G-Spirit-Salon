@@ -273,20 +273,19 @@ export default function TallyPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header & Controls Bar */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 min-w-0">
+          <h1 className="shrink-0 text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 lg:whitespace-nowrap">
             <BarChart3 className="h-6 w-6 text-amber-500" />
             Tally Records & Revenue Log
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground lg:leading-snug lg:max-w-xl">
             Track daily sales, monthly revenue totals, and download statements in CSV or PDF formats.
           </p>
-        </div>
+      </div>
 
-        {/* Right Action Bar (Mode Switcher + Date/Month Filter + Export Dropdown) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+        {/* Sticky Action Bar (Mode Switcher + Date/Month Filter + Export Dropdown) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center sm:justify-end gap-2 w-full p-2.5 bg-card/95 backdrop-blur-md border-2 border-slate-300 dark:border-slate-700 rounded-xl shadow-sm lg:sticky lg:top-[60px] lg:z-30">
           {/* Mode Switcher Tabs (Daily vs Monthly) */}
           <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
             <button
@@ -447,7 +446,6 @@ export default function TallyPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
 
       {/* Main Table & Mobile Card Container */}
       <div className="rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md overflow-hidden bg-card">

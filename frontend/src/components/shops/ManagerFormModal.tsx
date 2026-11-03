@@ -35,6 +35,7 @@ import {
   DocumentMetadata,
   shopService
 } from '@/services/shopService';
+import { saveCrmLoginAccount } from '@/services/adminCrmAccountService';
 
 interface ManagerFormModalProps {
   isOpen: boolean;
@@ -74,9 +75,8 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
         setPhone(currentManager.phone);
         setUserName(currentManager.userName);
         setEmail(currentManager.email);
-        const mgrPass = currentManager.password || `${currentManager.userName || 'manager'}@123`;
-        setPassword(mgrPass);
-        setConfirmPassword(mgrPass);
+        setPassword('');
+        setConfirmPassword('');
         setPhotoUrl(currentManager.photoUrl);
         setAadhaarDoc(currentManager.aadhaarDoc);
         setPanDoc(currentManager.panDoc);
@@ -137,15 +137,15 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
     }
 
     // Password validation for manager
-    if (!password) {
+    if (mode !== 'edit' && !password) {
       toast.error('Admin must set a password for the manager');
       return;
     }
-    if (password.length < 6) {
+    if (password && password.length < 6) {
       toast.error('Password must be at least 6 characters long');
       return;
     }
-    if (password !== confirmPassword) {
+    if (password && password !== confirmPassword) {
       toast.error('Passwords do not match');
       return;
     }
@@ -166,16 +166,16 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
           panDoc,
         };
 
-        await shopService.updateShop(shop.id, {
-          manager: updatedManager,
+        const account = await saveCrmLoginAccount({
+          role: 'MANAGER', email: updatedManager.email, password: password || undefined,
+          userName: updatedManager.userName, fullName: updatedManager.fullName,
+          phone: updatedManager.phone, shopId: Number(shop.id), userId: currentManager.id,
         });
-
-        if (password && password !== currentManager.password) {
-          await shopService.resetManagerCredentials(shop.id, currentManager.id, password);
-        }
+        updatedManager.id = account.userId;
+        await shopService.updateShop(shop.id, { manager: updatedManager, managerId: account.userId });
 
         toast.success(`Manager profile for ${fullName} updated successfully`);
-        onSuccess({ manager: updatedManager, temporaryPassword: password });
+        onSuccess({ manager: updatedManager, temporaryPassword: password || undefined });
         onClose();
       } else {
         // Assign or replace manager (with admin-created password)
@@ -380,11 +380,11 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter password (min. 6 chars)"
+                    placeholder={mode === 'edit' ? 'Leave blank to keep current password' : 'Enter password (min. 6 chars)'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode !== 'edit'}
                   />
                   <button
                     type="button"
@@ -405,11 +405,11 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Confirm password"
+                    placeholder={mode === 'edit' ? 'Confirm only when changing password' : 'Confirm password'}
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
-                    required
+                    required={mode !== 'edit'}
                   />
                   <button
                     type="button"
@@ -424,7 +424,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               </div>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Click the eye icon to view or hide the password. Password can be updated directly by admin.
+              {mode === 'edit' ? 'Leave both password fields blank to keep the current login password.' : 'The saved password will be shown once after the account is created.'}
             </p>
           </div>
 

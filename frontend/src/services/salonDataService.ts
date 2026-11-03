@@ -184,10 +184,16 @@ export function getTrustedStaffName(): string | null {
  * Allows Admin users to switch the operational shop.
  * Ignored if current user is locked as a Manager or Staff member.
  */
-export function setActiveShopId(shopId: number): boolean {
-  if (isShopLockedToManager || isStaffLocked) {
+export function setActiveShopId(shopId: number, adminOverride = false): boolean {
+  if ((isShopLockedToManager || isStaffLocked) && !adminOverride) {
     console.warn('[salonDataService] Access Denied: Manager or Staff account cannot switch shop context.');
     return false;
+  }
+  if (adminOverride) {
+    isShopLockedToManager = false;
+    isStaffLocked = false;
+    trustedStaffIdState = null;
+    trustedStaffNameState = null;
   }
   const idNum = Number(shopId);
   if (isNaN(idNum) || idNum <= 0) return false;

@@ -132,7 +132,17 @@ export default function Purchases() {
       }
 
       return true;
-    }).sort((a, b) => new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime());
+    }).sort((a, b) => {
+      // Keep purchases that still need attention at the top. A balance check is
+      // more reliable than the label alone for older or partially-paid records.
+      const aIsPaid = (a.balanceAmount || 0) <= 0 || a.paymentStatus === 'Paid';
+      const bIsPaid = (b.balanceAmount || 0) <= 0 || b.paymentStatus === 'Paid';
+
+      if (aIsPaid !== bIsPaid) return aIsPaid ? 1 : -1;
+
+      // Within each payment group, show the most recent purchase first.
+      return new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime();
+    });
   }, [purchases, selectedYear, selectedMonth, statusFilter, searchTerm]);
 
   // KPI Metrics based on filtered date range

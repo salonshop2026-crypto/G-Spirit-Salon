@@ -189,7 +189,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       toast.error('Password must be at least 8 characters long');
       return;
     }
-    if (password !== confirmPassword) {
+    if (password && password !== confirmPassword) {
       toast.error('Passwords do not match');
       return;
     }
@@ -445,7 +445,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 <div className="relative">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Confirm password"
+                    placeholder={mode === 'edit' ? 'Confirm only when changing password' : 'Confirm password'}
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     className="h-8 text-xs bg-background border-input text-foreground pr-8 font-mono"
@@ -464,7 +464,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
               </div>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Click the eye icon to view or hide the password. Password can be updated directly by admin.
+              {mode === 'edit' ? 'Leave both password fields blank to keep the current login password.' : 'The saved password will be shown once after the account is created.'}
             </p>
           </div>
 

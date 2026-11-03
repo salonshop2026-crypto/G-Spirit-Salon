@@ -6,7 +6,10 @@ import {
   AlertCircle,
   Clock,
   CheckCircle2,
-  Loader2
+  Loader2,
+  Users,
+  UserRound,
+  Store
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,9 +17,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { usePublicNotifications, PublicNotificationItem } from '@/contexts/PublicNotificationsContext';
+import { usePublicNotifications, PublicNotificationItem, type NotificationAudience } from '@/contexts/PublicNotificationsContext';
 import { dispatchPushNotification, isPushSupported } from '@/lib/pushNotifications';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function PushNotificationsManagement() {
   const {
@@ -28,6 +32,7 @@ export default function PushNotificationsManagement() {
   // Form State - ONLY Title & Message
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [audiences, setAudiences] = useState<NotificationAudience[]>(['public']);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Delete Confirmation Dialog State
@@ -49,6 +54,10 @@ export default function PushNotificationsManagement() {
       toast.error('Notification message is required.');
       return;
     }
+    if (audiences.length === 0) {
+      toast.error('Select at least one audience.');
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -57,10 +66,11 @@ export default function PushNotificationsManagement() {
       await createNotification({
         title: trimmedTitle,
         message: trimmedMessage,
+        audiences,
       });
 
       // 2. Dispatch browser push notification if supported
-      if (isPushSupported()) {
+      if (audiences.includes('public') && isPushSupported()) {
         try {
           await dispatchPushNotification({
             title: trimmedTitle,
@@ -72,9 +82,10 @@ export default function PushNotificationsManagement() {
         }
       }
 
-      toast.success('Notification published successfully to public users!');
+      toast.success(`Notification sent to ${audiences.map(item => item === 'public' ? 'Public/Customers' : item === 'manager' ? 'Managers' : 'Staff').join(', ')}.`);
       setTitle('');
       setMessage('');
+      setAudiences(['public']);
     } catch (err) {
       console.error('Failed to send notification:', err);
       toast.error('Failed to publish notification. Please try again.');
@@ -82,6 +93,18 @@ export default function PushNotificationsManagement() {
       setIsSubmitting(false);
     }
   };
+
+  const toggleAudience = (audience: NotificationAudience) => {
+    setAudiences(current => current.includes(audience)
+      ? current.filter(item => item !== audience)
+      : [...current, audience]);
+  };
+
+  const audienceOptions: Array<{ value: NotificationAudience; label: string; description: string; icon: React.ElementType }> = [
+    { value: 'public', label: 'Public / Customers', description: 'Customer website and app', icon: Store },
+    { value: 'manager', label: 'Managers', description: 'Manager dashboard bell', icon: UserRound },
+    { value: 'staff', label: 'Staff', description: 'Staff dashboard bell', icon: Users },
+  ];
 
   const handleDelete = async () => {
     if (!deleteConfirmId) return;
@@ -124,11 +147,33 @@ export default function PushNotificationsManagement() {
             Send New Notification
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Broadcast a text notification instantly to all customers visiting the salon website.
+            Choose one or more audiences, then publish the message instantly.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5">
           <form onSubmit={handleSubmit} className="space-y-4">
+            <fieldset className="space-y-2" disabled={isSubmitting}>
+              <legend className="text-xs font-semibold text-foreground">Send to <span className="text-rose-500">*</span></legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {audienceOptions.map(option => {
+                  const selected = audiences.includes(option.value);
+                  const Icon = option.icon;
+                  return (
+                    <label key={option.value} className={cn(
+                      'flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-amber-500/40',
+                      selected ? 'border-amber-500/60 bg-amber-500/10' : 'border-border/70 bg-background hover:bg-muted/40'
+                    )}>
+                      <input type="checkbox" checked={selected} onChange={() => toggleAudience(option.value)} className="mt-0.5 h-4 w-4 rounded border-border text-amber-500 focus:ring-amber-500" />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground"><Icon className="h-3.5 w-3.5 shrink-0" />{option.label}</span>
+                        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{option.description}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {audiences.length === 0 && <p className="text-xs text-rose-600" role="alert">Select at least one audience before publishing.</p>}
+            </fieldset>
             {/* 1. Notification Title (Required) */}
             <div className="space-y-1.5">
               <Label htmlFor="notif-title" className="text-xs font-semibold text-foreground flex items-center justify-between">
@@ -168,7 +213,7 @@ export default function PushNotificationsManagement() {
             <div className="pt-2 flex justify-end">
               <Button
                 type="submit"
-                disabled={isSubmitting || !title.trim() || !message.trim()}
+                disabled={isSubmitting || !title.trim() || !message.trim() || audiences.length === 0}
                 className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold px-6 shadow-sm shadow-amber-500/20"
               >
                 {isSubmitting ? (
@@ -237,6 +282,9 @@ export default function PushNotificationsManagement() {
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         {n.message}
                       </p>
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {n.audiences.map(audience => <span key={audience} className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-foreground">{audience === 'public' ? 'Public / Customers' : audience === 'manager' ? 'Managers' : 'Staff'}</span>)}
+                      </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground pt-1">
                         <Clock className="h-3 w-3" />
                         <span>Sent: {formattedDate}</span>

@@ -87,6 +87,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   // Sync active shop transitions
   useEffect(() => {
     return subscribeToActiveShop((newId) => {
+      setRecords([]);
       setActiveShopId(newId);
     });
   }, []);
@@ -103,6 +104,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase
         .from('staff_attendance')
         .select('*')
+        .eq('shop_id', activeShopId)
         .order('date', { ascending: false });
 
       if (error) {
@@ -133,7 +135,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [saveRecordsLocally]);
+  }, [activeShopId, saveRecordsLocally]);
 
   useEffect(() => {
     void refreshAttendance();
@@ -204,15 +206,18 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
         if (error) {
           reportPersistenceError('public.staff_attendance:upsert', error);
+          await refreshAttendance();
+          throw new Error(error.message || 'Attendance was not saved.');
         }
       } catch (err) {
-        console.warn('[AttendanceContext] Supabase upsert error, local persistence intact:', err);
+        await refreshAttendance();
+        throw err instanceof Error ? err : new Error('Attendance was not saved.');
       }
     }
 
     toast.success(`Punch-in recorded at ${finalPunchTime}. Pending manager approval.`);
     return { success: true, message: `Punch-in recorded at ${finalPunchTime}.` };
-  }, [employees, activeShopId, records, saveRecordsLocally]);
+  }, [employees, activeShopId, records, saveRecordsLocally, refreshAttendance]);
 
   // Approve single attendance record
   const approveAttendance = useCallback(async (
@@ -249,15 +254,18 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
         if (error) {
           reportPersistenceError('public.staff_attendance:update_approve', error);
+          await refreshAttendance();
+          throw new Error(error.message || 'Attendance approval was not saved.');
         }
       } catch (err) {
-        console.warn('[AttendanceContext] Supabase approve sync error:', err);
+        await refreshAttendance();
+        throw err instanceof Error ? err : new Error('Attendance approval was not saved.');
       }
     }
 
     toast.success(`Attendance approved for ${target.staffName}.`);
     return { success: true };
-  }, [records, saveRecordsLocally]);
+  }, [records, saveRecordsLocally, refreshAttendance]);
 
   // Batch approve all present for a date and shop
   const approveAllPresent = useCallback(async (
@@ -311,15 +319,18 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
         const { error } = await query;
         if (error) {
           reportPersistenceError('public.staff_attendance:batch_approve', error);
+          await refreshAttendance();
+          throw new Error(error.message || 'Attendance approvals were not saved.');
         }
       } catch (err) {
-        console.warn('[AttendanceContext] Supabase batch approve sync error:', err);
+        await refreshAttendance();
+        throw err instanceof Error ? err : new Error('Attendance approvals were not saved.');
       }
     }
 
     toast.success(`Successfully approved ${count} staff attendance record(s).`);
     return { success: true, count };
-  }, [records, saveRecordsLocally]);
+  }, [records, saveRecordsLocally, refreshAttendance]);
 
   // Manual override (e.g. Manager manually marks Present or Absent)
   const manualOverrideStatus = useCallback(async (
@@ -358,7 +369,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
     if (isSupabaseConfigured) {
       try {
-        await supabase
+        const { error } = await supabase
           .from('staff_attendance')
           .upsert({
             id: record.id,
@@ -375,14 +386,20 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
             notes: record.notes,
             updated_at: record.updatedAt
           }, { onConflict: 'staff_id,date' });
+        if (error) {
+          reportPersistenceError('public.staff_attendance:manual_override', error);
+          await refreshAttendance();
+          throw new Error(error.message || 'Attendance status was not saved.');
+        }
       } catch (err) {
-        console.warn('[AttendanceContext] Supabase override error:', err);
+        await refreshAttendance();
+        throw err instanceof Error ? err : new Error('Attendance status was not saved.');
       }
     }
 
     toast.success(`Updated ${sName} status to ${status}.`);
     return { success: true };
-  }, [employees, activeShopId, records, saveRecordsLocally]);
+  }, [employees, activeShopId, records, saveRecordsLocally, refreshAttendance]);
 
   // Synthesize daily attendance with Auto-Absent heuristic
   const getDailyAttendance = useCallback((

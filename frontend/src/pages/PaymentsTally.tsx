@@ -3,7 +3,7 @@ import { useStaff, type Employee, type StaffType } from '@/contexts/StaffContext
 import { useAppointments, Appointment } from '@/contexts/AppointmentsContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useServices } from '@/contexts/ServicesContext';
-import { getActiveShopIdSync, subscribeToActiveShop, isManagerShopLocked } from '@/services/salonDataService';
+import { createId, getActiveShopIdSync, subscribeToActiveShop, isManagerShopLocked } from '@/services/salonDataService';
 import {
   StaffDailyExpense,
   fetchStaffExpenses,
@@ -69,6 +69,7 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { settlePaymentTallyMonth } from '@/services/paymentTallySettlement';
 
 const EXPENSE_CATEGORIES = [
   'Food / Meals',
@@ -80,7 +81,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export default function PaymentsTally() {
-  const { employees, settleStaffCredit } = useStaff();
+  const { employees } = useStaff();
   const { appointments } = useAppointments();
   const { customers } = useCustomers();
   const { services } = useServices();
@@ -189,6 +190,26 @@ export default function PaymentsTally() {
   const [expenseCategory, setExpenseCategory] = useState<string>('Food / Meals');
   const [expenseNote, setExpenseNote] = useState<string>('');
   const [isSubmittingExpense, setIsSubmittingExpense] = useState<boolean>(false);
+  const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState<boolean>(false);
+  const desktopStaffSelectorRef = useRef<HTMLDivElement | null>(null);
+  const [desktopStaffSelectorHeight, setDesktopStaffSelectorHeight] = useState(0);
+
+  useEffect(() => {
+    const element = desktopStaffSelectorRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const updateHeight = () => setDesktopStaffSelectorHeight(element.getBoundingClientRect().height);
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shopStaff.length]);
+
+  const openExpenseDialogForDate = (date: string) => {
+    setExpenseDate(date);
+    setExpenseAmount('');
+    setExpenseNote('');
+    setIsExpenseDialogOpen(true);
+  };
 
   // Edit Expense Dialog State
   const [editingExpense, setEditingExpense] = useState<StaffDailyExpense | null>(null);
@@ -200,6 +221,9 @@ export default function PaymentsTally() {
   // Settlement Confirmation Dialog
   const [isSettleModalOpen, setIsSettleModalOpen] = useState<boolean>(false);
   const [settleLoanDeduction, setSettleLoanDeduction] = useState<boolean>(true);
+  const [settleExpenseDeduction, setSettleExpenseDeduction] = useState<boolean>(true);
+  const [isSettling, setIsSettling] = useState(false);
+  const settlementRequestId = useRef<string | null>(null);
   const [settlementSuccessReceipt, setSettlementSuccessReceipt] = useState<{
     staffName: string;
     staffType: StaffType;
@@ -209,6 +233,8 @@ export default function PaymentsTally() {
     staffGrossCommission: number;
     deductedExpenses: number;
     recoveredLoan: number;
+    carriedExpenses: number;
+    carriedLoan: number;
     finalStaffPayment: number;
     finalAdminCommission: number;
     settledAt: string;
@@ -270,6 +296,7 @@ export default function PaymentsTally() {
       toast.success(`Expense of ₹${amountNum.toLocaleString('en-IN')} logged for ${selectedStaff.name}!`);
       setExpenseAmount('');
       setExpenseNote('');
+      setIsExpenseDialogOpen(false);
       loadExpenses();
     } catch (err: unknown) {
       toast.error('Failed to save expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
@@ -392,7 +419,9 @@ export default function PaymentsTally() {
       }
 
       // Expenses for this day
-      const dayExpenses = expenses.filter(e => e.date === dateStr);
+      // A carried expense keeps its original audit date but is presented on the
+      // first day of the month it was deferred into so monthly totals stay exact.
+      const dayExpenses = expenses.filter(e => e.date === dateStr || (day === 1 && e.deferredToMonth === `${monthYearString}-01`));
       const totalDailyExpenses = dayExpenses.reduce((sum, e) => sum + e.amount, 0);
 
       rows.push({
@@ -476,19 +505,31 @@ export default function PaymentsTally() {
   }
 
   const remainingLoanBalance = staffOutstandingCredits - applicableLoanDeduction;
+  const settlementExpenseDeduction = settleExpenseDeduction ? monthTotals.totalExpenses : 0;
+  const settlementCommissionAvailable = Math.max(0, (staffType === 'ADMIN_STAFF' ? monthTotals.totalEarnings : staffGrossCommission) - settlementExpenseDeduction);
+  const settlementLoanDeduction = settleLoanDeduction ? Math.min(staffOutstandingCredits, settlementCommissionAvailable) : 0;
+  const settlementStaffPayment = staffType === 'ADMIN_STAFF' ? 0 : Math.max(0, staffGrossCommission - settlementExpenseDeduction - settlementLoanDeduction);
+  const settlementAdminCommission = staffType === 'ADMIN_STAFF'
+    ? Math.max(0, monthTotals.totalEarnings - settlementExpenseDeduction - settlementLoanDeduction)
+    : monthTotals.totalAdminShare + settlementExpenseDeduction + settlementLoanDeduction;
+
+  const openSettlementModal = () => {
+    settlementRequestId.current = null;
+    setSettleExpenseDeduction(true);
+    setSettleLoanDeduction(true);
+    setIsSettleModalOpen(true);
+  };
 
   // Handle Settle Month Execution
   const handleExecuteSettlement = async () => {
-    if (!selectedStaff) return;
+    if (!selectedStaff || isSettling) return;
+    const requestId = settlementRequestId.current || createId();
+    settlementRequestId.current = requestId;
+    setIsSettling(true);
     try {
-
-    if (settleLoanDeduction && applicableLoanDeduction > 0) {
-      await settleStaffCredit(selectedStaff.id, applicableLoanDeduction, {
-        notes: `Settled via ${monthName} ${selectedYear} Payments Tally commission payout`,
-        paymentMode: 'salary_deduction',
-        recordedBy: 'Admin'
-      });
-    }
+    await settlePaymentTallyMonth({ requestId, shopId: activeShopId, staffId: selectedStaff.id, month: monthYearString,
+      carryExpenses: !settleExpenseDeduction, carryLoan: !settleLoanDeduction || settlementLoanDeduction === 0, expenseAmount: monthTotals.totalExpenses,
+      loanAmount: settlementLoanDeduction, creditRevision: selectedStaff.creditRevision || 0 });
 
     const receipt = {
       staffName: selectedStaff.name,
@@ -497,42 +538,47 @@ export default function PaymentsTally() {
       totalEarnings: monthTotals.totalEarnings,
       adminShare: monthTotals.totalAdminShare,
       staffGrossCommission,
-      deductedExpenses: monthTotals.totalExpenses,
-      recoveredLoan: settleLoanDeduction ? applicableLoanDeduction : 0,
-      finalStaffPayment,
-      finalAdminCommission,
+      deductedExpenses: settlementExpenseDeduction,
+      recoveredLoan: settlementLoanDeduction,
+      carriedExpenses: settleExpenseDeduction ? 0 : monthTotals.totalExpenses,
+      carriedLoan: settleLoanDeduction && settlementLoanDeduction > 0 ? 0 : staffOutstandingCredits,
+      finalStaffPayment: settlementStaffPayment,
+      finalAdminCommission: settlementAdminCommission,
       settledAt: new Date().toLocaleString('en-IN')
     };
 
     setSettlementSuccessReceipt(receipt);
     setIsSettleModalOpen(false);
+    settlementRequestId.current = null;
+    await loadExpenses();
     toast.success(`Payout summary generated for ${selectedStaff.name}!`);
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Credit deduction failed.'); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Settlement failed. Nothing was recorded.'); }
+    finally { setIsSettling(false); }
   };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* 1. Header & Navigation Context */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/60 pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border/60 pb-4">
+        <div className="min-w-0 lg:flex lg:items-center lg:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5 whitespace-nowrap">
               <span className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-xs">
                 <Coins className="h-6 w-6 stroke-[2.5]" />
               </span>
               Payments Tally
             </h1>
-            <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs py-0.5 px-2.5 font-semibold">
+            <Badge variant="outline" className="hidden xl:inline-flex shrink-0 whitespace-nowrap bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs py-0.5 px-2.5 font-semibold">
               {isManagerShopLocked() ? 'Branch Staff Settlement & Tally' : 'Admin Commission & Staff Settlement'}
             </Badge>
           </div>
-          <p className="text-xs lg:text-sm text-muted-foreground mt-1">
+          <p className="text-xs lg:text-sm text-muted-foreground mt-1 lg:mt-0 lg:max-w-xl lg:leading-snug">
             Track daily appointments earnings (55% Admin / 45% Staff), log daily expenses, recover staff loans, and calculate monthly settlements.
           </p>
         </div>
 
         {/* Month & Year Calendar Selector */}
-        <div className="inline-flex items-center gap-1.5 p-1 bg-card border-2 border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
+        <div className="inline-flex shrink-0 items-center gap-1.5 p-1 bg-card border-2 border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
           <Button
             variant="ghost"
             size="icon"
@@ -575,9 +621,10 @@ export default function PaymentsTally() {
         </div>
       </div>
 
+      <div className="contents md:block md:space-y-6">
       {/* 2. Staff Selector Bar (Desktop view - hidden on mobile) */}
-      <Card className="hidden md:block bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-        <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-4">
+      <Card ref={desktopStaffSelectorRef} className="hidden md:block md:sticky md:top-[60px] md:z-30 bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <CardHeader className="bg-muted/30 border-b border-border/60 py-2 px-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <User className="h-4 w-4 text-amber-500" />
@@ -590,8 +637,8 @@ export default function PaymentsTally() {
             </span>
           </div>
         </CardHeader>
-        <CardContent className="p-3.5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <CardContent className="p-2.5">
+          <div className="grid grid-cols-3 lg:grid-cols-5 xl:grid-cols-10 gap-1.5">
             {shopStaff.map((emp) => {
               const isSelected = emp.id === selectedStaff?.id;
               const hasLoan = (emp.credits || 0) > 0;
@@ -602,21 +649,22 @@ export default function PaymentsTally() {
                   key={emp.id}
                   type="button"
                   onClick={() => setSelectedStaffId(emp.id)}
-                  className={`relative p-3 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-2 cursor-pointer group ${
+                  title={`${emp.name} — ${emp.role}`}
+                  className={`relative min-w-0 p-2 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 cursor-pointer group ${
                     isSelected
                       ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 text-slate-950 border-amber-500 shadow-md shadow-amber-500/20 ring-2 ring-amber-400/50'
                       : 'bg-background hover:bg-muted/70 text-foreground border-border/60 hover:border-amber-500/50 shadow-2xs'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Avatar className={`h-10 w-10 border-2 shrink-0 ${isSelected ? 'border-slate-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Avatar className={`h-8 w-8 border-2 shrink-0 ${isSelected ? 'border-slate-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
                       <AvatarImage src={emp.photo} alt={emp.name} />
                       <AvatarFallback className={isSelected ? 'bg-slate-900 text-amber-300 font-bold' : 'bg-muted text-foreground'}>
                         {(emp.name || 'Staff').split(' ').map(n => n[0]).join('')}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1 flex-wrap">
+                      <div className="flex items-center gap-1 min-w-0">
                         <p className={`text-xs font-bold truncate ${isSelected ? 'text-slate-950 font-extrabold' : 'text-foreground group-hover:text-amber-600 dark:group-hover:text-amber-400'}`}>
                           {emp.name}
                         </p>
@@ -624,21 +672,21 @@ export default function PaymentsTally() {
                           <span className={`inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full ${
                             isSelected ? 'bg-slate-950 text-amber-300' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                           }`}>
-                            <Crown className="h-2.5 w-2.5" /> Admin
+                            <Crown className="h-2.5 w-2.5" /> <span className="xl:hidden 2xl:inline">Admin</span>
                           </span>
                         )}
                         {empStaffType === 'MANAGER_STAFF' && (
                           <span className={`inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full ${
                             isSelected ? 'bg-indigo-950 text-indigo-200' : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30'
                           }`}>
-                            <ShieldCheck className="h-2.5 w-2.5" /> Manager
+                            <ShieldCheck className="h-2.5 w-2.5" /> <span className="xl:hidden 2xl:inline">Manager</span>
                           </span>
                         )}
                         {empStaffType === 'REGULAR_STAFF' && (
                           <span className={`inline-flex items-center gap-0.5 text-[9px] font-medium px-1.5 py-0.2 rounded-full ${
                             isSelected ? 'bg-slate-900/30 text-slate-800' : 'bg-muted text-muted-foreground border border-border/60'
                           }`}>
-                            Regular
+                            <span className="xl:hidden 2xl:inline">Regular</span>
                           </span>
                         )}
                       </div>
@@ -648,7 +696,7 @@ export default function PaymentsTally() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 border-t border-border/40 gap-1 flex-wrap">
+                  <div className="flex items-center justify-between pt-1 border-t border-border/40 gap-1 flex-wrap xl:hidden 2xl:flex">
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold ${
                       isSelected
                         ? 'bg-slate-950 text-slate-100'
@@ -769,18 +817,19 @@ export default function PaymentsTally() {
 
       {/* Desktop Main Management Sections (hidden on mobile, visible on desktop >= 768px) */}
       <div className="hidden md:block space-y-6">
-        {/* 3. Daily Expense Entry Section (Positioned directly below staff selector, above table) */}
-        <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-        <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-4">
+        {/* 3. Daily Expense Entry Dialog (opened from a table row) */}
+        <Dialog open={isExpenseDialogOpen} onOpenChange={setIsExpenseDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto bg-card text-card-foreground border border-border/60 p-0 rounded-2xl">
+        <DialogHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-4 text-left">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+              <DialogTitle className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Receipt className="h-4 w-4 text-amber-500" />
                 Log Daily Expense for {selectedStaff ? selectedStaff.name : 'Selected Staff'}
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
                 Daily expenses logged here are deducted from staff's 45% commission during monthly settlement.
-              </CardDescription>
+              </DialogDescription>
             </div>
             {expenses.length > 0 && (
               <Badge variant="outline" className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 text-xs py-1 font-semibold">
@@ -788,8 +837,8 @@ export default function PaymentsTally() {
               </Badge>
             )}
           </div>
-        </CardHeader>
-        <CardContent className="p-4 space-y-4">
+        </DialogHeader>
+        <div className="p-4 space-y-4">
           <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div>
               <Label className="text-xs text-foreground font-semibold mb-1.5 block">Expense Date</Label>
@@ -937,8 +986,9 @@ export default function PaymentsTally() {
               </details>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </DialogContent>
+      </Dialog>
 
       {/* 4. Daily Earnings Table */}
       <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
@@ -974,9 +1024,12 @@ export default function PaymentsTally() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto max-h-[580px] scrollbar-thin scrollbar-thumb-border">
+          <div className="overflow-x-auto lg:overflow-visible scrollbar-thin scrollbar-thumb-border">
             <table className="w-full text-xs text-left border-collapse">
-              <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs">
+              <thead
+                className="sticky z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
+                style={{ top: `${60 + desktopStaffSelectorHeight + 8}px` }}
+              >
                 <tr>
                   <th className="py-3 px-4">Staff Member</th>
                   <th className="py-3 px-4">
@@ -1117,8 +1170,9 @@ export default function PaymentsTally() {
 
                         {/* Daily Expenses */}
                         <td className="py-2.5 px-4 text-right whitespace-nowrap font-mono bg-rose-500/5">
-                          {hasExpense ? (
-                            <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {hasExpense ? (
+                              <>
                               <span className="font-bold text-rose-600 dark:text-rose-400">
                                 ₹{row.totalDailyExpenses.toLocaleString('en-IN')}
                               </span>
@@ -1127,10 +1181,22 @@ export default function PaymentsTally() {
                                   ({row.expensesCount})
                                 </span>
                               )}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground/40">-</span>
-                          )}
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground/40">-</span>
+                            )}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => openExpenseDialogForDate(row.dateStr)}
+                              className="h-7 w-7 shrink-0 rounded-full border-rose-300 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-800 dark:hover:bg-rose-950"
+                              aria-label={`Add expense for ${row.formattedDate}`}
+                              title={`Add expense for ${row.formattedDate}`}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
 
@@ -1364,8 +1430,11 @@ export default function PaymentsTally() {
           </div>
         </CardContent>
       </Card>
+      </div>
+      </div>
 
       {/* 5. Monthly Settlement Calculation & Final Admin Commission */}
+      <div className="hidden md:block">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Card A: Monthly Settlement Summary (Staff Payout) */}
         <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
@@ -1530,7 +1599,7 @@ export default function PaymentsTally() {
 
             <Button
               type="button"
-              onClick={() => setIsSettleModalOpen(true)}
+              onClick={openSettlementModal}
               className="w-full h-10 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-xs"
             >
               <CheckCircle2 className="h-4 w-4 mr-1.5 stroke-[2.5]" />
@@ -1780,7 +1849,7 @@ export default function PaymentsTally() {
                   {/* Settle Month Button */}
                   <Button
                     type="button"
-                    onClick={() => setIsSettleModalOpen(true)}
+                    onClick={openSettlementModal}
                     className="w-full h-9 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-xs cursor-pointer"
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1.5" />
@@ -2338,7 +2407,7 @@ export default function PaymentsTally() {
       </Dialog>
 
       {/* Settle Month Confirmation Modal */}
-      <Dialog open={isSettleModalOpen} onOpenChange={setIsSettleModalOpen}>
+      <Dialog open={isSettleModalOpen} onOpenChange={(open) => { if (!isSettling) setIsSettleModalOpen(open); }}>
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card text-card-foreground border border-border/60 p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -2370,12 +2439,12 @@ export default function PaymentsTally() {
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <span>Deductible Expenses:</span>
-                <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">- ₹{monthTotals.totalExpenses.toLocaleString('en-IN')}</span>
+                <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">- ₹{settlementExpenseDeduction.toLocaleString('en-IN')}</span>
               </div>
-              {applicableLoanDeduction > 0 && (
+              {staffOutstandingCredits > 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Loan Recovery:</span>
-                  <span className="font-mono text-amber-600 dark:text-amber-400 font-bold">- ₹{applicableLoanDeduction.toLocaleString('en-IN')}</span>
+                  <span className="font-mono text-amber-600 dark:text-amber-400 font-bold">- ₹{settlementLoanDeduction.toLocaleString('en-IN')}</span>
                 </div>
               )}
               <div className="border-t border-border/60 pt-2 flex justify-between font-bold text-sm">
@@ -2383,21 +2452,41 @@ export default function PaymentsTally() {
                   {staffType === 'ADMIN_STAFF' ? 'Net Admin Retained:' : 'Net Staff Payout:'}
                 </span>
                 <span className={`font-mono ${staffType === 'ADMIN_STAFF' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                  ₹{(staffType === 'ADMIN_STAFF' ? finalAdminCommission : finalStaffPayment).toLocaleString('en-IN')}
+                  ₹{(staffType === 'ADMIN_STAFF' ? settlementAdminCommission : settlementStaffPayment).toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
 
-            {applicableLoanDeduction > 0 && (
-              <label className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 cursor-pointer">
+            {monthTotals.totalExpenses > 0 && (
+              <label className="flex items-start gap-3 p-3 rounded-xl bg-rose-500/5 border border-rose-500/25 cursor-pointer focus-within:ring-2 focus-within:ring-rose-500/30">
+                <input
+                  type="checkbox"
+                  checked={settleExpenseDeduction}
+                  onChange={(e) => setSettleExpenseDeduction(e.target.checked)}
+                  className="mt-0.5 rounded border-rose-400 text-rose-500 focus:ring-rose-400 h-4 w-4"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs text-foreground font-semibold">Deduct expenses in this settlement</span>
+                  <span className="block mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                    Untick to carry ₹{monthTotals.totalExpenses.toLocaleString('en-IN')} to {new Date(selectedYear, selectedMonth, 1).toLocaleString('default', { month: 'long', year: 'numeric' })}.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            {staffOutstandingCredits > 0 && (
+              <label className="flex items-start gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/25 cursor-pointer focus-within:ring-2 focus-within:ring-amber-500/30">
                 <input
                   type="checkbox"
                   checked={settleLoanDeduction}
                   onChange={(e) => setSettleLoanDeduction(e.target.checked)}
-                  className="rounded border-amber-400 text-amber-500 focus:ring-amber-400 h-4 w-4"
+                  className="mt-0.5 rounded border-amber-400 text-amber-500 focus:ring-amber-400 h-4 w-4"
                 />
-                <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-                  Automatically record ₹{applicableLoanDeduction.toLocaleString('en-IN')} repayment in {selectedStaff?.name || 'Staff'}'s staff loan ledger
+                <span className="min-w-0">
+                  <span className="block text-xs text-foreground font-semibold">Recover credit / loan in this settlement</span>
+                  <span className="block mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                    Untick to keep the ₹{staffOutstandingCredits.toLocaleString('en-IN')} balance pending for next month.
+                  </span>
                 </span>
               </label>
             )}
@@ -2405,7 +2494,7 @@ export default function PaymentsTally() {
             <div className="p-3 rounded-xl bg-muted/60 border border-border/60 flex justify-between items-center">
               <span className="text-xs text-amber-700 dark:text-amber-400 font-bold">Final Admin Commission:</span>
               <span className="font-mono font-extrabold text-amber-600 dark:text-amber-400 text-base">
-                ₹{finalAdminCommission.toLocaleString('en-IN')}
+                ₹{settlementAdminCommission.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
@@ -2413,16 +2502,18 @@ export default function PaymentsTally() {
           <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
             <Button
               variant="outline"
-              onClick={() => setIsSettleModalOpen(false)}
+              onClick={() => { if (!isSettling) setIsSettleModalOpen(false); }}
+              disabled={isSettling}
               className="border-border/60 text-foreground hover:bg-muted text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto"
             >
               Cancel
             </Button>
             <Button
               onClick={handleExecuteSettlement}
+              disabled={isSettling}
               className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs min-h-[40px] sm:min-h-0 sm:h-9 w-full sm:w-auto shadow-xs"
             >
-              Confirm Settlement
+              {isSettling ? 'Recording Settlement…' : 'Confirm Settlement'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2437,7 +2528,7 @@ export default function PaymentsTally() {
               Payout Summary
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Calculation summary for {settlementSuccessReceipt?.staffName}. This does not record a salary payment. Any selected loan deduction is saved separately.
+              Settlement record for {settlementSuccessReceipt?.staffName}. This summary does not record a separate salary payment.
             </DialogDescription>
           </DialogHeader>
 
@@ -2455,6 +2546,20 @@ export default function PaymentsTally() {
                 <span className="text-muted-foreground">Total Bookings (100%):</span>
                 <span className="font-mono text-foreground font-semibold">₹{settlementSuccessReceipt.totalEarnings.toLocaleString('en-IN')}</span>
               </div>
+              <div className="flex justify-between border-b border-border/40 pb-1.5">
+                <span className="text-muted-foreground">Expenses Deducted:</span>
+                <span className="font-mono text-foreground font-semibold">₹{settlementSuccessReceipt.deductedExpenses.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between border-b border-border/40 pb-1.5">
+                <span className="text-muted-foreground">Credit / Loan Recovered:</span>
+                <span className="font-mono text-foreground font-semibold">₹{settlementSuccessReceipt.recoveredLoan.toLocaleString('en-IN')}</span>
+              </div>
+              {(settlementSuccessReceipt.carriedExpenses > 0 || settlementSuccessReceipt.carriedLoan > 0) && (
+                <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-200 space-y-1">
+                  {settlementSuccessReceipt.carriedExpenses > 0 && <p>Expenses carried forward: ₹{settlementSuccessReceipt.carriedExpenses.toLocaleString('en-IN')}</p>}
+                  {settlementSuccessReceipt.carriedLoan > 0 && <p>Credit / loan carried forward: ₹{settlementSuccessReceipt.carriedLoan.toLocaleString('en-IN')}</p>}
+                </div>
+              )}
               <div className="flex justify-between border-b border-border/40 pb-1.5">
                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Final Staff Payment:</span>
                 <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">₹{settlementSuccessReceipt.finalStaffPayment.toLocaleString('en-IN')}</span>

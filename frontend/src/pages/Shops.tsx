@@ -37,7 +37,7 @@ import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { ShopRecord, shopService } from '@/services/shopService';
 import { ShopDetailsModal } from '@/components/shops/ShopDetailsModal';
 import { cn } from '@/lib/utils';
-import { formatOperatingHours, normalizedShopName, parseOperatingHours } from '@/utils/shopFields';
+import { normalizeShopName, parseOpeningHours, serializeOpeningHours } from '@/lib/shopHours';
 
 export default function Shops() {
   const { shopId: routeShopId } = useParams<{ shopId?: string }>();
@@ -60,8 +60,8 @@ export default function Shops() {
   const [editAddress, setEditAddress] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editOpen, setEditOpen] = useState('09:00');
-  const [editClose, setEditClose] = useState('21:00');
+  const [editOpensAt, setEditOpensAt] = useState('09:00');
+  const [editClosesAt, setEditClosesAt] = useState('21:00');
   const [isSavingQuickEdit, setIsSavingQuickEdit] = useState(false);
 
   const fetchShops = async () => {
@@ -108,16 +108,28 @@ export default function Shops() {
     setEditAddress(shop.address);
     setEditPhone(shop.phone);
     setEditEmail(shop.email);
-    const hours = parseOperatingHours(shop.openingHours || '');
-    setEditOpen(hours.open);
-    setEditClose(hours.close);
+    const hours = parseOpeningHours(shop.openingHours);
+    setEditOpensAt(hours.opensAt);
+    setEditClosesAt(hours.closesAt);
   };
+
+  const quickEditNameExists = Boolean(
+    quickEditShop && editName.trim() && shops.some(
+      shop => shop.id !== quickEditShop.id && normalizeShopName(shop.name) === normalizeShopName(editName)
+    )
+  );
 
   const handleQuickEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickEditShop) return;
-    if (shops.some(s => s.id !== quickEditShop.id && normalizedShopName(s.name) === normalizedShopName(editName))) return;
-    if (editOpen >= editClose) { toast.error('Closing time must be later than opening time.'); return; }
+    if (quickEditNameExists) {
+      toast.error('Shop name already exists.');
+      return;
+    }
+    if (editOpensAt >= editClosesAt) {
+      toast.error('Closing time must be later than opening time.');
+      return;
+    }
     setIsSavingQuickEdit(true);
     try {
       await shopService.updateShop(quickEditShop.id, {
@@ -125,7 +137,7 @@ export default function Shops() {
         address: editAddress.trim(),
         phone: editPhone.trim(),
         email: editEmail.trim(),
-        openingHours: formatOperatingHours(editOpen, editClose),
+        openingHours: serializeOpeningHours(editOpensAt, editClosesAt),
       });
       toast.success(`${editName} updated successfully`);
       setQuickEditShop(null);
@@ -180,7 +192,6 @@ export default function Shops() {
   }, [shops, searchQuery, statusFilter]);
 
   const isManager = user?.role === 'MANAGER' && Boolean(user.shopId);
-  const duplicateQuickName = Boolean(quickEditShop && shops.some(s => s.id !== quickEditShop.id && normalizedShopName(s.name) === normalizedShopName(editName)));
 
   return (
     <div className="space-y-6 pb-12">
@@ -689,11 +700,20 @@ export default function Shops() {
                 <Input
                   value={editName}
                   onChange={e => setEditName(e.target.value)}
-                  aria-invalid={duplicateQuickName}
-                  className={cn('h-9 text-xs bg-background border-input text-foreground', duplicateQuickName && 'border-red-500 focus-visible:ring-red-500')}
+                  aria-invalid={quickEditNameExists}
+                  aria-describedby={quickEditNameExists ? 'quick-edit-shop-name-error' : undefined}
+                  className={cn(
+                    'h-9 text-xs bg-background text-foreground',
+                    quickEditNameExists && 'border-destructive focus-visible:ring-destructive'
+                  )}
                   required
                 />
-                {duplicateQuickName && <p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-600">A shop with this name already exists.</p>}
+                {quickEditNameExists && (
+                  <div id="quick-edit-shop-name-error" role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>Shop name already exists. Enter a different branch name.</span>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -717,13 +737,14 @@ export default function Shops() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-foreground">Operating Hours</Label>
-                  <div className="flex items-center gap-1">
-                    <Input aria-label="Opening time" type="time" value={editOpen} onChange={e => setEditOpen(e.target.value)} className="h-9 text-xs" required />
-                    <span>–</span>
-                    <Input aria-label="Closing time" type="time" value={editClose} onChange={e => setEditClose(e.target.value)} className="h-9 text-xs" required />
-                  </div>
+                  <Label className="text-xs font-semibold text-foreground">Opens At</Label>
+                  <Input type="time" value={editOpensAt} onChange={e => setEditOpensAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-foreground">Closes At</Label>
+                <Input type="time" value={editClosesAt} onChange={e => setEditClosesAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
               </div>
 
               <div className="space-y-1">
@@ -751,7 +772,7 @@ export default function Shops() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isSavingQuickEdit || duplicateQuickName}
+                  disabled={isSavingQuickEdit || quickEditNameExists}
                   className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4"
                 >
                   {isSavingQuickEdit ? 'Saving...' : 'Save Changes'}

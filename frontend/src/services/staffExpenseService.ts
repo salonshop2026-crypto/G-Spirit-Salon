@@ -12,18 +12,19 @@ export interface StaffDailyExpense {
   note?: string;
   createdAt?: string;
   updatedAt?: string;
+  deferredToMonth?: string;
 }
 
 interface StaffExpenseRow {
   id: string; shop_id: string | number; staff_id: string | number; staff_name?: string;
   expense_date: string; amount: string | number; category?: string; note?: string;
-  created_at: string; updated_at?: string;
+  created_at: string; updated_at?: string; deferred_to_month?: string;
 }
 
 
 function requireDatabase() { if (!isSupabaseConfigured) throw new Error('Staff expenses require a database connection.'); }
 function branch(value: number | string): number { const id=Number(value); if (!Number.isSafeInteger(id)||id<=0) throw new Error('Select a valid branch.'); return id; }
-function mapped(row: StaffExpenseRow): StaffDailyExpense { return {id:row.id,shopId:Number(row.shop_id),staffId:String(row.staff_id),staffName:row.staff_name,date:row.expense_date,amount:Number(row.amount),category:row.category||'General',note:row.note,createdAt:row.created_at,updatedAt:row.updated_at}; }
+function mapped(row: StaffExpenseRow): StaffDailyExpense { return {id:row.id,shopId:Number(row.shop_id),staffId:String(row.staff_id),staffName:row.staff_name,date:row.expense_date,amount:Number(row.amount),category:row.category||'General',note:row.note,createdAt:row.created_at,updatedAt:row.updated_at,deferredToMonth:row.deferred_to_month}; }
 function notify() { if (typeof window!=='undefined') window.dispatchEvent(new CustomEvent('saloniq_staff_expenses_updated')); }
 function validate(expense: Partial<StaffDailyExpense>) {
   if(expense.amount!==undefined&&(!Number.isFinite(expense.amount)||expense.amount<=0||Math.abs(expense.amount*100-Math.round(expense.amount*100))>0.000001)) throw new Error('Enter a positive expense amount with at most two decimal places.');
@@ -32,7 +33,7 @@ function validate(expense: Partial<StaffDailyExpense>) {
 export async function fetchStaffExpenses(shopId:number|string,staffId?:string,monthYear?:string,_staffName?:string):Promise<StaffDailyExpense[]> {
   requireDatabase();let query=supabase.from('staff_expenses').select('*',{count:'exact'}).eq('shop_id',branch(shopId)).order('expense_date',{ascending:true}).order('id',{ascending:true});
   if(staffId) query=query.eq('staff_id',staffId);
-  if(monthYear) { if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthYear)) throw new Error('Select a valid month.'); const [year,month]=monthYear.split('-').map(Number);const next=new Date(Date.UTC(year,month,1)).toISOString().slice(0,10);query=query.gte('expense_date',monthYear+'-01').lt('expense_date',next); }
+  if(monthYear) { if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthYear)) throw new Error('Select a valid month.'); const [year,month]=monthYear.split('-').map(Number);const start=monthYear+'-01';const next=new Date(Date.UTC(year,month,1)).toISOString().slice(0,10);query=query.or(`and(deferred_to_month.is.null,expense_date.gte.${start},expense_date.lt.${next}),deferred_to_month.eq.${start}`); }
   const {data,error}=await readAllRows<StaffExpenseRow>(query);if(error)throw new Error(error.message);return (data||[]).map(mapped);
 }
 export async function createStaffExpense(expense:Omit<StaffDailyExpense,'id'>):Promise<StaffDailyExpense> {

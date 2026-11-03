@@ -4,6 +4,8 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
+export type NotificationAudience = 'public' | 'manager' | 'staff';
+
 export interface PublicNotificationItem {
   id: string;
   title: string;
@@ -17,7 +19,7 @@ export interface PublicNotificationItem {
   durationType?: string;
   expiresAt?: string;
   category?: string;
-  audience?: string;
+  audiences: NotificationAudience[];
 }
 
 type PublicNotificationInput = Pick<PublicNotificationItem, 'title' | 'message'> &
@@ -27,6 +29,7 @@ type PublicNotificationInput = Pick<PublicNotificationItem, 'title' | 'message'>
 interface PublicNotificationRow {
   id: string; title?: string; message?: string; created_at: string;
   status?: PublicNotificationItem['status']; read_count?: number;
+  audiences?: NotificationAudience[];
 }
 
 export function isFlyerNotification(item: PublicNotificationItem): boolean {
@@ -88,7 +91,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map((item: PublicNotificationItem) => ({ ...item, audiences: item.audiences?.length ? item.audiences : ['public'] }));
         }
       }
     } catch {
@@ -179,6 +182,7 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
               createdAt: row.created_at,
               status: row.status || 'published',
               readCount: row.read_count || 0,
+              audiences: row.audiences?.length ? row.audiences : ['public'],
             }));
 
           setNotifications(mapped);
@@ -243,16 +247,25 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
     };
   }, [currentUserId, clientDeviceId, refreshKey]);
 
-  // Compute public notifications for THIS user (filters out items dismissed by this user)
+  // Compute broadcasts for this viewer. Admin manages all rows on the page but
+  // does not receive its own broadcasts in the dashboard notification bell.
   const publicNotifications = useMemo(() => {
+    const audience: NotificationAudience | null = user?.role === 'MANAGER'
+      ? 'manager'
+      : user?.role === 'STAFF'
+        ? 'staff'
+        : user?.role === 'ADMIN'
+          ? null
+          : 'public';
     return notifications
       .filter((n) => {
+        if (!audience || !(n.audiences || ['public']).includes(audience)) return false;
         if (n.status && n.status !== 'published') return false;
         if (dismissedIds.has(n.id)) return false; // Hidden for this user
         return true;
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [notifications, dismissedIds]);
+  }, [notifications, dismissedIds, user?.role]);
 
   // Compute unread count for visible notifications
   const unreadCount = useMemo(() => {
@@ -335,25 +348,26 @@ export const PublicNotificationsProvider: React.FC<{ children: ReactNode }> = ({
       status: 'published',
       createdAt: new Date().toISOString(),
       readCount: 0,
+      audiences: data.audiences?.length ? data.audiences : ['public'],
     };
 
-    setNotifications((prev) => [newNotif, ...prev]);
-
     if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('public_notifications').insert({
+      const { error } = await supabase.from('public_notifications').insert({
           id: newNotif.id,
           title: newNotif.title,
           message: newNotif.message,
           status: 'published',
           duration_type: 'permanent',
           created_at: newNotif.createdAt,
+          audiences: newNotif.audiences,
         });
-      } catch (err) {
-        reportPersistenceError('public_notifications.insert', err);
+      if (error) {
+        reportPersistenceError('public_notifications.insert', error);
+        throw new Error(error.message);
       }
     }
 
+    setNotifications((prev) => [newNotif, ...prev]);
     return newNotif;
   };
 

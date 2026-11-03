@@ -442,8 +442,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
       {/* Main Tabs Navigation */}
       <Tabs defaultValue="all" value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="space-y-4">
-        <div className="flex flex-col gap-3 border-b-2 border-slate-300 dark:border-slate-700 pb-3 lg:sticky lg:top-[60px] lg:z-30 lg:bg-background/95 lg:backdrop-blur-md lg:px-2 lg:pt-2 lg:-mx-2 lg:rounded-b-xl lg:shadow-sm">
-          <div className="overflow-x-auto lg:overflow-visible scrollbar-none max-w-full pb-1 lg:pb-0">
+        <div className="contents">
+          <div className="overflow-x-auto lg:overflow-visible scrollbar-none max-w-full pb-2 border-b-2 border-slate-300 dark:border-slate-700 lg:sticky lg:top-[60px] lg:z-30 lg:bg-background/95 lg:backdrop-blur-md lg:px-2 lg:pt-2 lg:-mx-2 lg:shadow-sm">
             <TabsList className={cn(
               "bg-muted/60 p-1 border-2 border-slate-300 dark:border-slate-700 w-max min-w-full lg:w-full grid items-center",
               inUseOnly ? "grid-cols-1" : "grid-cols-3"
@@ -465,7 +465,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
           {/* Controls bar (Search, Category, View toggle) */}
           {activeTab !== 'in-use' && (
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:justify-end">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:justify-end pb-3 border-b-2 border-slate-300 dark:border-slate-700">
               <div className="relative flex-1 min-w-[180px] lg:max-w-sm">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
@@ -675,21 +675,21 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
         {/* Tab 2: (In Used) Products */}
         <TabsContent value="in-use" className="space-y-4">
           <Card className="border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/10">
-            <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-base font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
+            <CardHeader className="p-3 sm:p-4 pb-2">
+              <CardTitle className="text-sm sm:text-base font-bold text-amber-800 dark:text-amber-300 flex flex-col min-[460px]:flex-row min-[460px]:items-center min-[460px]:justify-between gap-2">
+                <span className="flex items-center gap-2 min-w-0">
                 <Flame className="h-5 w-5 text-amber-500" />
-                Active Workstation (In Used) Materials
+                <span className="leading-tight">Active Workstation (In Used) Materials</span>
                 </span>
-                <Button size="sm" onClick={handleAddNewItemForUse} className="shrink-0 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                <Button size="sm" onClick={handleAddNewItemForUse} disabled={busy} className="w-full min-[460px]:w-auto shrink-0 min-h-10 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add New Item for Use
                 </Button>
               </CardTitle>
               <CardDescription className="text-xs">
-                These materials are opened and currently in use at salon stations. Moving items here automatically deducts their quantity from main stock.
+                Opening a material moves it from available stock into use. Mark Empty consumes it and updates this branch for every dashboard.
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 pt-2">
+            <CardContent className="p-3 sm:p-4 pt-2">
               {inUseRecords.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground border border-dashed rounded-lg p-6 bg-card">
                   <Flame className="h-8 w-8 text-amber-400 mx-auto mb-2 opacity-50" />
@@ -699,16 +699,16 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   {inUseRecords.map(record => (
-                    <Card key={record.id} className="border-amber-500/30 bg-card shadow-xs">
-                      <CardContent className="p-4 space-y-3">
-                        <div className="flex items-start gap-3">
+                    <Card key={record.id} className="min-w-0 overflow-hidden border-amber-500/30 bg-card shadow-xs">
+                      <CardContent className="p-3 sm:p-4 space-y-3 min-w-0">
+                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                           <img src={record.itemImage} alt={record.itemName} className="w-12 h-12 rounded-lg object-cover bg-muted border" />
-                          <div className="flex-1">
+                          <div className="flex-1 min-w-0">
                             <h4 className="font-bold text-sm text-foreground line-clamp-1">{record.itemName}</h4>
                             <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">{record.assignedStation || 'General Station'}</p>
                             <p className="text-[11px] text-muted-foreground mt-0.5">Opened: {record.openedDate}</p>
                           </div>
-                          <Badge className="bg-amber-500 text-slate-950 font-extrabold text-xs">
+                          <Badge className="shrink-0 max-w-[38%] truncate bg-amber-500 text-slate-950 font-extrabold text-xs">
                             {record.quantity} In-Use
                           </Badge>
                         </div>
@@ -719,27 +719,29 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                           </div>
                         )}
 
-                        <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2">
+                        <div className="pt-2 border-t border-border/40 grid grid-cols-2 gap-2 min-w-0">
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={busy}
                             onClick={() => {
                               void perform(async()=>{await returnToStock(record.id);toast.success(`Returned "${record.itemName}" back to unopened stock.`);});
                             }}
-                            className="flex-1 text-[11px] h-8 text-blue-600 border-blue-200 hover:bg-blue-50"
+                            className="w-full min-w-0 h-auto min-h-11 px-2 py-2 text-[11px] leading-tight whitespace-normal text-center text-blue-600 border-blue-200 hover:bg-blue-50"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 mr-1" /> Return to Stock
+                            <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" /> <span>Return to Stock</span>
                           </Button>
 
                           <Button
                             size="sm"
                             variant="default"
+                            disabled={busy}
                             onClick={() => {
                               void perform(async()=>{await markFinishedInUse(record.id);toast.success(`Marked "${record.itemName}" as empty / finished.`);});
                             }}
-                            className="flex-1 text-[11px] h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                            className="w-full min-w-0 h-auto min-h-11 px-2 py-2 text-[11px] leading-tight whitespace-normal text-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                           >
-                            <CheckCheck className="h-3.5 w-3.5 mr-1" /> Mark Empty
+                            <CheckCheck className="h-3.5 w-3.5 mr-1 shrink-0" /> <span>{busy ? 'Updating…' : 'Mark Empty'}</span>
                           </Button>
                         </div>
                       </CardContent>
