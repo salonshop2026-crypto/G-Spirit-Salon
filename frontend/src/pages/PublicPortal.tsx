@@ -72,8 +72,12 @@ import { useServices } from '@/contexts/ServicesContext';
 import { useStyles } from '@/contexts/StylesContext';
 import { isStaffSlotBooked } from '@/utils/staffAvailability';
 import { toast } from 'sonner';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { cn } from '@/lib/utils';
 import { useSalonLogo } from '@/hooks/useSalonLogo';
+import { useHomepageContent } from '@/contexts/HomepageContentContext';
+import { optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
+import { supabase } from '@/lib/supabase';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -88,58 +92,6 @@ export interface PublicCustomerProfile {
   notes: string;
   photo: string;
 }
-
-// Default Lumière Style Showcase Items (Styles & Glow)
-const STYLES_SHOWCASE = [
-  {
-    id: 'style-1',
-    title: 'Textured Mid Fade',
-    stylist: 'Aarav',
-    category: 'Haircuts',
-    price: 399,
-    likes: 245,
-    serviceId: '1',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754494/saloniq/public/general/gen_1503951914875-4.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754496/saloniq/public/general/gen_1622286342621-4.jpg',
-    description: 'Clean mid fade with textured volume on top and crisp outline.'
-  },
-  {
-    id: 'style-2',
-    title: 'Caramel Balayage',
-    stylist: 'Meera',
-    category: 'Colour',
-    price: 1299,
-    likes: 389,
-    serviceId: '2',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754498/saloniq/public/general/gen_1580618672591-e.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754500/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Seamless hand-painted caramel highlights for natural sun-kissed dimension.'
-  },
-  {
-    id: 'style-3',
-    title: 'Sculpted Beard & Pompadour',
-    stylist: 'Rohan',
-    category: 'Beard',
-    price: 648,
-    likes: 156,
-    serviceId: '6',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754502/saloniq/public/general/gen_1506794778202-c.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754503/saloniq/public/general/gen_1519085360753-a.jpg',
-    description: 'Sharp razor edge beard sculpt paired with a classic slick pompadour.'
-  },
-  {
-    id: 'style-4',
-    title: 'HydraFacial Glow',
-    stylist: 'Ananya',
-    category: 'Skin',
-    price: 899,
-    likes: 412,
-    serviceId: '3',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754505/saloniq/public/general/gen_1544005313-94dd.jpg',
-    afterImage: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=400&h=400&fit=crop',
-    description: 'Deep pore cleansing and serum infusion for instant glass-skin radiance.'
-  }
-];
 
 // Booking Services Master Catalog with exact prices
 const BOOKING_SERVICES_LIST = [
@@ -162,6 +114,7 @@ export default function PublicPortal() {
   const { employees } = useStaff();
   const { addCustomer } = useCustomers();
   const { logo } = useSalonLogo();
+  const { director } = useHomepageContent();
   const { services } = useServices();
   const { styles: dynamicStyles } = useStyles();
 
@@ -297,7 +250,7 @@ export default function PublicPortal() {
       gender: 'Female',
       preferredServices: '',
       notes: '',
-      photo: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
+      photo: ''
     };
 
     setCustomerProfile(newProfile);
@@ -319,18 +272,22 @@ export default function PublicPortal() {
   };
 
   // Photo Upload Handler
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         toast.error('Image size must be less than 5MB.');
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfileFormData(prev => ({ ...prev, photo: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const photo = await uploadImageToCloudinary(file, 'saloniq/customers/avatar', 'avatar', 'customer');
+        const { data, error } = await supabase.rpc('set_current_customer_photo', { p_url: photo });
+        if (error || data !== photo) throw error || new Error('Profile photo save was not confirmed.');
+        setProfileFormData(prev => ({ ...prev, photo }));
+        setCustomerProfile(prev => prev ? { ...prev, photo } : prev);
+        toast.success('Profile photo saved.');
+      }
+      catch (error) { toast.error(error instanceof Error ? error.message : 'Sign in to upload a profile photo.'); }
     }
   };
 
@@ -362,7 +319,7 @@ export default function PublicPortal() {
       gender: updatedProfile.gender === 'Female' ? 'female' : 'male',
       preferredServices: updatedProfile.preferredServices ? updatedProfile.preferredServices.split(',').map(s => s.trim()) : [],
       notes: updatedProfile.notes ? `Registered via Lumière Portal | Notes: ${updatedProfile.notes}` : 'Registered via Lumière Portal',
-      photo: updatedProfile.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+      photo: updatedProfile.photo || '',
       visitCount: 0,
       totalSpent: 0
     });
@@ -494,7 +451,7 @@ export default function PublicPortal() {
       visitCount: 1,
       preferredServices: [],
       notes: `Store Order #${createdOrder.orderNumber}` + (checkoutData.notes.trim() ? `: ${checkoutData.notes.trim()}` : ''),
-      photo: customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
+      photo: customerProfile?.photo || ''
     });
 
     toast.success(`Order #${createdOrder.orderNumber} placed successfully!`);
@@ -548,7 +505,7 @@ export default function PublicPortal() {
       visitCount: 1,
       preferredServices: selectedServicesData.map(s => s.name),
       notes: `Public Appointment: ${bookingDate} at ${selectedTimeSlot}`,
-      photo: customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'
+      photo: customerProfile?.photo || ''
     });
 
     addAppointment({
@@ -774,7 +731,7 @@ export default function PublicPortal() {
         {/* TAB 1: STYLES SHOWCASE (Home) */}
         {activeTab === 'styles' && (
           <div className="space-y-4">
-            {(dynamicStyles && dynamicStyles.length > 0 ? dynamicStyles : STYLES_SHOWCASE).map((style) => {
+            {dynamicStyles.map((style) => {
               const isLiked = likedStyleIds.includes(style.id);
               const isBookmarked = bookmarkedStyleIds.includes(style.id);
               const currentLikes = style.likes + (isLiked ? 1 : 0);
@@ -1582,7 +1539,7 @@ export default function PublicPortal() {
           <div className="space-y-5">
             <section className="rounded-[28px] p-5 neu flex items-center gap-4">
               <Avatar className="h-16 w-16 border-2 border-primary/20">
-                <AvatarImage src={customerProfile?.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg'} />
+                <AvatarImage src={customerProfile?.photo ? optimizedSalonImageUrl(customerProfile.photo, 240) : undefined} />
                 <AvatarFallback className="bg-primary/10 text-primary font-bold text-lg">
                   {customerProfile?.name ? customerProfile.name.charAt(0) : 'U'}
                 </AvatarFallback>
@@ -1638,11 +1595,11 @@ export default function PublicPortal() {
             <div className="rounded-[28px] p-6 neu space-y-5 text-center">
               {/* Director Photo Portrait */}
               <div className="relative mx-auto w-28 h-28 rounded-full overflow-hidden neu-sm border-2 border-primary/20 shadow-md">
-                <img
-                  src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754509/saloniq/public/general/gen_1534528741775-5.jpg"
+                {director.photoUrl && <img
+                  src={optimizedSalonImageUrl(director.photoUrl, 320)}
                   alt="Salon Director"
                   className="w-full h-full object-cover"
-                />
+                />}
               </div>
 
               <div className="space-y-1">

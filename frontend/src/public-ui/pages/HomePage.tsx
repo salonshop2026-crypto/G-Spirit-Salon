@@ -37,54 +37,9 @@ import {
 
 import { ProductCard } from "../components/ProductCard";
 import { useStore } from "@/contexts/StoreContext";
+import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
+import { useSiteImages } from "@/hooks/useSiteImages";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-
-const IMG = "https://storage.googleapis.com/media.enrichbeauty.com";
-
-export interface HeroBanner {
-  subtitle?: string;
-  id: string;
-  src: string;
-  alt: string;
-  tag: string;
-  headline: string;
-  subhead: string;
-  ctaText: string;
-  to: string;
-}
-
-const DEFAULT_BANNERS: HeroBanner[] = [
-  {
-    id: "banner-vip",
-    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754272/saloniq/public/banners/hero-banner-3.jpg",
-    alt: "G-Spirit Saloon - VIP Privilege & Premium Grooming",
-    tag: "",
-    headline: "",
-    subhead: "",
-    ctaText: "",
-    to: "/services",
-  },
-  {
-    id: "banner-fire",
-    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754270/saloniq/public/banners/hero-banner-2.jpg",
-    alt: "G-Spirit Saloon - Fire Haircut Specialist",
-    tag: "",
-    headline: "",
-    subhead: "",
-    ctaText: "",
-    to: "/services",
-  },
-  {
-    id: "banner-stylist",
-    src: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754265/saloniq/public/banners/hero-banner-1.jpg",
-    alt: "G-Spirit Saloon - Haircut & Styling by Gaurav Shinde",
-    tag: "",
-    headline: "",
-    subhead: "",
-    ctaText: "",
-    to: "/services",
-  },
-];
 
 export interface FeaturedServiceItem {
   id: string;
@@ -98,36 +53,8 @@ export interface FeaturedServiceItem {
   to: string;
 }
 
-// High-resolution Salon Spaces
-const SALON_SPACES = [
-  {
-    title: "Styling Arena",
-    subtitle: "Ergonomic hydraulic chairs, ambient vanity mirrors & daylight illumination",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754364/saloniq/public/spaces/styling-arena.jpg",
-    icon: Scissors,
-  },
-  {
-    title: "Executive Floor",
-    subtitle: "Spacious styling stations, professional styling trolleys & air-conditioned lounge",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754360/saloniq/public/spaces/salon-floor.jpg",
-    icon: Droplets,
-  },
-  {
-    title: "Storefront & Entrance",
-    subtitle: "Signature G-Spirit facade, glass entrance & welcoming reception lounge",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754359/saloniq/public/spaces/salon-entrance.jpg",
-    icon: Crown,
-  },
-  {
-    title: "Honors & Boutique",
-    subtitle: "Prestigious industry awards, sacred blessing shrine & professional product showcase",
-    img: "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754362/saloniq/public/spaces/salon-reception.jpg",
-    icon: Award,
-  },
-];
-const SHOP_IMAGES = SALON_SPACES;
-
 export function HomePage() {
+  const siteImages = useSiteImages();
   const [g, setG] = useState<"Men" | "Women">("Men");
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
@@ -277,7 +204,7 @@ export function HomePage() {
         duration: `${s.duration} min`,
         tag: s.badge || (s.isFeatured ? 'Featured' : s.category),
         tagType,
-        img: s.imageUrl || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg',
+        img: s.imageUrl || '',
         to: `/services?selected=${encodeURIComponent(s.id)}&serviceName=${encodeURIComponent(s.name)}&gender=${encodeURIComponent(g)}`,
       };
     });
@@ -369,12 +296,11 @@ export function HomePage() {
     heroTouchStartY.current = null;
   };
 
-  const currentBanner = bannersList[activeBannerIndex] || bannersList[0] || DEFAULT_BANNERS[0];
-  const bannerMeta = DEFAULT_BANNERS[activeBannerIndex % DEFAULT_BANNERS.length];
-  const headline = currentBanner.headline !== undefined ? currentBanner.headline : (bannerMeta?.headline ?? "");
-  const subhead = currentBanner.subtitle !== undefined ? currentBanner.subtitle : (currentBanner.subhead !== undefined ? currentBanner.subhead : (bannerMeta?.subhead ?? ""));
-  const tag = currentBanner.tag !== undefined ? currentBanner.tag : (bannerMeta?.tag ?? "");
-  const ctaText = currentBanner.ctaText || bannerMeta?.ctaText || "Book Experience";
+  const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
+  const headline = currentBanner?.headline || "";
+  const subhead = currentBanner?.subtitle || "";
+  const tag = currentBanner?.tag || "";
+  const ctaText = currentBanner?.ctaText || "Book Experience";
 
   // Services filtering from verified catalog
   const baseFeatured = dynamicGenderCatalog.slice(0, 4);
@@ -408,7 +334,10 @@ export function HomePage() {
         {/* Full-bleed Promotional Image (Non-navigational per Issue 5) */}
         <div className="block w-full h-full relative select-none">
           <img
-            src={currentBanner.src}
+            src={optimizedSalonImageUrl(currentBanner?.src || '', 1440)}
+            srcSet={[640, 960, 1440, 1920].map(width => `${optimizedSalonImageUrl(currentBanner?.src || '', width)} ${width}w`).join(', ')}
+            sizes="100vw"
+            loading={activeBannerIndex === 0 ? 'eager' : 'lazy'}
             alt="G-Spirit Saloon Banner"
             className="h-full w-full object-cover object-[center_24%] transition-all duration-700 ease-out group-hover:scale-103"
           />
@@ -583,12 +512,12 @@ export function HomePage() {
                     state={{ selectedServiceId: s.id, serviceName: s.name, gender: g }}
                     className="relative h-[142px] sm:h-[155px] lg:h-auto lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
                   >
-                    <img
-                      src={s.img}
+                    {s.img && <img
+                      src={optimizedSalonImageUrl(s.img, 480)}
                       alt={s.name}
                       loading="lazy"
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
-                    />
+                    />}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
                     <div className="relative z-10 p-2.5 sm:p-3 flex items-end justify-between pointer-events-none">
                       <div className="min-w-0 pr-1">
@@ -622,12 +551,12 @@ export function HomePage() {
           className="group relative block overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D4AF37]/35 bg-[#0D0B09] shadow-md hover:shadow-xl hover:border-[#D4AF37]/60 transition-all duration-300 active:scale-[0.99] cursor-pointer h-full flex flex-col"
         >
           <div className="relative w-full h-full aspect-[16/7.5] sm:aspect-[16/8] lg:aspect-auto flex-1 min-h-[145px] sm:min-h-[175px] max-h-[185px] sm:max-h-none lg:max-h-none lg:min-h-0 overflow-hidden">
-            <img
-              src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754292/saloniq/public/showcase/mens-services-showcase.jpg"
+            {siteImages.mens_services_showcase && <img
+              src={optimizedSalonImageUrl(siteImages.mens_services_showcase, 960)}
               alt="G-Spirit Men's Salon Services - Haircuts, Beard Styling, Shaving & Hair Styling"
               className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               loading="lazy"
-            />
+            />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
             <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none z-10" />
             <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 lg:bottom-5 lg:left-5 z-20 pointer-events-auto">
@@ -783,11 +712,11 @@ export function HomePage() {
         {/* Founder & Director Luxury Light Card */}
         <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-[#ECE5D8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF6F0] to-[#F5EFEB] px-2.5 sm:px-6 lg:px-8 pt-4 sm:pt-7 pb-0 shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
           {/* Subtle warm salon interior background watermark */}
-          <img
-            src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754532/saloniq/public/general/gen_1560066984-138d.jpg"
+          {siteImages.director_ambiance && <img
+            src={optimizedSalonImageUrl(siteImages.director_ambiance, 960)}
             alt="G-Spirit Salon Ambiance"
             className="absolute inset-0 h-full w-full object-cover object-right opacity-20 mix-blend-multiply pointer-events-none"
-          />
+          />}
           <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9]/95 via-[#FFFDF9]/85 to-transparent pointer-events-none" />
 
           <div className="relative z-10 lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center">
@@ -797,11 +726,11 @@ export function HomePage() {
                 {/* Profile Photo with Luxury Gold Ring */}
                 <div className="shrink-0 relative">
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-[#D4A33B] via-[#F8E7BE] to-[#B8872B] shadow-md overflow-hidden flex items-center justify-center">
-                    <img
-                      src={director.photoUrl}
+                    {director.photoUrl && <img
+                      src={optimizedSalonImageUrl(director.photoUrl, 320)}
                       alt={director.directorName}
                       className="h-full w-full rounded-full object-cover scale-[1.06]"
-                    />
+                    />}
                   </div>
                 </div>
 
@@ -1003,7 +932,9 @@ export function HomePage() {
                       style={{ width: `${100 / activePromotionalBanners.length}%` }}
                     >
                       <img
-                        src={banner.imageUrl}
+                        src={optimizedSalonImageUrl(banner.imageUrl, 960)}
+                        srcSet={[480, 960, 1440].map(width => `${optimizedSalonImageUrl(banner.imageUrl, width)} ${width}w`).join(', ')}
+                        sizes="100vw"
                         alt={banner.title || 'Promotional Banner'}
                         className="h-full w-full object-cover"
                         loading="lazy"
@@ -1021,7 +952,9 @@ export function HomePage() {
                       style={{ width: `${100 / activePromotionalBanners.length}%` }}
                     >
                       <img
-                        src={banner.imageUrl}
+                        src={optimizedSalonImageUrl(banner.imageUrl, 960)}
+                        srcSet={[480, 960, 1440].map(width => `${optimizedSalonImageUrl(banner.imageUrl, width)} ${width}w`).join(', ')}
+                        sizes="100vw"
                         alt={banner.title || 'Promotional Banner'}
                         className="h-full w-full object-cover"
                         loading="lazy"
@@ -1069,7 +1002,9 @@ export function HomePage() {
                 >
                   <div className="aspect-[16/10] w-full overflow-hidden bg-stone-100">
                     <img
-                      src={space.img}
+                      src={optimizedSalonImageUrl(space.img, 480)}
+                      srcSet={[320, 480, 768].map(width => `${optimizedSalonImageUrl(space.img, width)} ${width}w`).join(', ')}
+                      sizes="(min-width: 768px) 25vw, 50vw"
                       alt={space.title}
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
@@ -1104,11 +1039,11 @@ export function HomePage() {
           </DialogHeader>
           <div className="p-4 sm:p-6 space-y-4">
             <div className="relative aspect-video rounded-xl overflow-hidden bg-black border border-white/10 shadow-lg">
-              <img
-                src="https://res.cloudinary.com/wnxreq2w/image/upload/v1792754535/saloniq/public/general/gen_1560066984-138d.jpg"
+              {siteImages.story_preview && <img
+                src={optimizedSalonImageUrl(siteImages.story_preview, 960)}
                 alt="G-Spirit Interior Film"
                 className="w-full h-full object-cover"
-              />
+              />}
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                 <div className="rounded-full bg-white/20 backdrop-blur-md p-4 border border-white/30">
                   <Play className="h-8 w-8 fill-white text-white translate-x-0.5" />

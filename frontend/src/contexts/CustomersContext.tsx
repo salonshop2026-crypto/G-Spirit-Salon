@@ -3,6 +3,7 @@ import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
 export interface Customer {
   id: string;
@@ -124,6 +125,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   }, [loadCustomers]);
 
   const addCustomer = (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => {
+    requireSalonCloudinaryUrl(customerData.photo || '', 'Customer photo');
     let resultCustomer: Customer;
     const isLocked = isManagerShopLocked();
     const effectiveShopId = isLocked ? String(activeShopId) : (customerData.shopId || String(activeShopId));
@@ -168,7 +170,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           lastVisit: new Date().toISOString(),
           preferredServices: customerData.preferredServices || [],
           notes: customerData.notes || '',
-          photo: customerData.photo || 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754368/saloniq/public/general/gen_1534528741775-5.jpg',
+          photo: customerData.photo || '',
           createdAt: new Date().toISOString(),
           shopId: effectiveShopId
         };
@@ -202,6 +204,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   };
 
   const updateCustomer = (id: string, updates: Partial<Customer>) => {
+    if (updates.photo !== undefined) requireSalonCloudinaryUrl(updates.photo, 'Customer photo');
     setCustomers(prev => {
       const updated = prev.map(customer => customer.id === id && Number(customer.shopId)===activeShopId ? { ...customer, ...updates, shopId:customer.shopId } : customer);
       writeBrowserCache('saloniq_customers', JSON.stringify(updated));

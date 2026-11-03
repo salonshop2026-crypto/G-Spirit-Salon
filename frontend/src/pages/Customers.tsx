@@ -263,10 +263,10 @@ export default function Customers() {
 
       {/* Filters Toolbar */}
       <Card className="bg-gradient-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
-        <CardContent className="p-3.5 sm:p-5">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <CardContent className="p-3.5 sm:p-4">
+          <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[minmax(180px,1fr)_auto] xl:items-center">
             {/* Search */}
-            <div className="relative flex-1 w-full min-w-0">
+            <div className="relative w-full min-w-0">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
                 placeholder="Search customers..."
@@ -277,8 +277,8 @@ export default function Customers() {
             </div>
             
             {/* Dropdown Filters & Sort Options */}
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto">
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 xl:justify-end">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 min-w-0">
                 {/* Filter A: Shop-Wise Dropdown for Admin, or Assigned Shop Badge for Manager */}
                 {isManager ? (
                   <div className="flex items-center gap-1.5 h-9 px-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-500 shrink-0 col-span-1" title="Assigned Shop (Locked)">
@@ -289,7 +289,7 @@ export default function Customers() {
                     <span className="text-[9px] uppercase tracking-wider font-bold px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-0.5">Assigned</span>
                   </div>
                 ) : (
-                  <div className="col-span-1 sm:w-[160px]">
+                  <div className="col-span-1 sm:w-[135px]">
                     <Select 
                       value={selectedShop}
                       onValueChange={setSelectedShop}
@@ -321,7 +321,7 @@ export default function Customers() {
                 )}
 
                 {/* Filter B: Staff-Wise Dropdown */}
-                <div className="col-span-1 sm:w-[160px]">
+                <div className="col-span-1 sm:w-[135px]">
                   <Select 
                     value={selectedStaff}
                     onValueChange={setSelectedStaff}
@@ -355,7 +355,7 @@ export default function Customers() {
                 </div>
 
                 {/* Gender Filter */}
-                <div className="col-span-1 sm:w-[110px]">
+                <div className="col-span-1 sm:w-[90px]">
                   <Select 
                     value={genderFilter}
                     onValueChange={(value: GenderFilter) => setGenderFilter(value)}
@@ -402,7 +402,7 @@ export default function Customers() {
               </div>
 
               {/* Sorting Controls */}
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 sm:pb-0 w-full sm:w-auto border-t sm:border-t-0 sm:border-l border-border/80 pt-2 sm:pt-0 sm:pl-2 shrink-0">
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-1 sm:pb-0 w-full sm:w-auto border-t sm:border-t-0 sm:border-l border-border/80 pt-2 sm:pt-0 sm:pl-2 shrink-0">
                 <Filter className="h-3.5 w-3.5 text-muted-foreground hidden sm:block mr-0.5 shrink-0" />
                 {([
                   { key: "name", label: "Name" },
@@ -415,7 +415,7 @@ export default function Customers() {
                     variant={sortBy === option.key ? "default" : "outline"}
                     size="sm"
                     onClick={() => setSortBy(option.key)}
-                    className="h-9 min-h-[40px] text-xs px-3 font-semibold shrink-0 cursor-pointer"
+                    className="h-9 text-xs px-2.5 font-semibold shrink-0 cursor-pointer"
                   >
                     {option.label}
                   </Button>

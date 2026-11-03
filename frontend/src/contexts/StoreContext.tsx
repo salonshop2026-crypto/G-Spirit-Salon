@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopIdSync, isUuid, reportPersistenceError, subscribeToActiveShop } from '@/services/salonDataService';
 import { resolvePublicCatalogShopId } from '@/contexts/StylesContext';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
 export interface StoreProduct {
   id: string;
@@ -460,10 +461,13 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     product: Omit<StoreProduct, 'id' | 'createdDate'>,
     inventorySource?: StoreInventorySource
   ): Promise<StoreProduct> => {
+    requireSalonCloudinaryUrl(product.image || '', 'Product image');
+    product.images?.forEach(url => requireSalonCloudinaryUrl(url, 'Product image'));
     if (isPublicStore) throw new Error('Products cannot be managed from the public storefront.');
     const initialImages = product.images && product.images.length > 0
       ? product.images
       : (product.image ? [product.image] : []);
+    if (initialImages.length > 3) throw new Error('A store product can have at most three images.');
     const newProduct: StoreProduct = {
       ...product,
       id: createId(),
@@ -484,12 +488,13 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
           price: newProduct.price,
           stock: newProduct.stock,
           image: newProduct.image,
+          images: newProduct.images,
           description: newProduct.description,
           status: newProduct.status,
           inventory_item_id: newProduct.inventoryItemId || null,
         };
         const result = inventorySource
-          ? await supabase.rpc('publish_store_product_from_inventory', {
+          ? await supabase.rpc('publish_store_product_from_inventory_with_images', {
               p_shop_id: Number(scopedShopId),
               p_inventory_item_id: inventorySource.id,
               p_name: newProduct.name,
@@ -501,6 +506,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
               p_cost: inventorySource.cost || 0,
               p_price: newProduct.price,
               p_image: newProduct.image,
+              p_images: newProduct.images,
               p_description: newProduct.description,
               p_status: newProduct.status,
             })
@@ -536,6 +542,9 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const updateProduct = async (id: string, updates: Partial<StoreProduct>) => {
+    if (updates.images && updates.images.length > 3) throw new Error('A store product can have at most three images.');
+    if (updates.image !== undefined) requireSalonCloudinaryUrl(updates.image, 'Product image');
+    updates.images?.forEach(url => requireSalonCloudinaryUrl(url, 'Product image'));
     if (isPublicStore || !scopedShopId) throw new Error('Products cannot be managed outside an authorized shop scope.');
     if (!isSupabaseConfigured || !supabase) throw new Error('Product changes require a database connection.');
     const product=products.find(row=>row.id===id);
@@ -548,6 +557,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
       ['image', 'image'], ['description', 'description'], ['status', 'status'],
     ];
     fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
+    if (updates.images !== undefined) payload.images = updates.images;
 
     if(!isUuid(id))throw new Error('Select a persisted inventory product.');
     const {error}=await supabase.from('store_products').update(payload).eq('id',id).eq('shop_id',scopedShopId).select('id').single();

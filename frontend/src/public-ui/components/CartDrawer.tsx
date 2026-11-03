@@ -21,6 +21,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { toast } from "sonner";
+import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 
 export interface CartDrawerProps {
   onClose?: () => void;
@@ -270,14 +271,12 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
                         className="flex gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900 border border-[#EAE4D9] dark:border-zinc-800 shadow-2xs hover:border-[#D6CCA8] transition-all"
                       >
                         <div className="w-20 h-20 sm:w-[84px] sm:h-[84px] rounded-xl bg-[#F6F8FA] dark:bg-zinc-800/80 border border-[#EAE4D9] dark:border-zinc-700/80 p-1.5 shrink-0 overflow-hidden flex items-center justify-center">
-                          <img
-                            src={item.image || "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg"}
+                          {item.image ? <img
+                            src={optimizedSalonImageUrl(item.image, 240)}
                             alt={item.name}
                             className="max-h-full max-w-full object-contain"
-                            onError={(e) => {
-                              e.currentTarget.src = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754415/saloniq/public/general/gen_1556228578-0d85.jpg";
-                            }}
-                          />
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          /> : <ShoppingBag aria-label="No product photo" className="h-7 w-7 text-stone-300" />}
                         </div>
 
                         <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">

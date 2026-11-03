@@ -2,6 +2,7 @@ import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
 // ==============================================================================
 // 1. DATA MODELS & INTERFACES
@@ -136,7 +137,7 @@ interface HomepageContentContextType {
 // ==============================================================================
 
 export const INITIAL_DIRECTOR_CONTENT: DirectorContent = {
-  photoUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754283/saloniq/public/static/director-profile.jpg',
+  photoUrl: '',
   tag: 'FOUNDER & DIRECTOR',
   directorName: 'Gaurav C. Shinde',
   designation: 'Salon Director & Creative Hair Specialist',
@@ -156,68 +157,9 @@ export const INITIAL_DIRECTOR_CONTENT: DirectorContent = {
   statCertifiedLabel: 'Certified',
 };
 
-export const INITIAL_PROMOTIONAL_BANNERS: PromotionalBanner[] = [
-  {
-    id: 'promo-team',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754281/saloniq/public/director/team-success.png',
-    title: 'G-Spirit Team - Teamwork is the Key to Success',
-    order: 0,
-    isActive: true,
-  },
-  {
-    id: 'promo-generations',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754274/saloniq/public/director/5-generations.png',
-    title: 'Since 1930 - Tradition of 5 Generations in Talegaon',
-    order: 1,
-    isActive: true,
-  },
-  {
-    id: 'promo-products',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754278/saloniq/public/director/products-stylist.png',
-    title: 'Your Personal Stylist - Professional Retail & Styling',
-    order: 2,
-    isActive: true,
-  },
-];
+export const INITIAL_PROMOTIONAL_BANNERS: PromotionalBanner[] = [];
 
-export const INITIAL_SALON_SPACES: SalonSpace[] = [
-  {
-    id: 'space-arena',
-    title: 'Styling Arena',
-    subtitle: 'Ergonomic hydraulic chairs, ambient vanity mirrors & daylight illumination',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754364/saloniq/public/spaces/styling-arena.jpg',
-    iconName: 'Scissors',
-    order: 0,
-    isActive: true,
-  },
-  {
-    id: 'space-floor',
-    title: 'Executive Floor',
-    subtitle: 'Spacious styling stations, professional styling trolleys & air-conditioned lounge',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754360/saloniq/public/spaces/salon-floor.jpg',
-    iconName: 'Droplets',
-    order: 1,
-    isActive: true,
-  },
-  {
-    id: 'space-entrance',
-    title: 'Storefront & Entrance',
-    subtitle: 'Signature G-Spirit facade, glass entrance & welcoming reception lounge',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754359/saloniq/public/spaces/salon-entrance.jpg',
-    iconName: 'Crown',
-    order: 2,
-    isActive: true,
-  },
-  {
-    id: 'space-reception',
-    title: 'Honors & Boutique',
-    subtitle: 'Prestigious industry awards, sacred blessing shrine & professional product showcase',
-    imageUrl: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754362/saloniq/public/spaces/salon-reception.jpg',
-    iconName: 'Award',
-    order: 3,
-    isActive: true,
-  },
-];
+export const INITIAL_SALON_SPACES: SalonSpace[] = [];
 
 // Local Storage Keys for fast initial render cache
 const STORAGE_KEY_DIRECTOR = 'saloniq_homepage_director_v1';
@@ -235,6 +177,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>subscribeTableRefresh(["homepage_director_content","homepage_promotional_banners","homepage_salon_spaces"],()=>setRefreshKey(value=>value+1)),[]);
   const [director, setDirector] = useState<DirectorContent>(() => {
+    if (isSupabaseConfigured) return INITIAL_DIRECTOR_CONTENT;
     try {
       const saved = localStorage.getItem(STORAGE_KEY_DIRECTOR);
       if (saved) return JSON.parse(saved);
@@ -284,18 +227,21 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // Sync to localStorage as cache
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_DIRECTOR, JSON.stringify(director));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [director]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_PROMOS, JSON.stringify(promotionalBanners));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [promotionalBanners]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_SPACES, JSON.stringify(salonSpaces));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
@@ -424,6 +370,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // 1. Director Content
   const updateDirector = async (updates: Partial<DirectorContent>) => {
+    if (updates.photoUrl !== undefined) requireSalonCloudinaryUrl(updates.photoUrl, 'Director photo');
     setIsSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
@@ -471,6 +418,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   const addPromotionalBanner = async (
     bannerData: Omit<PromotionalBanner, 'id' | 'order' | 'createdAt'>
   ): Promise<PromotionalBanner> => {
+    requireSalonCloudinaryUrl(bannerData.imageUrl, 'Promotion image');
     setIsSaving(true);
     try {
       const newId = createId();
@@ -505,6 +453,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const updatePromotionalBanner = async (id: string, updates: Partial<PromotionalBanner>) => {
+    if (updates.imageUrl !== undefined) requireSalonCloudinaryUrl(updates.imageUrl, 'Promotion image');
     if (isSupabaseConfigured && !isUuid(id)) throw new Error('This banner is a preview, not a saved record. Reload Homepage Content and select a saved banner.');
     setIsSaving(true);
     try {
@@ -573,6 +522,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   const addSalonSpace = async (
     spaceData: Omit<SalonSpace, 'id' | 'order' | 'createdAt'>
   ): Promise<SalonSpace> => {
+    requireSalonCloudinaryUrl(spaceData.imageUrl, 'Salon space image');
     setIsSaving(true);
     try {
       const newId = createId();
@@ -609,6 +559,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   };
 
   const updateSalonSpace = async (id: string, updates: Partial<SalonSpace>) => {
+    if (updates.imageUrl !== undefined) requireSalonCloudinaryUrl(updates.imageUrl, 'Salon space image');
     if (isSupabaseConfigured && !isUuid(id)) throw new Error('This salon space is a preview. Reload Homepage Content and select a saved space.');
     setIsSaving(true);
     try {
@@ -679,15 +630,25 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   // RESET ACTIONS WITH DATABASE PERSISTENCE
   // ============================================================================
 
+  const loadSavedDefaults = async (kind: 'director' | 'promotions' | 'spaces'): Promise<unknown> => {
+    const { data, error } = await supabase.from('homepage_reset_templates').select('items').eq('kind', kind).single();
+    if (error || !data?.items) throw new Error(`Saved ${kind} defaults are unavailable.`);
+    return data.items;
+  };
+
   const resetDirectorToDefaults = async () => {
-    await updateDirector(INITIAL_DIRECTOR_CONTENT);
+    const defaults = await loadSavedDefaults('director');
+    if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) throw new Error('Saved director defaults are invalid.');
+    await updateDirector(defaults as Partial<DirectorContent>);
   };
 
   const resetPromotionsToDefaults = async () => {
     if (!isSupabaseConfigured) throw new Error('Homepage resets require a database connection.');
     setIsSaving(true);
     try {
-      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'promotions',p_items:INITIAL_PROMOTIONAL_BANNERS});
+      const defaults = await loadSavedDefaults('promotions');
+      if (!Array.isArray(defaults)) throw new Error('Saved promotional defaults are invalid.');
+      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'promotions',p_items:defaults});
       if(error)throw new Error(error.message);
       if(!Array.isArray(data)||data.some((row:PromoRow)=>!isUuid(row.id)))throw new Error('Reset confirmation was incomplete. Reload saved content.');
       setPromotionalBanners(data.map((row:PromoRow)=>({id:row.id,imageUrl:row.image_url,title:row.title||'',order:row.display_order??0,isActive:Boolean(row.is_active),createdAt:row.created_at,updatedAt:row.updated_at})));
@@ -697,7 +658,9 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     if (!isSupabaseConfigured) throw new Error('Homepage resets require a database connection.');
     setIsSaving(true);
     try {
-      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'spaces',p_items:INITIAL_SALON_SPACES});
+      const defaults = await loadSavedDefaults('spaces');
+      if (!Array.isArray(defaults)) throw new Error('Saved space defaults are invalid.');
+      const {data,error}=await supabase.rpc('reset_homepage_collection',{p_kind:'spaces',p_items:defaults});
       if(error)throw new Error(error.message);
       if(!Array.isArray(data)||data.some((row:SpaceRow)=>!isUuid(row.id)))throw new Error('Reset confirmation was incomplete. Reload saved content.');
       setSalonSpaces(data.map((row:SpaceRow)=>({id:row.id,title:row.title,subtitle:row.subtitle||'',imageUrl:row.image_url,iconName:row.icon_name||'Scissors',order:row.display_order??0,isActive:Boolean(row.is_active),createdAt:row.created_at,updatedAt:row.updated_at})));

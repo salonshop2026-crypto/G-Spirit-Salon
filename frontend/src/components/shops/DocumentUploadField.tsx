@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { DocumentMetadata, maskAadhaar, maskPan } from '@/services/shopService';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 
 interface DocumentUploadFieldProps {
   label: string;
@@ -14,7 +16,7 @@ interface DocumentUploadFieldProps {
   disabled?: boolean;
 }
 
-const MAX_SIZE_MB = 5;
+const MAX_SIZE_MB = 4;
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
@@ -56,7 +58,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
     }
   };
 
-  const handleFileProcess = (file: File) => {
+  const handleFileProcess = async (file: File) => {
     setError(null);
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
@@ -69,10 +71,8 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
       return;
     }
 
-    // Convert file to secure private blob/data URL representation
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result as string;
+    try {
+      const result = await uploadImageToCloudinary(file, 'saloniq/private-documents', docType, 'private-document');
       const masked = docType === 'aadhaar' ? maskAadhaar(docNumber) : (docType === 'pan' ? maskPan(docNumber) : docNumber);
       onChange({
         name: file.name,
@@ -84,11 +84,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
         verified: false,
         isPrivate: true,
       });
-    };
-    reader.onerror = () => {
-      setError('Failed to read file. Please try again.');
-    };
-    reader.readAsDataURL(file);
+    } catch (uploadError) { setError(uploadError instanceof Error ? uploadError.message : 'Document upload failed.'); }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -135,7 +131,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
         </Label>
         <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
           <Lock className="w-2.5 h-2.5" />
-          Private Encrypted Storage
+          Private Cloudinary Storage
         </Badge>
       </div>
 
@@ -170,7 +166,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
       {value ? (
         <div className="relative rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-950/20 p-3 flex items-center justify-between group">
           <div className="flex items-center space-x-3 overflow-hidden">
-            {isImage && value.url ? (
+            {isImage && value.url && !value.isPrivate ? (
               <div className="h-12 w-12 rounded-lg overflow-hidden border border-amber-300 dark:border-amber-700 shrink-0 bg-background">
                 <img src={value.url} alt="Document Preview" className="h-full w-full object-cover" />
               </div>
@@ -185,7 +181,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </div>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                {value.fileSize ? `${(value.fileSize / 1024).toFixed(1)} KB` : 'Attached'} • Restricted Admin Access Only
+                {value.fileSize ? `${(value.fileSize / 1024).toFixed(1)} KB` : 'Attached'} • Private document
               </p>
               {value.maskedNumber && (
                 <p className="text-[10px] font-mono text-primary font-bold mt-0.5">
@@ -238,6 +234,7 @@ export const DocumentUploadField: React.FC<DocumentUploadFieldProps> = ({
             <p className="text-[10px] text-muted-foreground">
               PDF, JPG, PNG or WEBP (Max {MAX_SIZE_MB}MB)
             </p>
+            <ImageUploadHint kind="document" />
           </div>
         </div>
       )}

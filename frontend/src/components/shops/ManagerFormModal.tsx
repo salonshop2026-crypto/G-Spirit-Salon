@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DocumentUploadField } from './DocumentUploadField';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import {
   ShopRecord,
   ShopManager,
@@ -95,7 +97,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
     }
   }, [isOpen, mode, currentManager]);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoError(null);
     const file = e.target.files?.[0];
     if (!file) return;
@@ -110,11 +112,8 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      setPhotoUrl(uploadEvent.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    try { setPhotoUrl(await uploadImageToCloudinary(file, 'saloniq/admin/managers', 'manager')); }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : 'Photo upload failed.'); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -300,6 +299,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               <p className="text-[10px] text-muted-foreground mt-1">
                 JPG, PNG, or WEBP up to 5MB. Professional headshot recommended.
               </p>
+              <ImageUploadHint kind="profile" />
               {photoError && <p className="text-[10px] text-destructive mt-0.5">{photoError}</p>}
             </div>
           </div>

@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { useCustomers } from "@/contexts/CustomersContext";
 import { Plus, UserPlus, Upload, User, X } from "lucide-react";
 import { toast } from "sonner";
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface AddCustomerButtonProps {
@@ -52,17 +54,11 @@ export function AddCustomerButton({
     }));
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setFormData(prev => ({
-          ...prev,
-          photo: event.target?.result as string
-        }));
-      };
-      reader.readAsDataURL(file);
+      try { const photo = await uploadImageToCloudinary(file, 'saloniq/admin/customers', 'customer'); setFormData(prev => ({ ...prev, photo })); }
+      catch (error) { toast.error(error instanceof Error ? error.message : 'Photo upload failed.'); }
     }
   };
 
@@ -163,6 +159,7 @@ export function AddCustomerButton({
                     className="hidden"
                     onChange={handlePhotoUpload}
                   />
+                  <ImageUploadHint kind="profile" />
                   <Button
                     type="button"
                     variant="outline"

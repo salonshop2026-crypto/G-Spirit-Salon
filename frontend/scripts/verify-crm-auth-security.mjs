@@ -55,7 +55,7 @@ assert.equal(injected.result, null, 'Editable metadata cannot grant ADMIN access
 const auth = read('contexts/AuthContext-Loginpage.tsx');
 assert.ok(!auth.includes('createMockToken') && !auth.includes('passToTry') && !auth.includes('isKnownAdminDemo'));
 assert.ok(!auth.includes("localStorage.getItem('user')"));
-assert.ok(auth.includes('signInWithPassword({ email, password })')); tests++;
+assert.ok(auth.includes('signInWithPassword(phone ? { phone, password } : { email: loginId, password })')); tests++;
 const storage = read('services/storageService.ts').split('export async function uploadShowcaseImage')[0];
 assert.ok(storage.includes('resolveCrmSession()'));
 assert.ok(!storage.includes('user_metadata') && !storage.includes('localStorage.getItem')); tests++;
@@ -81,7 +81,9 @@ vm.runInNewContext(ts.transpileModule(auth, { compilerOptions: {
       signInWithPassword: async credentials => { loginCalls.push(credentials); return { error: null }; },
       signOut: async () => {},
     } },
-  } : name === '@/services/crmSession' ? { resolveCrmSession: () => validation() } : { setTrustedUserShop: () => {} },
+  } : name === '@/services/crmSession' ? { resolveCrmSession: () => validation() }
+    : name === '@/utils/phoneLogin' ? { normalizeIndianPhone: value => { const digits=value.replace(/\D/g,''); const local=digits.length===12&&digits.startsWith('91')?digits.slice(2):digits; return /^[6-9]\d{9}$/.test(local)?'+91'+local:null; } }
+    : { setTrustedUserShop: () => {} },
 });
 providerExports.AuthProvider({ children: null });
 const result = await exposed.login(' real@example.com ', ' password with spaces ');
@@ -89,8 +91,10 @@ assert.equal(result.success, true);
 assert.equal(result.data.role, 'MANAGER', 'Existing login screens receive the verified role');
 assert.equal(loginCalls[0].email, 'real@example.com');
 assert.equal(loginCalls[0].password, ' password with spaces ', 'Password is never rewritten or trimmed');
+assert.equal((await exposed.login('9876543210', 'staff-password')).success, true);
+assert.equal(loginCalls[1].phone, '+919876543210', 'Staff can sign in with their mobile number');
 assert.equal((await exposed.login('admin', 'anything')).success, false);
-assert.equal(loginCalls.length, 1, 'Bare demo aliases do not become privileged accounts');
+assert.equal(loginCalls.length, 2, 'Bare demo aliases do not become privileged accounts');
 validation = () => new Promise(resolve => { releaseValidation = resolve; });
 const pending = exposed.login('real@example.com', 'real-password');
 for (let i = 0; i < 8 && !releaseValidation; i++) await Promise.resolve();

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
 
 const SALON_LOGO_STORAGE_KEY = 'saloniq_brand_logo';
 const SALON_LOGO_EVENT = 'saloniq-logo-updated';
@@ -13,7 +15,7 @@ const readStoredLogo = () => {
 };
 
 export function useSalonLogo() {
-  const [logo, setLogo] = useState<string | null>(() => readStoredLogo());
+  const [logo, setLogo] = useState<string | null>(() => isSupabaseConfigured ? null : readStoredLogo());
 
   useEffect(() => {
     if (isSupabaseConfigured) {
@@ -23,21 +25,21 @@ export function useSalonLogo() {
         .eq('id', 1)
         .maybeSingle()
         .then(({ data, error }) => {
-          if (!error && data?.logo_url) {
-            localStorage.setItem(SALON_LOGO_STORAGE_KEY, data.logo_url);
-            setLogo(data.logo_url);
+          if (!error) {
+            setLogo(data?.logo_url && isSalonCloudinaryUrl(data.logo_url) ? data.logo_url : null);
           }
         });
     }
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === SALON_LOGO_STORAGE_KEY) {
-        setLogo(event.newValue);
+        if (!isSupabaseConfigured) setLogo(event.newValue);
       }
     };
 
     const handleLogoUpdate = (event: Event) => {
-      setLogo((event as CustomEvent<string>).detail);
+      const value = (event as CustomEvent<string>).detail;
+      setLogo(isSalonCloudinaryUrl(value) ? value : null);
     };
 
     window.addEventListener('storage', handleStorage);
@@ -49,24 +51,25 @@ export function useSalonLogo() {
     };
   }, []);
 
-  const saveLogo = useCallback(async (dataUrl: string) => {
+  const saveLogo = useCallback(async (file: File) => {
     try {
-      if (isSupabaseConfigured) {
-        const { error } = await supabase
+      const imageUrl = await uploadImageToCloudinary(file, 'saloniq/public/branding', 'logo');
+      if (!isSupabaseConfigured) throw new Error('A database connection is required to save the salon logo.');
+      {
+        const { data, error } = await supabase
           .from('shops')
-          .update({ logo_url: dataUrl, updated_at: new Date().toISOString() })
-          .eq('id', 1);
-        if (error) throw error;
+          .update({ logo_url: imageUrl, updated_at: new Date().toISOString() })
+          .eq('id', 1).select('logo_url').single();
+        if (error || data?.logo_url !== imageUrl) throw error || new Error('Logo save was not confirmed.');
       }
 
-      localStorage.setItem(SALON_LOGO_STORAGE_KEY, dataUrl);
-      setLogo(dataUrl);
-      window.dispatchEvent(new CustomEvent(SALON_LOGO_EVENT, { detail: dataUrl }));
+      setLogo(imageUrl);
+      window.dispatchEvent(new CustomEvent(SALON_LOGO_EVENT, { detail: imageUrl }));
       return true;
     } catch {
       return false;
     }
   }, []);
 
-  return { logo, saveLogo };
+  return { logo: logo ? optimizedSalonImageUrl(logo, 320) : null, saveLogo };
 }

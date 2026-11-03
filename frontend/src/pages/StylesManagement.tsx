@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { 
   Sparkles, 
   Plus, 
@@ -558,6 +559,7 @@ export default function StylesManagement() {
                   <span>Style Photo</span>
                   <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
                 </Label>
+                <ImageUploadHint kind="style" maxCount={1} />
 
                 <div className="relative aspect-[16/9] rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
                   {uploadingField === 'afterImage' ? (
@@ -610,6 +612,7 @@ export default function StylesManagement() {
                     <span>1. Before Photo</span>
                     <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
                   </Label>
+                  <ImageUploadHint kind="style" maxCount={2} />
                   
                   <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
                     {uploadingField === 'beforeImage' ? (
@@ -658,6 +661,7 @@ export default function StylesManagement() {
                     <span>2. After Photo</span>
                     <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
                   </Label>
+                  <ImageUploadHint kind="style" maxCount={2} />
 
                   <div className="relative aspect-square rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
                     {uploadingField === 'afterImage' ? (
@@ -715,6 +719,7 @@ export default function StylesManagement() {
                     </span>
                     <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
                   </Label>
+                  <ImageUploadHint kind="style" maxCount={1} />
 
                   <div className="relative aspect-[16/9] rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-muted/20 flex flex-col items-center justify-center overflow-hidden p-2 text-center">
                     {uploadingField === 'afterImage' ? (

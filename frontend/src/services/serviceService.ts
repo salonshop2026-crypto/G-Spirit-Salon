@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 
 export interface RegisterServiceRequest {
   serviceName?: string;
@@ -25,17 +26,7 @@ export const serviceService = {
       if (isSupabaseConfigured) {
         let photoUrl = '';
         if (photoFile) {
-          const fileName = `${Date.now()}-${photoFile.name}`;
-          const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('services')
-            .upload(fileName, photoFile);
-          
-          if (!uploadError && uploadData) {
-            const { data: publicUrlData } = supabase.storage
-              .from('services')
-              .getPublicUrl(fileName);
-            photoUrl = publicUrlData.publicUrl;
-          }
+          photoUrl = await uploadImageToCloudinary(photoFile, 'saloniq/admin/services', 'service');
         }
 
         const { data, error } = await supabase.from('services').insert([

@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useServices, SalonService } from "@/contexts/ServicesContext";
+import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 
 export interface ServiceCardItem {
   id: string;
@@ -36,8 +37,6 @@ export interface ServiceCategorySection {
   name: string;
   items: ServiceCardItem[];
 }
-
-const DEFAULT_SERVICE_IMAGE = "https://res.cloudinary.com/wnxreq2w/image/upload/v1792754410/saloniq/public/general/gen_1560869713-7d0a.jpg";
 
 export function ServicesPage() {
   const { services, isLoading, catalogError } = useServices();
@@ -93,7 +92,7 @@ export function ServicesPage() {
     priceType: s.priceType,
     priceNotes: s.priceNotes,
     duration: `${s.duration} min`,
-    img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
+    img: s.imageUrl || '',
     badge: s.badge as ServiceCardItem["badge"],
     description: s.description,
     category: s.category,
@@ -334,7 +333,7 @@ export function ServicesPage() {
           priceType: s.priceType,
           priceNotes: s.priceNotes,
           duration: `${s.duration} min`,
-          img: s.imageUrl || DEFAULT_SERVICE_IMAGE,
+          img: s.imageUrl || '',
           badge: s.badge as ServiceCardItem["badge"],
           description: s.description,
           category: s.category,
@@ -623,15 +622,13 @@ export function ServicesPage() {
                   >
                     {/* Top Image with Badge */}
                     <div className="relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-stone-100">
-                      <img
-                        src={item.img}
+                      {item.img ? <img
+                        src={optimizedSalonImageUrl(item.img, 480)}
                         alt={item.name}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        onError={(e) => {
-                          e.currentTarget.src = DEFAULT_SERVICE_IMAGE;
-                        }}
-                      />
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      /> : <div className="h-full w-full grid place-items-center"><Scissors className="h-8 w-8 text-stone-300" /></div>}
 
                       {/* Pill Badge (Popular, Trending, Essential, Relax) */}
                       {item.badge && (
@@ -779,14 +776,12 @@ export function ServicesPage() {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <img
-                        src={it.img}
+                      {it.img ? <img
+                        src={optimizedSalonImageUrl(it.img, 160)}
                         alt={it.name}
                         className="h-11 w-11 rounded-lg object-cover shrink-0"
-                        onError={(e) => {
-                          e.currentTarget.src = DEFAULT_SERVICE_IMAGE;
-                        }}
-                      />
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      /> : <div className="h-11 w-11 rounded-lg bg-stone-100 grid place-items-center"><Scissors className="h-5 w-5 text-stone-300" /></div>}
                       <div>
                         <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
                           <span>{it.name}</span>

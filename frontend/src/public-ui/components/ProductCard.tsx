@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { inr, productImg } from "../data";
+import { inr } from "../data";
 import { toast } from "sonner";
 import { useCart } from "@/contexts/CartContext";
-import { Heart } from "lucide-react";
+import { Heart, ShoppingBag } from "lucide-react";
+import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 
 export interface ProductDisplayItem {
   id: string;
@@ -45,26 +46,14 @@ export function ProductCard({
   const isOutOfStock = (p.stock !== undefined && p.stock <= 0) || p.status === 'out_of_stock';
   const cashback = p.cashback !== undefined ? p.cashback : (p.price > 3000 ? 3000 : p.price);
 
-  const [imgSrc, setImgSrc] = useState<string>(() => {
-    if (p.image && p.image.trim()) return p.image;
-    return productImg(p.id);
-  });
+  const [imgSrc, setImgSrc] = useState<string>(() => p.image?.trim() || '');
 
   useEffect(() => {
-    if (p.image && p.image.trim()) {
-      setImgSrc(p.image);
-    } else {
-      setImgSrc(productImg(p.id));
-    }
-  }, [p.image, p.id]);
+    setImgSrc(p.image?.trim() || '');
+  }, [p.image]);
 
   const handleImageError = () => {
-    const fallback = productImg(p.id);
-    if (imgSrc !== fallback) {
-      setImgSrc(fallback);
-    } else {
-      setImgSrc("https://res.cloudinary.com/wnxreq2w/image/upload/v1792754366/saloniq/public/general/gen_1556228578-0d85.jpg");
-    }
+    setImgSrc('');
   };
 
   const [isLiked, setIsLiked] = useState<boolean>(() => {
@@ -181,15 +170,15 @@ export function ProductCard({
               />
             </button>
 
-            <img 
-              src={imgSrc} 
+            {imgSrc ? <img
+              src={optimizedSalonImageUrl(imgSrc, 480)}
               alt={p.name} 
               loading="lazy" 
               onError={handleImageError}
               className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
                 isOutOfStock ? "grayscale-50 opacity-70" : ""
               }`} 
-            />
+            /> : <ShoppingBag aria-label="No product photo" className="h-10 w-10 text-stone-300" />}
           </div>
 
           {/* Product Name */}
@@ -245,15 +234,15 @@ export function ProductCard({
               />
             </button>
 
-            <img 
-              src={imgSrc} 
+            {imgSrc ? <img
+              src={optimizedSalonImageUrl(imgSrc, 480)}
               alt={p.name} 
               loading="lazy" 
               onError={handleImageError}
               className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
                 isOutOfStock ? "grayscale-50 opacity-70" : ""
               }`} 
-            />
+            /> : <ShoppingBag aria-label="No product photo" className="h-10 w-10 text-stone-300" />}
           </div>
 
           {/* 1. Product Name (Up to 2 lines with proper truncation, fixed height for row alignment) */}
@@ -329,15 +318,15 @@ export function ProductCard({
             </span>
           )}
 
-          <img 
-            src={imgSrc} 
+          {imgSrc ? <img
+            src={optimizedSalonImageUrl(imgSrc, 480)}
             alt={p.name} 
             loading="lazy" 
             onError={handleImageError}
             className={`h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
               isOutOfStock ? "grayscale-50 opacity-70" : ""
             }`} 
-          />
+          /> : <ShoppingBag aria-label="No product photo" className="h-10 w-10 text-stone-300" />}
         </div>
 
         {/* Brand */}

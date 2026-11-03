@@ -2,6 +2,7 @@ import React, { createContext, ReactNode, useContext, useEffect, useState, useCa
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createId, isUuid, reportPersistenceError, getActiveShopIdSync } from '@/services/salonDataService';
+import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
 export type StyleUploadFormat = 'single' | 'before_after' | 'video';
 
@@ -66,138 +67,10 @@ export async function resolvePublicCatalogShopId(): Promise<number> {
   return sid;
 }
 
-export const initialStyles: StyleItem[] = [
-  // Format 2: Before & After Transformation
-  {
-    id: '11111111-2222-4333-8444-555555555501',
-    title: 'Caramel Balayage Transformation',
-    category: 'Hair Transformation',
-    price: 3499,
-    serviceId: '2',
-    imageMode: 'before_after',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754370/saloniq/public/general/gen_1580618672591-e.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754373/saloniq/public/general/gen_1560869713-7d0a.jpg',
-    description: 'Seamless hand-painted warm caramel highlights with dimensional root shadow.',
-    is_published: true
-  },
-  // Format 3: Video Showcase (Thumbnail + YouTube Video)
-  {
-    id: '11111111-2222-4333-8444-555555555502',
-    title: 'Textured Mid Fade & Crop',
-    category: 'Men\'s Grooming',
-    price: 599,
-    serviceId: '1',
-    imageMode: 'video',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754376/saloniq/public/general/gen_1622286342621-4.jpg',
-    videoUrl: 'https://www.youtube.com/shorts/6SjDSZjsgF8',
-    description: 'Crisp blurry mid fade haircut transformation with messy matte texture.',
-    is_published: true
-  },
-  // Format 2: Before & After Transformation
-  {
-    id: '11111111-2222-4333-8444-555555555503',
-    title: 'Keratin Glass Hair Treatment',
-    category: 'Texture & Smoothing',
-    price: 4999,
-    serviceId: '5',
-    imageMode: 'before_after',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754434/saloniq/public/general/gen_1522337360788-8.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754436/saloniq/public/general/gen_1527799820374-d.jpg',
-    description: 'Intense anti-frizz smoothing ritual delivering mirror-shine hydration for 4 months.',
-    is_published: true
-  },
-  // Format 1: Single Style Photo
-  {
-    id: '11111111-2222-4333-8444-555555555504',
-    title: 'Honey Blonde Luminous Waves',
-    category: 'Styling & Waves',
-    price: 1499,
-    serviceId: '4',
-    imageMode: 'single',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754403/saloniq/public/general/gen_1519699047748-d.jpg',
-    description: 'Bouncy, sun-drenched dimensional curls finished with high-gloss Moroccan argan serum.',
-    is_published: true
-  },
-  // Format 2: Before & After Transformation
-  {
-    id: '11111111-2222-4333-8444-555555555505',
-    title: 'HydraFacial Dewy Skin Radiance',
-    category: 'Skin Rituals',
-    price: 2999,
-    serviceId: '3',
-    imageMode: 'before_after',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754439/saloniq/public/general/gen_1544005313-94dd.jpg',
-    afterImage: 'https://images.unsplash.com/photo-1512290900673-70020016a2a2?w=900&auto=format&fit=crop&q=85',
-    description: 'Vortex deep pore extraction, lactic exfoliation, and multi-peptide antioxidant infusion.',
-    is_published: true
-  },
-  // Format 1: Single Style Photo
-  {
-    id: '11111111-2222-4333-8444-555555555506',
-    title: 'French Bob & Curtain Fringe',
-    category: 'Precision Cuts',
-    price: 1299,
-    serviceId: '1',
-    imageMode: 'single',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754405/saloniq/public/general/gen_1595476108010-b.jpg',
-    description: 'Effortless Parisian blunt bob sculpted right at the jawline with wispy cheekbone curtain bangs.',
-    is_published: true
-  },
-  // Format 3: Video Showcase (Thumbnail + YouTube Video)
-  {
-    id: '11111111-2222-4333-8444-555555555507',
-    title: 'Sculpted Beard & Pompadour',
-    category: 'Beard & Hair',
-    price: 799,
-    serviceId: '6',
-    imageMode: 'video',
-    beforeImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
-    afterImage: 'https://res.cloudinary.com/wnxreq2w/image/upload/v1792754444/saloniq/public/general/gen_1519085360753-a.jpg',
-    videoUrl: 'https://www.youtube.com/shorts/E1I7OdAUFls',
-    description: 'Hot towel straight razor beard shaping matched with voluminous matte pompadour.',
-    is_published: true
-  }
-];
-
-
 const StylesContext = createContext<StylesContextValue | undefined>(undefined);
 
 export function StylesProvider({ children }: { children: ReactNode }) {
-  const [styles, setStyles] = useState<StyleItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('saloniq_styles_showcase_v3');
-      if (saved) {
-        const parsed: StyleItem[] = JSON.parse(saved);
-        return parsed.map((item) => {
-          const defaultMatch = initialStyles.find(init => init.id === item.id);
-          const detectedMode: StyleUploadFormat = item.imageMode || (item.videoUrl ? 'video' : (item.beforeImage && item.afterImage && item.beforeImage !== item.afterImage ? 'before_after' : 'single'));
-          return {
-            ...item,
-            imageMode: defaultMatch?.imageMode || detectedMode,
-            videoUrl: item.videoUrl || defaultMatch?.videoUrl
-          };
-        });
-      }
-      // Migrate from v2 if exists
-      const v2 = localStorage.getItem('saloniq_styles_showcase_v2');
-      if (v2) {
-        const parsed = JSON.parse(v2);
-        return (parsed as StyleItem[]).map((item, idx) => ({
-          ...item,
-          is_published: item.is_published !== undefined ? item.is_published : true,
-          id: initialStyles[idx]?.id || item.id || createId(),
-          imageMode: initialStyles[idx]?.imageMode || 'before_after',
-          videoUrl: item.videoUrl || initialStyles[idx]?.videoUrl
-        }));
-      }
-      return initialStyles;
-    } catch {
-      return initialStyles;
-    }
-  });
+  const [styles, setStyles] = useState<StyleItem[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [publicShopId, setPublicShopId] = useState<number>(1);
@@ -221,11 +94,6 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       setPublicShopId(id);
     });
   }, []);
-
-  // Save to localStorage whenever styles update
-  useEffect(() => {
-    localStorage.setItem('saloniq_styles_showcase_v3', JSON.stringify(styles));
-  }, [styles]);
 
   // Fetch styles from Supabase
   const fetchStylesFromSupabase = useCallback(async () => {
@@ -266,7 +134,6 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         });
 
         setStyles(mappedStyles);
-        localStorage.setItem('saloniq_styles_showcase_v3', JSON.stringify(mappedStyles));
       }
     } catch (err) {
       reportPersistenceError('fetchStylesException', err);
@@ -357,6 +224,8 @@ export function StylesProvider({ children }: { children: ReactNode }) {
     const resolvedFormat: StyleUploadFormat = styleData.imageMode || (styleData.videoUrl ? 'video' : 'single');
     const thumbOrBefore = styleData.beforeImage || styleData.afterImage || '';
     const thumbOrAfter = styleData.afterImage || styleData.beforeImage || '';
+    requireSalonCloudinaryUrl(thumbOrBefore, 'Before image');
+    requireSalonCloudinaryUrl(thumbOrAfter, 'After image');
 
     const newStyle: StyleItem = {
       ...styleData,
@@ -418,6 +287,8 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   const updateStyle = async (id: string, updates: Partial<StyleItem>) => {
     // If format is not video, clear videoUrl
     const sanitizedUpdates = { ...updates };
+    if (sanitizedUpdates.beforeImage !== undefined) requireSalonCloudinaryUrl(sanitizedUpdates.beforeImage, 'Before image');
+    if (sanitizedUpdates.afterImage !== undefined) requireSalonCloudinaryUrl(sanitizedUpdates.afterImage, 'After image');
     if (sanitizedUpdates.imageMode && sanitizedUpdates.imageMode !== 'video') {
       sanitizedUpdates.videoUrl = undefined;
     }
