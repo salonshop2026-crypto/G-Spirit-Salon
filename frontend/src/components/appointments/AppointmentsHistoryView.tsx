@@ -222,6 +222,86 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
     return filteredAppointments.slice(startIdx, startIdx + ITEMS_PER_PAGE);
   }, [filteredAppointments, currentPage]);
 
+  const renderPaginationControls = (position: 'top' | 'bottom') => {
+    if (totalPages <= 1) return null;
+
+    return (
+      <div
+        className={`flex items-center justify-between text-xs ${
+          position === 'top'
+            ? 'p-2.5 sm:p-3 bg-card border-2 border-slate-300 dark:border-slate-700 rounded-xl shadow-xs'
+            : 'p-3 bg-muted/30 border-t border-slate-200 dark:border-slate-800'
+        }`}
+      >
+        <span className="text-muted-foreground text-[11px]">
+          Page <strong className="text-foreground">{currentPage}</strong> of{" "}
+          <strong className="text-foreground">{totalPages}</strong> (
+          {filteredAppointments.length} total)
+        </span>
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={currentPage === 1}
+            onClick={() => {
+              setCurrentPage((p) => Math.max(1, p - 1));
+              if (position === 'bottom') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            className="h-7 px-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+          >
+            <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Previous
+          </Button>
+
+          <div className="flex items-center gap-1">
+            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+              let pageNum = i + 1;
+              if (totalPages > 5 && currentPage > 3) {
+                pageNum = Math.min(totalPages - 4 + i, Math.max(1, currentPage - 2 + i));
+              }
+              return (
+                <button
+                  key={`${position}-page-${pageNum}`}
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage(pageNum);
+                    if (position === 'bottom') {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className={`w-7 h-7 rounded-md font-bold text-xs transition-colors cursor-pointer ${
+                    currentPage === pageNum
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'bg-muted hover:bg-muted/80 text-muted-foreground'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={currentPage === totalPages}
+            onClick={() => {
+              setCurrentPage((p) => Math.min(totalPages, p + 1));
+              if (position === 'bottom') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            className="h-7 px-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+          >
+            Next <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
   // KPI Metrics
   const metrics = useMemo(() => {
     const totalCount = allHistoryAppointments.length;
@@ -439,6 +519,9 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
       {/* History Table Container */}
       {filteredAppointments.length > 0 ? (
         <div className="space-y-4">
+          {/* Top Pagination Controls */}
+          {renderPaginationControls('top')}
+
           {/* Compact appointment cards across mobile and large screens */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
             {paginatedAppointments.map((apt) => {
@@ -862,59 +945,8 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
             </table>
           </div>
 
-          {/* Pagination Controls */}
-          {totalPages > 1 && (
-            <div className="p-3 bg-muted/30 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span className="text-muted-foreground text-[11px]">
-                Page <strong className="text-foreground">{currentPage}</strong> of <strong className="text-foreground">{totalPages}</strong> ({filteredAppointments.length} total)
-              </span>
-
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="h-7 px-2 text-xs font-bold"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Previous
-                </Button>
-
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum = i + 1;
-                    if (totalPages > 5 && currentPage > 3) {
-                      pageNum = Math.min(totalPages - 4 + i, Math.max(1, currentPage - 2 + i));
-                    }
-                    return (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`w-7 h-7 rounded-md font-bold text-xs transition-colors ${
-                          currentPage === pageNum
-                            ? 'bg-amber-500 text-slate-950 shadow-xs'
-                            : 'bg-muted hover:bg-muted/80 text-muted-foreground'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="h-7 px-2 text-xs font-bold"
-                >
-                  Next <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                </Button>
-              </div>
-            </div>
-          )}
+          {/* Bottom Pagination Controls */}
+          {renderPaginationControls('bottom')}
         </div>
       ) : (
         /* Empty State */

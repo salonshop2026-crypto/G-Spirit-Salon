@@ -1,3 +1,4 @@
+import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 import React, { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -169,6 +170,11 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
     }
     if (infoOpensAt >= infoClosesAt) {
       toast.error('Closing time must be later than opening time.');
+      return;
+    }
+    const phoneVal = validateIndianPhone(infoPhone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
     setIsSavingInfo(true);
@@ -1017,11 +1023,18 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold text-foreground">Phone Number</Label>
                     <Input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit phone number"
                       value={infoPhone}
-                      onChange={e => setInfoPhone(e.target.value)}
-                      className="h-9 text-xs bg-background border-input text-foreground"
+                      onChange={e => setInfoPhone(formatIndianPhoneInput(e.target.value))}
+                      className="h-9 text-xs bg-background border-input text-foreground font-mono"
                       required
                     />
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">
+                      10 digits starting with 6, 7, 8, or 9
+                    </span>
                   </div>
 
                   <div className="space-y-1">

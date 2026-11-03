@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { DocumentUploadField } from './DocumentUploadField';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from '@/utils/validation';
 import {
   ShopRecord,
   ShopManager,
@@ -119,20 +120,23 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!fullName.trim()) {
-      toast.error('Full name is required');
+    const nameVal = validateName(fullName, 'Full name');
+    if (!nameVal.isValid) {
+      toast.error(nameVal.error);
       return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 10) {
-      toast.error('Valid 10-digit mobile number is required');
+    const phoneVal = validateIndianPhone(phone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
     if (!userName.trim() || userName.length < 3) {
       toast.error('Username must be at least 3 characters');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
-      toast.error('Valid email address is required');
+    const emailVal = validateEmail(email, true);
+    if (!emailVal.isValid) {
+      toast.error(emailVal.error);
       return;
     }
 
@@ -324,12 +328,18 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                 Mobile Number <span className="text-amber-500">*</span>
               </Label>
               <Input
-                placeholder="+91 98765 43210"
+                placeholder="10-digit mobile number"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={phone}
-                onChange={e => setPhone(e.target.value)}
-                className="h-9 text-xs bg-background border-input text-foreground"
+                onChange={e => setPhone(formatIndianPhoneInput(e.target.value))}
+                className="h-9 text-xs bg-background border-input text-foreground font-mono"
                 required
               />
+              <span className="text-[10px] text-muted-foreground block mt-0.5">
+                10 digits starting with 6, 7, 8, or 9
+              </span>
             </div>
 
             <div className="space-y-1">

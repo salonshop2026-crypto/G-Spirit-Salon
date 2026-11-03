@@ -61,6 +61,7 @@ import { SalonService as Service, useServices } from '@/contexts/ServicesContext
 import { isStaffSlotBooked, getSlotBookingInfo } from "@/utils/staffAvailability";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { getActiveShopIdSync } from "@/services/salonDataService";
+import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from "@/utils/validation";
 
 const timeSlots = [
   { display: "9-10 AM", start: "9:00 AM" },
@@ -201,7 +202,7 @@ export default function Schedule() {
     setStaffForm(prev => {
       const updated = {
         ...prev,
-        [name]: value
+        [name]: name === 'phone' ? formatIndianPhoneInput(value) : value
       };
       // Suggest an internal record name; login credentials are managed separately.
       if (!editingStaff && name === 'name') {
@@ -217,6 +218,27 @@ export default function Schedule() {
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (staffSaving.current) return;
+
+    const nameVal = validateName(staffForm.name, 'Staff name');
+    if (!nameVal.isValid) {
+      toast.error(nameVal.error);
+      return;
+    }
+
+    const phoneVal = validateIndianPhone(staffForm.phone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
+      return;
+    }
+
+    if (staffForm.email.trim()) {
+      const emailVal = validateEmail(staffForm.email);
+      if (!emailVal.isValid) {
+        toast.error(emailVal.error);
+        return;
+      }
+    }
+
     staffSaving.current=true; setIsStaffSaving(true);
     try {
     const finalUserName = (staffForm.userName || staffForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_')).trim();
@@ -1510,12 +1532,17 @@ export default function Schedule() {
                         id="staffPhone"
                         name="phone"
                         type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
                         value={staffForm.phone}
                         onChange={handleStaffInputChange}
-                        placeholder="+91 98765 43210"
-                        className="pl-9"
+                        placeholder="10-digit mobile number"
+                        className="pl-9 font-mono"
                         required
                       />
+                      <span className="text-[10px] text-muted-foreground block mt-1">
+                        10 digits starting with 6, 7, 8, or 9
+                      </span>
                     </div>
                   </div>
                 </div>

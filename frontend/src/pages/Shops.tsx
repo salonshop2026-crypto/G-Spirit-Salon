@@ -1,3 +1,4 @@
+import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -128,6 +129,11 @@ export default function Shops() {
     }
     if (editOpensAt >= editClosesAt) {
       toast.error('Closing time must be later than opening time.');
+      return;
+    }
+    const phoneVal = validateIndianPhone(editPhone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
     setIsSavingQuickEdit(true);
@@ -730,11 +736,18 @@ export default function Shops() {
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold text-foreground">Contact Phone</Label>
                   <Input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="10-digit phone number"
                     value={editPhone}
-                    onChange={e => setEditPhone(e.target.value)}
-                    className="h-9 text-xs bg-background border-input text-foreground"
+                    onChange={e => setEditPhone(formatIndianPhoneInput(e.target.value))}
+                    className="h-9 text-xs bg-background border-input text-foreground font-mono"
                     required
                   />
+                  <span className="text-[10px] text-muted-foreground block mt-0.5">
+                    10 digits starting with 6, 7, 8, or 9
+                  </span>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold text-foreground">Opens At</Label>

@@ -298,45 +298,50 @@ export function TransactionsTab() {
   return (
     <div className="space-y-6">
       {/* Top Header & Mode Switcher Bar */}
-      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card p-4">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-amber-500" />
-              Transaction & Tally Logs
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              View and download daily or monthly payment records and revenue statements.
-            </p>
+      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card p-3 sm:p-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Left Title Section - arranged horizontally with clean compact alignment */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+              <BarChart3 className="h-4.5 w-4.5" />
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5">
+              <h3 className="text-base sm:text-lg font-bold text-foreground whitespace-nowrap">
+                Transaction & Tally Logs
+              </h3>
+              <span className="hidden xl:inline text-xs text-muted-foreground whitespace-nowrap">
+                • Daily & monthly revenue records
+              </span>
+            </div>
           </div>
 
           {/* Right Action Controls: Mode Switcher + Date/Month Filter + Search + Export */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto justify-start lg:justify-end">
             {/* Mode Switcher Tabs (Daily vs Monthly) */}
-            <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
+            <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 shrink-0">
               <button
                 onClick={() => setReportMode('daily')}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+                  "px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap",
                   reportMode === 'daily'
-                    ? "bg-amber-500 text-slate-950 shadow-sm"
+                    ? "bg-amber-500 text-slate-950 shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <CalendarIcon className="h-3.5 w-3.5" />
-                Daily View
+                <span>Daily View</span>
               </button>
               <button
                 onClick={() => setReportMode('monthly')}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+                  "px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap",
                   reportMode === 'monthly'
-                    ? "bg-amber-500 text-slate-950 shadow-sm"
+                    ? "bg-amber-500 text-slate-950 shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <BarChart3 className="h-3.5 w-3.5" />
-                Monthly View
+                <span>Monthly View</span>
               </button>
             </div>
 
@@ -347,12 +352,12 @@ export function TransactionsTab() {
                   <Button
                     variant="outline"
                     className={cn(
-                      "w-full sm:w-[200px] justify-start text-left text-xs font-medium border-slate-300 dark:border-slate-700 h-9",
+                      "w-[140px] sm:w-[160px] justify-start text-left text-xs font-semibold border-slate-300 dark:border-slate-700 h-8 px-2.5 shrink-0",
                       !selectedDate && "text-muted-foreground"
                     )}
                   >
-                    <CalendarIcon className="mr-2 h-4 w-4 text-amber-500" />
-                    {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                    <CalendarIcon className="mr-1.5 h-3.5 w-3.5 text-amber-500 shrink-0" />
+                    <span className="truncate">{selectedDate ? format(selectedDate, "dd MMM yyyy") : "Pick a date"}</span>
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="end">
@@ -378,9 +383,9 @@ export function TransactionsTab() {
 
             {/* Monthly Selectors (Month & Year) */}
             {reportMode === 'monthly' && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                  <SelectTrigger className="w-[120px] text-xs h-9 border-slate-300 dark:border-slate-700">
+                  <SelectTrigger className="w-[100px] text-xs h-8 border-slate-300 dark:border-slate-700">
                     <SelectValue placeholder="Month" />
                   </SelectTrigger>
                   <SelectContent>
@@ -400,7 +405,7 @@ export function TransactionsTab() {
                 </Select>
 
                 <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger className="w-[90px] text-xs h-9 border-slate-300 dark:border-slate-700">
+                  <SelectTrigger className="w-[75px] text-xs h-8 border-slate-300 dark:border-slate-700">
                     <SelectValue placeholder="Year" />
                   </SelectTrigger>
                   <SelectContent>
@@ -413,23 +418,23 @@ export function TransactionsTab() {
             )}
 
             {/* Search Input */}
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <div className="relative shrink-0 flex-1 sm:flex-initial">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 placeholder="Search transactions..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="pl-8 h-9 text-xs w-full sm:w-[180px] border-slate-300 dark:border-slate-700"
+                className="pl-8 h-8 text-xs w-full sm:w-[145px] xl:w-[170px] border-slate-300 dark:border-slate-700"
               />
             </div>
 
             {/* Export Dropdown Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1.5 h-9">
-                  <Download className="h-4 w-4" />
-                  Export
-                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1 h-8 px-2.5 shrink-0">
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export</span>
+                  <ChevronDown className="h-3 w-3 opacity-80" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 p-1">

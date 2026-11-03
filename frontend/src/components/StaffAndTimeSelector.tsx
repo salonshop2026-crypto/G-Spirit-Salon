@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Star, Clock, Calendar, Check } from "lucide-react";
+import { Star, Clock, Calendar, Check, User, AlertCircle, ArrowRight } from "lucide-react";
 import { format } from 'date-fns';
+import { cn } from "@/lib/utils";
+import { useSidebarCollapsed, getFloatingBarPositionClasses } from "@/hooks/useSidebarCollapsed";
 import {
   Dialog,
   DialogContent,
@@ -69,6 +71,7 @@ export function StaffAndTimeSelector({
       : String(getActiveShopIdSync() || '1');
   const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
 
+  const isSidebarCollapsed = useSidebarCollapsed();
   const [selectedStaff, setSelectedStaff] = useState<string | null>(selectedEmployee);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(selectedTime);
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
@@ -109,6 +112,8 @@ export function StaffAndTimeSelector({
     }
     return true;
   });
+
+  const selectedStaffObj = availableStaff.find(s => s.id === selectedStaff);
 
   // Ensure staff member's own staffId is automatically selected
   useEffect(() => {
@@ -329,18 +334,72 @@ export function StaffAndTimeSelector({
         </div>
       </div>
 
-      {/* Desktop Action Bar (Hidden on Mobile Viewport < 768px) */}
-      <div className="hidden md:flex justify-between items-center gap-2 pt-4">
-        <Button variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button 
-          onClick={handleNext}
-          disabled={!selectedStaff || !selectedSlot}
-          className="min-w-28 md:min-w-32"
-        >
-          Next
-        </Button>
+      {/* Desktop Floating Popped-Up Action Bar (Large Screens View >= 768px) */}
+      <div
+        className={cn(
+          "hidden md:flex fixed bottom-5 z-40",
+          getFloatingBarPositionClasses(isSidebarCollapsed),
+          "bg-slate-950/95 dark:bg-slate-950/95 backdrop-blur-md border-2 border-amber-500 rounded-2xl p-3 sm:p-4 shadow-2xl text-white items-center justify-between gap-4 animate-in slide-in-from-bottom duration-300 transition-all"
+        )}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            className="border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-bold text-xs h-10 px-4 rounded-xl cursor-pointer shrink-0"
+          >
+            ← Back to Services
+          </Button>
+
+          <div className="flex items-center gap-2 overflow-hidden">
+            {selectedStaffObj ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold truncate">
+                <User className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Stylist: {selectedStaffObj.name}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-400 text-xs font-medium">
+                <AlertCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span>Choose a Stylist above</span>
+              </span>
+            )}
+
+            {selectedSlot ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold truncate">
+                <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span>Slot: {selectedSlot}</span>
+              </span>
+            ) : selectedStaff ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold animate-pulse">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>Pick an available time slot</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <Button
+            type="button"
+            onClick={handleNext}
+            disabled={!selectedStaff || !selectedSlot}
+            className={cn(
+              "min-w-36 h-11 px-5 text-xs sm:text-sm font-black rounded-xl transition-all shadow-md",
+              selectedStaff && selectedSlot
+                ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-amber-500/25 cursor-pointer active:scale-95 animate-in zoom-in-95"
+                : "bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed opacity-70"
+            )}
+          >
+            {selectedStaff && selectedSlot ? (
+              <span className="flex items-center gap-1.5">
+                Next: Confirm Details <ArrowRight className="h-4 w-4" />
+              </span>
+            ) : (
+              "Next →"
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Mobile Action Bar (Visible only on Mobile Viewport < 768px when modal is closed) */}

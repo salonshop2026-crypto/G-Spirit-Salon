@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from "@/utils/validation";
 
 interface AddCustomerButtonProps {
   variant?: "default" | "outline" | "secondary" | "ghost" | "link" | "salon" | "destructive" | "elegant";
@@ -50,7 +51,7 @@ export function AddCustomerButton({
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: name === 'phone' ? formatIndianPhoneInput(value) : value
     }));
   };
 
@@ -84,6 +85,26 @@ export function AddCustomerButton({
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    const nameVal = validateName(formData.name, 'Customer name');
+    if (!nameVal.isValid) {
+      toast.error(nameVal.error);
+      return;
+    }
+
+    const phoneVal = validateIndianPhone(formData.phone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
+      return;
+    }
+
+    if (formData.email.trim()) {
+      const emailVal = validateEmail(formData.email);
+      if (!emailVal.isValid) {
+        toast.error(emailVal.error);
+        return;
+      }
+    }
     
     setIsSubmitting(true);
     
@@ -205,14 +226,19 @@ export function AddCustomerButton({
               <Input 
                 id="phone"
                 name="phone"
-                placeholder="Phone number"
+                placeholder="10-digit mobile number"
                 value={formData.phone}
                 onChange={handleChange}
                 required
                 type="tel"
-                pattern="[0-9]{10}"
-                title="Please enter a valid 10-digit phone number"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="^[6-9][0-9]{9}$"
+                title="Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9"
               />
+              <span className="text-[10px] text-muted-foreground block mt-1">
+                Must be 10 digits starting with 6, 7, 8, or 9
+              </span>
             </div>
             
             <div>

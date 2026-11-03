@@ -29,6 +29,7 @@ import { DocumentUploadField } from './DocumentUploadField';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { normalizeIndianPhone } from '@/utils/phoneLogin';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from '@/utils/validation';
 import {
   ShopRecord,
   ShopStaff,
@@ -162,8 +163,9 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!name.trim()) {
-      toast.error('Staff name is required');
+    const nameVal = validateName(name, 'Staff name');
+    if (!nameVal.isValid) {
+      toast.error(nameVal.error);
       return;
     }
     const normalizedPhone = normalizeIndianPhone(phone);
@@ -171,12 +173,18 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       toast.error('Valid 10-digit mobile number is required');
       return;
     }
+    const phoneVal = validateIndianPhone(phone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
+      return;
+    }
     if (mode === 'add' && userName !== normalizedPhone) {
       toast.error('Login username must match the mobile number.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
-      toast.error('Valid email address is required');
+    const emailVal = validateEmail(email, true);
+    if (!emailVal.isValid) {
+      toast.error(emailVal.error);
       return;
     }
 
@@ -363,13 +371,19 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 Mobile Number <span className="text-amber-500">*</span>
               </Label>
               <Input
-                placeholder="+91 98765 43210"
+                placeholder="10-digit mobile number"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 value={phone}
-                onChange={e => { setPhone(e.target.value); if (mode === 'add') setUserName(normalizeIndianPhone(e.target.value) || ''); }}
+                onChange={e => { const value = formatIndianPhoneInput(e.target.value); setPhone(value); if (mode === 'add') setUserName(normalizeIndianPhone(value) || ''); }}
                 readOnly={mode === 'edit'}
                 className="h-9 text-xs bg-background border-input text-foreground"
                 required
               />
+              <span className="text-[10px] text-muted-foreground block mt-0.5">
+                10 digits starting with 6, 7, 8, or 9
+              </span>
             </div>
 
             <div className="space-y-1">

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { formatIndianPhoneInput, validateIndianPhone, validateEmail } from '@/utils/validation';
 import { getActiveShopId, reportPersistenceError } from '@/services/salonDataService';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
@@ -202,6 +203,18 @@ export default function ProfilePage() {
   // Handle Shop Details Save
   const handleSaveShopDetails = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneVal = validateIndianPhone(shopData.phone);
+    if (!phoneVal.isValid) {
+      toast.error(`Shop ${phoneVal.error}`);
+      return;
+    }
+    if (shopData.email) {
+      const emailVal = validateEmail(shopData.email);
+      if (!emailVal.isValid) {
+        toast.error(emailVal.error);
+        return;
+      }
+    }
     setSavingShop(true);
     try {
       const shopId = await getActiveShopId();
@@ -227,6 +240,16 @@ export default function ProfilePage() {
   // Handle Admin Details Save
   const handleSaveAdminDetails = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneVal = validateIndianPhone(adminData.phone);
+    if (!phoneVal.isValid) {
+      toast.error(`Admin ${phoneVal.error}`);
+      return;
+    }
+    const emailVal = validateEmail(adminData.email, true);
+    if (!emailVal.isValid) {
+      toast.error(emailVal.error);
+      return;
+    }
     setSavingAdmin(true);
     try {
       if (!isSupabaseConfigured) throw new Error('Database connection is required.');
@@ -381,10 +404,18 @@ export default function ProfilePage() {
                     <Label htmlFor="shopPhone">Phone Number</Label>
                     <Input
                       id="shopPhone"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit phone number"
                       value={shopData.phone}
-                      onChange={(e) => setShopData({ ...shopData, phone: e.target.value })}
+                      onChange={(e) => setShopData({ ...shopData, phone: formatIndianPhoneInput(e.target.value) })}
+                      className="font-mono"
                       required
                     />
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">
+                      10 digits starting with 6, 7, 8, or 9
+                    </span>
                   </div>
 
                   <div className="space-y-2">
@@ -484,10 +515,18 @@ export default function ProfilePage() {
                     <Label htmlFor="adminPhone">Phone Number</Label>
                     <Input
                       id="adminPhone"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit phone number"
                       value={adminData.phone}
-                      onChange={(e) => setAdminData({ ...adminData, phone: e.target.value })}
+                      onChange={(e) => setAdminData({ ...adminData, phone: formatIndianPhoneInput(e.target.value) })}
+                      className="font-mono"
                       required
                     />
+                    <span className="text-[10px] text-muted-foreground block mt-0.5">
+                      10 digits starting with 6, 7, 8, or 9
+                    </span>
                   </div>
                 </div>
 

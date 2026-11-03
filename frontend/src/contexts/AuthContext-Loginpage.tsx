@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { normalizeIndianPhone } from '@/utils/phoneLogin';
 import { setTrustedUserShop } from '@/services/salonDataService';
 import { resolveCrmSession, type CrmUser } from '@/services/crmSession';
+import { portalCompatibilityKey } from '@/lib/portalAuthStorage';
 
 type UserState = CrmUser;
 export type UserStateType = UserState | null;
@@ -56,11 +57,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setAuthState(resolved || { user: null, token: null, tokenExpiry: null });
     // Compatibility cache for existing consumers; never used to grant access.
     if (resolved) {
-      localStorage.setItem('authToken', resolved.token);
-      localStorage.setItem('user', JSON.stringify(resolved.user));
-      localStorage.setItem('tokenExpiry', resolved.tokenExpiry.toISOString());
+      localStorage.setItem(portalCompatibilityKey('authToken'), resolved.token);
+      localStorage.setItem(portalCompatibilityKey('user'), JSON.stringify(resolved.user));
+      localStorage.setItem(portalCompatibilityKey('tokenExpiry'), resolved.tokenExpiry.toISOString());
     } else {
-      for (const key of ['authToken', 'user', 'tokenExpiry']) localStorage.removeItem(key);
+      for (const key of ['authToken', 'user', 'tokenExpiry'] as const) {
+        localStorage.removeItem(portalCompatibilityKey(key));
+      }
     }
     setTrustedUserShop(resolved?.user || null);
   }, []);

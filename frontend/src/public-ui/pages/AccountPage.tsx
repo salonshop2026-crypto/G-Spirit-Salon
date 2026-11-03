@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -218,8 +219,9 @@ export function AccountPage() {
       toast.error('Please complete the booking details.');
       return;
     }
-    if (!/^[6-9][0-9]{9}$/.test(phoneToUse)) {
-      toast.error('Enter a 10-digit Indian mobile number without +91.');
+    const phoneVal = validateIndianPhone(phoneToUse);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
     setIsBooking(true);
@@ -823,7 +825,7 @@ export function AccountPage() {
                 {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
                 <div className="grid gap-2 sm:grid-cols-2">
                   <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="rounded-lg border bg-background px-3 py-2 text-sm" />
-                  <input required type="tel" value={bookingPhone} onChange={e => setBookingPhone(e.target.value)} placeholder="10-digit mobile number" className="rounded-lg border bg-background px-3 py-2 text-sm" />
+                  <input required type="tel" inputMode="numeric" maxLength={10} value={bookingPhone} onChange={e => setBookingPhone(formatIndianPhoneInput(e.target.value))} placeholder="10-digit mobile number" className="rounded-lg border bg-background px-3 py-2 text-sm font-mono" />
                   <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
                   <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
                 </div>
@@ -1728,7 +1730,7 @@ export function AccountPage() {
                   {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
                   <div className="space-y-2">
                     <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                    <input required type="tel" value={bookingPhone} onChange={e => setBookingPhone(e.target.value)} placeholder="10-digit mobile number" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
+                    <input required type="tel" inputMode="numeric" maxLength={10} value={bookingPhone} onChange={e => setBookingPhone(formatIndianPhoneInput(e.target.value))} placeholder="10-digit mobile number" className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-mono" />
                     <div className="grid grid-cols-2 gap-2">
                       <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
                       <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />

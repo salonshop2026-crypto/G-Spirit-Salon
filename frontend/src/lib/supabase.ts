@@ -1,9 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getPortalAuthScope } from '@/lib/portalAuthStorage';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+export const supabasePortalScope = getPortalAuthScope();
 
 if (!isSupabaseConfigured) {
   console.warn(
@@ -77,5 +79,12 @@ function createUnavailableSupabaseClient() {
 }
 
 export const supabase: SupabaseClient = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        storageKey: `gspirit-${supabasePortalScope}-auth`,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
   : createUnavailableSupabaseClient();

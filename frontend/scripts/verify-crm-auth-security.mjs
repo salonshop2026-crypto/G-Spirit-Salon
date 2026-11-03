@@ -56,6 +56,13 @@ const auth = read('contexts/AuthContext-Loginpage.tsx');
 assert.ok(!auth.includes('createMockToken') && !auth.includes('passToTry') && !auth.includes('isKnownAdminDemo'));
 assert.ok(!auth.includes("localStorage.getItem('user')"));
 assert.ok(auth.includes('signInWithPassword(phone ? { phone, password } : { email: loginId, password })')); tests++;
+const supabaseClient = read('lib/supabase.ts');
+assert.ok(supabaseClient.includes('storageKey: `gspirit-${supabasePortalScope}-auth`'));
+const portalStorage = read('lib/portalAuthStorage.ts');
+for (const scope of ['public', 'admin', 'manager', 'staff']) {
+  assert.ok(portalStorage.includes(`'${scope}'`), `Missing isolated ${scope} auth scope`);
+}
+assert.ok(auth.includes("portalCompatibilityKey('user')")); tests++;
 const storage = read('services/storageService.ts').split('export async function uploadShowcaseImage')[0];
 assert.ok(storage.includes('resolveCrmSession()'));
 assert.ok(!storage.includes('user_metadata') && !storage.includes('localStorage.getItem')); tests++;
@@ -83,6 +90,7 @@ vm.runInNewContext(ts.transpileModule(auth, { compilerOptions: {
     } },
   } : name === '@/services/crmSession' ? { resolveCrmSession: () => validation() }
     : name === '@/utils/phoneLogin' ? { normalizeIndianPhone: value => { const digits=value.replace(/\D/g,''); const local=digits.length===12&&digits.startsWith('91')?digits.slice(2):digits; return /^[6-9]\d{9}$/.test(local)?'+91'+local:null; } }
+    : name === '@/lib/portalAuthStorage' ? { portalCompatibilityKey: key => `gspirit:manager:${key}` }
     : { setTrustedUserShop: () => {} },
 });
 providerExports.AuthProvider({ children: null });

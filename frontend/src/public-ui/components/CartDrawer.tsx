@@ -22,6 +22,7 @@ import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { toast } from "sonner";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
+import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 
 export interface CartDrawerProps {
   onClose?: () => void;
@@ -112,8 +113,9 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
       toast.error('Please enter a valid customer name.');
       return;
     }
-    if (cleanPhone.length < 10) {
-      toast.error('Please enter a valid 10-digit mobile number.');
+    const phoneVal = validateIndianPhone(cleanPhone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
     if (deliveryType === 'delivery' && address.trim().length < 5) {
@@ -450,12 +452,13 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
                       </span>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         required
                         maxLength={10}
                         placeholder="9876543210"
                         value={customerPhone}
-                        onChange={e => setCustomerPhone(e.target.value.replace(/\D/g, ''))}
-                        className="w-full px-3 py-2 bg-transparent text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden"
+                        onChange={e => setCustomerPhone(formatIndianPhoneInput(e.target.value))}
+                        className="w-full px-3 py-2 bg-transparent text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden font-mono"
                       />
                     </div>
                   </div>

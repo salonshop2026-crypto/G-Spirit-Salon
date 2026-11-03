@@ -2,6 +2,7 @@ import {writeBrowserCache} from '@/services/browserCache';
 import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getPortalCachedUser } from '@/lib/portalAuthStorage';
 import { 
   createId, 
   getActiveShopId, 
@@ -442,7 +443,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
   let effectiveStaffName = trustedStaffName;
   if (!effectiveStaffId || !effectiveStaffName) {
     try {
-      const stored = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+      const stored = getPortalCachedUser();
       if (stored) {
         const u = JSON.parse(stored);
         if (u.staffId) effectiveStaffId = String(u.staffId);

@@ -15,7 +15,6 @@ import {
   IndianRupee,
   Upload,
   Link as LinkIcon,
-  RotateCcw,
   AlertCircle,
   Eye,
   EyeOff,
@@ -58,7 +57,6 @@ export default function ServicesManagement() {
     deleteService,
     toggleServiceStatus,
     uploadServiceImage,
-    resetToDefaultServices,
   } = useServices();
 
   // Filters State
@@ -95,7 +93,6 @@ export default function ServicesManagement() {
 
   // Delete Confirmation State
   const [deleteConfirmService, setDeleteConfirmService] = useState<SalonService | null>(null);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Derive unique categories from existing services + defaults
   const allCategories = useMemo(() => {
@@ -392,16 +389,6 @@ export default function ServicesManagement() {
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsResetConfirmOpen(true)}
-            className="text-xs h-9 text-muted-foreground hover:text-foreground"
-          >
-            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-            Restore Defaults
-          </Button>
-
           <Button
             size="sm"
             onClick={handleOpenAdd}
@@ -1160,43 +1147,6 @@ export default function ServicesManagement() {
               className="text-xs h-9 font-semibold"
             >
               Delete Service
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Restore Defaults Confirmation Dialog */}
-      <Dialog open={isResetConfirmOpen} onOpenChange={setIsResetConfirmOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-5 bg-card">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold flex items-center gap-2">
-              <RotateCcw className="h-5 w-5 text-amber-500" />
-              <span>Restore Default Catalog?</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              This will reset the catalog to the official G-SPIRIT default salon services (including all 4-in-a-row haircuts, styling, colors, and treatments with images).
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="pt-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsResetConfirmOpen(false)}
-              className="text-xs h-9"
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                resetToDefaultServices();
-                setIsResetConfirmOpen(false);
-                toast.success('Restored default official salon catalog!');
-              }}
-              className="text-xs h-9 font-semibold bg-amber-600 hover:bg-amber-700 text-white"
-            >
-              Restore Defaults
             </Button>
           </DialogFooter>
         </DialogContent>

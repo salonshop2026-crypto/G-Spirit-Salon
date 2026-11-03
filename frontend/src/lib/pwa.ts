@@ -1,3 +1,5 @@
+import { getCachedUserForScope } from '@/lib/portalAuthStorage';
+
 export type PwaAppKind = 'customer' | 'admin' | 'manager' | 'staff' | 'public';
 
 export const getPwaAppKind = (pathname: string): PwaAppKind => {
@@ -23,7 +25,7 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
   if (pathname === '/booking' || pathname.startsWith('/booking/')) {
     try {
       if (typeof window !== 'undefined') {
-        const storedUser = localStorage.getItem('user');
+        const storedUser = getCachedUserForScope('manager') || getCachedUserForScope('staff');
         if (storedUser) {
           const parsed = JSON.parse(storedUser);
           if (parsed.role === 'MANAGER') {

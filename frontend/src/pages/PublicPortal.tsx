@@ -1,3 +1,4 @@
+import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -424,6 +425,11 @@ export default function PublicPortal() {
       toast.error('Please enter name and phone number.');
       return;
     }
+    const phoneVal = validateIndianPhone(checkoutData.customerPhone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
+      return;
+    }
     if (cartItems.length === 0) {
       toast.error('Your cart is empty.');
       return;
@@ -466,6 +472,11 @@ export default function PublicPortal() {
     e.preventDefault();
     if (!bookingCustomerName.trim() || !bookingCustomerPhone.trim()) {
       toast.error('Please enter your full name and phone number.');
+      return;
+    }
+    const phoneVal = validateIndianPhone(bookingCustomerPhone);
+    if (!phoneVal.isValid) {
+      toast.error(phoneVal.error);
       return;
     }
 
@@ -1145,12 +1156,18 @@ export default function PublicPortal() {
                       <div>
                         <Label className="text-xs font-semibold">Phone Number *</Label>
                         <Input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
                           value={signUpPhone}
-                          onChange={(e) => setSignUpPhone(e.target.value)}
-                          placeholder="e.g. +91 98765 43210"
-                          className="neu rounded-xl text-xs h-10 mt-1"
+                          onChange={(e) => setSignUpPhone(formatIndianPhoneInput(e.target.value))}
+                          placeholder="10-digit mobile number"
+                          className="neu rounded-xl text-xs h-10 mt-1 font-mono"
                           required
                         />
+                        <span className="text-[10px] text-muted-foreground block mt-1">
+                          10 digits starting with 6, 7, 8, or 9
+                        </span>
                       </div>
                       <div>
                         <Label className="text-xs font-semibold">Email Address (Optional)</Label>
@@ -1745,11 +1762,18 @@ export default function PublicPortal() {
             <div>
               <Label className="text-xs font-semibold">Contact Phone</Label>
               <Input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
                 value={checkoutData.customerPhone}
-                onChange={(e) => setCheckoutData(prev => ({ ...prev, customerPhone: e.target.value }))}
-                className="neu rounded-xl text-xs h-9 mt-1"
+                onChange={(e) => setCheckoutData(prev => ({ ...prev, customerPhone: formatIndianPhoneInput(e.target.value) }))}
+                className="neu rounded-xl text-xs h-9 mt-1 font-mono"
                 required
               />
+              <span className="text-[10px] text-muted-foreground block mt-1">
+                10 digits starting with 6, 7, 8, or 9
+              </span>
             </div>
             <div>
               <Label className="text-xs font-semibold">Fulfillment</Label>

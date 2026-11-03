@@ -38,11 +38,6 @@ import { useTally } from '@/contexts/TallyContext';
 import { useStaff } from '@/contexts/StaffContext';
 import { useServices } from '@/contexts/ServicesContext';
 
-// Detailed Analytics Sub-widgets
-import { StaffPerformanceWidget } from "@/components/dashboard/StaffPerformanceWidget";
-import { CustomerRetentionWidget } from "@/components/dashboard/CustomerRetentionWidget";
-import { BusinessSummaryWidget } from "@/components/dashboard/BusinessSummaryWidget";
-import { AlertsWidget } from "@/components/dashboard/AlertsWidget";
 
 export function AnalyticsTab() {
   const [timeRange, setTimeRange] = useState<'Day' | 'Week' | 'Month' | 'Year'>('Day');
@@ -423,16 +418,6 @@ export function AnalyticsTab() {
         </Card>
       </div>
 
-      {/* Section 4: Preserved Detailed Analytics & Insights Widgets */}
-      <div className="pt-4 border-t-2 border-slate-300 dark:border-slate-700">
-        <h3 className="text-base font-bold text-foreground mb-4">Detailed Performance & Commission Insights</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <StaffPerformanceWidget />
-          <CustomerRetentionWidget />
-          <BusinessSummaryWidget />
-          <AlertsWidget />
-        </div>
-      </div>
     </div>
   );
 }

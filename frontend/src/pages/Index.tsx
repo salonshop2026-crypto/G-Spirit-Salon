@@ -1,5 +1,6 @@
 import {businessDay,collectedReceipts,customerMetrics,businessCalendarDate} from '@/utils/reporting';
 import {useActiveBranch} from '@/hooks/useActiveBranch';
+import { stickyOnScrollUpClassName, useStickyOnScrollUp } from '@/hooks/useStickyOnScrollUp';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, isSameDay, isSameMonth, isSameYear, addDays } from "date-fns";
@@ -241,7 +242,8 @@ const Dashboard = () => {
   const [upcomingViewMode, setUpcomingViewMode] = useState<'tomorrow' | 'week'>('tomorrow');
 
   const [showAllStats, setShowAllStats] = useState<boolean>(false);
-
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const { sentinelRef: dashboardTabsSentinelRef, isStuck: dashboardTabsStuck, isVisible: dashboardTabsVisible } = useStickyOnScrollUp();
   const scrollToTabs = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
@@ -515,10 +517,31 @@ const Dashboard = () => {
     };
   }, [orders]);
 
-  // Filtered orders list based on active filter
+  // Filtered orders list based on active filter (pending orders on top, completed down)
   const filteredOrders = useMemo(() => {
-    if (orderStatusFilter === 'all') return orders;
-    return orders.filter(o => o.orderStatus === orderStatusFilter);
+    const list = orderStatusFilter === 'all'
+      ? [...orders]
+      : orders.filter(o => o.orderStatus === orderStatusFilter);
+
+    const statusPriority: Record<string, number> = {
+      pending: 1,
+      accepted: 2,
+      processing: 3,
+      ready_for_pickup: 4,
+      completed: 5,
+      cancelled: 6,
+    };
+
+    return list.sort((a, b) => {
+      const priorityA = statusPriority[a.orderStatus] ?? 99;
+      const priorityB = statusPriority[b.orderStatus] ?? 99;
+      if (priorityA !== priorityB) {
+        return priorityA - priorityB;
+      }
+      const timeA = new Date(a.orderDate || 0).getTime();
+      const timeB = new Date(b.orderDate || 0).getTime();
+      return timeB - timeA;
+    });
   }, [orders, orderStatusFilter]);
 
   const reportingShopId=useActiveBranch();
@@ -789,8 +812,17 @@ const Dashboard = () => {
       <div className="my-6 border-b-2 border-slate-300 dark:border-slate-700" />
 
       {/* Main 4 Dashboard Tabs */}
-      <div id="tabs-section">
+      <div ref={tabsRef} id="tabs-section" className="scroll-mt-[calc(var(--app-header-height,56px)+16px)]">
         <Tabs defaultValue="schedule" className="space-y-6" onValueChange={scrollToTabs}>
+          <div ref={dashboardTabsSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
+          <div
+            className={cn(
+              stickyOnScrollUpClassName(dashboardTabsStuck, dashboardTabsVisible),
+              "bg-background/95 backdrop-blur-md -mx-3 px-3 sm:-mx-5 sm:px-5 md:-mx-6 md:px-6 py-2 sm:py-2.5",
+              dashboardTabsStuck && "shadow-md border-b border-border/60"
+            )}
+            style={{ top: 'var(--app-header-height, 56px)' }}
+          >
           <TabsList className="flex w-full justify-start border-b-2 border-slate-300 dark:border-slate-700 rounded-none p-0 bg-transparent space-x-2 sm:space-x-4 overflow-x-auto scrollbar-none">
             <TabsTrigger 
               value="schedule" 
@@ -836,6 +868,7 @@ const Dashboard = () => {
               Download
             </TabsTrigger>
           </TabsList>
+          </div>
 
           {/* Tab 1: Today's Appointments Table & Widgets Grid */}
           <TabsContent value="schedule" className="space-y-6">
@@ -2305,56 +2338,6 @@ const Dashboard = () => {
               </Card>
             </div>
 
-            {/* Row 2: Analytics & Actions Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Column (2/3 width on desktop): Revenue Overview Chart & Staff Performance */}
-              <div className="lg:col-span-2 space-y-6">
-                {/* 7-Day Revenue & Appointments Overview Chart */}
-                <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
-                  <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-                    <div>
-                      <CardTitle className="text-base font-semibold flex items-center gap-2">
-                        <BarChart3 className="h-4 w-4 text-amber-500" />
-                        <span>Revenue Overview (Last 7 Days)</span>
-                      </CardTitle>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs text-muted-foreground">Total Revenue</span>
-                      <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">₹{weeklyRevenue.toLocaleString('en-IN')}</p>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4 pt-2">
-                    <div className="h-64 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <ComposedChart data={weeklyComboData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                          <XAxis dataKey="day" style={{ fontSize: '11px' }} />
-                          <YAxis yAxisId="left" style={{ fontSize: '11px' }} />
-                          <YAxis yAxisId="right" orientation="right" style={{ fontSize: '11px' }} />
-                          <Tooltip />
-                          <Legend wrapperStyle={{ fontSize: '11px' }} />
-                          <Bar yAxisId="left" dataKey="revenue" name="Revenue (₹)" fill="#10b981" radius={[4, 4, 0, 0]} />
-                          <Line yAxisId="right" type="monotone" dataKey="appointments" name="Appointments" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4 }} />
-                        </ComposedChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Staff Performance & Commissions */}
-                <StaffPerformanceWidget />
-              </div>
-
-              {/* Right Column (1/3 width on desktop): Quick Actions, Alerts, Retention & Business Summary */}
-              <div className="space-y-6">
-                <QuickActions 
-                  onNewAppointment={() => navigate(bookingBasePath)}
-                />
-                <AlertsWidget />
-                <CustomerRetentionWidget />
-                <BusinessSummaryWidget />
-              </div>
-            </div>
           </TabsContent>
 
           {/* Tab: Customer Orders Management (Only on Admin Dashboard) */}
@@ -2388,13 +2371,13 @@ const Dashboard = () => {
                   {/* Status filters mirror the Store → Customer Orders workflow. */}
                   <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-3 pb-1">
                     {[
+                      { id: 'all', label: 'All', count: orderCounts.all, color: 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-300' },
                       { id: 'pending', label: 'Pending', count: orderCounts.pending, color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-300' },
                       { id: 'accepted', label: 'Accepted', count: orderCounts.accepted, color: 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40 border-violet-300' },
                       { id: 'processing', label: 'Processing', count: orderCounts.processing, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-300' },
                       { id: 'ready_for_pickup', label: 'Ready for Pickup', count: orderCounts.ready_for_pickup, color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 border-teal-300' },
                       { id: 'completed', label: 'Completed', count: orderCounts.completed, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300' },
                       { id: 'cancelled', label: 'Cancelled', count: orderCounts.cancelled, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-300' },
-                      { id: 'all', label: 'All', count: orderCounts.all, color: 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-300' },
                     ].map((tab) => {
                       const isActive = orderStatusFilter === tab.id;
                       return (
@@ -2586,7 +2569,61 @@ const Dashboard = () => {
 
           {/* Tab 2: Analytics */}
           <TabsContent value="analytics" className="space-y-6">
-            <AnalyticsTab />
+            {/* Analytics & Actions Overview: Revenue Overview, Staff Performance, Quick Actions, Alerts, Retention & Business Summary */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column (2/3 width on desktop): Revenue Overview Chart & Staff Performance */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* 7-Day Revenue & Appointments Overview Chart */}
+                <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
+                  <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle className="text-base font-semibold flex items-center gap-2">
+                        <BarChart3 className="h-4 w-4 text-amber-500" />
+                        <span>Revenue Overview (Last 7 Days)</span>
+                      </CardTitle>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs text-muted-foreground">Total Revenue</span>
+                      <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">₹{weeklyRevenue.toLocaleString('en-IN')}</p>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4 pt-2">
+                    <div className="h-64 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={weeklyComboData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                          <XAxis dataKey="day" style={{ fontSize: '11px' }} />
+                          <YAxis yAxisId="left" style={{ fontSize: '11px' }} />
+                          <YAxis yAxisId="right" orientation="right" style={{ fontSize: '11px' }} />
+                          <Tooltip />
+                          <Legend wrapperStyle={{ fontSize: '11px' }} />
+                          <Bar yAxisId="left" dataKey="revenue" name="Revenue (₹)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                          <Line yAxisId="right" type="monotone" dataKey="appointments" name="Appointments" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4 }} />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Staff Performance & Commissions */}
+                <StaffPerformanceWidget />
+              </div>
+
+              {/* Right Column (1/3 width on desktop): Quick Actions, Alerts, Retention & Business Summary */}
+              <div className="space-y-6">
+                <QuickActions
+                  onNewAppointment={() => navigate(bookingBasePath)}
+                />
+                <AlertsWidget />
+                <CustomerRetentionWidget />
+                <BusinessSummaryWidget />
+              </div>
+            </div>
+
+            {/* In-Depth Historical Trends & Service Breakdown */}
+            <div className="pt-2 border-t-2 border-slate-300 dark:border-slate-700">
+              <AnalyticsTab />
+            </div>
           </TabsContent>
 
           {/* Tab 3: Transactions */}

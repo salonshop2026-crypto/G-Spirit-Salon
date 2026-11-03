@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { formatIndianPhoneInput, validateIndianPhone, validateEmail } from '@/utils/validation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { usePurchases, Purchase, PurchaseItem, PaymentStatus } from '@/contexts/PurchasesContext';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -240,6 +241,20 @@ export default function Purchases() {
     if (!supplierName.trim()) {
       toast.error('Please enter the supplier name.');
       return;
+    }
+    if (supplierPhone.trim()) {
+      const phoneVal = validateIndianPhone(supplierPhone);
+      if (!phoneVal.isValid) {
+        toast.error(`Supplier ${phoneVal.error}`);
+        return;
+      }
+    }
+    if (supplierEmail.trim()) {
+      const emailVal = validateEmail(supplierEmail);
+      if (!emailVal.isValid) {
+        toast.error(emailVal.error);
+        return;
+      }
     }
     if (!invoiceNumber.trim()) {
       toast.error('Please enter the invoice number.');
@@ -1078,10 +1093,13 @@ export default function Purchases() {
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-foreground">Supplier Phone</Label>
                 <Input
-                  placeholder="+91 98765 43210"
+                  placeholder="10-digit mobile number"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={supplierPhone}
-                  onChange={(e) => setSupplierPhone(e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={(e) => setSupplierPhone(formatIndianPhoneInput(e.target.value))}
+                  className="h-8 text-xs font-mono"
                 />
               </div>
 
@@ -1703,9 +1721,13 @@ export default function Purchases() {
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-foreground">Supplier Phone</Label>
                 <Input
+                  placeholder="10-digit mobile number"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={editSupplierPhone}
-                  onChange={(e) => setEditSupplierPhone(e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={(e) => setEditSupplierPhone(formatIndianPhoneInput(e.target.value))}
+                  className="h-8 text-xs font-mono"
                 />
               </div>
 

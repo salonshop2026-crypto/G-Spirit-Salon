@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { getPortalCachedUser } from '@/lib/portalAuthStorage';
 
 let activeShopIdState = 1;
 let isShopLockedToManager = false;
@@ -9,7 +10,7 @@ let trustedStaffNameState: string | null = null;
 // Initialize from stored session if present
 // Initialize from stored session if present
 try {
-  const storedUser = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+  const storedUser = getPortalCachedUser();
   if (storedUser) {
     const parsed = JSON.parse(storedUser);
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '';

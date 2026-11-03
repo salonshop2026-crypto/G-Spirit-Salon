@@ -409,11 +409,33 @@ export default function Store() {
     return matchesSearch && matchesCategory;
   });
 
-  // Filter orders
-  const filteredOrders = orders.filter(ord => {
-    if (orderStatusFilter === 'all') return true;
-    return ord.orderStatus === orderStatusFilter;
-  });
+  // Filter orders with pending on top and completed down
+  const filteredOrders = useMemo(() => {
+    const list = orders.filter(ord => {
+      if (orderStatusFilter === 'all') return true;
+      return ord.orderStatus === orderStatusFilter;
+    });
+
+    const statusPriority: Record<string, number> = {
+      pending: 1,
+      accepted: 2,
+      processing: 3,
+      ready_for_pickup: 4,
+      completed: 5,
+      cancelled: 6,
+    };
+
+    return list.sort((a, b) => {
+      const priorityA = statusPriority[a.orderStatus] ?? 99;
+      const priorityB = statusPriority[b.orderStatus] ?? 99;
+      if (priorityA !== priorityB) {
+        return priorityA - priorityB;
+      }
+      const timeA = new Date(a.orderDate || 0).getTime();
+      const timeB = new Date(b.orderDate || 0).getTime();
+      return timeB - timeA;
+    });
+  }, [orders, orderStatusFilter]);
 
   // Store Sales Analytics Modal state
   const [isSalesAnalyticsOpen, setIsSalesAnalyticsOpen] = useState(false);

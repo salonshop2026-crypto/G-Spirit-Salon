@@ -25,8 +25,10 @@ import {
   AlertCircle,
   CalendarPlus,
   CalendarDays,
-  History
+  History,
+  Loader2
 } from "lucide-react";
+import { useSidebarCollapsed, getFloatingBarPositionClasses } from "@/hooks/useSidebarCollapsed";
 import { createId as uuidv4 } from '@/services/salonDataService';
 import { format } from 'date-fns';
 import { StaffAndTimeSelector } from "@/components/StaffAndTimeSelector";
@@ -46,6 +48,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { getActiveShopIdSync, subscribeToActiveShop } from "@/services/salonDataService";
+import { stickyOnScrollUpClassName, useStickyOnScrollUp } from "@/hooks/useStickyOnScrollUp";
 
 const DEFAULT_SHOPS: Record<string, string> = {
   '1': 'Shop 1 - Pune',
@@ -157,6 +160,8 @@ export default function Booking() {
     newParams.set('tab', newTab);
     setSearchParams(newParams);
   };
+
+  const { sentinelRef: appointmentTabsSentinelRef, isStuck: appointmentTabsStuck, isVisible: appointmentTabsVisible } = useStickyOnScrollUp();
 
   const { user } = useAuth();
   const location = useLocation();
@@ -286,6 +291,8 @@ export default function Booking() {
     });
   }, [activeServices, selectedCategory, serviceSearch]);
 
+  const isSidebarCollapsed = useSidebarCollapsed();
+  const [isServicesDialogOpen, setIsServicesDialogOpen] = useState(false);
   const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [isBooking, setIsBooking] = useState(false);
@@ -557,7 +564,15 @@ export default function Booking() {
       </div>
 
       {/* Top-Level Segmented Navigation Tabs */}
-      <div className="bg-card border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1 md:p-1.5 shadow-sm max-w-full overflow-hidden">
+      <div ref={appointmentTabsSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
+      <div
+        className={cn(
+          stickyOnScrollUpClassName(appointmentTabsStuck, appointmentTabsVisible),
+          "bg-card/95 backdrop-blur-md border-2 border-slate-300 dark:border-slate-700 rounded-2xl p-1 md:p-1.5 shadow-sm max-w-full overflow-hidden",
+          appointmentTabsStuck && "shadow-lg border-amber-500/30"
+        )}
+        style={{ top: 'var(--app-header-height, 56px)' }}
+      >
         <div className="grid grid-cols-4 gap-0.5 xs:gap-1 md:gap-1.5 max-w-full overflow-x-auto no-scrollbar">
           {/* Tab 1: Book Appointment */}
           <button
@@ -760,7 +775,7 @@ export default function Booking() {
               </div>
             </CardHeader>
 
-            <CardContent className={cn("pt-5", selectedServices.length > 0 ? "pb-36 sm:pb-40 md:pb-5" : "")}>
+            <CardContent className={cn("pt-5", selectedServices.length > 0 ? "pb-36 sm:pb-40 md:pb-36" : "")}>
               {displayServices.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
                   <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
@@ -843,40 +858,149 @@ export default function Booking() {
                 </div>
               )}
               
-              {/* Selected Services Desktop Summary Banner */}
+              {/* Selected Services Desktop Popped-Up Bottom Bar (Large Screens View >= 768px) */}
               {selectedServices.length > 0 && (
-                <div className="hidden md:block mt-6 p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent rounded-2xl border-2 border-amber-500 shadow-lg">
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div>
-                      <div className="text-sm sm:text-base font-extrabold flex items-center gap-2 text-foreground">
-                        <CheckCircle2 className="h-5 w-5 text-amber-500" />
-                        {selectedServices.length} Salon Service{selectedServices.length > 1 ? 's' : ''} Selected
+                <div
+                  className={cn(
+                    "hidden md:flex fixed bottom-5 z-40",
+                    getFloatingBarPositionClasses(isSidebarCollapsed),
+                    "bg-slate-950/95 dark:bg-slate-950/95 backdrop-blur-md border-2 border-amber-500 rounded-2xl p-3.5 sm:p-4 shadow-2xl text-white items-center justify-between gap-4 animate-in slide-in-from-bottom duration-300 transition-all"
+                  )}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="h-10 w-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0 text-amber-400">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-sm md:text-base text-white whitespace-nowrap">
+                          {selectedServices.length} Service{selectedServices.length > 1 ? 's' : ''} Selected
+                        </span>
+                        <span className="text-slate-500">•</span>
+                        <span className="text-amber-400 font-bold text-xs whitespace-nowrap">
+                          {formatDuration(totalDuration)}
+                        </span>
                       </div>
-                      <div className="text-xs text-muted-foreground mt-1 flex items-center gap-3">
-                        <span><strong className="text-foreground">{formatDuration(totalDuration)}</strong> estimated duration</span>
-                        <span>•</span>
-                        <span className="line-clamp-1">{selectedServicesData.map(s => s.name).join(', ')}</span>
+
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs text-slate-300 line-clamp-1 max-w-xs xl:max-w-md hidden sm:inline">
+                          {selectedServicesData.map(s => s.name).join(', ')}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsServicesDialogOpen(true)}
+                          className="h-6 px-2 text-[11px] font-semibold bg-slate-800/90 hover:bg-slate-800 text-amber-300 border-amber-500/40 rounded-lg cursor-pointer shrink-0"
+                        >
+                          View List ({selectedServices.length}) ▾
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 shrink-0">
+                    <div className="text-right">
+                      <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Total Cost</div>
+                      <div className="text-xl md:text-2xl font-black text-amber-400">
+                        {formatPrice(totalPrice)}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-                      <div className="text-right">
-                        <div className="text-xs text-muted-foreground font-medium">Total Amount</div>
-                        <div className="text-xl sm:text-2xl font-black text-amber-500">
-                          {formatPrice(totalPrice)}
+                    <Button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 h-11 text-xs sm:text-sm shadow-lg shadow-amber-500/25 rounded-xl cursor-pointer transition-transform active:scale-95"
+                    >
+                      Next: Staff & Time →
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Selected Services Pop-Up Dialog */}
+              <Dialog open={isServicesDialogOpen} onOpenChange={setIsServicesDialogOpen}>
+                <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[85vh] flex flex-col border-2 border-amber-500/60 bg-slate-950 text-white p-4 sm:p-6 rounded-2xl shadow-2xl">
+                  <DialogHeader className="pb-3 border-b border-slate-800">
+                    <DialogTitle className="font-extrabold text-base sm:text-lg flex items-center justify-between text-white">
+                      <span className="flex items-center gap-2">
+                        <Sparkles className="h-5 w-5 text-amber-400" />
+                        Selected Services ({selectedServices.length})
+                      </span>
+                      <span className="text-amber-400 font-black text-base">{formatPrice(totalPrice)}</span>
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-slate-400">
+                      Total duration: {formatDuration(totalDuration)}. Click the remove icon to unselect any service.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="flex-1 overflow-y-auto space-y-2 py-3 pr-1 scrollbar-thin">
+                    {selectedServicesData.map((svc) => (
+                      <div
+                        key={svc.id}
+                        className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition-colors"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <p className="font-bold text-xs sm:text-sm text-white truncate">{svc.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-medium text-[10px]">{svc.category}</span>
+                            <span>•</span>
+                            <span>{formatDuration(svc.duration)}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-extrabold text-xs sm:text-sm text-amber-400">{formatPrice(svc.price)}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleServiceToggle(svc.id)}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg cursor-pointer"
+                            title="Remove service"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
+                    ))}
+                  </div>
 
-                      <Button 
-                        onClick={() => setStep(2)}
-                        className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-6 h-11 text-sm shadow-md"
+                  <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedServices([])}
+                      className="text-xs border-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"
+                    >
+                      Clear All
+                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsServicesDialogOpen(false)}
+                        className="text-xs border-slate-700 text-slate-300"
+                      >
+                        Close
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setIsServicesDialogOpen(false);
+                          setStep(2);
+                        }}
+                        className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
                       >
                         Next: Staff & Time →
                       </Button>
                     </div>
                   </div>
-                </div>
-              )}
+                </DialogContent>
+              </Dialog>
 
               {/* Mobile Sticky Checkout Bar (< 768px) */}
               {selectedServices.length > 0 && (
@@ -967,7 +1091,7 @@ export default function Booking() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="pt-5 pb-24 md:pb-6">
+            <CardContent className="pt-5 pb-24 md:pb-32">
               <StaffAndTimeSelector
                 selectedDate={selectedDate}
                 selectedEmployee={selectedEmployee}
@@ -996,7 +1120,7 @@ export default function Booking() {
                 Please review your salon booking details before confirming
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6 p-4 md:p-6 pt-5 pb-24 md:pb-6">
+            <CardContent className="space-y-6 p-4 md:p-6 pt-5 pb-24 md:pb-36">
               {/* Customer Selection */}
               <div className="space-y-2">
                 <h3 className="font-bold text-sm">Customer Details</h3>
@@ -1175,23 +1299,100 @@ export default function Booking() {
                 </div>
               </div>
 
-              <div className="flex flex-col-reverse md:flex-row md:justify-between items-stretch md:items-center gap-2.5 md:gap-0 mt-6">
+              {/* Mobile-only inline action buttons (< 768px) */}
+              <div className="flex flex-col-reverse md:hidden items-stretch gap-2.5 mt-6">
                 <Button 
                   type="button"
                   variant="outline" 
                   onClick={() => setStep(2)}
-                  className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs w-full md:w-auto h-10 md:h-9"
+                  className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs w-full h-10"
                 >
                   ← Back to Staff & Time
                 </Button>
                 <Button 
                   type="button"
                   onClick={handleBooking} 
-                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold shadow-md w-full md:w-auto px-4 md:px-8 h-11 md:h-10 text-xs sm:text-sm md:text-sm"
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold shadow-md w-full px-4 h-11 text-xs sm:text-sm"
                   disabled={isBooking || !selectedCustomer || !selectedEmployee}
                 >
                   {isBooking ? 'Confirming...' : 'Confirm Appointment ✓'}
                 </Button>
+              </div>
+
+              {/* Desktop Popped-Up Grand Total Card & Confirm Appointment Bar (Large Screens View >= 768px) */}
+              <div
+                className={cn(
+                  "hidden md:flex fixed bottom-5 z-40",
+                  getFloatingBarPositionClasses(isSidebarCollapsed),
+                  "bg-slate-950/95 dark:bg-slate-950/95 backdrop-blur-md border-2 border-amber-500 rounded-2xl p-3.5 sm:p-4 shadow-2xl text-white items-center justify-between gap-4 animate-in slide-in-from-bottom duration-300 transition-all"
+                )}
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="text-left shrink-0">
+                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-400" /> Grand Total
+                    </div>
+                    <div className="text-xl md:text-2xl font-black text-amber-400 leading-tight">
+                      {formatPrice(totalPrice)}
+                    </div>
+                  </div>
+
+                  <div className="h-8 w-px bg-slate-800 hidden sm:block shrink-0" />
+
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-300 font-medium bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-xl whitespace-nowrap">
+                      {selectedServices.length} Service{selectedServices.length > 1 ? 's' : ''} ({formatDuration(totalDuration)})
+                    </span>
+
+                    {selectedCustomer ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold truncate">
+                        <User className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                        <span className="truncate">{selectedCustomer.name}</span>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsCustomerDialogOpen(true)}
+                        className="h-8 px-2.5 text-xs bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25 rounded-xl animate-pulse cursor-pointer shrink-0"
+                      >
+                        <AlertCircle className="h-3.5 w-3.5 mr-1" />
+                        Select Customer
+                      </Button>
+                    )}
+
+                    <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-medium whitespace-nowrap">
+                      <Calendar className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <span>{selectedTime || 'Time'}, {format(selectedDate, 'dd MMM')}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStep(2)}
+                    className="border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200 font-bold text-xs h-11 px-4 rounded-xl cursor-pointer"
+                  >
+                    ← Back
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleBooking}
+                    disabled={isBooking || !selectedCustomer || !selectedEmployee}
+                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 md:px-8 h-11 text-xs sm:text-sm shadow-lg shadow-amber-500/25 rounded-xl transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isBooking ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Confirming...
+                      </span>
+                    ) : (
+                      'Confirm Appointment ✓'
+                    )}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

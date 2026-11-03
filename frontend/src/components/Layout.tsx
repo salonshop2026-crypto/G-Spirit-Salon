@@ -216,6 +216,9 @@ export default function Layout({ children }: LayoutProps) {
     setIsCollapsed(prev => {
       const next = !prev;
       localStorage.setItem('saloniq_sidebar_collapsed', String(next));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('saloniq_sidebar_collapsed_change'));
+      }
       return next;
     });
   };
@@ -249,6 +252,7 @@ export default function Layout({ children }: LayoutProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const { logo, saveLogo } = useSalonLogo();
 
   const handleGlobalSearch = (e: React.FormEvent) => {
@@ -260,6 +264,23 @@ export default function Layout({ children }: LayoutProps) {
     navigate(targetRoute);
     setMobileSearchOpen(false);
   };
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+
+    const applyHeaderHeight = () => {
+      document.documentElement.style.setProperty('--app-header-height', `${header.offsetHeight}px`);
+    };
+
+    applyHeaderHeight();
+    const observer = new ResizeObserver(applyHeaderHeight);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--app-header-height');
+    };
+  }, [mobileSearchOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -563,7 +584,7 @@ export default function Layout({ children }: LayoutProps) {
         isCollapsed ? "lg:pl-20" : "lg:pl-64"
       )}>
         {/* Top Header Bar */}
-        <header className={cn(
+        <header ref={headerRef} className={cn(
           "sticky top-0 z-40 shadow-xs backdrop-blur-md transition-colors",
           isDarkNavRole
             ? "bg-[#111827] border-b border-gray-800 text-white px-2.5 sm:px-4 py-2 sm:py-2.5 md:bg-background/95 md:border-border/60 md:text-foreground md:px-4 md:py-2.5"
@@ -596,10 +617,12 @@ export default function Layout({ children }: LayoutProps) {
 
               {/* Outlet Dropdown or Manager/Staff Assigned Shop Badge */}
               {isStaff ? (
-                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
+                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
                   <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
                   <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
-                    {branches.find(b => String(b.id) === String(user?.shopId))?.name || selectedBranch}
+                    <span className="font-extrabold bg-gradient-to-r from-[#ec4899] via-[#8b5cf6] to-[#22c55e] bg-clip-text text-transparent">
+                      {branches.find(b => String(b.id) === String(user?.shopId))?.name || selectedBranch}
+                    </span>
                   </span>
                   <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">Assigned</span>
                 </div>
@@ -608,13 +631,15 @@ export default function Layout({ children }: LayoutProps) {
                   className={cn(
                     "flex items-center gap-1 sm:gap-1.5 text-xs font-semibold h-8 sm:h-9 px-2 sm:px-2.5 md:px-3 rounded-lg shrink min-w-0 md:shrink-0 transition-all select-none",
                     "bg-[#1f2937]/90 text-white border border-amber-500/40 shadow-xs",
-                    "md:bg-amber-500/10 md:border-amber-500/30 md:text-amber-400"
+                    "md:bg-amber-500/10 md:border-amber-500/30"
                   )}
                   title={`Assigned Branch: ${managerAssignedShopName}`}
                 >
                   <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-3.5 md:w-3.5 text-amber-400 md:text-amber-500 shrink-0" />
                   <span className="truncate min-w-0 text-[11px] sm:text-xs max-w-[80px] min-[360px]:max-w-[105px] min-[390px]:max-w-[130px] min-[430px]:max-w-[160px] sm:max-w-[180px] md:max-w-none">
-                    {managerAssignedShopName}
+                    <span className="font-extrabold bg-gradient-to-r from-[#ec4899] via-[#8b5cf6] to-[#22c55e] bg-clip-text text-transparent">
+                      {managerAssignedShopName}
+                    </span>
                   </span>
                   <span className="hidden sm:inline text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1 shrink-0">
                     Branch
@@ -633,7 +658,11 @@ export default function Layout({ children }: LayoutProps) {
                       )}
                     >
                       <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-3.5 md:w-3.5 text-amber-400 md:text-amber-500 shrink-0" />
-                      <span className="truncate min-w-0 text-[11px] sm:text-xs md:text-xs max-w-[68px] min-[360px]:max-w-[88px] min-[390px]:max-w-[110px] min-[430px]:max-w-[135px] sm:max-w-[160px] md:max-w-[180px]">{selectedBranch}</span>
+                      <span className="truncate min-w-0 text-[11px] sm:text-xs md:text-xs max-w-[68px] min-[360px]:max-w-[88px] min-[390px]:max-w-[110px] min-[430px]:max-w-[135px] sm:max-w-[160px] md:max-w-[180px]">
+                        <span className="font-extrabold bg-gradient-to-r from-[#ec4899] via-[#8b5cf6] to-[#22c55e] bg-clip-text text-transparent">
+                          {selectedBranch}
+                        </span>
+                      </span>
                       <ChevronDown className="h-2.5 w-2.5 sm:h-3 sm:w-3 md:h-3 md:w-3 text-amber-400/80 md:text-muted-foreground shrink-0" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -664,13 +693,22 @@ export default function Layout({ children }: LayoutProps) {
                             className={cn(
                               "text-xs px-2.5 py-2.5 rounded-lg cursor-pointer flex items-center justify-between gap-2 transition-colors",
                               isSelected
-                                ? "bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30"
+                                ? "bg-amber-500/15 border border-amber-500/40 shadow-xs"
                                 : "text-gray-300 hover:text-white hover:bg-gray-800/80 md:text-foreground md:hover:bg-accent"
                             )}
                           >
-                            <span className="truncate flex-1">{branch.name}</span>
+                            <span className="truncate flex-1">
+                              <span
+                                className={cn(
+                                  "font-semibold",
+                                  isSelected && "font-extrabold bg-gradient-to-r from-[#ec4899] via-[#8b5cf6] to-[#22c55e] bg-clip-text text-transparent"
+                                )}
+                              >
+                                {branch.name}
+                              </span>
+                            </span>
                             {isSelected && (
-                              <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                              <Check className="h-3.5 w-3.5 text-[#22c55e] shrink-0" />
                             )}
                           </DropdownMenuItem>
                         );
@@ -831,7 +869,7 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page View Body */}
-        <main className="p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-hidden min-w-0">
+        <main className="p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-clip min-w-0">
           {children || <Outlet />}
         </main>
 
