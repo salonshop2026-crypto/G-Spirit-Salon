@@ -4,10 +4,12 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),ts=require('typescript');
 const uid='11111111-1111-4111-8111-111111111111';let role='ADMIN',active=true,providerFailure=false,requests=[],count=0;
 const env={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_fixture',CLOUDINARY_CLOUD_NAME:'fixture',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret',NODE_ENV:'production'};
-const fakeFetch=async(url,options)=>{requests.push([url,options]);if(url.endsWith('/auth/v1/user'))return Response.json({id:uid,email:'fixture@example.test'});if(url.includes('/profiles?'))return Response.json([{id:uid,role,shop_id:1,is_active:active}]);if(url.startsWith('https://api.cloudinary.com/')){assert.ok(options.headers.Authorization.startsWith('Basic '));return providerFailure?new Response('failed',{status:500}):Response.json({secure_url:'https://res.cloudinary.com/fixture/image/upload/saved.jpg'});}throw Error('Unexpected network request');};
+const fakeFetch=async(url,options)=>{requests.push([url,options]);if(url.endsWith('/auth/v1/user'))return Response.json({id:uid,email:'fixture@example.test'});if(url.includes('/profiles?'))return Response.json([{id:uid,role,shop_id:1,is_active:active}]);if(url.startsWith('https://api.cloudinary.com/')){assert.ok(options.headers.Authorization.startsWith('Basic '));return providerFailure?new Response('failed',{status:500}):Response.json({secure_url:'https://res.cloudinary.com/fixture/image/upload/saved.jpg',public_id:String(options.body.get('folder'))+'/'+String(options.body.get('public_id')),asset_id:'asset-fixture'});}throw Error('Unexpected network request');};
 const exports={};const mockedRequire=name=>name==='./provisionAccount'?{
   provisionAccount:async(_request,user)=>Response.json(user.role==='ADMIN'?{success:true,data:{id:'created'}}:{error:'Only an admin can create accounts.'},{status:user.role==='ADMIN'?201:403}),
   resetStaffPassword:async(_request,user)=>Response.json(user.role==='ADMIN'?{success:true}:{error:'Only an admin can reset staff passwords.'},{status:user.role==='ADMIN'?200:403}),
+}:name==='./cloudinaryPath'?{
+  buildStructuredCloudinaryTarget:target=>({folder:`g_spirit_salon/production/${target.tableName}/${target.recordId}/${target.assetRole}`,publicId:`${target.recordId}_${target.assetRole}_fixture`,...target}),
 }:require(name);
 new Function('exports','require','fetch','process',ts.transpileModule(fs.readFileSync(new URL('../server-api/handler.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,mockedRequire,fakeFetch,{env});
 function req(path,method='GET',body,headers={}){return new Request('https://app.example'+path,{method,headers:{Authorization:'Bearer fixture',...headers},...(body?{body}: {})});}
@@ -21,6 +23,13 @@ function form(folder='saloniq/public/banners',size=4,type='image/jpeg'){const da
 role='STAFF';await status(req('/api/cloudinary/upload','POST',form()),403);
 role='ADMIN';assert.ok((await status(req('/api/cloudinary/upload','POST',form()),200)).data.secure_url);
 assert.match(requests.at(-1)[1].body.get('transformation'),/q_auto/);
+const structured=form();structured.set('table_name','hero_banners');structured.set('record_id',uid);structured.set('asset_role','desktop');
+await status(req('/api/cloudinary/upload','POST',structured),409);
+env.CLOUDINARY_STRUCTURED_UPLOADS_ENABLED='true';env.CLOUDINARY_BUSINESS_SLUG='g_spirit_salon';env.CLOUDINARY_ENVIRONMENT='production';
+const structuredResult=await status(req('/api/cloudinary/upload','POST',structured),200);
+assert.equal(requests.at(-1)[1].body.get('folder'),`g_spirit_salon/production/hero_banners/${uid}/desktop`);
+assert.equal(structuredResult.data.public_id,`g_spirit_salon/production/hero_banners/${uid}/desktop/${uid}_desktop_fixture`);
+delete env.CLOUDINARY_STRUCTURED_UPLOADS_ENABLED;
 await status(req('/api/cloudinary/upload','POST',form('saloniq/../private')),400);
 await status(req('/api/cloudinary/upload','POST',form('saloniq/uploads',4,'image/png')),415);
 await status(req('/api/cloudinary/upload','POST',form('saloniq/uploads',4*1024*1024+1)),413);

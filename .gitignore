@@ -7,6 +7,8 @@
 
 # Local Cloudinary migration artifacts
 image_migration_backup/
+step3_safety_backups/
+.step3_classes/
 cloudinary_migration_mapping.json
 discovered_image_references.json
 image_audit_manifest.json

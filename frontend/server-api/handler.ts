@@ -2,6 +2,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {provisionAccount,resetStaffPassword} from './provisionAccount';
 import {createClient} from '@supabase/supabase-js';
+import {buildStructuredCloudinaryTarget} from './cloudinaryPath';
 
 const limit=4*1024*1024+64*1024;
 class ApiError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -109,17 +110,28 @@ export async function handleApi(request:Request):Promise<Response>{
     const mime=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff?'image/jpeg':bytes[0]===0x89&&Buffer.from(bytes.subarray(1,8)).toString('hex')==='504e470d0a1a0a'?'image/png':Buffer.from(bytes.subarray(0,4)).toString()==='RIFF'&&Buffer.from(bytes.subarray(8,12)).toString()==='WEBP'?'image/webp':uploadScope==='private-document'&&Buffer.from(bytes.subarray(0,5)).toString()==='%PDF-'?'application/pdf':null;
     if(!mime||file.type!==mime)throw new ApiError(415,'Upload a valid JPEG, PNG, WebP or private PDF document.');
     const requested=String(form.get('folder')||'saloniq/uploads');
+    const structuredFields={tableName:String(form.get('table_name')||''),recordId:String(form.get('record_id')||''),assetRole:String(form.get('asset_role')||'')};
+    const structuredRequested=Object.values(structuredFields).some(Boolean);
+    if(structuredRequested&&!Object.values(structuredFields).every(Boolean))throw new ApiError(400,'Structured image uploads require table_name, record_id, and asset_role.');
+    if(structuredRequested&&process.env.CLOUDINARY_STRUCTURED_UPLOADS_ENABLED!=='true')throw new ApiError(409,'Structured image uploads are not enabled for this deployment yet.');
+    if(structuredRequested&&user.role!=='ADMIN')throw new ApiError(403,'Structured media migration uploads are currently limited to administrators.');
     if(!/^saloniq\/[a-zA-Z0-9_/-]+$/.test(requested)||requested.includes('..'))throw new ApiError(400,'Invalid image folder.');
     if(user.role==='MANAGER'&&requested.startsWith('saloniq/public/'))throw new ApiError(403,'Only administrators may change public website images.');
     if(user.role==='MANAGER'&&!Number.isSafeInteger(Number(user.shopId)))throw new ApiError(403,'Assigned branch required.');
-    const folder=uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`;
-    const body=new FormData();body.set('file',new Blob([bytes],{type:mime}),mime==='application/pdf'?'document.pdf':'image');body.set('folder',folder);body.set('public_id',randomUUID());body.set('overwrite','false');if(uploadScope==='private-document')body.set('type','authenticated');
+    let structuredTarget:ReturnType<typeof buildStructuredCloudinaryTarget>|null=null;
+    if(structuredRequested){try{structuredTarget=buildStructuredCloudinaryTarget(structuredFields);}catch(error){throw new ApiError(400,error instanceof Error?error.message:'Invalid structured media target.');}}
+    if(structuredTarget?.tableName==='private_documents'&&uploadScope!=='private-document')throw new ApiError(400,'Private documents require the private-document upload scope.');
+    if(structuredTarget?.tableName!=='private_documents'&&structuredTarget&&uploadScope==='private-document')throw new ApiError(400,'The private-document scope may only target private_documents.');
+    if(structuredTarget&&mime==='application/pdf')throw new ApiError(415,'The structured Cloudinary schema accepts document images, not PDF files.');
+    const folder=structuredTarget?.folder||(uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`);
+    const publicId=structuredTarget?.publicId||randomUUID();
+    const body=new FormData();body.set('file',new Blob([bytes],{type:mime}),mime==='application/pdf'?'document.pdf':'image');body.set('folder',folder);body.set('public_id',publicId);body.set('overwrite','false');if(uploadScope==='private-document')body.set('type','authenticated');
     if(mime!=='application/pdf')body.set('transformation',uploadScope==='private-document'?'c_limit,w_2400,h_2400,q_90':'c_limit,w_2000,h_2000,q_auto');
     const resourceType=mime==='application/pdf'?'raw':'image';
     const upload=await fetch(`https://api.cloudinary.com/v1_1/${cloud}/${resourceType}/upload`,{method:'POST',headers:{Authorization:'Basic '+Buffer.from(apiKey+':'+secret).toString('base64')},body,signal:AbortSignal.timeout(25000)});
     if(!upload.ok)throw new ApiError(502,'Image provider could not confirm the upload.');
     const result=await upload.json();if(typeof result.secure_url!=='string'||!result.secure_url.startsWith('https://res.cloudinary.com/'+cloud+'/')||(uploadScope==='private-document'&&result.type!=='authenticated'))throw new ApiError(502,'Image provider returned an invalid confirmation.');
-    return json(200,{success:true,data:{secure_url:result.secure_url}});
+    return json(200,{success:true,data:{secure_url:result.secure_url,public_id:result.public_id,asset_id:result.asset_id??null,...(structuredTarget?{table_name:structuredTarget.tableName,record_id:structuredTarget.recordId,asset_role:structuredTarget.assetRole}:{})}});
   }catch(error){return json(error instanceof ApiError?error.status:502,{success:false,error:error instanceof ApiError?error.message:'The service could not complete this request. Please retry after checking connectivity.'});}
 }
 export default async function handler(req:IncomingMessage,res:ServerResponse){
