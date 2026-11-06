@@ -1,8 +1,8 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {randomUUID} from 'node:crypto';
-import {provisionAccount,resetStaffPassword} from './provisionAccount';
+import {provisionAccount,resetStaffPassword} from './provisionAccount.js';
 import {createClient} from '@supabase/supabase-js';
-import {buildStructuredCloudinaryTarget} from './cloudinaryPath';
+import {buildStructuredCloudinaryTarget} from './cloudinaryPath.js';
 
 const limit=4*1024*1024+64*1024;
 class ApiError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -87,7 +87,7 @@ export async function handleApi(request:Request):Promise<Response>{
   try {
     const path=new URL(request.url).pathname;
     if(!['/api/auth/me','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
-    if(request.method!==(path==='/api/auth/me'?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
+    if(request.method!==('/api/auth/me'===path?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
     const origin=request.headers.get('origin');
     const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
     if(origin&&!allowed.has(origin)&&!(process.env.NODE_ENV!=='production'&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))throw new ApiError(403,'Origin is not permitted.');

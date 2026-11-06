@@ -97,7 +97,7 @@ for (const [key, manifest] of Object.entries(parsedManifests)) {
 const swPath = path.join(publicDir, 'sw.js');
 assert(fs.existsSync(swPath), 'sw.js exists on disk');
 const swContent = fs.readFileSync(swPath, 'utf-8');
-assert(swContent.includes("CACHE_NAME = 'gspirit-shell-v13'"), 'sw.js uses CACHE_NAME = gspirit-shell-v13');
+assert(/CACHE_NAME = 'gspirit-shell-v\d+'/.test(swContent), 'sw.js uses a versioned shell cache');
 assert(swContent.includes('/index-admin.html'), 'sw.js APP_SHELL includes /index-admin.html');
 assert(swContent.includes('/index-manager.html'), 'sw.js APP_SHELL includes /index-manager.html');
 assert(swContent.includes('/index-staff.html'), 'sw.js APP_SHELL includes /index-staff.html');

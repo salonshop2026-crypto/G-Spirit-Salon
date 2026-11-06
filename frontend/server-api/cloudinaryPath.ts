@@ -5,6 +5,7 @@ const slugPattern = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 
 export const cloudinaryAssetRoles = {
   business_profile: ['logo', 'favicon'],
+  site_assets: ['image'],
   branches: ['cover'],
   user_profiles: ['profile'],
   staff_members: ['profile'],

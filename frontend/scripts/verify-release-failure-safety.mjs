@@ -9,7 +9,7 @@ const key=role=>'header.'+Buffer.from(JSON.stringify({role})).toString('base64ur
 for(const values of [{VITE_SUPABASE_URL:'',VITE_SUPABASE_ANON_KEY:''},{VITE_SUPABASE_URL:'https://example.test',VITE_SUPABASE_ANON_KEY:key('service_role')},{VITE_SUPABASE_URL:'http://example.test',VITE_SUPABASE_ANON_KEY:key('anon')},{VITE_SUPABASE_URL:'https://example.test',VITE_SUPABASE_ANON_KEY:'sb_secret_forbidden'}]){const result=buildEnv(values);assert.notEqual(result.status,0);checks++;}
 assert.equal(buildEnv({VITE_SUPABASE_URL:'https://example.test',VITE_SUPABASE_ANON_KEY:key('anon')}).status,0);checks++;
 const code=ts.transpileModule(fs.readFileSync(new URL('../src/lib/supabase.ts',import.meta.url),'utf8').replaceAll('import.meta.env','TEST_ENV'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;const exports={};
-vm.runInNewContext(code,{exports,TEST_ENV:{},console:{warn:()=>{}},require:()=>({createClient:()=>({})})});
+vm.runInNewContext(code,{exports,TEST_ENV:{},console:{warn:()=>{}},require:name=>name==='@/lib/portalAuthStorage'?{getPortalAuthScope:()=> 'public'}:{createClient:()=>({})}});
 assert.ok((await exports.supabase.from('appointments').insert({})).error);checks++;
 assert.ok((await exports.supabase.rpc('anything')).error);checks++;
 assert.ok((await exports.supabase.auth.signInWithPassword({})).error);checks++;

@@ -32,6 +32,6 @@ const built=await run('build-env',['scripts/verify-build-environment.mjs'])&&awa
 if(built){await run('role-html',['scripts/generate-role-htmls.mjs']);await run('bundle-safety',['scripts/verify-production-safety.mjs']);await run('bundle-budget',['scripts/verify-bundle-budget.mjs']);}
 const tests=JSON.parse(fs.readFileSync(new URL('./release-tests.json',import.meta.url),'utf8'));
 for(const file of tests)await run(file.replace('.mjs',''),['scripts/'+file]);
-const summary={createdAt:new Date().toISOString(),fixtureBuild:true,productionReady:false,note:'Local checks only. Staging roles, real concurrent connections, devices, migrations and backup restore remain separate release gates.',passed:results.filter(r=>r.status===0).length,failed:results.filter(r=>r.status!==0).length,results};
+const summary={createdAt:new Date().toISOString(),fixtureBuild:true,productionReady:false,note:'Local checks only. Staging roles, real concurrent connections, devices, migrations and live media inventory remain separate release gates.',passed:results.filter(r=>r.status===0).length,failed:results.filter(r=>r.status!==0).length,results};
 fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(summary,null,2));
 console.log(`Release verification: ${summary.passed} passed, ${summary.failed} failed. Report: .release-check/results.json`);process.exitCode=failed?1:0;

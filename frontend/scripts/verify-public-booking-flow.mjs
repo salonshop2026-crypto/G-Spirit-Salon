@@ -99,8 +99,9 @@ assert(
 );
 
 assert(
-  accountCode.includes('if (!/^[6-9][0-9]{9}$/.test(phoneToUse))') &&
-  accountCode.includes('Enter a 10-digit Indian mobile number without +91.'),
+  accountCode.includes('validateIndianPhone(phoneToUse)') &&
+  accountCode.includes('if (!phoneVal.isValid)') &&
+  accountCode.includes('toast.error(phoneVal.error)'),
   'AccountPage validates mobile number before submitting public appointment'
 );
 

@@ -17,6 +17,10 @@ vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.Mo
     isSupabaseConfigured: true,
     supabase: { rpc: async name => { assert.equal(name,'get_shop_staff_counts'); return {data:[{shop_id:1,staff_count:1}],error:null}; }, from: table => {
       if (table === 'staff_members') return { select: async () => ({ data: [{ shop_id: 1 }], error: null }) };
+      if (table === 'profiles') {
+        const profileQuery = { eq: () => profileQuery, order: async () => ({data:[],error:null}), in: async () => ({data:[],error:null}) };
+        return { select: () => profileQuery };
+      }
       assert.equal(table, 'shops');
       // No insert/upsert method: branch reads must never write sample branches.
       return { select: () => ({ order: async () => ({ data: rows, error: queryError }) }) };

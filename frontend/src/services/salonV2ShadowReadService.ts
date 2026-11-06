@@ -27,7 +27,9 @@ const publicCountPairs: CountPair[] = [
   { legacyTable: 'store_products', targetTable: 'store_products' },
 ];
 
-type CountClient = { from: (tableName: string) => any };
+type CountClient = { from: (tableName: string) => {
+  select: (columns: string, options: { count: 'exact'; head: true }) => PromiseLike<{ count: number | null; error: { message: string } | null }>;
+} };
 
 async function countRows(client: CountClient, tableName: string) {
   const { count, error } = await client.from(tableName).select('*', { count: 'exact', head: true });

@@ -53,13 +53,15 @@ function assert(condition, message) {
   );
 }
 
-// 3. Verify manager/staff recovery emails use the same canonical callback
+// 3. Verify manager/staff credential resets await the authenticated account services.
 {
   const shopServiceContent = readFileSync(join(rootDir, 'src/services/shopService.ts'), 'utf8');
-  const resetCalls = [...shopServiceContent.matchAll(/resetPasswordForEmail\([\s\S]*?\);/g)];
   assert(
-    resetCalls.length === 2 && resetCalls.every(([call]) => call.includes('getPasswordResetRedirectUrl()')),
-    'Manager and staff password reset emails use the canonical recovery redirect'
+    shopServiceContent.includes('resetManagerCredentials: async') &&
+    shopServiceContent.includes('await saveCrmLoginAccount({') &&
+    shopServiceContent.includes('resetStaffCredentials: async') &&
+    shopServiceContent.includes('await setStaffPassword(staffId, tempPassword)'),
+    'Manager and staff password resets await confirmed account updates'
   );
 }
 

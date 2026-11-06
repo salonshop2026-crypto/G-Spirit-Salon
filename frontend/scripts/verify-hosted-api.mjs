@@ -5,10 +5,10 @@ const require=createRequire(import.meta.url),ts=require('typescript');
 const uid='11111111-1111-4111-8111-111111111111';let role='ADMIN',active=true,providerFailure=false,requests=[],count=0;
 const env={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_fixture',CLOUDINARY_CLOUD_NAME:'fixture',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret',NODE_ENV:'production'};
 const fakeFetch=async(url,options)=>{requests.push([url,options]);if(url.endsWith('/auth/v1/user'))return Response.json({id:uid,email:'fixture@example.test'});if(url.includes('/profiles?'))return Response.json([{id:uid,role,shop_id:1,is_active:active}]);if(url.startsWith('https://api.cloudinary.com/')){assert.ok(options.headers.Authorization.startsWith('Basic '));return providerFailure?new Response('failed',{status:500}):Response.json({secure_url:'https://res.cloudinary.com/fixture/image/upload/saved.jpg',public_id:String(options.body.get('folder'))+'/'+String(options.body.get('public_id')),asset_id:'asset-fixture'});}throw Error('Unexpected network request');};
-const exports={};const mockedRequire=name=>name==='./provisionAccount'?{
+const exports={};const mockedRequire=name=>['./provisionAccount','./provisionAccount.js'].includes(name)?{
   provisionAccount:async(_request,user)=>Response.json(user.role==='ADMIN'?{success:true,data:{id:'created'}}:{error:'Only an admin can create accounts.'},{status:user.role==='ADMIN'?201:403}),
   resetStaffPassword:async(_request,user)=>Response.json(user.role==='ADMIN'?{success:true}:{error:'Only an admin can reset staff passwords.'},{status:user.role==='ADMIN'?200:403}),
-}:name==='./cloudinaryPath'?{
+}:['./cloudinaryPath','./cloudinaryPath.js'].includes(name)?{
   buildStructuredCloudinaryTarget:target=>({folder:`g_spirit_salon/production/${target.tableName}/${target.recordId}/${target.assetRole}`,publicId:`${target.recordId}_${target.assetRole}_fixture`,...target}),
 }:require(name);
 new Function('exports','require','fetch','process',ts.transpileModule(fs.readFileSync(new URL('../server-api/handler.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,mockedRequire,fakeFetch,{env});

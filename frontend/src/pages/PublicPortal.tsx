@@ -68,7 +68,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter
 import { useStore, StoreProduct, StoreOrderItem } from '@/contexts/StoreContext';
 import { useAppointments } from '@/contexts/AppointmentsContext';
 import { useStaff } from '@/contexts/StaffContext';
-import { useCustomers } from '@/contexts/CustomersContext';
+import { useCustomers, type Customer } from '@/contexts/CustomersContext';
 import { useServices } from '@/contexts/ServicesContext';
 import { useStyles } from '@/contexts/StylesContext';
 import { isStaffSlotBooked } from '@/utils/staffAvailability';
@@ -237,7 +237,7 @@ export default function PublicPortal() {
   }, [customerProfile]);
 
   // Inline Sign Up Handler during booking confirmation step
-  const handleInlineSignUp = (e: React.FormEvent) => {
+  const handleInlineSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!signUpName.trim() || !signUpPhone.trim()) {
       toast.error('Please enter your full name and phone number to sign up.');
@@ -254,10 +254,7 @@ export default function PublicPortal() {
       photo: ''
     };
 
-    setCustomerProfile(newProfile);
-    localStorage.setItem('salon_public_customer_profile', JSON.stringify(newProfile));
-
-    addCustomer({
+    try { await addCustomer({
       name: newProfile.name,
       phone: newProfile.phone,
       email: newProfile.email,
@@ -267,7 +264,9 @@ export default function PublicPortal() {
       photo: newProfile.photo,
       visitCount: 0,
       totalSpent: 0
-    });
+    }); } catch (error) { toast.error(error instanceof Error ? error.message : 'Customer save failed.'); return; }
+    setCustomerProfile(newProfile);
+    localStorage.setItem('salon_public_customer_profile', JSON.stringify(newProfile));
 
     toast.success('Account created! Your details are locked for appointment booking.');
   };
@@ -293,7 +292,7 @@ export default function PublicPortal() {
   };
 
   // Save Profile Handler
-  const handleProfileSubmit = (e: React.FormEvent) => {
+  const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profileFormData.name.trim() || !profileFormData.phone.trim()) {
       toast.error('Please enter your name and phone number.');
@@ -310,10 +309,7 @@ export default function PublicPortal() {
       photo: profileFormData.photo
     };
 
-    setCustomerProfile(updatedProfile);
-    localStorage.setItem('salon_public_customer_profile', JSON.stringify(updatedProfile));
-
-    addCustomer({
+    try { await addCustomer({
       name: updatedProfile.name,
       phone: updatedProfile.phone,
       email: updatedProfile.email,
@@ -323,7 +319,9 @@ export default function PublicPortal() {
       photo: updatedProfile.photo || '',
       visitCount: 0,
       totalSpent: 0
-    });
+    }); } catch (error) { toast.error(error instanceof Error ? error.message : 'Profile save failed.'); return; }
+    setCustomerProfile(updatedProfile);
+    localStorage.setItem('salon_public_customer_profile', JSON.stringify(updatedProfile));
 
     toast.success('Profile saved successfully! Details synced with Salon Admin.');
     setIsProfileModalOpen(false);
@@ -448,7 +446,7 @@ export default function PublicPortal() {
       notes: checkoutData.notes.trim()
     });
 
-    addCustomer({
+    try { await addCustomer({
       name: checkoutData.customerName.trim(),
       phone: checkoutData.customerPhone.trim(),
       email: customerProfile?.email || '',
@@ -458,7 +456,7 @@ export default function PublicPortal() {
       preferredServices: [],
       notes: `Store Order #${createdOrder.orderNumber}` + (checkoutData.notes.trim() ? `: ${checkoutData.notes.trim()}` : ''),
       photo: customerProfile?.photo || ''
-    });
+    }); } catch (error) { console.error('Order saved but customer summary update failed:', error); }
 
     toast.success(`Order #${createdOrder.orderNumber} placed successfully!`);
     setCartItems([]);
@@ -468,7 +466,7 @@ export default function PublicPortal() {
   };
 
   // Appointment Submission
-  const handleBookingSubmit = (e: React.FormEvent) => {
+  const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookingCustomerName.trim() || !bookingCustomerPhone.trim()) {
       toast.error('Please enter your full name and phone number.');
@@ -504,10 +502,8 @@ export default function PublicPortal() {
       notes: customerProfile?.notes || '',
       photo: customerProfile?.photo || ''
     };
-    setCustomerProfile(updatedProfile);
-    localStorage.setItem('salon_public_customer_profile', JSON.stringify(updatedProfile));
-
-    const savedCustomer = addCustomer({
+    let savedCustomer: Customer;
+    try { savedCustomer = await addCustomer({
       name: bookingCustomerName.trim(),
       phone: bookingCustomerPhone.trim(),
       email: customerProfile?.email || '',
@@ -517,9 +513,9 @@ export default function PublicPortal() {
       preferredServices: selectedServicesData.map(s => s.name),
       notes: `Public Appointment: ${bookingDate} at ${selectedTimeSlot}`,
       photo: customerProfile?.photo || ''
-    });
+    }); } catch (error) { toast.error(error instanceof Error ? error.message : 'Customer save failed.'); return; }
 
-    addAppointment({
+    try { await addAppointment({
       id: `apt-${Date.now()}`,
       customerId: savedCustomer?.id || 'cust-public-online',
       employeeId: selectedEmployeeId || '1',
@@ -530,7 +526,9 @@ export default function PublicPortal() {
       total: totalPrice,
       notes: `Public Booking: ${bookingCustomerName.trim()} (${bookingCustomerPhone.trim()})`,
       bookingMode: 'online'
-    });
+    }); } catch (error) { toast.error(error instanceof Error ? error.message : 'Booking save failed.'); return; }
+    setCustomerProfile(updatedProfile);
+    localStorage.setItem('salon_public_customer_profile', JSON.stringify(updatedProfile));
 
     toast.success(`Booking Confirmed! Stylist: ${selectedStaffObj?.name || 'Staff'}, Date: ${bookingDate} at ${selectedTimeSlot}`);
     

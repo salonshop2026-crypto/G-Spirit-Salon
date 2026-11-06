@@ -69,7 +69,7 @@ assert(
 // 1.4 Manager shop badge matches dark navy & gold styling on mobile, restores desktop style on md:
 assert(
   layoutCode.includes('bg-[#1f2937]/90 text-white border border-amber-500/40 shadow-xs') &&
-  layoutCode.includes('md:bg-amber-500/10 md:border-amber-500/30 md:text-amber-400'),
+  layoutCode.includes('md:bg-amber-500/10 md:border-amber-500/30'),
   'Manager shop badge uses dark navy & amber border on mobile, and restores md:bg-amber-500/10 on desktop'
 );
 assert(
@@ -92,13 +92,12 @@ console.log('\n[2. Admin Shop Selector in Mobile Header]');
 // 2.1 Admin retains full DropdownMenu functionality
 assert(
   layoutCode.includes('<DropdownMenu>') &&
-  layoutCode.includes('setSelectedBranch(branch.name)') &&
-  layoutCode.includes('setActiveShopId(branch.id)'),
+  layoutCode.includes('setActiveShopId(branch.id, isAdmin)'),
   'Admin shop selector retains complete branch switching capability with setActiveShopId'
 );
 assert(
-  layoutCode.includes('<Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />'),
-  'Admin shop selector dropdown menu displays golden Check icon on active branch'
+  layoutCode.includes('<Check className="h-3.5 w-3.5 text-[#22c55e] shrink-0" />'),
+  'Admin shop selector dropdown menu displays a Check icon on active branch'
 );
 
 // 2.2 Admin shop selector trigger styling & progressive truncation

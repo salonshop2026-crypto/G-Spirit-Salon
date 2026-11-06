@@ -208,7 +208,7 @@ assert(
 assert(
   storeContextCode.includes('inventoryItemId?: string | null') &&
   storeContextCode.includes('inventory_item_id: newProduct.inventoryItemId || null') &&
-  storeContextCode.includes("rpc('publish_store_product_from_inventory'") &&
+  storeContextCode.includes("rpc('publish_store_product_from_inventory_with_images'") &&
   storeContextCode.includes("insert(payload).select('*').single()"),
   'Store product publishing persists the inventory link before reporting success'
 );
@@ -243,7 +243,8 @@ assert(
 assert(
   cartDrawerCode.includes('customerName') &&
   cartDrawerCode.includes('customerPhone') &&
-  cartDrawerCode.includes('10-digit mobile number'),
+  cartDrawerCode.includes('validateIndianPhone(cleanPhone)') &&
+  cartDrawerCode.includes('if (!phoneVal.isValid)'),
   'CartDrawer captures customer contact details with 10-digit phone validation'
 );
 

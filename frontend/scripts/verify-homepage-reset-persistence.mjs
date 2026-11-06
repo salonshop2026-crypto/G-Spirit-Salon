@@ -11,7 +11,7 @@ for(const [file,name,reset,collection,active] of [
  ['HomepageContentContext.tsx','HomepageContentProvider','resetSpacesToDefaults','salonSpaces','activeSalonSpaces']]){
  let cursor=0,value,response;const state=[];
  const React={createContext:()=>({Provider:'provider'}),createElement:(_,props)=>{value=props.value;},useState:initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];},useMemo:fn=>fn(),useEffect:()=>{}};
- const mocks={react:React,'@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},'@/lib/supabase':{isSupabaseConfigured:true,supabase:{rpc:async()=>response}},'@/services/salonDataService':{isUuid,createId:()=>id,reportPersistenceError:()=>{}}};
+ const mocks={react:React,'@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},'@/lib/supabase':{isSupabaseConfigured:true,supabase:{rpc:async()=>response,from:()=>({select:()=>({eq:()=>({single:async()=>({data:{items:[]},error:null})})})})}},'@/services/salonDataService':{isUuid,createId:()=>id,reportPersistenceError:()=>{}},'@/services/cloudinaryUrl':{requireSalonCloudinaryUrl:()=>{}}};
  const exports={};new Function('exports','require','localStorage',ts.transpileModule(fs.readFileSync(new URL('../src/contexts/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true,target:ts.ScriptTarget.ES2020}}).outputText)(exports,key=>{if(!(key in mocks))throw Error('Unexpected import '+key);return mocks[key];},{getItem:()=>null,setItem:()=>{}});
  const render=()=>{cursor=0;exports[name]({children:null});};render();
  assert.equal(value[collection].length,0);count++;

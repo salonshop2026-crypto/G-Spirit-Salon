@@ -188,7 +188,7 @@ export function RegisterCustomerModal({
 
       // 3. Create customer via CustomersContext
       const formattedPhoneForDb = `+91 ${normPhone.slice(0, 5)} ${normPhone.slice(5)}`;
-      const savedCustomer = addCustomer({
+      const savedCustomer = await addCustomer({
         name: trimmedName,
         phone: formattedPhoneForDb,
         email: normEmail || '',

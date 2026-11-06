@@ -13,6 +13,7 @@ new Function('exports', 'require', 'process', output)(exports, require, { env })
 const recordId = '11111111-1111-4111-8111-111111111111';
 const target = exports.buildStructuredCloudinaryTarget({ tableName: 'hero_banners', recordId, assetRole: 'desktop' });
 assert.equal(target.folder, `g_spirit_salon/production/hero_banners/${recordId}/desktop`);
+assert.equal(exports.buildStructuredCloudinaryTarget({ tableName: 'site_assets', recordId, assetRole: 'image' }).folder, `g_spirit_salon/production/site_assets/${recordId}/image`);
 assert.match(target.publicId, new RegExp(`^${recordId}_desktop_[0-9a-f-]{36}$`));
 assert.throws(() => exports.buildStructuredCloudinaryTarget({ tableName: 'hero_banners', recordId, assetRole: 'profile' }), /role is not allowlisted/);
 assert.throws(() => exports.buildStructuredCloudinaryTarget({ tableName: 'unknown', recordId, assetRole: 'image' }), /table is not allowlisted/);

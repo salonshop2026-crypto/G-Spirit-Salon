@@ -15,6 +15,8 @@ function load(file){
     '@/contexts/ServicesContext':{useServices:()=>({services,catalogError})},
     '@/contexts/StoreContext':{useStore:()=>({products,orders:[]})},
     '@/contexts/CartContext':{useCart:()=>({addToCart:()=>{throw Error('Unexpected cart write');},setIsCartOpen:()=>{}})},
+    '@/services/cloudinaryUrl':{optimizedSalonImageUrl:value=>value},
+    '@/hooks/useSiteImages':{useSiteImages:()=>({})},
     '@/components/ui/dialog':new Proxy({},{get:()=>()=>null}),
     '../components/ProductCard':{ProductCard:({p})=>React.createElement('article',null,p.name)},
   };

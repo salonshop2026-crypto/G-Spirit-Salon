@@ -1133,7 +1133,7 @@ export default function Booking() {
                           alt={selectedCustomer.name}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
-                            target.src = '/default-avatar.png';
+                            target.removeAttribute('src');
                           }}
                         />
                         <AvatarFallback>{selectedCustomer.name.charAt(0)}</AvatarFallback>

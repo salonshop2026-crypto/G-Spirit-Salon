@@ -34,10 +34,10 @@ interface CustomerRow {
 interface CustomersContextType {
   customers: Customer[];
   branchCustomers: Customer[];
-  addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => Customer;
-  updateCustomer: (id: string, updates: Partial<Customer>) => void;
-  deleteCustomer: (id: string) => void;
-  addPendingAmount: (idOrPhone: string, amount: number) => void;
+  addCustomer: (customer: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => Promise<Customer>;
+  updateCustomer: (id: string, updates: Partial<Customer>) => Promise<void>;
+  deleteCustomer: (id: string) => Promise<void>;
+  addPendingAmount: (idOrPhone: string, amount: number) => Promise<void>;
   checkDuplicateCustomer: (phone?: string | null, email?: string | null, shopId?: string | number) => Promise<Customer | null>;
   refreshCustomers: () => Promise<void>;
 }
@@ -124,94 +124,62 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     };
   }, [loadCustomers]);
 
-  const addCustomer = (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }) => {
+  const addCustomer = async (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }): Promise<Customer> => {
     requireSalonCloudinaryUrl(customerData.photo || '', 'Customer photo');
-    let resultCustomer: Customer;
-    const isLocked = isManagerShopLocked();
-    const effectiveShopId = isLocked ? String(activeShopId) : (customerData.shopId || String(activeShopId));
-
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
+    const effectiveShopId = isManagerShopLocked() ? String(activeShopId) : (customerData.shopId || String(activeShopId));
+    const cleanPhone = customerData.phone.replace(/\D/g, '');
+    const { data: remoteExisting, error: lookupError } = await supabase.from('customers')
+      .select('id, name, email, gender, dob, visit_count, total_spent, pending_amount, last_visit, preferred_services, notes, photo, created_at')
+      .eq('shop_id', Number(effectiveShopId)).eq('phone', customerData.phone).maybeSingle();
+    if (lookupError) throw lookupError;
+    const cachedExisting = customers.find(c => String(c.shopId) === effectiveShopId && c.phone.replace(/\D/g, '') === cleanPhone);
+    const existing: Customer | undefined = remoteExisting ? {
+      id: remoteExisting.id, name: remoteExisting.name, phone: customerData.phone,
+      email: remoteExisting.email || '', gender: remoteExisting.gender || 'female', dob: remoteExisting.dob,
+      visitCount: Number(remoteExisting.visit_count || 0), totalSpent: Number(remoteExisting.total_spent || 0),
+      pendingAmount: Number(remoteExisting.pending_amount || 0), lastVisit: remoteExisting.last_visit || '',
+      preferredServices: remoteExisting.preferred_services || [], notes: remoteExisting.notes || '',
+      photo: remoteExisting.photo || '', createdAt: remoteExisting.created_at, shopId: effectiveShopId,
+    } : cachedExisting;
+    const saved: Customer = {
+      id: existing?.id || createId(), name: customerData.name || existing?.name || '', phone: customerData.phone,
+      email: customerData.email || existing?.email || '', gender: customerData.gender || existing?.gender || 'female',
+      dob: customerData.dob ?? existing?.dob, visitCount: (existing?.visitCount || 0) + (customerData.visitCount ?? 1),
+      totalSpent: (existing?.totalSpent || 0) + (customerData.totalSpent || 0), pendingAmount: existing?.pendingAmount || 0,
+      lastVisit: new Date().toISOString(), preferredServices: Array.from(new Set([...(existing?.preferredServices || []), ...(customerData.preferredServices || [])])),
+      notes: customerData.notes || existing?.notes || '', photo: customerData.photo || existing?.photo || '',
+      createdAt: existing?.createdAt || new Date().toISOString(), shopId: effectiveShopId,
+    };
+    const payload = {
+      id: saved.id, shop_id: Number(effectiveShopId), name: saved.name, phone: saved.phone,
+      email: saved.email || null, gender: saved.gender, dob: saved.dob || null, visit_count: saved.visitCount,
+      total_spent: saved.totalSpent, pending_amount: saved.pendingAmount, last_visit: saved.lastVisit,
+      preferred_services: saved.preferredServices, notes: saved.notes || null, photo: saved.photo || null,
+      updated_at: new Date().toISOString(),
+    };
+    // The legacy table has no (shop_id, phone) unique constraint. Confirm an
+    // existing row by ID, or insert a new one, instead of using an invalid
+    // ON CONFLICT target.
+    const { data, error } = existing
+      ? await supabase.from('customers').update(payload).eq('id', existing.id).eq('shop_id', Number(effectiveShopId)).select('id').single()
+      : await supabase.from('customers').insert(payload).select('id').single();
+    if (error || !data) {
+      reportPersistenceError('customers.save', error || new Error('Customer save was not confirmed.'));
+      throw error || new Error('Customer save was not confirmed.');
+    }
+    saved.id = data.id;
     setCustomers(prev => {
-      const cleanPhone = (customerData.phone || '').replace(/\D/g, '');
-      const existingIdx = prev.findIndex(c => {
-        if (String(c.shopId)!==effectiveShopId || !c.phone || !customerData.phone) return false;
-        const cClean = c.phone.replace(/\D/g, '');
-        return cClean === cleanPhone || c.phone === customerData.phone;
-      });
-
-      let updatedList: Customer[];
-      if (existingIdx !== -1) {
-        const existing = prev[existingIdx];
-        const updated: Customer = {
-          ...existing,
-          name: customerData.name || existing.name,
-          email: customerData.email || existing.email,
-          gender: customerData.gender || existing.gender,
-          photo: customerData.photo || existing.photo,
-          preferredServices: customerData.preferredServices?.length ? Array.from(new Set([...existing.preferredServices, ...customerData.preferredServices])) : existing.preferredServices,
-          notes: customerData.notes ? (existing.notes && !existing.notes.includes(customerData.notes) ? `${existing.notes} | ${customerData.notes}` : customerData.notes) : existing.notes,
-          totalSpent: existing.totalSpent + (customerData.totalSpent || 0),
-          visitCount: existing.visitCount + (customerData.visitCount !== undefined ? customerData.visitCount : 1),
-          lastVisit: new Date().toISOString()
-        };
-        resultCustomer = updated;
-        const copy = [...prev];
-        copy[existingIdx] = updated;
-        updatedList = copy;
-      } else {
-        const newCustomer: Customer = {
-          id: createId(),
-          name: customerData.name,
-          phone: customerData.phone,
-          email: customerData.email || '',
-          gender: customerData.gender || 'female',
-          visitCount: customerData.visitCount !== undefined ? customerData.visitCount : 1,
-          totalSpent: customerData.totalSpent || 0,
-          pendingAmount: 0,
-          lastVisit: new Date().toISOString(),
-          preferredServices: customerData.preferredServices || [],
-          notes: customerData.notes || '',
-          photo: customerData.photo || '',
-          createdAt: new Date().toISOString(),
-          shopId: effectiveShopId
-        };
-        resultCustomer = newCustomer;
-        updatedList = [newCustomer, ...prev];
-      }
-      writeBrowserCache('saloniq_customers', JSON.stringify(updatedList));
-      return updatedList;
+      const next = [saved, ...prev.filter(c => c.id !== saved.id && !(String(c.shopId) === effectiveShopId && c.phone.replace(/\D/g, '') === cleanPhone))];
+      writeBrowserCache('saloniq_customers', JSON.stringify(next));
+      return next;
     });
-
-    if (!isSupabaseConfigured || !supabase) return resultCustomer!;
-
-    const persistedCustomer = resultCustomer!;
-    void (async () => {
-      try {
-        const shopId = isLocked ? activeShopId : Number(persistedCustomer.shopId || activeShopId);
-        const payload = {
-          id: persistedCustomer.id, shop_id: shopId, name: persistedCustomer.name, phone: persistedCustomer.phone,
-          email: persistedCustomer.email || null, gender: persistedCustomer.gender, visit_count: persistedCustomer.visitCount,
-          total_spent: persistedCustomer.totalSpent, pending_amount: persistedCustomer.pendingAmount || 0,
-          last_visit: persistedCustomer.lastVisit, preferred_services: persistedCustomer.preferredServices,
-          notes: persistedCustomer.notes || null, photo: persistedCustomer.photo || null, updated_at: new Date().toISOString(),
-        };
-        const { error } = await supabase.from('customers').upsert(payload, { onConflict: 'shop_id,phone' });
-        if (error) throw error;
-      } catch (error) {
-        reportPersistenceError('customers.save', error);
-      }
-    })();
-    return resultCustomer!;
+    return saved;
   };
 
-  const updateCustomer = (id: string, updates: Partial<Customer>) => {
+  const updateCustomer = async (id: string, updates: Partial<Customer>): Promise<void> => {
     if (updates.photo !== undefined) requireSalonCloudinaryUrl(updates.photo, 'Customer photo');
-    setCustomers(prev => {
-      const updated = prev.map(customer => customer.id === id && Number(customer.shopId)===activeShopId ? { ...customer, ...updates, shopId:customer.shopId } : customer);
-      writeBrowserCache('saloniq_customers', JSON.stringify(updated));
-      return updated;
-    });
-
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
 
     const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
     const fields: Array<[keyof Customer, string]> = [
@@ -220,38 +188,30 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       ['preferredServices', 'preferred_services'], ['notes', 'notes'], ['photo', 'photo'],
     ];
     fields.forEach(([source, target]) => { if (updates[source] !== undefined) payload[target] = updates[source]; });
-    if (isSupabaseConfigured && supabase) {
-      void supabase.from('customers').update(payload).eq('id', id).eq('shop_id',activeShopId).then(({ error }) => {
-        if (error) reportPersistenceError('customers.update', error);
-      });
-    }
+    const { data, error } = await supabase.from('customers').update(payload).eq('id', id).eq('shop_id',activeShopId).select('id').single();
+    if (error || !data) throw error || new Error('Customer update was not confirmed.');
+    setCustomers(prev => {
+      const updated = prev.map(customer => customer.id === id && Number(customer.shopId)===activeShopId ? { ...customer, ...updates, shopId:customer.shopId } : customer);
+      writeBrowserCache('saloniq_customers', JSON.stringify(updated));
+      return updated;
+    });
   };
 
-  const deleteCustomer = (id: string) => {
+  const deleteCustomer = async (id: string): Promise<void> => {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
+    const { data, error } = await supabase.from('customers').delete().eq('id', id).eq('shop_id',activeShopId).select('id').single();
+    if (error || !data) throw error || new Error('Customer deletion was not confirmed.');
     setCustomers(prev => prev.filter(customer => customer.id !== id || Number(customer.shopId)!==activeShopId));
-    if (isSupabaseConfigured && supabase) {
-      void supabase.from('customers').delete().eq('id', id).eq('shop_id',activeShopId).then(({ error }) => {
-        if (error) reportPersistenceError('customers.delete', error);
-      });
-    }
   };
 
-  const addPendingAmount = (idOrPhone: string, amount: number) => {
-    setCustomers(prev =>
-      prev.map(customer => {
-        if (Number(customer.shopId)===activeShopId && (customer.id === idOrPhone || customer.phone === idOrPhone)) {
-          const currentPending = customer.pendingAmount || 0;
-          return { ...customer, pendingAmount: currentPending + amount };
-        }
-        return customer;
-      })
-    );
+  const addPendingAmount = async (idOrPhone: string, amount: number): Promise<void> => {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
     const customer = customers.find(item => Number(item.shopId)===activeShopId && (item.id === idOrPhone || item.phone === idOrPhone));
-    if (customer && isSupabaseConfigured && supabase) {
-      void supabase.from('customers').update({ pending_amount: (customer.pendingAmount || 0) + amount, updated_at: new Date().toISOString() }).eq('id', customer.id).eq('shop_id',activeShopId).then(({ error }) => {
-        if (error) reportPersistenceError('customers.pending', error);
-      });
-    }
+    if (!customer) throw new Error('Customer was not found in this branch.');
+    const pendingAmount = (customer.pendingAmount || 0) + amount;
+    const { data, error } = await supabase.from('customers').update({ pending_amount: pendingAmount, updated_at: new Date().toISOString() }).eq('id', customer.id).eq('shop_id',activeShopId).select('id').single();
+    if (error || !data) throw error || new Error('Pending amount update was not confirmed.');
+    setCustomers(prev => prev.map(item => item.id === customer.id ? { ...item, pendingAmount } : item));
   };
 
   const checkDuplicateCustomer = async (

@@ -76,7 +76,7 @@ assert(
 );
 
 assert(
-  staffSelectorCode.includes('hidden md:flex justify-between items-center gap-2 pt-4'),
+  staffSelectorCode.includes('hidden md:flex fixed bottom-5 z-40'),
   'Desktop action bar is hidden on mobile with hidden md:flex'
 );
 
@@ -282,7 +282,7 @@ assert(
 );
 
 assert(
-  staffSelectorCode.includes('className="hidden md:flex justify-between items-center gap-2 pt-4"'),
+  staffSelectorCode.includes('hidden md:flex fixed bottom-5 z-40'),
   'Desktop action bar remains fully visible on desktop (>=768px)'
 );
 

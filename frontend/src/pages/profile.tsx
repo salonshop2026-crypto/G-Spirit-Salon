@@ -329,6 +329,7 @@ export default function ProfilePage() {
           </TabsTrigger>
         </TabsList>
 
+
         {/* TAB 2: SHOP DETAILS */}
         <TabsContent value="shop">
           <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">

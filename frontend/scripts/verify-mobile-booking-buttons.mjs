@@ -55,17 +55,17 @@ assert(
 );
 
 assert(
-  bookingCode.includes('pb-36 sm:pb-40 md:pb-5'),
+  bookingCode.includes('pb-36 sm:pb-40 md:pb-36'),
   'Booking.tsx Step 1 CardContent provides pb-36 sm:pb-40 on mobile when services are selected, preventing content from being obscured'
 );
 
 assert(
-  bookingCode.includes('md:pb-5'),
-  'Booking.tsx preserves md:pb-5 on desktop (>=768px), maintaining original desktop spacing'
+  bookingCode.includes('md:pb-36'),
+  'Booking.tsx keeps room for the desktop floating action bar'
 );
 assert(
-  bookingCode.includes('hidden md:block mt-6 p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent rounded-2xl border-2 border-amber-500 shadow-lg'),
-  'Booking.tsx preserves desktop summary bar (>=768px) with unchanged styles and layout'
+  bookingCode.includes('hidden md:flex fixed bottom-5 z-40') && bookingCode.includes('border-amber-500'),
+  'Booking.tsx renders a desktop summary bar above the page'
 );
 
 assert(
@@ -185,23 +185,24 @@ assert(
 console.log('\n[Suite 4: Step 3 Confirmation Buttons Mobile Stacking & Desktop Invariance]');
 
 assert(
-  bookingCode.includes('flex flex-col-reverse md:flex-row md:justify-between items-stretch md:items-center gap-2.5 md:gap-0 mt-6'),
-  'Step 3 action buttons container stacks vertically on mobile (<768px) and restores exact horizontal justify-between at md: (>=768px)'
+  bookingCode.includes('flex flex-col-reverse md:hidden items-stretch gap-2.5 mt-6') &&
+  bookingCode.includes('hidden md:flex fixed bottom-5 z-40'),
+  'Step 3 shows stacked mobile buttons and a separate desktop action bar'
 );
 
 assert(
-  bookingCode.includes('w-full md:w-auto h-10 md:h-9') && bookingCode.includes('← Back to Staff & Time'),
-  'Step 3 "← Back to Staff & Time" button is full-width on mobile (<768px) and auto-width at md: (>=768px)'
+  bookingCode.includes('w-full h-10') && bookingCode.includes('← Back to Staff & Time'),
+  'Step 3 mobile Back button is full width'
 );
 
 assert(
-  bookingCode.includes('w-full md:w-auto px-4 md:px-8 h-11 md:h-10 text-xs sm:text-sm md:text-sm') && bookingCode.includes('Confirm Appointment ✓'),
-  'Step 3 "Confirm Appointment ✓" button is full-width with px-4 on mobile (<768px) and auto-width with px-8 at md: (>=768px)'
+  bookingCode.includes('w-full px-4 h-11 text-xs sm:text-sm') && bookingCode.includes('Confirm Appointment ✓'),
+  'Step 3 mobile Confirm button is full width'
 );
 
 assert(
-  bookingCode.includes('space-y-6 p-4 md:p-6 pt-5 pb-24 md:pb-6'),
-  'Step 3 CardContent provides p-4 pb-24 on mobile (<768px) and restores md:p-6 md:pb-6 at md: (>=768px)'
+  bookingCode.includes('space-y-6 p-4 md:p-6 pt-5 pb-24 md:pb-36'),
+  'Step 3 CardContent leaves room for the mobile and desktop action bars'
 );
 
 // -------------------------------------------------------------
@@ -254,8 +255,8 @@ assert(
 console.log('\n[Suite 6: Mobile Bottom Scroll Clearance in Steps 2 & 3]');
 
 assert(
-  bookingCode.includes('CardContent className="pt-5 pb-24 md:pb-6"'),
-  'Step 2 CardContent has pb-24 on mobile (<768px) and md:pb-6 on desktop (>=768px)'
+  bookingCode.includes('CardContent className="pt-5 pb-24 md:pb-32"'),
+  'Step 2 CardContent leaves room for the mobile and desktop action bars'
 );
 
 assert(
