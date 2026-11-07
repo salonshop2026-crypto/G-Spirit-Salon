@@ -970,8 +970,8 @@ export function HomePage() {
 
         {/* Our Salon Spaces Section */}
         <div className="mt-10 lg:mt-14">
-          <div className="flex items-end justify-between mb-4">
-            <div>
+          <div className="flex items-end justify-between gap-2 sm:gap-4 mb-4">
+            <div className="min-w-0">
               <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
                 Our Salon Spaces
               </h3>
@@ -983,7 +983,7 @@ export function HomePage() {
               href={PUBLIC_SALON_MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs sm:text-sm font-bold text-[#8C6219] hover:text-[#704E12] flex items-center gap-1.5 transition-colors group cursor-pointer"
+              className="shrink-0 whitespace-nowrap min-h-11 px-1 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#8C6219] hover:text-[#704E12] transition-colors group cursor-pointer"
             >
               <Navigation className="h-3.5 w-3.5 text-[#8C6219]" />
               <span>Get Direction</span>
