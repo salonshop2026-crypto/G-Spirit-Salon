@@ -234,6 +234,14 @@ export const shopService = {
   // Kept for older callers; reading branches never creates sample records.
   seedPredefinedShops: async (): Promise<ShopRecord[]> => shopService.getShopsList(),
 
+  /** Public catalogue read: does not depend on private profile/RPC access. */
+  getPublicShopsList: async (): Promise<ShopRecord[]> => {
+    if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
+    const { data, error } = await supabase.from('shops').select('*').order('id');
+    if (error) throw error;
+    return ((data || []) as DatabaseShopRow[]).map(row => mapDatabaseShop(row, 0));
+  },
+
   getShopsList: async (): Promise<ShopRecord[]> => {
     if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
     const { data, error } = await supabase.from('shops').select('*').order('id');

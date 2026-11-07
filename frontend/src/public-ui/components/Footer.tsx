@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useOverlayHistory } from "../../hooks/useOverlayHistory";
 import { useSalonLogo } from "@/hooks/useSalonLogo";
+import { PUBLIC_SALON_ADDRESS, PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
 
 interface SocialModalProps {
   isOpen: boolean;
@@ -391,10 +392,10 @@ export function Footer() {
                 <div className="space-y-1.5">
                   <div className="font-semibold text-stone-800">Main Branch Location</div>
                   <p className="text-stone-600 leading-relaxed">
-                    Koregaon Park, Pune, Maharashtra 411001
+                    {PUBLIC_SALON_ADDRESS}
                   </p>
                   <a
-                    href="https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001"
+                    href={PUBLIC_SALON_MAP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-semibold text-[11px] transition-colors"

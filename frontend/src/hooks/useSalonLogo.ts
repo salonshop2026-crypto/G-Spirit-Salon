@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
+import { PUBLIC_SALON_LOGO_URL } from '@/config/publicSalon';
 
 const SALON_LOGO_STORAGE_KEY = 'saloniq_brand_logo';
 const SALON_LOGO_EVENT = 'saloniq-logo-updated';
@@ -15,7 +16,10 @@ const readStoredLogo = () => {
 };
 
 export function useSalonLogo() {
-  const [logo, setLogo] = useState<string | null>(() => isSupabaseConfigured ? null : readStoredLogo());
+  const [logo, setLogo] = useState<string | null>(() => {
+    const storedLogo = readStoredLogo();
+    return storedLogo && isSalonCloudinaryUrl(storedLogo) ? storedLogo : PUBLIC_SALON_LOGO_URL;
+  });
 
   useEffect(() => {
     if (isSupabaseConfigured) {
@@ -25,21 +29,23 @@ export function useSalonLogo() {
         .eq('id', 1)
         .maybeSingle()
         .then(({ data, error }) => {
-          if (!error) {
-            setLogo(data?.logo_url && isSalonCloudinaryUrl(data.logo_url) ? data.logo_url : null);
+          if (!error && data?.logo_url && isSalonCloudinaryUrl(data.logo_url)) {
+            setLogo(data.logo_url);
           }
         });
     }
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === SALON_LOGO_STORAGE_KEY) {
-        if (!isSupabaseConfigured) setLogo(event.newValue);
+        if (!isSupabaseConfigured) {
+          setLogo(event.newValue && isSalonCloudinaryUrl(event.newValue) ? event.newValue : PUBLIC_SALON_LOGO_URL);
+        }
       }
     };
 
     const handleLogoUpdate = (event: Event) => {
       const value = (event as CustomEvent<string>).detail;
-      setLogo(isSalonCloudinaryUrl(value) ? value : null);
+      setLogo(isSalonCloudinaryUrl(value) ? value : PUBLIC_SALON_LOGO_URL);
     };
 
     window.addEventListener('storage', handleStorage);

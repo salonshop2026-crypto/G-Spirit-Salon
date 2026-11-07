@@ -1,16 +1,18 @@
 import { useState, useEffect } from "react";
 import { Sparkles, MapPin, UserCheck, ExternalLink, Building2 } from "lucide-react";
 import { shopService, ShopRecord } from "@/services/shopService";
+import { PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
 
 export function StoresPage() {
   const [shops, setShops] = useState<ShopRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     async function loadShops() {
       try {
-        const list = await shopService.getShopsList();
+        const list = await shopService.getPublicShopsList();
         if (isMounted) {
           // Filter to active branches only
           const activeShops = list.filter((s) => s.status !== "inactive" && s.isAvailable !== false);
@@ -18,6 +20,7 @@ export function StoresPage() {
         }
       } catch (err) {
         console.error("Failed to load salon branches:", err);
+        if (isMounted) setLoadError(true);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -27,13 +30,6 @@ export function StoresPage() {
       isMounted = false;
     };
   }, []);
-
-  const getMapUrl = (shop: ShopRecord) => {
-    if (String(shop.id) === "1") {
-      return "https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001";
-    }
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.name}, ${shop.address}`)}`;
-  };
 
   return (
     <main className="container-x py-10 sm:py-16">
@@ -67,10 +63,15 @@ export function StoresPage() {
               </div>
             ))}
           </div>
+        ) : loadError || shops.length === 0 ? (
+          <div className="rounded-2xl border border-[#EAE4D9] bg-white px-6 py-10 text-center">
+            <Building2 className="mx-auto h-8 w-8 text-[#A8792F]" />
+            <h2 className="mt-3 font-serif text-xl font-bold text-stone-900">Branch details are temporarily unavailable</h2>
+            <p className="mt-1 text-sm text-stone-600">Please refresh the page or contact G-Spirit Salon directly.</p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {shops.map((shop, idx) => {
-              const mapUrl = getMapUrl(shop);
               const managerName = shop.manager?.fullName || "Senior Front Desk Concierge";
 
               return (
@@ -122,7 +123,7 @@ export function StoresPage() {
                   {/* Category 4: Map Link */}
                   <div className="pt-5 mt-4 border-t border-[#F0EBE1]">
                     <a
-                      href={mapUrl}
+                      href={PUBLIC_SALON_MAP_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-bold text-xs tracking-wide transition-all shadow-2xs hover:shadow-xs active:scale-98"

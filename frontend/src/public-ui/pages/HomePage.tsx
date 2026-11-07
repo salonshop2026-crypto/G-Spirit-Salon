@@ -39,6 +39,7 @@ import { ProductCard } from "../components/ProductCard";
 import { useStore } from "@/contexts/StoreContext";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 import { useSiteImages } from "@/hooks/useSiteImages";
+import { PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export interface FeaturedServiceItem {
@@ -979,7 +980,7 @@ export function HomePage() {
               </p>
             </div>
             <a
-              href="https://www.google.com/maps/dir/?api=1&destination=G-Spirit+Salon+Koregaon+Park+Pune+Maharashtra+411001"
+              href={PUBLIC_SALON_MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs sm:text-sm font-bold text-[#8C6219] hover:text-[#704E12] flex items-center gap-1.5 transition-colors group cursor-pointer"
