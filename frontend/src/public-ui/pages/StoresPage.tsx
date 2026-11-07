@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
-import { Sparkles, MapPin, UserCheck, ExternalLink, Building2 } from "lucide-react";
+import { Sparkles, MapPin, UserCheck, Building2 } from "lucide-react";
 import { shopService, ShopRecord } from "@/services/shopService";
-import { PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
 
 export function StoresPage() {
   const [shops, setShops] = useState<ShopRecord[]>([]);
@@ -120,18 +119,6 @@ export function StoresPage() {
                     </div>
                   </div>
 
-                  {/* Category 4: Map Link */}
-                  <div className="pt-5 mt-4 border-t border-[#F0EBE1]">
-                    <a
-                      href={PUBLIC_SALON_MAP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-bold text-xs tracking-wide transition-all shadow-2xs hover:shadow-xs active:scale-98"
-                    >
-                      <span>View on Google Maps</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-[#A8792F]" />
-                    </a>
-                  </div>
                 </div>
               );
             })}

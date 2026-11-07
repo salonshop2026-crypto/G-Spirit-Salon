@@ -975,12 +975,6 @@ export function AccountPage() {
                                 >
                                   Reschedule
                                 </button>
-                                <Link
-                                  to="/stores"
-                                  className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs transition-colors"
-                                >
-                                  Get Directions
-                                </Link>
                               </div>
                             </div>
                           </div>

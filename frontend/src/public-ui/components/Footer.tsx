@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useOverlayHistory } from "../../hooks/useOverlayHistory";
 import { useSalonLogo } from "@/hooks/useSalonLogo";
-import { PUBLIC_SALON_ADDRESS, PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
+import { PUBLIC_SALON_ADDRESS } from "@/config/publicSalon";
 
 interface SocialModalProps {
   isOpen: boolean;
@@ -394,15 +394,6 @@ export function Footer() {
                   <p className="text-stone-600 leading-relaxed">
                     {PUBLIC_SALON_ADDRESS}
                   </p>
-                  <a
-                    href={PUBLIC_SALON_MAP_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAF2DE] hover:bg-[#F3E5C2] border border-[#E7D09C] text-[#8C6219] font-semibold text-[11px] transition-colors"
-                  >
-                    <span>View on Google Maps</span>
-                    <ExternalLink className="h-3 w-3 text-[#A8792F]" />
-                  </a>
                 </div>
               </div>
             </div>
