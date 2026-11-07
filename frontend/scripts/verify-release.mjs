@@ -10,7 +10,7 @@ fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
 process.on('exit',()=>{try{if(fs.readFileSync(lock,'utf8')===String(process.pid))fs.unlinkSync(lock);}catch{/* Retain the verification report even if cleanup fails. */}});
 const fixtureKey='fixture.'+Buffer.from(JSON.stringify({role:'anon'})).toString('base64url')+'.fixture';
 // Static test bundle only: no production credentials and never a deployment artifact.
-const env={...process.env,RELEASE_DIST_DIR:buildDir,RELEASE_FIXTURE_BUILD:'1',VITE_SUPABASE_URL:'https://release-fixture.supabase.co',VITE_SUPABASE_ANON_KEY:fixtureKey};
+const env={...process.env,RELEASE_DIST_DIR:buildDir,RELEASE_FIXTURE_BUILD:'1',VITE_API_URL:'/api',VITE_SUPABASE_URL:'https://release-fixture.supabase.co',VITE_SUPABASE_ANON_KEY:fixtureKey};
 const results=[];let failed=false;
 async function run(name,args){
   const start=Date.now(),log=path.join(out,name+'.log'),stream=fs.createWriteStream(log);
