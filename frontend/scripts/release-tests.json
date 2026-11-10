@@ -1,6 +1,7 @@
 [
   "verify-appointment-payments-db.mjs",
   "verify-appointment-payments.mjs",
+  "verify-api-rate-limiting.mjs",
   "verify-booking-overlap-db.mjs",
   "verify-catalog-reconciliation.mjs",
   "verify-crm-auth-security.mjs",
@@ -10,6 +11,7 @@
   "verify-customer-save-confirmation.mjs",
   "verify-dependency-compatibility.mjs",
   "verify-development-refresh.mjs",
+  "verify-deployment-hardening.mjs",
   "verify-dob-flow.mjs",
   "verify-download-revenue.mjs",
   "verify-homepage-content.mjs",

@@ -48,11 +48,9 @@ public class JwtFilter extends OncePerRequestFilter {
 			String email = null;
 			
 			log.debug("Incoming request: {} {}", request.getMethod(), request.getRequestURI());
-	        log.debug("Authorization header: {}", authHeader);
 					    
 			if (authHeader != null && authHeader.startsWith("Bearer ")) {
 				token = authHeader.substring(7);
-				log.debug("Extracted JWT token: {}", token);
 				
 				if (token != null && jwtUtil.validateToken(token)) {
 					 log.debug("JWT token is valid and setting to token holder.");
@@ -62,7 +60,6 @@ public class JwtFilter extends OncePerRequestFilter {
 				
 				try {
 					email = jwtUtil.extractEmail(token);
-					 log.debug("Extracted email from token: {}", email);
 				} catch (ExpiredJwtException e) {
 					log.warn("Expired JWT token: {}", e.getMessage());
 					 throw new JwtAuthenticationException(messageService.getMessage("MSG021_TOKEN_EXPIRED"), HttpStatus.UNAUTHORIZED);

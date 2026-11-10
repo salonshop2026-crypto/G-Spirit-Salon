@@ -10,6 +10,9 @@ const forbidden = [
   ['hardcoded backend URL', 'http://localhost:8080'],
   ['mock authentication token marker', '.mockSignature'],
   ['legacy demo administrator credential', 'Gspirit@2026'],
+  ['Supabase service-role environment key', 'SUPABASE_SERVICE_ROLE_KEY'],
+  ['Cloudinary API secret environment key', 'CLOUDINARY_API_SECRET'],
+  ['legacy JWT secret environment key', 'JWT_SECRET'],
 ];
 
 const failures = forbidden.filter(([, value]) => js.includes(value));

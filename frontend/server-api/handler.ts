@@ -1,12 +1,12 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {provisionAccount,resetStaffPassword} from './provisionAccount.js';
 import {createClient} from '@supabase/supabase-js';
 import {buildStructuredCloudinaryTarget} from './cloudinaryPath.js';
 
 const limit=4*1024*1024+64*1024;
-class ApiError extends Error {constructor(public status:number,message:string){super(message);}}
-function json(status:number,data:unknown){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+class ApiError extends Error {constructor(public status:number,message:string,public headers:Record<string,string>={}){super(message);}}
+function json(status:number,data:unknown,extraHeaders:Record<string,string>={}){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Request-ID':randomUUID(),...extraHeaders}});}
 async function identity(request:Request){
   const url=(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
   const key=process.env.SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_ANON_KEY||'';
@@ -22,6 +22,19 @@ async function identity(request:Request){
   const profiles=await response.json(),profile=Array.isArray(profiles)?profiles[0]:null;
   if(!profile||profile.id!==user.id||profile.is_active!==true||!['ADMIN','MANAGER','STAFF','CUSTOMER'].includes(profile.role))throw new ApiError(403,'An active account profile is required.');
   return {id:user.id,email:user.email,role:profile.role,shopId:profile.shop_id};
+}
+async function enforceRateLimit(path:string,user:{id:string;role:string}){
+  if(process.env.API_RATE_LIMITING_ENABLED!=='true')return;
+  const url=(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
+  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(url)||!key)throw new ApiError(503,'Shared API abuse protection is not configured.');
+  const policy=path==='/api/cloudinary/upload'?(user.role==='CUSTOMER'?{limit:10,windowSeconds:600}:{limit:30,windowSeconds:300}):path==='/api/auth/me'?{limit:180,windowSeconds:60}:{limit:30,windowSeconds:300};
+  const rateLimitKey=createHash('sha256').update(`v1|${path}|${user.id}`).digest('hex');
+  const response=await fetch(url+'/rest/v1/rpc/consume_api_rate_limit',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({p_rate_limit_key:rateLimitKey,p_request_limit:policy.limit,p_window_seconds:policy.windowSeconds}),signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw new ApiError(503,'Shared API abuse protection is temporarily unavailable.');
+  const payload=await response.json(),result=Array.isArray(payload)?payload[0]:payload;
+  if(!result||typeof result.allowed!=='boolean')throw new ApiError(503,'Shared API abuse protection returned an invalid response.');
+  if(!result.allowed){const retryAfter=Math.max(1,Number(result.retry_after_seconds)||policy.windowSeconds);throw new ApiError(429,'Too many requests. Please retry later.',{'Retry-After':String(retryAfter)});}
 }
 type CrmAccountPayload={role:'MANAGER'|'STAFF';email:string;password?:string;userName:string;fullName:string;phone:string;shopId:number;userId?:string;staffId?:string};
 function serverSupabase(){
@@ -84,14 +97,16 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
   return json(200,{success:true,data:{userId:authUserId,email:body.email,role:body.role,shopId:body.shopId}});
 }
 export async function handleApi(request:Request):Promise<Response>{
+  const path=new URL(request.url).pathname;
   try {
-    const path=new URL(request.url).pathname;
-    if(!['/api/auth/me','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
-    if(request.method!==('/api/auth/me'===path?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
+    if(!['/api/health','/api/auth/me','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
+    if(request.method!==(['/api/health','/api/auth/me'].includes(path)?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
     const origin=request.headers.get('origin');
     const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
     if(origin&&!allowed.has(origin)&&!(process.env.NODE_ENV!=='production'&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))throw new ApiError(403,'Origin is not permitted.');
+    if(path==='/api/health')return json(200,{success:true,data:{status:'ok'}});
     const user=await identity(request);
+    await enforceRateLimit(path,user);
     if(path==='/api/auth/me')return json(200,{success:true,data:user});
     if(path==='/api/accounts/provision'){const result=await provisionAccount(request,user);return json(result.status,await result.json());}
     if(path==='/api/accounts/staff-password'){const result=await resetStaffPassword(request,user);return json(result.status,await result.json());}
@@ -132,7 +147,11 @@ export async function handleApi(request:Request):Promise<Response>{
     if(!upload.ok)throw new ApiError(502,'Image provider could not confirm the upload.');
     const result=await upload.json();if(typeof result.secure_url!=='string'||!result.secure_url.startsWith('https://res.cloudinary.com/'+cloud+'/')||(uploadScope==='private-document'&&result.type!=='authenticated'))throw new ApiError(502,'Image provider returned an invalid confirmation.');
     return json(200,{success:true,data:{secure_url:result.secure_url,public_id:result.public_id,asset_id:result.asset_id??null,...(structuredTarget?{table_name:structuredTarget.tableName,record_id:structuredTarget.recordId,asset_role:structuredTarget.assetRole}:{})}});
-  }catch(error){return json(error instanceof ApiError?error.status:502,{success:false,error:error instanceof ApiError?error.message:'The service could not complete this request. Please retry after checking connectivity.'});}
+  }catch(error){
+    const status=error instanceof ApiError?error.status:502,requestId=randomUUID();
+    if(status>=500)console.error(JSON.stringify({level:'error',event:'api_request_failed',requestId,method:request.method,path,status,errorType:error instanceof Error?error.name:'UnknownError'}));
+    return json(status,{success:false,error:error instanceof ApiError?error.message:'The service could not complete this request. Please retry after checking connectivity.'},{...(error instanceof ApiError?error.headers:{}),'X-Request-ID':requestId});
+  }
 }
 export default async function handler(req:IncomingMessage,res:ServerResponse){
   try {
@@ -147,5 +166,5 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
     }
     const response=await handleApi(new Request('https://api.local'+req.url,{method:req.method,headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}));
     res.statusCode=response.status;response.headers.forEach((value,key)=>res.setHeader(key,value));res.end(await response.text());
-  }catch(error){const response=json(error instanceof ApiError?error.status:400,{success:false,error:error instanceof ApiError?error.message:'Invalid request.'});res.statusCode=response.status;response.headers.forEach((value,key)=>res.setHeader(key,value));res.end(await response.text());}
+  }catch(error){const response=json(error instanceof ApiError?error.status:400,{success:false,error:error instanceof ApiError?error.message:'Invalid request.'},error instanceof ApiError?error.headers:{});res.statusCode=response.status;response.headers.forEach((value,key)=>res.setHeader(key,value));res.end(await response.text());}
 }
