@@ -23,5 +23,5 @@ export function optimizedSalonImageUrl(value: string, width: number): string {
   const prefix = `https://res.cloudinary.com/${salonCloudName}/image/upload/`;
   const remainder = value.startsWith(prefix) ? value.slice(prefix.length) : '';
   if (!/^v\d+\//.test(remainder)) return value;
-  return `${prefix}f_auto,q_auto,w_${width}/${remainder}`;
+  return `${prefix}f_auto,q_auto:good,c_limit,w_${width}/${remainder}`;
 }

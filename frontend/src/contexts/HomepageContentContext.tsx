@@ -177,10 +177,12 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>subscribeTableRefresh(["homepage_director_content","homepage_promotional_banners","homepage_salon_spaces"],()=>setRefreshKey(value=>value+1)),[]);
   const [director, setDirector] = useState<DirectorContent>(() => {
-    if (isSupabaseConfigured) return INITIAL_DIRECTOR_CONTENT;
     try {
       const saved = localStorage.getItem(STORAGE_KEY_DIRECTOR);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && !Array.isArray(parsed) && typeof parsed.directorName === 'string') return parsed;
+      }
     } catch {
       // fallback
     }
@@ -189,13 +191,13 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // 2. Promotional Banners State
   const [promotionalBanners, setPromotionalBanners] = useState<PromotionalBanner[]>(() => {
-    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_PROMOS);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          const safeRows = isSupabaseConfigured ? parsed.filter((row) => isUuid(row?.id)) : parsed;
+          return safeRows.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
         }
       }
     } catch {
@@ -206,13 +208,13 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // 3. Salon Spaces State
   const [salonSpaces, setSalonSpaces] = useState<SalonSpace[]>(() => {
-    if (isSupabaseConfigured) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SPACES);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          const safeRows = isSupabaseConfigured ? parsed.filter((row) => isUuid(row?.id)) : parsed;
+          return safeRows.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
         }
       }
     } catch {
@@ -227,21 +229,18 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
 
   // Sync to localStorage as cache
   useEffect(() => {
-    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_DIRECTOR, JSON.stringify(director));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [director]);
 
   useEffect(() => {
-    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_PROMOS, JSON.stringify(promotionalBanners));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
   }, [promotionalBanners]);
 
   useEffect(() => {
-    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY_SPACES, JSON.stringify(salonSpaces));
     } catch { /* A full/disabled browser cache must not prevent database-backed content loading. */ }
@@ -256,21 +255,19 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
       try {
         setIsLoading(true);
 
-        // Fetch shops count
-        const { count: shopCount, error: shopErr } = await supabase
-          .from('shops')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_available', true);
+        const [shopResponse, directorResponse, promoResponse, spaceResponse] = await Promise.all([
+          supabase.from('shops').select('id', { count: 'exact', head: true }).eq('is_available', true),
+          supabase.from('homepage_director_content').select('*').eq('singleton', true).maybeSingle(),
+          supabase.from('homepage_promotional_banners').select('*').order('display_order', { ascending: true }),
+          supabase.from('homepage_salon_spaces').select('*').order('display_order', { ascending: true }),
+        ]);
+
+        const { count: shopCount, error: shopErr } = shopResponse;
         if (!shopErr && typeof shopCount === 'number' && shopCount > 0 && isMounted) {
           setActiveShopsCount(shopCount);
         }
 
-        // Fetch Director Content
-        const { data: directorData, error: directorErr } = await supabase
-          .from('homepage_director_content')
-          .select('*')
-          .eq('singleton', true)
-          .maybeSingle();
+        const { data: directorData, error: directorErr } = directorResponse;
 
         if (!directorErr && directorData && isMounted) {
           const row = directorData as DirectorRow;
@@ -298,11 +295,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
           setDirector(mappedDirector);
         }
 
-        // Fetch Promotional Banners
-        const { data: promoData, error: promoErr } = await supabase
-          .from('homepage_promotional_banners')
-          .select('*')
-          .order('display_order', { ascending: true });
+        const { data: promoData, error: promoErr } = promoResponse;
 
         if (promoErr) reportPersistenceError('homepage_promotional_banners.load', promoErr);
         if (!promoErr && promoData && isMounted) {
@@ -318,11 +311,7 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
           setPromotionalBanners(mappedPromos);
         }
 
-        // Fetch Salon Spaces
-        const { data: spaceData, error: spaceErr } = await supabase
-          .from('homepage_salon_spaces')
-          .select('*')
-          .order('display_order', { ascending: true });
+        const { data: spaceData, error: spaceErr } = spaceResponse;
 
         if (spaceErr) reportPersistenceError('homepage_salon_spaces.load', spaceErr);
         if (!spaceErr && spaceData && isMounted) {

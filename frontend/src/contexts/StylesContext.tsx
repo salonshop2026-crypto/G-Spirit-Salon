@@ -1,6 +1,7 @@
 import React, { createContext, ReactNode, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { useLocation } from 'react-router-dom';
 import { createId, isUuid, reportPersistenceError, getActiveShopIdSync } from '@/services/salonDataService';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 
@@ -70,6 +71,11 @@ export async function resolvePublicCatalogShopId(): Promise<number> {
 const StylesContext = createContext<StylesContextValue | undefined>(undefined);
 
 export function StylesProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const shouldLoadCatalog = pathname.startsWith('/styles')
+    || pathname.startsWith('/account')
+    || pathname.startsWith('/admin/styles')
+    || pathname.startsWith('/manager/styles');
   const [styles, setStyles] = useState<StyleItem[]>([]);
 
   const [loading, setLoading] = useState(false);
@@ -90,10 +96,11 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
   // Resolve authoritative public catalog shop
   useEffect(() => {
+    if (!shouldLoadCatalog) return;
     void resolvePublicCatalogShopId().then(id => {
       setPublicShopId(id);
     });
-  }, []);
+  }, [shouldLoadCatalog]);
 
   // Fetch styles from Supabase
   const fetchStylesFromSupabase = useCallback(async () => {
@@ -189,7 +196,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
   // Initial load & Supabase subscription
   useEffect(() => {
-    fetchStylesFromSupabase();
+    if (shouldLoadCatalog) fetchStylesFromSupabase();
     refetchSavedStyles();
 
     // Listen to customer auth changes
@@ -201,7 +208,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
     // Supabase Realtime Channel
     let channel: RealtimeChannel | null = null;
-    if (isSupabaseConfigured && supabase) {
+    if (shouldLoadCatalog && isSupabaseConfigured && supabase) {
       channel = supabase
         .channel('public_styles_showcase_changes')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'styles_showcase' }, () => {
@@ -216,7 +223,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
         supabase.removeChannel(channel);
       }
     };
-  }, [fetchStylesFromSupabase, refetchSavedStyles]);
+  }, [fetchStylesFromSupabase, refetchSavedStyles, shouldLoadCatalog]);
 
   // Add Style
   const addStyle = async (styleData: Omit<StyleItem, 'id' | 'is_published'> & { is_published?: boolean }) => {

@@ -334,14 +334,25 @@ export function HomePage() {
       >
         {/* Full-bleed Promotional Image (Non-navigational per Issue 5) */}
         <div className="block w-full h-full relative select-none">
-          <img
-            src={optimizedSalonImageUrl(currentBanner?.src || '', 1440)}
-            srcSet={[640, 960, 1440, 1920].map(width => `${optimizedSalonImageUrl(currentBanner?.src || '', width)} ${width}w`).join(', ')}
-            sizes="100vw"
-            loading={activeBannerIndex === 0 ? 'eager' : 'lazy'}
-            alt="G-Spirit Saloon Banner"
-            className="h-full w-full object-cover object-[center_24%] transition-all duration-700 ease-out group-hover:scale-103"
-          />
+          <picture className="block h-full w-full">
+            {currentBanner?.mobileSrc && (
+              <source
+                media="(max-width: 767px)"
+                srcSet={[480, 640, 960].map(width => `${optimizedSalonImageUrl(currentBanner.mobileSrc || '', width)} ${width}w`).join(', ')}
+                sizes="100vw"
+              />
+            )}
+            <img
+              src={optimizedSalonImageUrl(currentBanner?.src || '', 1440)}
+              srcSet={[640, 960, 1440, 1920].map(width => `${optimizedSalonImageUrl(currentBanner?.src || '', width)} ${width}w`).join(', ')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              loading={activeBannerIndex === 0 ? 'eager' : 'lazy'}
+              fetchPriority={activeBannerIndex === 0 ? 'high' : 'auto'}
+              decoding="async"
+              alt="G-Spirit Saloon Banner"
+              className="h-full w-full object-cover object-[center_24%] transition-all duration-700 ease-out group-hover:scale-103"
+            />
+          </picture>
         </div>
 
         {/* Carousel Slide Indicators */}
@@ -716,6 +727,8 @@ export function HomePage() {
           {siteImages.director_ambiance && <img
             src={optimizedSalonImageUrl(siteImages.director_ambiance, 960)}
             alt="G-Spirit Salon Ambiance"
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover object-right opacity-20 mix-blend-multiply pointer-events-none"
           />}
           <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9]/95 via-[#FFFDF9]/85 to-transparent pointer-events-none" />
@@ -730,6 +743,8 @@ export function HomePage() {
                     {director.photoUrl && <img
                       src={optimizedSalonImageUrl(director.photoUrl, 320)}
                       alt={director.directorName}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full rounded-full object-cover scale-[1.06]"
                     />}
                   </div>

@@ -121,12 +121,14 @@ if (fs.existsSync(layoutPath)) {
   assert(layout.includes("isStaff && item.name === 'Attendance'"), 'Staff navigation links to /staff/attendance');
 }
 
-// 6. App.tsx Routes & Providers
+// 6. App routes & operational providers
 console.log('\n--- 6. Routing & Provider Wrapping ---');
 const appPath = path.join(frontendDir, 'src', 'App.tsx');
+const operationalProvidersPath = path.join(frontendDir, 'src', 'app', 'OperationalDataProviders.tsx');
 if (fs.existsSync(appPath)) {
   const app = fs.readFileSync(appPath, 'utf8');
-  assert(app.includes('<AttendanceProvider>'), 'AttendanceProvider wrapped in App.tsx');
+  const providers = fs.existsSync(operationalProvidersPath) ? fs.readFileSync(operationalProvidersPath, 'utf8') : app;
+  assert(providers.includes('<AttendanceProvider>'), 'AttendanceProvider wrapped in the operational app scope');
   assert(app.includes('path="/admin/attendance"'), '/admin/attendance route registered');
   assert(app.includes('path="/manager/attendance"'), '/manager/attendance route registered');
   assert(app.includes('path="/attendance"'), '/attendance route registered');

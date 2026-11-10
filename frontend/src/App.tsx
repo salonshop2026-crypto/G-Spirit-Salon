@@ -5,12 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useEffect, lazy, Suspense } from "react";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
-import { AppointmentsProvider } from "./contexts/AppointmentsContext";
-import { TallyProvider } from "./contexts/TallyContext";
-import { CustomersProvider } from "./contexts/CustomersContext";
-import { StaffProvider } from "./contexts/StaffContext";
-import { AttendanceProvider } from "./contexts/AttendanceContext";
-
 import { AuthProvider, useAuth } from "./contexts/AuthContext-Loginpage";
 import ForgotPasswordPage from "@/components/ForgotPasswordPage";
 import { ChangePassword } from "@/components/ChangePassword";
@@ -31,8 +25,6 @@ import { Loader2 } from "lucide-react";
 
 
 
-import { InventoryProvider } from "./contexts/InventoryContext";
-import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { StoreProvider } from "./contexts/StoreContext";
 
 import { PublicLayout } from "./public-ui/components/PublicLayout";
@@ -48,7 +40,6 @@ import { CustomerAuthProvider } from "./contexts/CustomerAuthContext";
 
 
 
-import { PurchasesProvider } from "./contexts/PurchasesContext";
 import { ServicesProvider } from "./contexts/ServicesContext";
 import { AdminThemeProvider } from "./contexts/AdminThemeContext";
 
@@ -94,8 +85,32 @@ const HeroManagement = lazy(() => import("./pages/HeroManagement"));
 const HomepageContentManagement = lazy(() => import("./pages/HomepageContentManagement"));
 const PushNotificationsManagement = lazy(() => import("./pages/PushNotificationsManagement"));
 const ServicesManagement = lazy(() => import("./pages/ServicesManagement"));
+const AccountDataProviders = lazy(() => import("./app/AccountDataProviders"));
+const OperationalDataProviders = lazy(() => import("./app/OperationalDataProviders"));
 
 const queryClient = new QueryClient();
+
+const OPERATIONAL_ROUTE_PREFIXES = [
+  '/admin', '/manager', '/staff', '/booking', '/inventory', '/purchases',
+  '/store', '/customers', '/tally', '/payments-tally', '/reports', '/expenses',
+  '/attendance', '/schedule', '/shops', '/staff-dashboard',
+  '/plans', '/settings', '/profile', '/index', '/login', '/forgot-password',
+  '/change-password', '/reset-password', '/admiin',
+];
+
+const DataScopeProviders = ({ children }: { children: React.ReactNode }) => {
+  const { pathname } = useLocation();
+
+  if (pathname === '/account' || pathname === '/account/') {
+    return <AccountDataProviders>{children}</AccountDataProviders>;
+  }
+
+  if (OPERATIONAL_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    return <OperationalDataProviders>{children}</OperationalDataProviders>;
+  }
+
+  return <>{children}</>;
+};
 
 const PwaIdentitySync = () => {
   const location = useLocation();
@@ -259,14 +274,6 @@ const App = () => {
           <AuthProvider>
             <CustomerAuthProvider>
             <ServicesProvider>
-            <CustomersProvider>
-              <AppointmentsProvider>
-                <TallyProvider>
-                  <StaffProvider>
-                    <AttendanceProvider>
-                      <InventoryProvider>
-                      <PurchasesProvider>
-                        <NotificationsProvider>
                         <StoreProvider>
                           <StylesProvider>
                             <HeroBannersProvider>
@@ -276,6 +283,7 @@ const App = () => {
                             <CartProvider>
                             <RouteErrorBoundary>
                             <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" aria-label="Loading page" /></div>}>
+                            <DataScopeProviders>
                             <Routes>
                             {/* Public Website Routes (powered by public-ui) */}
                             <Route path="/" element={<PublicLayout><HomePage /></PublicLayout>} />
@@ -648,6 +656,7 @@ const App = () => {
                             } />
                             <Route path="*" element={<CanonicalNotFound />} />
                           </Routes>
+                          </DataScopeProviders>
                           </Suspense>
                           </RouteErrorBoundary>
                           </CartProvider>
@@ -657,14 +666,6 @@ const App = () => {
                         </HeroBannersProvider>
                       </StylesProvider>
                     </StoreProvider>
-                      </NotificationsProvider>
-                      </PurchasesProvider>
-                    </InventoryProvider>
-                    </AttendanceProvider>
-                  </StaffProvider>
-                </TallyProvider>
-              </AppointmentsProvider>
-            </CustomersProvider>
             </ServicesProvider>
             </CustomerAuthProvider>
           </AuthProvider>
