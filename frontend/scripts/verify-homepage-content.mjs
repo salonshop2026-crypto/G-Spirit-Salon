@@ -124,8 +124,14 @@ assert(homeCode.includes('director.statLocationsValue || activeShopsCount'), 'Ho
 assert(homeCode.includes('director.statCertifiedValue'), 'HomePage must render dynamic certified metric');
 
 // Check dynamic marquee loop
-assert(homeCode.includes('activePromotionalBanners.length'), 'HomePage must dynamically compute marquee length');
-assert(homeCode.includes('activePromotionalBanners.map'), 'HomePage must map activePromotionalBanners into carriages');
+assert(
+  homeCode.includes('activePromotionalBanners.length') || homeCode.includes('displayPromotionalBanners.length'),
+  'HomePage must dynamically compute marquee length',
+);
+assert(
+  homeCode.includes('activePromotionalBanners.map') || homeCode.includes('displayPromotionalBanners.map'),
+  'HomePage must map live or verified recovery promotional banners into carriages',
+);
 
 // Check dynamic salon spaces
 assert(homeCode.includes('dynamicSalonSpaces.map'), 'HomePage must map dynamicSalonSpaces');

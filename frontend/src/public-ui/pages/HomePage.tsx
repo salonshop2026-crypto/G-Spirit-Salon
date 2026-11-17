@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useHeroBanners } from "@/contexts/HeroBannersContext";
+import { useHeroBanners, type HeroBanner } from "@/contexts/HeroBannersContext";
 import { useHomepageContent } from "@/contexts/HomepageContentContext";
 import { useServices } from "@/contexts/ServicesContext";
 import {
@@ -39,7 +39,12 @@ import { ProductCard } from "../components/ProductCard";
 import { useStore } from "@/contexts/StoreContext";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 import { useSiteImages } from "@/hooks/useSiteImages";
-import { PUBLIC_SALON_MAP_URL } from "@/config/publicSalon";
+import {
+  PUBLIC_HERO_RECOVERY,
+  PUBLIC_PROMOTION_RECOVERY,
+  PUBLIC_SALON_MAP_URL,
+  PUBLIC_SALON_SPACES_RECOVERY,
+} from "@/config/publicSalon";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export interface FeaturedServiceItem {
@@ -59,9 +64,21 @@ export function HomePage() {
   const [g, setG] = useState<"Men" | "Women">("Men");
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
+  const [isLargeScreen, setIsLargeScreen] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const updateViewport = (event: MediaQueryListEvent) => setIsLargeScreen(event.matches);
+    setIsLargeScreen(media.matches);
+    media.addEventListener('change', updateViewport);
+    return () => media.removeEventListener('change', updateViewport);
+  }, []);
 
   // Hero Banners from Admin Context (Dynamic with Safe Fallback)
   const { activeBanners: bannersList } = useHeroBanners();
+  const displayBanners: HeroBanner[] = bannersList.length > 0 ? bannersList : PUBLIC_HERO_RECOVERY;
 
   // Homepage Content from Admin Context (Director, Promotional Marquee, Salon Spaces)
   const {
@@ -70,6 +87,12 @@ export function HomePage() {
     activeSalonSpaces,
     activeShopsCount,
   } = useHomepageContent();
+  const displayPromotionalBanners = activePromotionalBanners.length > 0
+    ? activePromotionalBanners
+    : PUBLIC_PROMOTION_RECOVERY;
+  const displaySalonSpaces = activeSalonSpaces.length > 0
+    ? activeSalonSpaces
+    : PUBLIC_SALON_SPACES_RECOVERY;
 
   const resolveSpaceIcon = (iconName?: string) => {
     switch (iconName?.toLowerCase()) {
@@ -87,8 +110,8 @@ export function HomePage() {
   };
 
   const dynamicSalonSpaces = useMemo(() => {
-    if (activeSalonSpaces && activeSalonSpaces.length > 0) {
-      return activeSalonSpaces.map((s) => ({
+    if (displaySalonSpaces.length > 0) {
+      return displaySalonSpaces.map((s) => ({
         id: s.id,
         title: s.title,
         subtitle: s.subtitle,
@@ -97,7 +120,7 @@ export function HomePage() {
       }));
     }
     return [];
-  }, [activeSalonSpaces]);
+  }, [displaySalonSpaces]);
 
   // Store products & orders from Admin Context (Data-driven sales ranking)
   const { products: storeProducts, orders } = useStore();
@@ -243,31 +266,31 @@ export function HomePage() {
 
   const resetHeroAutoplay = () => {
     if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
-    if (bannersList.length > 1) {
+    if (displayBanners.length > 1) {
       heroAutoplayTimerRef.current = setInterval(() => {
-        setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
+        setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
       }, 5000);
     }
   };
 
   // Auto-slide Hero Banners (Preserved 5s feature)
   useEffect(() => {
-    if (bannersList.length <= 1) return;
+    if (displayBanners.length <= 1) return;
     heroAutoplayTimerRef.current = setInterval(() => {
-      setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
+      setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
     }, 5000);
     return () => {
       if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
     };
-  }, [bannersList.length]);
+  }, [displayBanners.length]);
 
   const handleNextBanner = () => {
-    setActiveBannerIndex((prev) => (prev + 1) % bannersList.length);
+    setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
     resetHeroAutoplay();
   };
 
   const handlePrevBanner = () => {
-    setActiveBannerIndex((prev) => (prev - 1 + bannersList.length) % bannersList.length);
+    setActiveBannerIndex((prev) => (prev - 1 + displayBanners.length) % displayBanners.length);
     resetHeroAutoplay();
   };
 
@@ -297,7 +320,7 @@ export function HomePage() {
     heroTouchStartY.current = null;
   };
 
-  const currentBanner = bannersList[activeBannerIndex] || bannersList[0];
+  const currentBanner = displayBanners[activeBannerIndex] || displayBanners[0];
   const headline = currentBanner?.headline || "";
   const subhead = currentBanner?.subtitle || "";
   const tag = currentBanner?.tag || "";
@@ -315,7 +338,7 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
-  const renderHeroBanner = (isDesktop: boolean) => bannersList.length===0 ? null : (
+  const renderHeroBanner = (isDesktop: boolean) => displayBanners.length===0 ? null : (
     <section
       className={
         isDesktop
@@ -356,9 +379,9 @@ export function HomePage() {
         </div>
 
         {/* Carousel Slide Indicators */}
-        {bannersList.length > 1 && (
+        {displayBanners.length > 1 && (
           <div className="absolute bottom-3 sm:bottom-4 inset-x-0 z-20 flex items-center justify-center gap-1.5 pointer-events-auto">
-            {bannersList.map((_, idx) => (
+            {displayBanners.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -379,7 +402,7 @@ export function HomePage() {
         )}
 
         {/* Navigation Arrows (Desktop Hover) */}
-        {bannersList.length > 1 && (
+        {displayBanners.length > 1 && (
           <>
             <button
               type="button"
@@ -567,7 +590,9 @@ export function HomePage() {
               src={optimizedSalonImageUrl(siteImages.mens_services_showcase, 960)}
               alt="G-Spirit Men's Salon Services - Haircuts, Beard Styling, Shaving & Hair Styling"
               className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-              loading="lazy"
+              loading="eager"
+              fetchPriority="low"
+              decoding="async"
             />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
             <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl sm:rounded-3xl pointer-events-none z-10" />
@@ -622,7 +647,7 @@ export function HomePage() {
       {/* ========================================================================= */}
       {/* 1. MOBILE EXPERIENCE (< 1024px): Sticky Hero & Rollover Content Sheet     */}
       {/* ========================================================================= */}
-      <div className="block lg:hidden">
+      {!isLargeScreen && <div className="block lg:hidden">
         {/* Sticky Full-Bleed Hero Carousel: Remains pinned beneath the header as page scrolls */}
         <div className="sticky top-[68px] z-0 w-full">
           {renderHeroBanner(false)}
@@ -636,12 +661,12 @@ export function HomePage() {
             {renderBestsellers(false)}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ========================================================================= */}
       {/* 2. DESKTOP EXPERIENCE (>= 1024px): Two-Column Studio Layout               */}
       {/* ========================================================================= */}
-      <div className="hidden lg:block lg:container-x lg:pt-6 xl:pt-8">
+      {isLargeScreen && <div className="hidden lg:block lg:container-x lg:pt-6 xl:pt-8">
         <div className="grid grid-cols-2 gap-6 lg:gap-7 xl:gap-8 items-stretch">
           {/* Row 1 Left: Hero */}
           <div className="flex flex-col">
@@ -660,7 +685,7 @@ export function HomePage() {
             {renderViewAllCard(true)}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ============================================================ */}
       {/* 2. REMAINING HOMEPAGE SECTIONS (In full-width container-x)   */}
@@ -933,19 +958,19 @@ export function HomePage() {
               <div
                 className="flex h-full hover:[animation-play-state:paused] active:[animation-play-state:paused]"
                 style={{
-                  width: `${activePromotionalBanners.length * 200}%`,
+                  width: `${displayPromotionalBanners.length * 200}%`,
                   animation: trainInView
-                    ? `directorTrainMarquee ${Math.max(16, activePromotionalBanners.length * 8)}s linear infinite`
+                    ? `directorTrainMarquee ${Math.max(16, displayPromotionalBanners.length * 8)}s linear infinite`
                     : "none",
                 }}
               >
                 {/* Train Carriage Set 1 */}
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
-                  {activePromotionalBanners.map((banner, idx) => (
+                  {displayPromotionalBanners.map((banner, idx) => (
                     <div
                       key={`promo-set1-${banner.id || idx}`}
                       className="h-full shrink-0"
-                      style={{ width: `${100 / activePromotionalBanners.length}%` }}
+                      style={{ width: `${100 / displayPromotionalBanners.length}%` }}
                     >
                       <img
                         src={optimizedSalonImageUrl(banner.imageUrl, 960)}
@@ -954,6 +979,7 @@ export function HomePage() {
                         alt={banner.title || 'Promotional Banner'}
                         className="h-full w-full object-cover"
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
                   ))}
@@ -961,11 +987,11 @@ export function HomePage() {
 
                 {/* Train Carriage Set 2: Duplicate for seamless loop */}
                 <div className="flex h-full shrink-0" style={{ width: "50%" }}>
-                  {activePromotionalBanners.map((banner, idx) => (
+                  {displayPromotionalBanners.map((banner, idx) => (
                     <div
                       key={`promo-set2-${banner.id || idx}`}
                       className="h-full shrink-0"
-                      style={{ width: `${100 / activePromotionalBanners.length}%` }}
+                      style={{ width: `${100 / displayPromotionalBanners.length}%` }}
                     >
                       <img
                         src={optimizedSalonImageUrl(banner.imageUrl, 960)}
@@ -974,6 +1000,7 @@ export function HomePage() {
                         alt={banner.title || 'Promotional Banner'}
                         className="h-full w-full object-cover"
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
                   ))}
@@ -1023,6 +1050,7 @@ export function HomePage() {
                       sizes="(min-width: 768px) 25vw, 50vw"
                       alt={space.title}
                       loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-106"
                     />
                   </div>
@@ -1090,7 +1118,12 @@ export function HomePage() {
         {selectedShopImg && (
           <DialogContent className="max-w-xl p-0 overflow-hidden rounded-2xl bg-[#FCFAF7] border-[#ECE5D8] text-stone-900 shadow-2xl">
             <div className="relative aspect-[16/10] w-full bg-stone-100">
-              <img src={selectedShopImg.img} alt={selectedShopImg.title} className="h-full w-full object-cover" />
+              <img
+                src={optimizedSalonImageUrl(selectedShopImg.img, 1440)}
+                alt={selectedShopImg.title}
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="p-4 sm:p-6">
               <h3 className="text-lg font-bold text-stone-900 font-serif">{selectedShopImg.title}</h3>
