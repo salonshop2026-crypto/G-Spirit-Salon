@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -35,42 +34,20 @@ import { useStyles } from "@/contexts/StylesContext";
 import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { ProductCard, getLikedProductStorageKey } from "../components/ProductCard";
 
-import { useServices, SalonService } from "@/contexts/ServicesContext";
+import { useServices } from "@/contexts/ServicesContext";
 import { useAppointments, type Appointment } from "@/contexts/AppointmentsContext";
 import { useCustomers } from "@/contexts/CustomersContext";
 import { useStaff } from "@/contexts/StaffContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { CustomerAuthPanel } from "@/public-ui/components/CustomerAuthPanel";
-import { toDatabaseTime } from "@/services/salonDataService";
+import {
+  PublicAppointmentBookingForm,
+  type PublicBookingConfirmation,
+} from "@/public-ui/components/PublicAppointmentBookingForm";
 import { formatDateOfBirth } from "@/lib/dateUtils";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
-
-const POPULAR_TIME_SLOTS = [
-  "09:00 AM",
-  "10:00 AM",
-  "11:00 AM",
-  "12:00 PM",
-  "01:00 PM",
-  "02:00 PM",
-  "03:00 PM",
-  "04:00 PM",
-  "05:00 PM",
-  "06:00 PM",
-  "07:00 PM",
-  "08:00 PM",
-];
-
-interface ConfirmedBookingDetails {
-  id: string;
-  name: string;
-  phone: string;
-  date: string;
-  time: string;
-  services: SalonService[];
-  total: number;
-}
 
 export function AccountPage() {
   const customerAuth = useCustomerAuth();
@@ -88,13 +65,7 @@ export function AccountPage() {
   const { appointments: contextAppointments } = useAppointments();
   const { customers } = useCustomers();
   const { employees } = useStaff();
-  const [bookingName, setBookingName] = useState('');
-  const [bookingPhone, setBookingPhone] = useState('');
-  const [bookingDate, setBookingDate] = useState('');
-  const [bookingTime, setBookingTime] = useState('');
-  const [bookingNotes, setBookingNotes] = useState('');
-  const [isBooking, setIsBooking] = useState(false);
-  const [confirmedBooking, setConfirmedBooking] = useState<ConfirmedBookingDetails | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<PublicBookingConfirmation | null>(null);
   const [guestTab, setGuestTab] = useState<'book' | 'auth'>('book');
   const [selectedBookingIds, setSelectedBookingIds] = useState<string[]>(() => {
     try {
@@ -120,24 +91,16 @@ export function AccountPage() {
     }
   }, [searchParams]);
 
-  useEffect(() => {
-    if (customerAuth.profile?.name && !bookingName) {
-      setBookingName(customerAuth.profile.name);
-    }
-  }, [customerAuth.profile?.name]);
-
-  useEffect(() => {
-    const defaultPhone = customerAuth.profile?.phone
-      ? customerAuth.profile.phone.replace(/^\+91/, '')
-      : (localStorage.getItem('enrich_customer_phone') || '');
-    if (defaultPhone && !bookingPhone) {
-      setBookingPhone(defaultPhone);
-    }
-  }, [customerAuth.profile?.phone]);
-
   const isLoggedIn = customerAuth.isCustomer;
   const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
-  const cleanPhone = (bookingPhone || customerPhone).replace(/\D/g, '').slice(-10);
+  const [rememberedCustomerPhone] = useState(() => {
+    try {
+      return localStorage.getItem('enrich_customer_phone') || '';
+    } catch {
+      return '';
+    }
+  });
+  const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
   const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
   const customerInitial = customerName.charAt(0).toLocaleUpperCase();
   const customerRecord = useMemo(() => {
@@ -209,84 +172,27 @@ export function AccountPage() {
     void fetchCustomerAppointments();
   }, [fetchCustomerAppointments]);
 
-  const submitPublicBooking = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (catalogError || selectedBookingServices.length !== selectedBookingIds.length) {
-      toast.error('The selected services are no longer valid for this salon.');
-      return;
-    }
-    const phoneToUse = bookingPhone.trim() || customerPhone || '';
-    if (!isSupabaseConfigured || !bookingName.trim() || !bookingDate || !bookingTime) {
-      toast.error('Please complete the booking details.');
-      return;
-    }
-    const phoneVal = validateIndianPhone(phoneToUse);
-    if (!phoneVal.isValid) {
-      toast.error(phoneVal.error);
-      return;
-    }
-    setIsBooking(true);
+  const handlePublicBookingConfirmed = (confirmation: PublicBookingConfirmation) => {
+    setConfirmedBooking(confirmation);
+    sessionStorage.removeItem('saloniq_public_booking_service_ids');
+    sessionStorage.removeItem('saloniq_public_booking_services_cache');
+    setSelectedBookingIds([]);
     try {
-      const numericIds = selectedBookingIds.map(Number);
-      if (numericIds.some(id => !Number.isInteger(id) || id <= 0)) {
-        throw new Error('Selected services have not been published yet.');
-      }
-      const formattedTime = toDatabaseTime(bookingTime);
-      const { data: newAppointmentId, error } = await supabase.rpc('create_public_appointment', {
-        p_service_ids: numericIds,
-        p_customer_name: bookingName.trim(),
-        p_customer_phone: phoneToUse,
-        p_appointment_date: bookingDate,
-        p_appointment_time: formattedTime,
-        p_notes: bookingNotes.trim() || null,
-      });
-      if (error) throw error;
-
-      const aptId = String(newAppointmentId || '');
-      const totalAmount = selectedBookingServices.reduce((sum, s) => sum + s.price, 0);
-
-      setConfirmedBooking({
-        id: aptId,
-        name: bookingName.trim(),
-        phone: phoneToUse,
-        date: bookingDate,
-        time: bookingTime,
-        services: [...selectedBookingServices],
-        total: totalAmount,
-      });
-
-      sessionStorage.removeItem('saloniq_public_booking_service_ids');
-      sessionStorage.removeItem('saloniq_public_booking_services_cache');
-      setSelectedBookingIds([]);
-      toast.success('Appointment requested successfully.');
-
-      try {
-        localStorage.setItem('enrich_customer_phone', phoneToUse);
-      } catch {
-        // ignore
-      }
-
-      window.dispatchEvent(
-        new CustomEvent('saloniq_appointment_created', {
-          detail: {
-            id: aptId,
-            date: bookingDate,
-            time: bookingTime,
-            customerName: bookingName.trim(),
-            customerPhone: phoneToUse,
-          },
-        })
-      );
-
-      setBookingNotes('');
-      if (isLoggedIn) {
-        void fetchCustomerAppointments();
-      }
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Unable to create the appointment.');
-    } finally {
-      setIsBooking(false);
+      localStorage.setItem('enrich_customer_phone', confirmation.phone);
+    } catch {
+      // A disabled browser cache must not invalidate a confirmed appointment.
     }
+    window.dispatchEvent(new CustomEvent('saloniq_appointment_created', {
+      detail: {
+        id: confirmation.id,
+        date: confirmation.date,
+        time: confirmation.time,
+        staffName: confirmation.staffName,
+        customerName: confirmation.name,
+        customerPhone: confirmation.phone,
+      },
+    }));
+    if (isLoggedIn) void fetchCustomerAppointments();
   };
 
   const [likedProductIds, setLikedProductIds] = useState<string[]>(() => {
@@ -803,6 +709,7 @@ export function AccountPage() {
                 <div className="text-xs space-y-1.5 p-3 rounded-xl bg-background/80 border border-border/50">
                   <div className="flex justify-between"><span className="text-muted-foreground">Customer:</span><span className="font-bold text-foreground">{confirmedBooking.name} ({confirmedBooking.phone})</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Date & Time:</span><span className="font-bold text-foreground">{formatAppointmentDate(confirmedBooking.date)} · {confirmedBooking.time}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Salon professional:</span><span className="font-bold text-foreground">{confirmedBooking.staffName}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Services:</span><span className="font-bold text-foreground text-right">{confirmedBooking.services.map(s => s.name).join(', ')}</span></div>
                   <div className="flex justify-between border-t border-border/50 pt-1.5"><span className="font-bold text-foreground">Total:</span><span className="font-black text-amber-600 dark:text-amber-400">₹{confirmedBooking.total.toLocaleString('en-IN')}</span></div>
                 </div>
@@ -817,45 +724,13 @@ export function AccountPage() {
               </div>
             )}
             {selectedBookingIds.length > 0 && (
-              <form onSubmit={submitPublicBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-3">
-                <div>
-                  <h2 className="font-black text-foreground">Complete your appointment request</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedBookingServices.map(service => service.name).join(', ') || 'Validating selected services…'}
-                  </p>
-                </div>
-                {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="rounded-lg border bg-background px-3 py-2 text-sm" />
-                  <input required type="tel" inputMode="numeric" maxLength={10} value={bookingPhone} onChange={e => setBookingPhone(formatIndianPhoneInput(e.target.value))} placeholder="10-digit mobile number" className="rounded-lg border bg-background px-3 py-2 text-sm font-mono" />
-                  <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
-                  <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="rounded-lg border bg-background px-3 py-2 text-sm" />
-                </div>
-                {/* Popular Time Slots */}
-                <div className="space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Select Time Slot:</span>
-                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-                    {POPULAR_TIME_SLOTS.map((slot) => (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => setBookingTime(slot)}
-                        className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
-                          bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
-                            ? "bg-amber-500 text-amber-950 border-amber-500 shadow-xs"
-                            : "bg-background border-border text-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-50 w-full md:w-auto">
-                  {isBooking ? 'Requesting…' : 'Confirm Appointment'}
-                </button>
-              </form>
+              <PublicAppointmentBookingForm
+                selectedServices={selectedBookingServices}
+                catalogError={catalogError}
+                defaultName={customerAuth.profile?.name || ''}
+                defaultPhone={customerPhone}
+                onBooked={handlePublicBookingConfirmed}
+              />
             )}
             <div className="flex items-center justify-between">
               <div>
@@ -1690,6 +1565,7 @@ export function AccountPage() {
               <div className="text-xs space-y-1.5 p-3 rounded-xl bg-background/80 border border-border/50">
                 <div className="flex justify-between"><span className="text-muted-foreground">Customer:</span><span className="font-bold text-foreground">{confirmedBooking.name} ({confirmedBooking.phone})</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Date & Time:</span><span className="font-bold text-foreground">{formatAppointmentDate(confirmedBooking.date)} · {confirmedBooking.time}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Salon professional:</span><span className="font-bold text-foreground">{confirmedBooking.staffName}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Services:</span><span className="font-bold text-foreground text-right">{confirmedBooking.services.map(s => s.name).join(', ')}</span></div>
                 <div className="flex justify-between border-t border-border/50 pt-1.5"><span className="font-bold text-foreground">Total:</span><span className="font-black text-amber-600 dark:text-amber-400">₹{confirmedBooking.total.toLocaleString('en-IN')}</span></div>
               </div>
@@ -1726,47 +1602,12 @@ export function AccountPage() {
               </div>
 
               {guestTab === "book" ? (
-                <form onSubmit={submitPublicBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3">
-                  <div>
-                    <h2 className="font-black text-foreground">Complete your appointment request</h2>
-                    <p className="text-xs text-muted-foreground">
-                      {selectedBookingServices.map(service => service.name).join(', ') || 'Validating selected services…'}
-                    </p>
-                  </div>
-                  {catalogError && <p role="alert" className="text-xs font-semibold text-red-700">{catalogError}</p>}
-                  <div className="space-y-2">
-                    <input required value={bookingName} onChange={e => setBookingName(e.target.value)} placeholder="Customer name" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                    <input required type="tel" inputMode="numeric" maxLength={10} value={bookingPhone} onChange={e => setBookingPhone(formatIndianPhoneInput(e.target.value))} placeholder="10-digit mobile number" className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-mono" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <input required type="date" min={new Date().toISOString().split('T')[0]} value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                      <input required type="time" value={bookingTime} onChange={e => setBookingTime(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                    </div>
-                    {/* Time slots */}
-                    <div className="space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground">Select Time Slot:</span>
-                      <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-                        {POPULAR_TIME_SLOTS.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() => setBookingTime(slot)}
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
-                              bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
-                                ? "bg-amber-500 text-amber-950 border-amber-500 shadow-xs"
-                                : "bg-background border-border text-foreground hover:bg-muted"
-                            }`}
-                          >
-                            {slot}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                  </div>
-                  <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-50 w-full md:w-auto">
-                    {isBooking ? 'Requesting…' : 'Confirm Appointment'}
-                  </button>
-                </form>
+                <PublicAppointmentBookingForm
+                  selectedServices={selectedBookingServices}
+                  catalogError={catalogError}
+                  defaultPhone={rememberedCustomerPhone}
+                  onBooked={handlePublicBookingConfirmed}
+                />
               ) : (
                 <CustomerAuthPanel />
               )}

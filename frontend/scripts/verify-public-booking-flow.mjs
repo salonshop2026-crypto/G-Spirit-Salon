@@ -8,18 +8,21 @@ console.log('================================================================\n'
 const homePagePath = fileURLToPath(new URL('../src/public-ui/pages/HomePage.tsx', import.meta.url));
 const servicesPagePath = fileURLToPath(new URL('../src/public-ui/pages/ServicesPage.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
+const bookingFormPath = fileURLToPath(new URL('../src/public-ui/components/PublicAppointmentBookingForm.tsx', import.meta.url));
 const appointmentsContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContext.tsx', import.meta.url));
-const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261023_public_catalog_shop_and_service_pricing.sql', import.meta.url));
+const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261127_public_booking_staff_availability.sql', import.meta.url));
 
 if (!existsSync(homePagePath)) throw new Error(`HomePage.tsx not found at: ${homePagePath}`);
 if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
+if (!existsSync(bookingFormPath)) throw new Error(`PublicAppointmentBookingForm.tsx not found at: ${bookingFormPath}`);
 if (!existsSync(appointmentsContextPath)) throw new Error(`AppointmentsContext.tsx not found at: ${appointmentsContextPath}`);
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
 
 const homeCode = readFileSync(homePagePath, 'utf8');
 const servicesCode = readFileSync(servicesPagePath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
+const bookingFormCode = readFileSync(bookingFormPath, 'utf8');
 const appointmentsContextCode = readFileSync(appointmentsContextPath, 'utf8');
 const migrationCode = readFileSync(migrationPath, 'utf8');
 
@@ -94,26 +97,27 @@ assert(
 console.log('\n--- 3. Account Page Guest & Member Booking Flow ---');
 
 assert(
-  accountCode.includes('bookingPhone') && accountCode.includes('setBookingPhone'),
-  'AccountPage maintains customer booking phone state'
+  bookingFormCode.includes('customerPhone') && bookingFormCode.includes('setCustomerPhone'),
+  'Public booking form maintains customer booking phone state'
 );
 
 assert(
-  accountCode.includes('validateIndianPhone(phoneToUse)') &&
-  accountCode.includes('if (!phoneVal.isValid)') &&
-  accountCode.includes('toast.error(phoneVal.error)'),
-  'AccountPage validates mobile number before submitting public appointment'
+  bookingFormCode.includes('validateIndianPhone(customerPhone)') &&
+  bookingFormCode.includes('!phoneValidation.isValid') &&
+  bookingFormCode.includes('phoneValidation.error'),
+  'Public booking form validates mobile number before submitting an appointment'
 );
 
 assert(
-  accountCode.includes('POPULAR_TIME_SLOTS') &&
-  accountCode.includes('Select Time Slot:'),
-  'AccountPage provides quick-select salon time slots (9 AM - 8 PM)'
+  bookingFormCode.includes('get_public_booking_availability') &&
+  bookingFormCode.includes('Choose an available time'),
+  'Public booking form renders authoritative staff availability slots'
 );
 
 assert(
-  accountCode.includes('toDatabaseTime(bookingTime)'),
-  'AccountPage formats time to database format via toDatabaseTime'
+  bookingFormCode.includes('create_public_staff_appointment') &&
+  bookingFormCode.includes('p_staff_member_id: selectedStaff.id'),
+  'Public booking submits the selected staff and database-formatted slot through the atomic RPC'
 );
 
 assert(
@@ -176,8 +180,8 @@ assert(
 );
 
 assert(
-  migrationCode.includes('grant execute on function public.create_public_appointment(bigint[], text, text, date, time, text) to anon, authenticated'),
-  'Database RPC create_public_appointment is authorized for both anon (guests) and authenticated members'
+  migrationCode.includes('grant execute on function public.create_public_staff_appointment(bigint[], uuid, text, text, date, time, text) to anon, authenticated'),
+  'Staff-aware booking RPC is authorized for both anon guests and authenticated members'
 );
 
 console.log(`\n================================================================`);

@@ -38,6 +38,7 @@
   "verify-public-booking-flow.mjs",
   "verify-public-catalog-failure.mjs",
   "verify-public-loading-stability.mjs",
+  "verify-public-staff-booking-flow.mjs",
   "verify-pwa-configuration.mjs",
   "verify-release-failure-safety.mjs",
   "verify-reporting-db.mjs",

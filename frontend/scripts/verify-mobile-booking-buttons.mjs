@@ -7,6 +7,7 @@ const bookingPath = fileURLToPath(new URL('../src/pages/Booking.tsx', import.met
 const servicesPagePath = fileURLToPath(new URL('../src/public-ui/pages/ServicesPage.tsx', import.meta.url));
 const navbarPath = fileURLToPath(new URL('../src/public-ui/components/Navbar.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
+const publicBookingFormPath = fileURLToPath(new URL('../src/public-ui/components/PublicAppointmentBookingForm.tsx', import.meta.url));
 const mobileNavPath = fileURLToPath(new URL('../src/components/navigation/MobileBottomNav.tsx', import.meta.url));
 const mobileTabBarPath = fileURLToPath(new URL('../src/public-ui/components/MobileTabBar.tsx', import.meta.url));
 const staffSelectorPath = fileURLToPath(new URL('../src/components/StaffAndTimeSelector.tsx', import.meta.url));
@@ -15,6 +16,7 @@ if (!existsSync(bookingPath)) throw new Error(`Booking.tsx not found at: ${booki
 if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
 if (!existsSync(navbarPath)) throw new Error(`Navbar.tsx not found at: ${navbarPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
+if (!existsSync(publicBookingFormPath)) throw new Error(`PublicAppointmentBookingForm.tsx not found at: ${publicBookingFormPath}`);
 if (!existsSync(mobileNavPath)) throw new Error(`MobileBottomNav.tsx not found at: ${mobileNavPath}`);
 if (!existsSync(mobileTabBarPath)) throw new Error(`MobileTabBar.tsx not found at: ${mobileTabBarPath}`);
 if (!existsSync(staffSelectorPath)) throw new Error(`StaffAndTimeSelector.tsx not found at: ${staffSelectorPath}`);
@@ -23,6 +25,7 @@ const bookingCode = readFileSync(bookingPath, 'utf8');
 const servicesCode = readFileSync(servicesPagePath, 'utf8');
 const navbarCode = readFileSync(navbarPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
+const publicBookingFormCode = readFileSync(publicBookingFormPath, 'utf8');
 const mobileNavCode = readFileSync(mobileNavPath, 'utf8');
 const mobileTabBarCode = readFileSync(mobileTabBarPath, 'utf8');
 const staffSelectorCode = readFileSync(staffSelectorPath, 'utf8');
@@ -168,8 +171,8 @@ assert(
 );
 
 assert(
-  accountCode.includes('if (customerAuth.profile?.name && !bookingName)') &&
-  accountCode.includes('setBookingName(customerAuth.profile.name);'),
+  accountCode.includes("defaultName={customerAuth.profile?.name || ''}") &&
+  publicBookingFormCode.includes('setCustomerName(current => current || defaultName)'),
   'AccountPage automatically pre-fills customer name from auth profile'
 );
 
@@ -180,8 +183,9 @@ assert(
 );
 
 assert(
-  accountCode.includes("supabase.rpc('create_public_appointment'"),
-  'AccountPage preserves create_public_appointment RPC submission'
+  publicBookingFormCode.includes('supabase.rpc("create_public_staff_appointment"') &&
+  publicBookingFormCode.includes('p_staff_member_id: selectedStaff.id'),
+  'Public booking submits the selected staff member through the atomic booking RPC'
 );
 
 assert(
@@ -190,7 +194,7 @@ assert(
 );
 
 assert(
-  accountCode.includes('w-full md:w-auto') && accountCode.includes('Confirm Appointment'),
+  publicBookingFormCode.includes('w-full') && publicBookingFormCode.includes('sm:w-auto') && publicBookingFormCode.includes('Confirm Appointment'),
   'AccountPage appointment form submit button is full-width on mobile (<768px) and md:w-auto on desktop (>=768px)'
 );
 

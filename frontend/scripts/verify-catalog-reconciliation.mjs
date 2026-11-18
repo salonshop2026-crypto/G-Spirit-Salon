@@ -181,11 +181,13 @@ if (!persistenceFields.every(field => contextContent.includes(`${field}:`))
 
 // 12. Public catalog and booking must use server authority rather than a client shop ID
 const accountPageContent = fs.readFileSync(path.join(projectRoot, 'src', 'public-ui', 'pages', 'AccountPage.tsx'), 'utf8');
+const publicBookingFormContent = fs.readFileSync(path.join(projectRoot, 'src', 'public-ui', 'components', 'PublicAppointmentBookingForm.tsx'), 'utf8');
 if (!contextContent.includes("rpc('resolve_public_catalog_shop_id')")
     || !contextContent.includes('if (isPublicCatalog)')
     || !servicesPageContent.includes('saloniq_public_booking_service_ids')
-    || !accountPageContent.includes("rpc('create_public_appointment'")
-    || accountPageContent.includes('p_shop_id:')) {
+    || !accountPageContent.includes('<PublicAppointmentBookingForm')
+    || !publicBookingFormContent.includes('create_public_staff_appointment')
+    || publicBookingFormContent.includes('p_shop_id:')) {
   console.error('[FAIL] Public catalog/booking does not use the server-authoritative shop flow.');
   failed = true;
 } else {
