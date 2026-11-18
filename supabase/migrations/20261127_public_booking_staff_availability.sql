@@ -52,6 +52,7 @@ begin
             select jsonb_agg(
               jsonb_build_object(
                 'time', to_char(slot.slot_start, 'HH24:MI'),
+                'label', slot.slot_label,
                 'available', slot.slot_start > (now() at time zone 'Asia/Kolkata')
                   and not exists (
                     select 1
@@ -83,11 +84,19 @@ begin
                 end
               ) order by slot.slot_start
             )
-            from generate_series(
-              p_appointment_date + coalesce(staff.working_start, time '09:00'),
-              p_appointment_date + coalesce(staff.working_end, time '20:00') - make_interval(mins => total_duration),
-              interval '30 minutes'
-            ) as slot(slot_start)
+            from (
+              select p_appointment_date + canonical.start_time as slot_start, canonical.slot_label
+              from (values
+                (time '09:00', '9-10 AM'), (time '10:00', '10-11 AM'),
+                (time '11:00', '11-12 PM'), (time '12:00', '12-1 PM'),
+                (time '13:00', '1-2 PM'), (time '14:00', '2-3 PM'),
+                (time '15:00', '3-4 PM'), (time '16:00', '4-5 PM'),
+                (time '17:00', '5-6 PM'), (time '18:00', '6-7 PM'),
+                (time '19:00', '7-8 PM'), (time '20:00', '8-9 PM'),
+                (time '21:00', '9-10 PM'), (time '22:00', '10-11 PM'),
+                (time '23:00', '11-12 AM')
+              ) as canonical(start_time, slot_label)
+            ) slot
           ), '[]'::jsonb)
         ) order by staff.name, staff.id
       )
@@ -120,8 +129,6 @@ declare
   service_total numeric(12,2);
   service_names text[];
   total_duration integer;
-  staff_start time;
-  staff_end time;
   requested_start timestamp;
   requested_end timestamp;
   conflict_id uuid;
@@ -149,8 +156,7 @@ begin
     raise exception 'One or more selected services are unavailable';
   end if;
 
-  select coalesce(working_start, time '09:00'), coalesce(working_end, time '20:00')
-  into staff_start, staff_end
+  perform 1
   from public.staff_members
   where id = p_staff_member_id and shop_id = target_shop_id and available = true;
 
@@ -159,8 +165,10 @@ begin
   end if;
 
   requested_end := requested_start + make_interval(mins => total_duration);
-  if p_appointment_time < staff_start or requested_end > p_appointment_date + staff_end then
-    raise exception 'The selected time is outside this staff member''s working hours';
+  if extract(minute from p_appointment_time) <> 0
+     or p_appointment_time < time '09:00'
+     or p_appointment_time > time '23:00' then
+    raise exception 'Select one of the salon''s hourly booking slots from 9 AM to 11 PM';
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(

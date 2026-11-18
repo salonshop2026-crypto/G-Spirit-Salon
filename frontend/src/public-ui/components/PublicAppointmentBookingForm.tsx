@@ -7,6 +7,7 @@ import { formatIndianPhoneInput, validateIndianPhone } from "@/utils/validation"
 
 interface AvailabilitySlot {
   time: string;
+  label: string;
   status: "available" | "booked" | "past";
   available: boolean;
 }
@@ -84,8 +85,9 @@ const mapAvailability = (payload: unknown): AvailabilityResponse => {
           if (!slot || typeof slot !== "object") return [];
           const value = slot as Record<string, unknown>;
           const time = typeof value.time === "string" ? value.time.slice(0, 5) : "";
+          const label = typeof value.label === "string" ? value.label : displayTime(time);
           const status = value.status === "booked" || value.status === "past" ? value.status : "available";
-          return time ? [{ time, status, available: value.available === true }] : [];
+          return time ? [{ time, label, status, available: value.available === true }] : [];
         }),
       }];
     }),
@@ -334,9 +336,9 @@ export function PublicAppointmentBookingForm({
                     disabled={!slot.available}
                     onClick={() => setSelectedTime(slot.time)}
                     className={`min-h-12 rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors ${selected ? "border-amber-500 bg-amber-500 text-amber-950" : slot.available ? "border-stone-200 bg-white text-amber-950 hover:border-amber-400" : "cursor-not-allowed border-stone-200 bg-stone-100 text-muted-foreground line-through"}`}
-                    aria-label={`${displayTime(slot.time)} ${slot.available ? "available" : slot.status}`}
+                    aria-label={`${slot.label} ${slot.available ? "available" : slot.status}`}
                   >
-                    <span className="block">{displayTime(slot.time)}</span>
+                    <span className="block">{slot.label}</span>
                     {!slot.available && <span className="block text-[10px] no-underline">{slot.status === "booked" ? "Booked" : "Elapsed"}</span>}
                   </button>
                 );
