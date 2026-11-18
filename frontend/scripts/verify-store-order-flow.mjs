@@ -10,8 +10,12 @@ const completionMigrationPath = fileURLToPath(new URL('../../supabase/migrations
 const inventoryLinkMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261101_inventory_store_product_link.sql', import.meta.url));
 const statusConstraintRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261104_store_order_status_constraint_repair.sql', import.meta.url));
 const liveCompletionRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261105_live_store_completion_schema_repair.sql', import.meta.url));
+const authenticatedTransactionsPath = fileURLToPath(new URL('../../supabase/migrations/20261201_authenticated_public_transactions.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
+const servicesPagePath = fileURLToPath(new URL('../src/public-ui/pages/ServicesPage.tsx', import.meta.url));
+const navbarPath = fileURLToPath(new URL('../src/public-ui/components/Navbar.tsx', import.meta.url));
+const publicBookingFormPath = fileURLToPath(new URL('../src/public-ui/components/PublicAppointmentBookingForm.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
 const adminStorePath = fileURLToPath(new URL('../src/pages/Store.tsx', import.meta.url));
 const adminDashboardPath = fileURLToPath(new URL('../src/pages/Index.tsx', import.meta.url));
@@ -22,8 +26,12 @@ if (!existsSync(completionMigrationPath)) throw new Error(`Completion migration 
 if (!existsSync(inventoryLinkMigrationPath)) throw new Error(`Inventory link migration not found at: ${inventoryLinkMigrationPath}`);
 if (!existsSync(statusConstraintRepairPath)) throw new Error(`Status constraint repair migration not found at: ${statusConstraintRepairPath}`);
 if (!existsSync(liveCompletionRepairPath)) throw new Error(`Live completion repair migration not found at: ${liveCompletionRepairPath}`);
+if (!existsSync(authenticatedTransactionsPath)) throw new Error(`Authenticated transactions migration not found at: ${authenticatedTransactionsPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
+if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
+if (!existsSync(navbarPath)) throw new Error(`Navbar.tsx not found at: ${navbarPath}`);
+if (!existsSync(publicBookingFormPath)) throw new Error(`PublicAppointmentBookingForm.tsx not found at: ${publicBookingFormPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
 if (!existsSync(adminStorePath)) throw new Error(`Store.tsx not found at: ${adminStorePath}`);
 if (!existsSync(adminDashboardPath)) throw new Error(`Index.tsx not found at: ${adminDashboardPath}`);
@@ -34,9 +42,13 @@ const completionMigrationCode = readFileSync(completionMigrationPath, 'utf8');
 const inventoryLinkMigrationCode = readFileSync(inventoryLinkMigrationPath, 'utf8');
 const statusConstraintRepairCode = readFileSync(statusConstraintRepairPath, 'utf8');
 const liveCompletionRepairCode = readFileSync(liveCompletionRepairPath, 'utf8');
+const authenticatedTransactionsCode = readFileSync(authenticatedTransactionsPath, 'utf8');
 const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
+const servicesPageCode = readFileSync(servicesPagePath, 'utf8');
+const navbarCode = readFileSync(navbarPath, 'utf8');
+const publicBookingFormCode = readFileSync(publicBookingFormPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
 const adminStoreCode = readFileSync(adminStorePath, 'utf8');
 const adminDashboardCode = readFileSync(adminDashboardPath, 'utf8');
@@ -128,6 +140,16 @@ assert(
   inventoryLinkMigrationCode.includes('sync_linked_store_product_stock') &&
   inventoryLinkMigrationCode.includes('after update of stock on public.inventory_items'),
   'Inventory stock changes synchronize linked public store listings'
+);
+
+assert(
+  authenticatedTransactionsCode.includes("if auth.uid() is null") &&
+  authenticatedTransactionsCode.includes("p_delivery_type <> 'pickup'") &&
+  authenticatedTransactionsCode.includes('verified_customer_name') &&
+  authenticatedTransactionsCode.includes('verified_customer_phone') &&
+  authenticatedTransactionsCode.includes("revoke execute on function public.create_public_store_order") &&
+  authenticatedTransactionsCode.includes("revoke execute on function public.create_public_staff_appointment"),
+  'Public orders and appointments require authentication; store orders use verified profile contact and pickup-only fulfillment'
 );
 
 assert(
@@ -233,19 +255,22 @@ assert(
 );
 
 assert(
-  cartDrawerCode.includes("deliveryType === 'delivery'") &&
-  cartDrawerCode.includes("deliveryType === 'pickup'") &&
+  cartDrawerCode.includes("deliveryType: 'pickup'") &&
   cartDrawerCode.includes('Salon Pickup') &&
-  cartDrawerCode.includes('Home Delivery'),
-  'CartDrawer provides fulfillment options for Salon Pickup and Home Delivery'
+  !cartDrawerCode.includes('Home Delivery') &&
+  !cartDrawerCode.includes("setDeliveryType('delivery')"),
+  'CartDrawer provides pickup-only fulfillment without a home delivery option'
 );
 
 assert(
-  cartDrawerCode.includes('customerName') &&
-  cartDrawerCode.includes('customerPhone') &&
+  cartDrawerCode.includes('customerAuth.profile.name.trim()') &&
+  cartDrawerCode.includes("customerAuth.profile.phone.replace(/\\D/g, '').slice(-10)") &&
+  cartDrawerCode.includes('CustomerAuthModal') &&
   cartDrawerCode.includes('validateIndianPhone(cleanPhone)') &&
-  cartDrawerCode.includes('if (!phoneVal.isValid)'),
-  'CartDrawer captures customer contact details with 10-digit phone validation'
+  cartDrawerCode.includes('if (!phoneVal.isValid)') &&
+  !cartDrawerCode.includes('onChange={e => setCustomerName') &&
+  !cartDrawerCode.includes('onChange={e => setCustomerPhone'),
+  'CartDrawer requires customer authentication and auto-fills immutable verified contact details'
 );
 
 assert(
@@ -253,6 +278,17 @@ assert(
   cartDrawerCode.includes('placedOrder.orderNumber') &&
   cartDrawerCode.includes('/account?tab=orders'),
   'CartDrawer places order, displays confirmed order number, and provides link to order history'
+);
+
+assert(
+  servicesPageCode.includes('CustomerAuthModal') &&
+  servicesPageCode.includes('if (!customerAuth.isCustomer)') &&
+  navbarCode.includes('CustomerAuthModal') &&
+  navbarCode.includes("title=\"Sign in to book\"") &&
+  publicBookingFormCode.includes('if (!customerAuth.isCustomer || !customerAuth.profile)') &&
+  authenticatedTransactionsCode.includes('revoke execute on function public.create_public_staff_appointment') &&
+  authenticatedTransactionsCode.includes('from anon'),
+  'Appointment booking is gated by customer login in the UI and database permissions'
 );
 
 // -------------------------------------------------------------

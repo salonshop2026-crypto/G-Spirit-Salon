@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Link, useSearchParams, useLocation } from "react-router-dom";
+import { useState, useMemo, useEffect, useRef, type MouseEvent } from "react";
+import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { 
   Plus, 
   Check, 
@@ -16,6 +16,8 @@ import {
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useServices, SalonService } from "@/contexts/ServicesContext";
+import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 
 export interface ServiceCardItem {
@@ -42,6 +44,9 @@ export function ServicesPage() {
   const { services, isLoading, catalogError } = useServices();
   const [searchParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const customerAuth = useCustomerAuth();
+  const [isBookingAuthOpen, setIsBookingAuthOpen] = useState(false);
 
   const routeState=location.state as {selectedServiceId?:string;serviceName?:string;gender?:'Men'|'Women'} | null;
   const selectedParam = searchParams.get("selected") || routeState?.selectedServiceId || "";
@@ -299,6 +304,19 @@ export function ServicesPage() {
   const preparePublicBooking = () => {
     const payload = selectedServices.map(({ id }) => id);
     sessionStorage.setItem('saloniq_public_booking_service_ids', JSON.stringify(payload));
+  };
+
+  const handleBookingRequest = (event: MouseEvent<HTMLAnchorElement>) => {
+    preparePublicBooking();
+    if (customerAuth.isLoading) {
+      event.preventDefault();
+      toast.info('Checking your customer account…');
+      return;
+    }
+    if (!customerAuth.isCustomer) {
+      event.preventDefault();
+      setIsBookingAuthOpen(true);
+    }
   };
 
   // Auto-selection when routed from Home tab 4 small service cards
@@ -734,7 +752,7 @@ export function ServicesPage() {
 
             <Link
               to="/account?tab=appointments&booking=1"
-              onClick={preparePublicBooking}
+              onClick={handleBookingRequest}
               className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9982E] to-[#E5B558] text-stone-950 text-xs font-black hover:opacity-95 shadow-md active:scale-95 transition-all shrink-0"
             >
               <Calendar className="h-3.5 w-3.5" />
@@ -834,6 +852,13 @@ export function ServicesPage() {
           </div>
         </DialogContent>
       </Dialog>
+      <CustomerAuthModal
+        isOpen={isBookingAuthOpen}
+        onClose={() => setIsBookingAuthOpen(false)}
+        onSuccess={() => navigate('/account?tab=appointments&booking=1')}
+        title="Sign in to book"
+        description="Sign in or create your verified G-Spirit customer account before booking an appointment."
+      />
     </main>
   );
 }

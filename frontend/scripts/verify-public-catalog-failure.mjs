@@ -17,6 +17,7 @@ function load(file){
     '@/contexts/CartContext':{useCart:()=>({addToCart:()=>{throw Error('Unexpected cart write');},setIsCartOpen:()=>{}})},
     '@/services/cloudinaryUrl':{optimizedSalonImageUrl:value=>value},
     '@/hooks/useSiteImages':{useSiteImages:()=>({})},
+    '@/hooks/useHomepageLocations':{useHomepageLocations:()=>({mainShopMapUrl:'',branches:[],isLoading:false,refresh:async()=>{}})},
     '@/config/publicSalon':{
       PUBLIC_SALON_MAP_URL:'https://maps.example.test/g-spirit',
       PUBLIC_HERO_RECOVERY:[],

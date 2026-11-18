@@ -611,13 +611,16 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
   // Place order with transparent breakdown and server-authoritative persistence
   const placeOrder = async (orderData: Omit<StoreOrder, 'id' | 'orderNumber' | 'orderDate'>): Promise<StoreOrder> => {
+    const fulfillmentType: StoreOrder['deliveryType'] = isPublicStore ? 'pickup' : orderData.deliveryType;
     const breakdown = calculateOrderBreakdown(
       orderData.items.map(it => ({ price: it.price, quantity: it.quantity })),
-      orderData.deliveryType
+      fulfillmentType
     );
 
     let newOrder: StoreOrder = {
       ...orderData,
+      deliveryType: fulfillmentType,
+      address: fulfillmentType === 'pickup' ? undefined : orderData.address,
       shopId: scopedShopId || undefined,
       id: createId(),
       orderNumber: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -641,11 +644,31 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         if (!shopId) throw new Error('No authoritative shop scope is available for this order.');
 
         if (isPublicStore) {
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError || !sessionData.session?.user) {
+            throw new Error('Sign in or create an account before placing an order.');
+          }
+          const { data: profileData, error: profileError } = await supabase.rpc('get_current_customer_profile');
+          const profile = Array.isArray(profileData) ? profileData[0] : profileData;
+          const profileName = typeof profile?.name === 'string' ? profile.name.trim() : '';
+          const profilePhone = typeof profile?.phone === 'string'
+            ? profile.phone.replace(/\D/g, '').slice(-10)
+            : '';
+          if (profileError || profileName.length < 2 || !/^[6-9]\d{9}$/.test(profilePhone)) {
+            throw new Error('Your verified customer profile is incomplete. Update your account details before ordering.');
+          }
+          newOrder = {
+            ...newOrder,
+            customerName: profileName,
+            customerPhone: profilePhone,
+            deliveryType: 'pickup',
+            address: undefined,
+          };
           const { data, error } = await supabase.rpc('create_public_store_order', {
             p_customer_name: newOrder.customerName,
             p_customer_phone: newOrder.customerPhone,
-            p_delivery_type: newOrder.deliveryType,
-            p_address: newOrder.address || null,
+            p_delivery_type: 'pickup',
+            p_address: null,
             p_payment_method: newOrder.paymentMethod,
             p_notes: newOrder.notes || null,
             p_items: newOrder.items.map(item => ({ product_id: item.productId, quantity: item.quantity })),

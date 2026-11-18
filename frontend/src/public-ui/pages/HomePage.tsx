@@ -39,6 +39,7 @@ import { ProductCard } from "../components/ProductCard";
 import { useStore } from "@/contexts/StoreContext";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
 import { useSiteImages } from "@/hooks/useSiteImages";
+import { useHomepageLocations } from "@/hooks/useHomepageLocations";
 import {
   PUBLIC_HERO_RECOVERY,
   PUBLIC_PROMOTION_RECOVERY,
@@ -61,6 +62,7 @@ export interface FeaturedServiceItem {
 
 export function HomePage() {
   const siteImages = useSiteImages();
+  const { mainShopMapUrl } = useHomepageLocations();
   const [g, setG] = useState<"Men" | "Women">("Men");
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
@@ -636,7 +638,7 @@ export function HomePage() {
         </div>
 
         {/* 2x2 Grid of Compact Product Cards (Ranked by Sales) */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mt-2 flex-1">
+        <div className="grid grid-cols-2 lg:grid-rows-2 gap-2 sm:gap-2.5 mt-2 flex-1 lg:min-h-0">
           {isProductsLoading && storeProducts.length === 0 ? (
             [1, 2, 3, 4].map((item) => (
               <div key={item} className="h-44 rounded-2xl bg-stone-200 animate-pulse" />
@@ -1033,7 +1035,7 @@ export function HomePage() {
               </p>
             </div>
             <a
-              href={PUBLIC_SALON_MAP_URL}
+              href={mainShopMapUrl || PUBLIC_SALON_MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="shrink-0 whitespace-nowrap min-h-11 px-1 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#8C6219] hover:text-[#704E12] transition-colors group cursor-pointer"

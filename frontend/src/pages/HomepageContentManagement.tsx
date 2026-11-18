@@ -55,6 +55,7 @@ import {
 import { toast } from 'sonner';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { HomepageLocationsManagement } from '@/components/HomepageLocationsManagement';
 
 // Available icons for Salon Spaces
 const SPACE_ICONS = [
@@ -69,7 +70,7 @@ const SPACE_ICONS = [
 ];
 
 export default function HomepageContentManagement() {
-  const [activeTab, setActiveTab] = useState<'hero' | 'director' | 'promotions' | 'spaces'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'director' | 'promotions' | 'spaces' | 'locations'>('hero');
 
   // Hero Banners Context
   const {
@@ -585,6 +586,13 @@ export default function HomepageContentManagement() {
             >
               <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Salon Spaces ({salonSpaces.length})</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="locations"
+              className="data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 font-semibold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 w-full h-11 px-2 py-1.5 rounded-lg text-center leading-tight transition-all md:flex-initial md:h-8 md:text-xs md:w-auto"
+            >
+              <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+              <span>Locations & Branches</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -1415,6 +1423,10 @@ export default function HomepageContentManagement() {
               })
             )}
           </div>
+        </TabsContent>
+
+        <TabsContent value="locations" className="space-y-6 mt-0">
+          <HomepageLocationsManagement />
         </TabsContent>
       </Tabs>
 

@@ -58,6 +58,7 @@ import {
   Clock3,
   AlertCircle,
   Eye,
+  EyeOff,
   MoreVertical,
   UserCheck,
   ChevronLeft,
@@ -103,20 +104,20 @@ interface RevenueSummaryCardProps {
 
 const RevenueSummaryCard = ({ title, value, description, icon, tone }: RevenueSummaryCardProps) => (
   <Card className={cn(
-    "border shadow-xs transition-colors",
+    "h-[136px] overflow-hidden border shadow-xs transition-colors sm:h-[148px]",
     tone === 'appointment'
       ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/25"
       : "border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/25",
   )}>
-    <CardContent className="flex items-start justify-between gap-3 p-3.5 sm:p-4">
-      <div className="min-w-0">
+    <CardContent className="flex h-full items-start justify-between gap-3 p-3.5 sm:p-4">
+      <div className="flex h-full min-w-0 flex-1 flex-col">
         <p className={cn(
-          "text-[11px] font-bold leading-snug sm:text-xs",
+          "line-clamp-2 min-h-8 text-[11px] font-bold leading-snug sm:text-xs",
           tone === 'appointment' ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200",
         )}>{title}</p>
         <p className="mt-1 text-lg font-extrabold tracking-tight text-foreground sm:text-2xl">₹{value.toLocaleString('en-IN')}</p>
         <p className={cn(
-          "mt-0.5 text-[10px] font-medium sm:text-[11px]",
+          "mt-auto line-clamp-2 min-h-7 text-[10px] font-medium leading-snug sm:text-[11px]",
           tone === 'appointment' ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300",
         )}>{description}</p>
       </div>
@@ -271,6 +272,7 @@ const Dashboard = () => {
   const [isAutoTrackingToday, setIsAutoTrackingToday] = useState<boolean>(true);
   // View mode for upcoming appointments ('tomorrow' | 'week')
   const [upcomingViewMode, setUpcomingViewMode] = useState<'tomorrow' | 'week'>('tomorrow');
+  const [revenueCardsVisible, setRevenueCardsVisible] = useState(true);
 
   const tabsRef = useRef<HTMLDivElement>(null);
   const { sentinelRef: dashboardTabsSentinelRef, isStuck: dashboardTabsStuck, isVisible: dashboardTabsVisible } = useStickyOnScrollUp();
@@ -728,32 +730,51 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <section className="space-y-3" aria-labelledby="appointment-revenue-heading">
-        <div>
-          <h2 id="appointment-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Salon Appointments Revenue</h2>
-          <p className="text-[11px] text-muted-foreground sm:text-xs">Completed appointment payments for the selected branch.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
-          <RevenueSummaryCard title="Today's Apt Revenue" value={appointmentRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Scissors className="h-4 w-4" />} tone="appointment" />
-          <RevenueSummaryCard title="Weekly Apt Revenue" value={appointmentRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="appointment" />
-          <RevenueSummaryCard title="Monthly Apt Revenue" value={appointmentRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="appointment" />
-          <RevenueSummaryCard title="Yearly Apt Revenue" value={appointmentRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="appointment" />
-        </div>
-      </section>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-9 gap-2 px-3 text-xs font-bold text-muted-foreground hover:text-foreground"
+          aria-expanded={revenueCardsVisible}
+          aria-controls="dashboard-revenue-cards"
+          onClick={() => setRevenueCardsVisible((visible) => !visible)}
+        >
+          {revenueCardsVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {revenueCardsVisible ? `Hide ${isAdmin ? 8 : 4} revenue cards` : `Show ${isAdmin ? 8 : 4} revenue cards`}
+        </Button>
+      </div>
 
-      {isAdmin && (
-        <section className="space-y-3" aria-labelledby="store-revenue-heading">
-          <div>
-            <h2 id="store-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Store Sales Revenue</h2>
-            <p className="text-[11px] text-muted-foreground sm:text-xs">Completed product orders for the selected branch.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
-            <RevenueSummaryCard title="Today's Store Revenue" value={storeRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Store className="h-4 w-4" />} tone="store" />
-            <RevenueSummaryCard title="Weekly Store Revenue" value={storeRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="store" />
-            <RevenueSummaryCard title="Monthly Store Revenue" value={storeRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="store" />
-            <RevenueSummaryCard title="Yearly Store Revenue" value={storeRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="store" />
-          </div>
-        </section>
+      {revenueCardsVisible && (
+        <div id="dashboard-revenue-cards" className="space-y-6">
+          <section className="space-y-3" aria-labelledby="appointment-revenue-heading">
+            <div>
+              <h2 id="appointment-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Salon Appointments Revenue</h2>
+              <p className="text-[11px] text-muted-foreground sm:text-xs">Completed appointment payments for the selected branch.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+              <RevenueSummaryCard title="Today's Apt Revenue" value={appointmentRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Scissors className="h-4 w-4" />} tone="appointment" />
+              <RevenueSummaryCard title="Weekly Apt Revenue" value={appointmentRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="appointment" />
+              <RevenueSummaryCard title="Monthly Apt Revenue" value={appointmentRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="appointment" />
+              <RevenueSummaryCard title="Yearly Apt Revenue" value={appointmentRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="appointment" />
+            </div>
+          </section>
+
+          {isAdmin && (
+            <section className="space-y-3" aria-labelledby="store-revenue-heading">
+              <div>
+                <h2 id="store-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Store Sales Revenue</h2>
+                <p className="text-[11px] text-muted-foreground sm:text-xs">Completed product orders for the selected branch.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+                <RevenueSummaryCard title="Today's Store Revenue" value={storeRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Store className="h-4 w-4" />} tone="store" />
+                <RevenueSummaryCard title="Weekly Store Revenue" value={storeRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="store" />
+                <RevenueSummaryCard title="Monthly Store Revenue" value={storeRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="store" />
+                <RevenueSummaryCard title="Yearly Store Revenue" value={storeRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="store" />
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       {/* Bold Section Separator Divider */}

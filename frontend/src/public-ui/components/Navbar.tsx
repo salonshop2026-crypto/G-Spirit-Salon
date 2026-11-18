@@ -24,6 +24,7 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { usePublicNotifications, PublicNotificationItem } from "@/contexts/PublicNotificationsContext";
 import { useCart } from "@/contexts/CartContext";
 import { CartDrawer } from "./CartDrawer";
+import { CustomerAuthModal } from "./CustomerAuthModal";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useStyles } from "@/contexts/StylesContext";
 import { useOverlayHistory, OverlayId } from "@/hooks/useOverlayHistory";
@@ -42,9 +43,17 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<PublicNotificationItem | null>(null);
+  const [isBookingAuthOpen, setIsBookingAuthOpen] = useState(false);
+  const [isAccountAuthOpen, setIsAccountAuthOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const customerAuth = useCustomerAuth();
+  const customerInitial = customerAuth.profile?.name?.trim().charAt(0).toLocaleUpperCase() || 'G';
+  const customerAvatar = (() => {
+    const metadata = customerAuth.user?.user_metadata as Record<string, unknown> | undefined;
+    const candidate = metadata?.avatar_url ?? metadata?.picture;
+    return typeof candidate === 'string' && candidate.trim() ? candidate : '';
+  })();
 
   const { totalItemsCount, isCartOpen, setIsCartOpen } = useCart();
 
@@ -101,6 +110,14 @@ export function Navbar() {
     }
 
     if (hasSelectedServices) {
+      if (customerAuth.isLoading) {
+        toast.info('Checking your customer account…');
+        return;
+      }
+      if (!customerAuth.isCustomer) {
+        setIsBookingAuthOpen(true);
+        return;
+      }
       navigate('/account?tab=appointments&booking=1');
       return;
     }
@@ -469,6 +486,39 @@ export function Navbar() {
                 </span>
               )}
             </button>
+
+            {/* Customer account control is intentionally desktop/tablet-only; mobile uses the Account bottom tab. */}
+            {customerAuth.isLoading ? (
+              <span
+                className="hidden h-11 w-[86px] animate-pulse rounded-xl bg-stone-200 md:block"
+                role="status"
+                aria-label="Checking customer account"
+              />
+            ) : customerAuth.isCustomer && customerAuth.profile ? (
+              <Link
+                to="/account?tab=profile"
+                className="hidden h-11 items-center gap-2 rounded-xl border border-[#EAE4D9] bg-white px-2.5 text-stone-900 shadow-2xs transition-colors hover:bg-[#F4EFE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9982E] focus-visible:ring-offset-2 md:inline-flex"
+                title={`Open ${customerAuth.profile.name}'s profile`}
+                aria-label={`Open profile for ${customerAuth.profile.name}`}
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#F1DFC0] text-xs font-black text-[#6F4C16]">
+                  {customerAvatar ? (
+                    <img src={customerAvatar} alt="" className="h-full w-full object-cover" />
+                  ) : customerInitial}
+                </span>
+                <span className="hidden max-w-20 truncate text-xs font-bold xl:inline">Profile</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAccountAuthOpen(true)}
+                className="hidden h-11 items-center gap-1.5 rounded-xl border border-[#C9982E] bg-[#FFF8E8] px-3 text-xs font-bold text-[#6F4C16] transition-colors hover:bg-[#F8E8C8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9982E] focus-visible:ring-offset-2 md:inline-flex"
+                aria-label="Sign in to your customer account"
+              >
+                <User className="h-4 w-4" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -1041,6 +1091,20 @@ export function Navbar() {
       <CartDrawer
         onClose={() => closeProgrammatically('cart', () => setIsCartOpen(false))}
         onNavigate={(to) => navigateFromOverlay(to, 'cart', () => setIsCartOpen(false))}
+      />
+      <CustomerAuthModal
+        isOpen={isBookingAuthOpen}
+        onClose={() => setIsBookingAuthOpen(false)}
+        onSuccess={() => navigate('/account?tab=appointments&booking=1')}
+        title="Sign in to book"
+        description="Sign in or create your verified G-Spirit customer account before booking an appointment."
+      />
+      <CustomerAuthModal
+        isOpen={isAccountAuthOpen}
+        onClose={() => setIsAccountAuthOpen(false)}
+        onSuccess={() => navigate('/account?tab=profile')}
+        title="Sign in to your account"
+        description="Access your profile, appointments, orders, favorites, and saved salon looks."
       />
     </>
   );

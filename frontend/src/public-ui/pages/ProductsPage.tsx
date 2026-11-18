@@ -284,7 +284,7 @@ export function ProductsPage() {
           <b>{list.length}</b> product{list.length === 1 ? "" : "s"}
         </span>
         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-bold text-emerald-800 border border-emerald-200 shadow-2xs">
-          Free same-day delivery
+          Pickup at G-Spirit salon
         </span>
       </div>
 

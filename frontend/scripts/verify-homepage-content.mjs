@@ -36,15 +36,17 @@ assert(appCode.includes('path="/index/hero"'), 'Route redirect /index/hero must 
 assert(appCode.includes('path="/index/homepage-content"'), 'Route redirect /index/homepage-content must exist');
 console.log('✓ Routes /admin/homepage-content and /admin/hero are protected for ADMIN only');
 
-// 3. Verify HomepageContentManagement.tsx (4 Tabs, Cloudinary uploads, Dialogs)
+// 3. Verify HomepageContentManagement.tsx (5 Tabs, Cloudinary uploads, Dialogs)
 console.log('\n[TEST 3] Verifying HomepageContentManagement.tsx Tabbed Interface...');
 const mgmtCode = fs.readFileSync(path.join(frontendRoot, 'src/pages/HomepageContentManagement.tsx'), 'utf8');
 
-// Check 4 tabs
+// Check 5 tabs
 assert(mgmtCode.includes('value="hero"'), 'Hero Carousel tab must exist');
 assert(mgmtCode.includes('value="director"'), 'Director / About tab must exist');
 assert(mgmtCode.includes('value="promotions"'), 'Promotional Banner tab must exist');
 assert(mgmtCode.includes('value="spaces"'), 'Salon Spaces tab must exist');
+assert(mgmtCode.includes('value="locations"'), 'Locations & Branches tab must exist');
+assert(mgmtCode.includes('<HomepageLocationsManagement />'), 'Locations tab must render the map and branch manager');
 
 // Check Cloudinary integration calls with segmented folders
 assert(mgmtCode.includes("uploadImageToCloudinary(file, 'saloniq/public/banners'"), 'Hero banner upload must use saloniq/public/banners');
@@ -62,7 +64,7 @@ assert(mgmtCode.includes('Delete Salon Space?'), 'Space delete confirmation dial
 assert(mgmtCode.includes('Reset Director Details to Defaults?'), 'Director reset confirmation dialog must exist');
 assert(mgmtCode.includes('Reset Promotional Banners?'), 'Promo reset confirmation dialog must exist');
 assert(mgmtCode.includes('Reset Salon Spaces?'), 'Space reset confirmation dialog must exist');
-console.log('✓ 4-tab interface, segmented Cloudinary uploads, and confirmation dialogs verified');
+console.log('✓ 5-tab interface, segmented Cloudinary uploads, and confirmation dialogs verified');
 
 // 4. Verify Supabase Migration SQL
 console.log('\n[TEST 4] Verifying Supabase Migration SQL & RLS Policies...');
@@ -136,7 +138,19 @@ assert(
 // Check dynamic salon spaces
 assert(homeCode.includes('dynamicSalonSpaces.map'), 'HomePage must map dynamicSalonSpaces');
 assert(homeCode.includes('resolveSpaceIcon'), 'HomePage must dynamically resolve space icons');
+assert(homeCode.includes('mainShopMapUrl || PUBLIC_SALON_MAP_URL'), 'Homepage Get Direction must use the admin-managed map URL with safe fallback');
 console.log('✓ Public HomePage dynamically binds director, promotional marquee, and salon spaces');
+
+const locationsComponent = fs.readFileSync(path.join(frontendRoot, 'src/components/HomepageLocationsManagement.tsx'), 'utf8');
+const locationsService = fs.readFileSync(path.join(frontendRoot, 'src/services/homepageLocationsService.ts'), 'utf8');
+const storesCode = fs.readFileSync(path.join(frontendRoot, 'src/public-ui/pages/StoresPage.tsx'), 'utf8');
+const locationsMigration = fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261204_homepage_locations_and_branches.sql'), 'utf8');
+assert(locationsComponent.includes('Homepage shop map location') && locationsComponent.includes('Add Salon Branch'), 'Admin can manage homepage location and salon branches');
+assert(!locationsComponent.includes('Sync Existing Shops'), 'Branch manager uses the shops source directly without a manual sync action');
+assert(locationsService.includes("from('homepage_location_settings')") && locationsService.includes("from('shops')"), 'Homepage and public Salons page share the operational shops source of truth');
+assert(locationsService.includes("from('shops').update") && locationsService.includes("from('shops').insert"), 'Branch edits and additions persist directly to shops');
+assert(storesCode.includes('branch.mapUrl') && storesCode.includes('Get Direction'), 'Every public salon branch renders its managed Get Direction link');
+assert(locationsMigration.includes('alter table public.shops add column if not exists map_url text') && locationsMigration.includes("public.get_auth_user_role() = 'ADMIN'"), 'Existing shops gain map URLs while homepage location writes stay admin-only');
 
 // 7. Verify Mobile Responsiveness (< 768px) & Desktop Invariance (>= 768px)
 console.log('\n[TEST 7] Verifying Mobile Responsiveness (< 768px) & Desktop Invariance (>= 768px)...');

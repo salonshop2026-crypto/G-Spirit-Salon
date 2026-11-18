@@ -66,7 +66,6 @@ export function AccountPage() {
   const { customers } = useCustomers();
   const { employees } = useStaff();
   const [confirmedBooking, setConfirmedBooking] = useState<PublicBookingConfirmation | null>(null);
-  const [guestTab, setGuestTab] = useState<'book' | 'auth'>('book');
   const [selectedBookingIds, setSelectedBookingIds] = useState<string[]>(() => {
     try {
       const parsed: unknown = JSON.parse(sessionStorage.getItem('saloniq_public_booking_service_ids') || '[]');
@@ -93,13 +92,6 @@ export function AccountPage() {
 
   const isLoggedIn = customerAuth.isCustomer;
   const customerPhone = customerAuth.profile?.phone.replace(/^\+91/, '') || '';
-  const [rememberedCustomerPhone] = useState(() => {
-    try {
-      return localStorage.getItem('enrich_customer_phone') || '';
-    } catch {
-      return '';
-    }
-  });
   const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
   const customerName = customerAuth.profile?.name.trim() || 'G-Spirit Customer';
   const customerInitial = customerName.charAt(0).toLocaleUpperCase();
@@ -125,30 +117,22 @@ export function AccountPage() {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
 
   const fetchCustomerAppointments = useCallback(async () => {
-    const phoneToFilter = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
-    if (!isLoggedIn || (!phoneToFilter && !customerAuth.profile?.id) || !isSupabaseConfigured || !supabase) {
+    if (!isLoggedIn || !customerAuth.profile?.id || !isSupabaseConfigured || !supabase) {
       setDbAppointments([]);
       setLoadingAppointments(false);
       return;
     }
     setLoadingAppointments(true);
     try {
-      const filterOr = [
-        phoneToFilter ? `customer_phone.ilike.%${phoneToFilter}%` : null,
-        customerAuth.profile?.id ? `customer_id.eq.${customerAuth.profile.id}` : null,
-      ].filter(Boolean).join(',');
+      const { data, error } = await supabase.rpc('get_current_customer_appointments');
+      if (error) throw error;
 
-      const { data, error } = await supabase
-        .from('appointments')
-        .select('*')
-        .or(filterOr)
-        .order('appointment_date', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
+      if (Array.isArray(data)) {
         const mapped: Appointment[] = data.map(row => ({
           id: row.id,
           customerId: row.customer_id || '',
           employeeId: row.staff_member_id || '',
+          employeeName: row.employee_name || row.staff_name || '',
           serviceIds: (row.service_ids || []).map(String),
           date: row.appointment_date,
           time: row.appointment_time,
@@ -163,10 +147,12 @@ export function AccountPage() {
       }
     } catch (err) {
       console.warn('[AccountPage] Error querying customer appointments:', err);
+      // Preserve any already rendered or optimistically confirmed bookings when
+      // a refresh fails instead of replacing the customer's history with empty UI.
     } finally {
       setLoadingAppointments(false);
     }
-  }, [isLoggedIn, cleanPhone, customerPhone, customerAuth.profile?.id, customerName]);
+  }, [isLoggedIn, customerPhone, customerAuth.profile?.id, customerName]);
 
   useEffect(() => {
     void fetchCustomerAppointments();
@@ -174,6 +160,24 @@ export function AccountPage() {
 
   const handlePublicBookingConfirmed = (confirmation: PublicBookingConfirmation) => {
     setConfirmedBooking(confirmation);
+    setDbAppointments(previous => {
+      const bookedAppointment: Appointment = {
+        id: confirmation.id,
+        customerId: customerAuth.profile?.id || '',
+        customerName: customerAuth.profile?.name || confirmation.name,
+        phone: customerAuth.profile?.phone || confirmation.phone,
+        employeeId: confirmation.staffId,
+        employeeName: confirmation.staffName,
+        serviceIds: confirmation.services.map(service => service.id),
+        date: confirmation.date,
+        time: confirmation.time,
+        status: 'scheduled',
+        total: confirmation.total,
+        notes: 'Public Booking',
+        bookingMode: 'online',
+      };
+      return [bookedAppointment, ...previous.filter(item => item.id !== confirmation.id)];
+    });
     sessionStorage.removeItem('saloniq_public_booking_service_ids');
     sessionStorage.removeItem('saloniq_public_booking_services_cache');
     setSelectedBookingIds([]);
@@ -275,7 +279,7 @@ export function AccountPage() {
 
   const pastAppointments = useMemo(() => {
     return allCustomerAppointments.filter(apt =>
-      apt.status === 'completed' || apt.date < todayIso
+      apt.status === 'completed' || apt.status === 'cancelled' || apt.date < todayIso
     );
   }, [allCustomerAppointments, todayIso]);
 
@@ -339,11 +343,30 @@ export function AccountPage() {
   const [aptToCancel, setAptToCancel] = useState<Appointment | null>(null);
   const [isCancellingApt, setIsCancellingApt] = useState(false);
 
+  const queueConfirmedBookingCancellation = () => {
+    if (!confirmedBooking) return;
+    const bookedAppointment = dbAppointments.find(item => item.id === confirmedBooking.id);
+    setAptToCancel(bookedAppointment || {
+      id: confirmedBooking.id,
+      customerId: customerAuth.profile?.id || '',
+      customerName: customerAuth.profile?.name || confirmedBooking.name,
+      phone: customerAuth.profile?.phone || confirmedBooking.phone,
+      employeeId: confirmedBooking.staffId,
+      employeeName: confirmedBooking.staffName,
+      serviceIds: confirmedBooking.services.map(service => service.id),
+      date: confirmedBooking.date,
+      time: confirmedBooking.time,
+      status: 'scheduled',
+      total: confirmedBooking.total,
+      notes: 'Public Booking',
+      bookingMode: 'online',
+    });
+  };
+
   const handleConfirmCancelAppointment = async () => {
     if (!aptToCancel) return;
-    const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
-    if (!phoneToUse || phoneToUse.length < 10) {
-      toast.error('A valid customer phone number is required to cancel an appointment.');
+    if (!customerAuth.isCustomer || !customerAuth.profile) {
+      toast.error('Sign in to cancel your appointment.');
       return;
     }
 
@@ -359,6 +382,7 @@ export function AccountPage() {
       setDbAppointments(prev =>
         prev.map(a => (a.id === aptToCancel.id ? { ...a, status: 'cancelled' as const } : a))
       );
+      setConfirmedBooking(current => current?.id === aptToCancel.id ? null : current);
 
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
@@ -717,8 +741,8 @@ export function AccountPage() {
                   <Link to="/services" className="px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-xs">
                     Book Another Service
                   </Link>
-                  <button type="button" onClick={() => setConfirmedBooking(null)} className="px-4 py-1.5 rounded-full bg-muted hover:bg-muted/80 text-foreground text-xs font-bold">
-                    Dismiss
+                  <button type="button" onClick={queueConfirmedBookingCancellation} className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 text-xs font-bold">
+                    <X className="h-3.5 w-3.5" /> Cancel Appointment
                   </button>
                 </div>
               </div>
@@ -1522,6 +1546,61 @@ export function AccountPage() {
           </div>
         )}
 
+        {aptToCancel && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-appointment-title"
+          >
+            <div className="w-full max-w-md space-y-4 rounded-2xl border-2 border-border bg-card p-5 shadow-2xl animate-in zoom-in-95">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-600">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 id="cancel-appointment-title" className="text-base font-bold text-foreground">Cancel Appointment</h3>
+                  <p className="text-xs text-muted-foreground">This will release the selected staff time for another customer.</p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 rounded-xl border border-border/50 bg-muted/40 p-3.5 text-xs">
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Date & Time:</span>
+                  <span className="text-right font-bold text-foreground">{aptToCancel.date} · {aptToCancel.time}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Services:</span>
+                  <span className="text-right font-bold text-foreground">{getAppointmentServiceNames(aptToCancel.serviceIds)}</span>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-border/40 pt-1.5">
+                  <span className="text-muted-foreground">Total:</span>
+                  <span className="font-black text-amber-600 dark:text-amber-400">₹{aptToCancel.total.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={isCancellingApt}
+                  onClick={() => setAptToCancel(null)}
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                >
+                  Keep Appointment
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancellingApt}
+                  onClick={handleConfirmCancelAppointment}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {isCancellingApt ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Cancelling…</> : 'Yes, Cancel Appointment'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </main>
     );
   }
@@ -1573,44 +1652,18 @@ export function AccountPage() {
                 <Link to="/services" className="w-full text-center py-2.5 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-xs">
                   Book Another Service
                 </Link>
-                <button type="button" onClick={() => setConfirmedBooking(null)} className="w-full py-1.5 text-xs text-muted-foreground hover:text-foreground font-bold">
-                  Dismiss
+                <button type="button" onClick={queueConfirmedBookingCancellation} className="inline-flex w-full items-center justify-center gap-1 rounded-full border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100">
+                  <X className="h-3.5 w-3.5" /> Cancel Appointment
                 </button>
               </div>
             </div>
           ) : selectedBookingIds.length > 0 ? (
             <div className="space-y-4">
-              <div className="flex items-center rounded-xl bg-muted/70 p-1 border border-border/60 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setGuestTab("book")}
-                  className={`flex-1 py-1.5 rounded-lg transition-all ${
-                    guestTab === "book" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Book as Guest
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGuestTab("auth")}
-                  className={`flex-1 py-1.5 rounded-lg transition-all ${
-                    guestTab === "auth" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Sign In First
-                </button>
+              <div className="rounded-2xl border border-amber-300/70 bg-amber-50/70 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-100">
+                <p className="font-black">Sign in to book your selected services</p>
+                <p className="mt-1 text-xs opacity-80">Appointments can only be created from a verified G-Spirit customer account.</p>
               </div>
-
-              {guestTab === "book" ? (
-                <PublicAppointmentBookingForm
-                  selectedServices={selectedBookingServices}
-                  catalogError={catalogError}
-                  defaultPhone={rememberedCustomerPhone}
-                  onBooked={handlePublicBookingConfirmed}
-                />
-              ) : (
-                <CustomerAuthPanel />
-              )}
+              <CustomerAuthPanel />
             </div>
           ) : (
             <CustomerAuthPanel />

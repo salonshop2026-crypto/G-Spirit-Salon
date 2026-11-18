@@ -725,30 +725,33 @@ export default function Layout({ children }: LayoutProps) {
             <div className={cn(
               "flex items-center shrink-0",
               isDarkNavRole
-                ? "gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-3"
+                ? "gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-1.5 xl:gap-2 2xl:gap-3"
                 : "space-x-1 sm:space-x-2 md:space-x-3"
             )}>
               {!isStaff && (
-                <div className="hidden xl:flex items-center gap-2" aria-label="Today's salon status">
+                <div className="hidden items-center gap-1.5 md:flex xl:gap-2" aria-label="Today's salon status">
                   <button
                     type="button"
                     onClick={() => navigate(isManager ? '/manager/booking' : '/admin/booking')}
-                    className="flex h-9 min-w-[142px] items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3 text-left transition-colors hover:border-sky-300 hover:bg-sky-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-900 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
+                    className="flex h-9 min-w-[116px] items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/80 px-2 text-left transition-colors hover:border-sky-300 hover:bg-sky-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 xl:min-w-[128px] xl:gap-2 xl:px-2.5 2xl:min-w-[142px] 2xl:px-3 dark:border-sky-900 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
                   >
                     <CalendarCheck className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
                     <span className="min-w-0 leading-tight">
-                      <span className="block text-[10px] font-semibold text-sky-800 dark:text-sky-200">Today's Appointments</span>
+                      <span className="block whitespace-nowrap text-[9px] font-semibold text-sky-800 xl:text-[10px] dark:text-sky-200">
+                        <span className="2xl:hidden">Today's Appts</span>
+                        <span className="hidden 2xl:inline">Today's Appointments</span>
+                      </span>
                       <span className="block text-xs font-extrabold text-sky-950 dark:text-sky-50">{todayAppointmentsCount}</span>
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate(isManager ? '/manager/tally' : '/admin/tally')}
-                    className="flex h-9 min-w-[158px] items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 text-left transition-colors hover:border-amber-300 hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/70"
+                    className="flex h-9 min-w-[128px] items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-2 text-left transition-colors hover:border-amber-300 hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 xl:min-w-[144px] xl:gap-2 xl:px-2.5 2xl:min-w-[158px] 2xl:px-3 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/70"
                   >
                     <CreditCard className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span className="min-w-0 leading-tight">
-                      <span className="block text-[10px] font-semibold text-amber-800 dark:text-amber-200">Pending Payments</span>
+                      <span className="block whitespace-nowrap text-[9px] font-semibold text-amber-800 xl:text-[10px] dark:text-amber-200">Pending Payments</span>
                       <span className="block text-xs font-extrabold text-amber-950 dark:text-amber-50">₹{pendingPaymentAmount.toLocaleString('en-IN')} · {pendingPaymentItems.length}</span>
                     </span>
                   </button>
@@ -806,7 +809,7 @@ export default function Layout({ children }: LayoutProps) {
                           {(profileDisplayName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="hidden sm:flex flex-col text-left">
+                      <div className="hidden 2xl:flex flex-col text-left">
                         <span className="text-xs font-bold leading-none">{profileDisplayName || (isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner')}</span>
                         <span className="text-[10px] text-muted-foreground">{isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Owner'}</span>
                       </div>

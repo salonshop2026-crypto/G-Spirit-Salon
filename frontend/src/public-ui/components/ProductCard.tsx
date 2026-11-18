@@ -150,10 +150,10 @@ export function ProductCard({
   // Ultra-compact Product Card for 2x2 grid on HomePage
   if (isCompact) {
     return (
-      <article className="flex flex-col justify-between rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
-        <Link to={`/products/${p.id}`} className="block group/link">
+      <article className="flex min-h-0 flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl border border-[#EDE7DC] bg-white p-2 sm:p-2.5 shadow-2xs hover:shadow-md transition-all duration-200 group h-full">
+        <Link to={`/products/${p.id}`} className="block min-h-0 group/link">
           {/* Product Image Container: aspect-square on mobile for large, clear display */}
-          <div className="relative aspect-square lg:aspect-[4/3] xl:aspect-[4/3] w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center">
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:rounded-xl bg-[#F6F8FA] border border-[#EBEFF4] flex items-center justify-center lg:h-[100px] lg:aspect-auto xl:h-[110px] 2xl:h-[118px]">
             {/* Top Right: Like / Wishlist Button */}
             <button
               type="button"

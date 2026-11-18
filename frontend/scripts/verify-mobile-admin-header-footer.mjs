@@ -131,8 +131,15 @@ assert(
 assert(
   layoutCode.includes('isDarkNavRole ? "gap-1 sm:gap-2 md:gap-4" : "gap-4"') &&
   layoutCode.includes('isDarkNavRole ? "space-x-1.5 sm:space-x-2.5 md:space-x-3" : "space-x-3"') &&
-  layoutCode.includes('gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-3'),
+  layoutCode.includes('gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-1.5 xl:gap-2 2xl:gap-3'),
   'Header layout uses compact mobile spacing for both Admin and Manager, restoring desktop spacing via md:'
+);
+
+assert(
+  layoutCode.includes('hidden items-center gap-1.5 md:flex xl:gap-2') &&
+  layoutCode.includes("Today's Appts") &&
+  layoutCode.includes('Pending Payments'),
+  'Admin and Manager salon-status cards are visible from tablet widths with compact labels'
 );
 
 // 3.4 All controls visible: Notification, Palette, Theme Toggle, Profile

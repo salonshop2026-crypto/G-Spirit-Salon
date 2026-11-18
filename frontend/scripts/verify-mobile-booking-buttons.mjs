@@ -128,8 +128,9 @@ assert(
 
 assert(
   servicesCode.includes('to="/account?tab=appointments&booking=1"') &&
-  servicesCode.includes('onClick={preparePublicBooking}'),
-  'ServicesPage floating bar links to /account?tab=appointments&booking=1 and invokes preparePublicBooking'
+  servicesCode.includes('onClick={handleBookingRequest}') &&
+  servicesCode.includes('setIsBookingAuthOpen(true)'),
+  'ServicesPage floating bar preserves the booking route and gates unauthenticated customers'
 );
 assert(
   servicesCode.includes("sessionStorage.setItem('saloniq_public_booking_service_ids'"),
@@ -146,6 +147,19 @@ assert(
   navbarCode.includes("navigate('/account?tab=appointments&booking=1')") &&
   navbarCode.includes("toast.info('Select at least one service to continue booking.')"),
   'Navbar continues selected bookings and gives actionable feedback when no service is selected'
+);
+assert(
+  navbarCode.includes('customerAuth.isCustomer && customerAuth.profile') &&
+  navbarCode.includes('to="/account?tab=profile"') &&
+  navbarCode.includes('customerAvatar') &&
+  navbarCode.includes('md:inline-flex'),
+  'Navbar shows a tablet-and-desktop customer profile avatar when signed in'
+);
+assert(
+  navbarCode.includes('setIsAccountAuthOpen(true)') &&
+  navbarCode.includes('<span>Sign In</span>') &&
+  navbarCode.includes('title="Sign in to your account"'),
+  'Navbar shows a tablet-and-desktop sign-in action when signed out'
 );
 
 // -------------------------------------------------------------
@@ -172,8 +186,9 @@ assert(
 
 assert(
   accountCode.includes("defaultName={customerAuth.profile?.name || ''}") &&
-  publicBookingFormCode.includes('setCustomerName(current => current || defaultName)'),
-  'AccountPage automatically pre-fills customer name from auth profile'
+  publicBookingFormCode.includes('customerAuth.profile.name.trim()') &&
+  publicBookingFormCode.includes('customerAuth.profile?.name || defaultName'),
+  'AccountPage displays and submits the verified customer name from the auth profile'
 );
 
 assert(

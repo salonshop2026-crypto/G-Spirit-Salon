@@ -11,6 +11,7 @@ const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPag
 const bookingFormPath = fileURLToPath(new URL('../src/public-ui/components/PublicAppointmentBookingForm.tsx', import.meta.url));
 const appointmentsContextPath = fileURLToPath(new URL('../src/contexts/AppointmentsContext.tsx', import.meta.url));
 const migrationPath = fileURLToPath(new URL('../../supabase/migrations/20261127_public_booking_staff_availability.sql', import.meta.url));
+const authenticatedTransactionsMigrationPath = fileURLToPath(new URL('../../supabase/migrations/20261201_authenticated_public_transactions.sql', import.meta.url));
 
 if (!existsSync(homePagePath)) throw new Error(`HomePage.tsx not found at: ${homePagePath}`);
 if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
@@ -18,6 +19,7 @@ if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at:
 if (!existsSync(bookingFormPath)) throw new Error(`PublicAppointmentBookingForm.tsx not found at: ${bookingFormPath}`);
 if (!existsSync(appointmentsContextPath)) throw new Error(`AppointmentsContext.tsx not found at: ${appointmentsContextPath}`);
 if (!existsSync(migrationPath)) throw new Error(`Migration not found at: ${migrationPath}`);
+if (!existsSync(authenticatedTransactionsMigrationPath)) throw new Error(`Authenticated transactions migration not found at: ${authenticatedTransactionsMigrationPath}`);
 
 const homeCode = readFileSync(homePagePath, 'utf8');
 const servicesCode = readFileSync(servicesPagePath, 'utf8');
@@ -25,6 +27,7 @@ const accountCode = readFileSync(accountPagePath, 'utf8');
 const bookingFormCode = readFileSync(bookingFormPath, 'utf8');
 const appointmentsContextCode = readFileSync(appointmentsContextPath, 'utf8');
 const migrationCode = readFileSync(migrationPath, 'utf8');
+const authenticatedTransactionsMigrationCode = readFileSync(authenticatedTransactionsMigrationPath, 'utf8');
 
 let passedTests = 0;
 function assert(condition, message) {
@@ -97,8 +100,9 @@ assert(
 console.log('\n--- 3. Account Page Guest & Member Booking Flow ---');
 
 assert(
-  bookingFormCode.includes('customerPhone') && bookingFormCode.includes('setCustomerPhone'),
-  'Public booking form maintains customer booking phone state'
+  bookingFormCode.includes('customerAuth.profile.name.trim()') &&
+  bookingFormCode.includes("customerAuth.profile.phone.replace(/\\D/g, '').slice(-10)"),
+  'Public booking form derives immutable customer identity from the verified account profile'
 );
 
 assert(
@@ -121,10 +125,10 @@ assert(
 );
 
 assert(
-  accountCode.includes('guestTab === "book"') &&
-  accountCode.includes('Book as Guest') &&
-  accountCode.includes('Sign In First'),
-  'AccountPage supports guest booking without forcing unauthenticated customers to log in'
+  !accountCode.includes('Book as Guest') &&
+  accountCode.includes('Sign in to book your selected services') &&
+  accountCode.includes('<CustomerAuthPanel />'),
+  'AccountPage blocks direct guest booking and requires a verified customer account'
 );
 
 assert(
@@ -180,8 +184,10 @@ assert(
 );
 
 assert(
-  migrationCode.includes('grant execute on function public.create_public_staff_appointment(bigint[], uuid, text, text, date, time, text) to anon, authenticated'),
-  'Staff-aware booking RPC is authorized for both anon guests and authenticated members'
+  authenticatedTransactionsMigrationCode.includes('revoke execute on function public.create_public_staff_appointment') &&
+  authenticatedTransactionsMigrationCode.includes('grant execute on function public.create_public_staff_appointment') &&
+  authenticatedTransactionsMigrationCode.includes('to authenticated'),
+  'Staff-aware booking RPC rejects anonymous callers and is authorized for authenticated customers only'
 );
 
 console.log(`\n================================================================`);

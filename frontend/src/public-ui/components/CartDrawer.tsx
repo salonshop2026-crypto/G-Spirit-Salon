@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Package,
-  Truck,
   MapPin,
   CreditCard,
   Loader2
@@ -20,9 +19,10 @@ import {
 import { useCart } from "@/contexts/CartContext";
 import { useStore, StoreOrder } from "@/contexts/StoreContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
 import { toast } from "sonner";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
-import { formatIndianPhoneInput, validateIndianPhone } from '@/utils/validation';
+import { validateIndianPhone } from '@/utils/validation';
 
 export interface CartDrawerProps {
   onClose?: () => void;
@@ -64,25 +64,11 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<'bag' | 'checkout' | 'success'>('bag');
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [deliveryType, setDeliveryType] = useState<'pickup' | 'delivery'>('pickup');
-  const [address, setAddress] = useState('');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'upi'>('upi');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<StoreOrder | null>(null);
-
-  // Auto-populate from logged-in customer profile
-  useEffect(() => {
-    if (customerAuth.profile?.name && !customerName) {
-      setCustomerName(customerAuth.profile.name);
-    }
-    if (customerAuth.profile?.phone && !customerPhone) {
-      const clean = customerAuth.profile.phone.replace(/^\+91/, '').replace(/\D/g, '');
-      setCustomerPhone(clean);
-    }
-  }, [customerAuth.profile]);
 
   // Reset step to bag when cart is closed
   useEffect(() => {
@@ -96,8 +82,20 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
   // Live order breakdown calculation
   const breakdown = calculateOrderBreakdown(
     cartItems.map(it => ({ price: it.price, quantity: it.quantity })),
-    deliveryType
+    'pickup'
   );
+
+  const openCheckout = () => {
+    if (customerAuth.isLoading) {
+      toast.info('Checking your customer account…');
+      return;
+    }
+    if (!customerAuth.isCustomer || !customerAuth.profile) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setStep('checkout');
+  };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,8 +104,14 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
       return;
     }
 
-    const trimmedName = customerName.trim();
-    const cleanPhone = customerPhone.replace(/\D/g, '');
+    if (!customerAuth.isCustomer || !customerAuth.profile) {
+      setIsAuthModalOpen(true);
+      toast.error('Sign in or create an account before placing your order.');
+      return;
+    }
+
+    const trimmedName = customerAuth.profile.name.trim();
+    const cleanPhone = customerAuth.profile.phone.replace(/\D/g, '').slice(-10);
 
     if (trimmedName.length < 2) {
       toast.error('Please enter a valid customer name.');
@@ -118,18 +122,13 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
       toast.error(phoneVal.error);
       return;
     }
-    if (deliveryType === 'delivery' && address.trim().length < 5) {
-      toast.error('Please enter a complete delivery address.');
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const order = await placeOrder({
         customerName: trimmedName,
         customerPhone: cleanPhone.slice(-10),
-        deliveryType,
-        address: deliveryType === 'delivery' ? address.trim() : undefined,
+        deliveryType: 'pickup',
+        address: undefined,
         items: cartItems.map(item => ({
           productId: item.id,
           productName: item.name,
@@ -165,6 +164,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
   if (!isCartOpen) return null;
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={handleClose}
@@ -210,7 +210,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
                 {step === 'bag'
                   ? totalItemsCount === 0 ? "Your luxury bag is empty" : `${totalItemsCount} ${totalItemsCount === 1 ? 'item' : 'items'} ready for checkout`
                   : step === 'checkout'
-                  ? "Enter contact & delivery preferences"
+                  ? "Confirm your verified account & salon pickup"
                   : "Thank you for shopping with G-Spirit Salon"}
               </p>
             </div>
@@ -400,7 +400,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
 
                   <button
                     type="button"
-                    onClick={() => setStep('checkout')}
+                    onClick={openCheckout}
                     className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#F0C968] via-[#E2B755] to-[#D4A33B] text-stone-950 font-extrabold text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-[0.98] transition-all"
                   >
                     <span>Proceed to Checkout</span>
@@ -421,108 +421,43 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
         {step === 'checkout' && (
           <form onSubmit={handleCheckoutSubmit} className="flex-1 flex flex-col justify-between overflow-hidden">
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FAF8F5]/50 dark:bg-zinc-950/40">
-              {/* Customer Contact Details */}
+              {/* Verified Customer Contact */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-[#EAE4D9] dark:border-zinc-800 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                  <span>Customer Contact</span>
+                  <span>Verified Customer</span>
                 </h4>
-
-                <div className="space-y-2">
-                  <div>
-                    <label className="text-[11px] font-semibold text-stone-600 dark:text-zinc-300 block mb-1">
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Priya Sharma"
-                      value={customerName}
-                      onChange={e => setCustomerName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800 text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500/50"
-                    />
+                <div className="flex items-center gap-3 rounded-xl bg-emerald-50/70 p-3 text-stone-900 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-stone-100 dark:ring-emerald-800">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    <ShieldCheck className="h-4 w-4" />
                   </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-stone-600 dark:text-zinc-300 block mb-1">
-                      10-Digit Mobile Number *
-                    </label>
-                    <div className="flex rounded-xl border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800 overflow-hidden focus-within:ring-2 focus-within:ring-amber-500/50">
-                      <span className="px-2.5 py-2 text-xs font-bold text-stone-500 bg-stone-100 dark:bg-zinc-700/60 border-r border-stone-200 dark:border-zinc-700">
-                        +91
-                      </span>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        required
-                        maxLength={10}
-                        placeholder="9876543210"
-                        value={customerPhone}
-                        onChange={e => setCustomerPhone(formatIndianPhoneInput(e.target.value))}
-                        className="w-full px-3 py-2 bg-transparent text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden font-mono"
-                      />
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-extrabold">{customerAuth.profile?.name || 'Customer account'}</p>
+                    <p className="mt-0.5 text-[11px] text-emerald-800 dark:text-emerald-200">
+                      {customerAuth.profile?.phone ? `+91 ${customerAuth.profile.phone.replace(/\D/g, '').slice(-10)}` : 'Verified mobile number'}
+                    </p>
                   </div>
+                  <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-white">Verified</span>
                 </div>
               </div>
 
-              {/* Delivery Preference */}
+              {/* Pickup-only Fulfillment */}
               <div className="p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-[#EAE4D9] dark:border-zinc-800 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100 flex items-center justify-between">
                   <span>Fulfillment Method</span>
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold lowercase">
-                    {deliveryType === 'delivery' ? 'Home Delivery' : 'Salon Pickup'}
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                    Pickup only
                   </span>
                 </h4>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('pickup')}
-                    className={`p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
-                      deliveryType === 'pickup'
-                        ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/30 text-stone-950 dark:text-stone-100 shadow-2xs'
-                        : 'border-stone-200 dark:border-zinc-700 hover:border-stone-300 text-stone-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    <MapPin className={`h-4 w-4 mt-0.5 shrink-0 ${deliveryType === 'pickup' ? 'text-amber-600' : 'text-stone-400'}`} />
+                <div className="rounded-xl border border-amber-500 bg-amber-50/60 p-3 text-left text-stone-950 shadow-2xs dark:bg-amber-950/30 dark:text-stone-100">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div>
                       <p className="text-xs font-bold">Salon Pickup</p>
-                      <p className="text-[10px] opacity-80">Pick up at salon counter</p>
+                      <p className="text-[10px] opacity-80">Collect your order from the G-Spirit salon counter.</p>
                     </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('delivery')}
-                    className={`p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
-                      deliveryType === 'delivery'
-                        ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/30 text-stone-950 dark:text-stone-100 shadow-2xs'
-                        : 'border-stone-200 dark:border-zinc-700 hover:border-stone-300 text-stone-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    <Truck className={`h-4 w-4 mt-0.5 shrink-0 ${deliveryType === 'delivery' ? 'text-amber-600' : 'text-stone-400'}`} />
-                    <div>
-                      <p className="text-xs font-bold">Home Delivery</p>
-                      <p className="text-[10px] opacity-80">Delivered to your address</p>
-                    </div>
-                  </button>
-                </div>
-
-                {deliveryType === 'delivery' && (
-                  <div className="pt-1">
-                    <label className="text-[11px] font-semibold text-stone-600 dark:text-zinc-300 block mb-1">
-                      Delivery Address *
-                    </label>
-                    <textarea
-                      required
-                      rows={2}
-                      placeholder="Flat / Building, Street, Area, City & Pincode"
-                      value={address}
-                      onChange={e => setAddress(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800 text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500/50"
-                    />
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Payment Method */}
@@ -554,11 +489,11 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
               {/* Optional Order Notes */}
               <div>
                 <label className="text-[11px] font-semibold text-stone-600 dark:text-zinc-300 block mb-1">
-                  Delivery / Order Notes (Optional)
+                  Order Notes (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Ring doorbell, deliver after 6 PM"
+                  placeholder="Any preference or message for the salon"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800 text-xs text-stone-900 dark:text-stone-100 focus:outline-hidden focus:ring-2 focus:ring-amber-500/50"
@@ -652,7 +587,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
                 <div className="flex justify-between pb-2 border-b border-stone-100 dark:border-zinc-800">
                   <span className="text-stone-500">Delivery:</span>
                   <span className="font-semibold text-stone-900 dark:text-stone-100 uppercase text-[11px]">
-                    {placedOrder.deliveryType === 'delivery' ? 'Home Delivery' : 'Salon Pickup'}
+                    Salon Pickup
                   </span>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-stone-100 dark:border-zinc-800">
@@ -706,6 +641,14 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
         )}
       </aside>
     </div>
+    <CustomerAuthModal
+      isOpen={isAuthModalOpen}
+      onClose={() => setIsAuthModalOpen(false)}
+      onSuccess={() => setStep('checkout')}
+      title="Sign in to checkout"
+      description="Sign in or create your verified G-Spirit customer account to place a store-pickup order."
+    />
+    </>
   );
 }
 
