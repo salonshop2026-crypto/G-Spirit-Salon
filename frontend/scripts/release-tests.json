@@ -17,6 +17,7 @@
   "verify-dob-flow.mjs",
   "verify-download-revenue.mjs",
   "verify-dashboard-download-analytics.mjs",
+  "verify-dashboard-revenue-cards.mjs",
   "verify-homepage-content.mjs",
   "verify-homepage-privacy-db.mjs",
   "verify-hosted-api.mjs",

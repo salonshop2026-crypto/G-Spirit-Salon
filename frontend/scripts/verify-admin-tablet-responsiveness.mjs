@@ -33,8 +33,8 @@ const layout = read('src/components/Layout.tsx');
 assert.match(layout, /overflow-x-clip min-w-0/, 'Admin layout must prevent page-level horizontal overflow');
 
 const dashboard = read('src/pages/Index.tsx');
-assert.match(dashboard, /hidden xl:grid xl:grid-cols-2/, 'Dashboard desktop split view must not activate at tablet width');
-assert.match(dashboard, /block xl:hidden/, 'Dashboard tablet view must remain active below xl');
+assert.match(dashboard, /hidden lg:grid lg:grid-cols-2/, 'Dashboard tablet and desktop views must show the two appointment windows');
+assert.match(dashboard, /block lg:hidden/, 'Dashboard three-tab appointment view must remain limited to mobile widths');
 assert.match(
   dashboard,
   /flex w-full flex-col items-stretch[\s\S]*?Reset to Today[\s\S]*?Stepper with Previous Day, Date Picker, and Next Day/,

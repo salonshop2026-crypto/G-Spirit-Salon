@@ -1,4 +1,4 @@
-import {businessDay,collectedReceipts,customerMetrics,businessCalendarDate} from '@/utils/reporting';
+import {businessCalendarDate,collectionDay,money,sameBranch,storeCollectionDay} from '@/utils/reporting';
 import {useActiveBranch} from '@/hooks/useActiveBranch';
 import { stickyOnScrollUpClassName, useStickyOnScrollUp } from '@/hooks/useStickyOnScrollUp';
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -18,7 +18,6 @@ import {
   Cell,
   LabelList
 } from "recharts";
-import StatsCard from "@/components/StatsCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,15 +48,12 @@ import {
   TrendingDown, 
   TrendingUp, 
   User,
-  Users, 
   CalendarDays, 
   CalendarPlus,
   Download,
   BarChart3,
   X,
-  Repeat,
   Sun,
-  Wallet,
   CheckCircle2,
   Clock3,
   AlertCircle,
@@ -96,6 +92,41 @@ import { AlertsWidget } from "@/components/dashboard/AlertsWidget";
 import { StaffPerformanceWidget } from "@/components/dashboard/StaffPerformanceWidget";
 import { CustomerRetentionWidget } from "@/components/dashboard/CustomerRetentionWidget";
 import { BusinessSummaryWidget } from "@/components/dashboard/BusinessSummaryWidget";
+
+interface RevenueSummaryCardProps {
+  title: string;
+  value: number;
+  description: string;
+  icon: React.ReactNode;
+  tone: 'appointment' | 'store';
+}
+
+const RevenueSummaryCard = ({ title, value, description, icon, tone }: RevenueSummaryCardProps) => (
+  <Card className={cn(
+    "border shadow-xs transition-colors",
+    tone === 'appointment'
+      ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/25"
+      : "border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/25",
+  )}>
+    <CardContent className="flex items-start justify-between gap-3 p-3.5 sm:p-4">
+      <div className="min-w-0">
+        <p className={cn(
+          "text-[11px] font-bold leading-snug sm:text-xs",
+          tone === 'appointment' ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200",
+        )}>{title}</p>
+        <p className="mt-1 text-lg font-extrabold tracking-tight text-foreground sm:text-2xl">₹{value.toLocaleString('en-IN')}</p>
+        <p className={cn(
+          "mt-0.5 text-[10px] font-medium sm:text-[11px]",
+          tone === 'appointment' ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300",
+        )}>{description}</p>
+      </div>
+      <span className={cn(
+        "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+        tone === 'appointment' ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300" : "bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300",
+      )}>{icon}</span>
+    </CardContent>
+  </Card>
+);
 
 const getTodayAppointmentSortPriority = (appointment: Appointment) => {
   if (appointment.status === 'cancelled') return 2;
@@ -241,7 +272,6 @@ const Dashboard = () => {
   // View mode for upcoming appointments ('tomorrow' | 'week')
   const [upcomingViewMode, setUpcomingViewMode] = useState<'tomorrow' | 'week'>('tomorrow');
 
-  const [showAllStats, setShowAllStats] = useState<boolean>(false);
   const tabsRef = useRef<HTMLDivElement>(null);
   const { sentinelRef: dashboardTabsSentinelRef, isStuck: dashboardTabsStuck, isVisible: dashboardTabsVisible } = useStickyOnScrollUp();
   const scrollToTabs = useCallback(() => {
@@ -545,18 +575,21 @@ const Dashboard = () => {
   }, [orders, orderStatusFilter]);
 
   const reportingShopId=useActiveBranch();
-  const customerStats=customerMetrics(customers,appointments,reportingShopId,selectedDateKey);
-  const newCustomersToday=customerStats.newCustomers;
-  const receipts=collectedReceipts(tallyItems,orders,reportingShopId);
-  const todaysRevenue=receipts.filter(row=>row.date===selectedDateKey).reduce((sum,row)=>sum+row.totalCost,0);
-  const pendingItems = tallyItems.filter(item => item.paymentStatus === 'pending');
-  const pendingPayments = pendingItems.reduce((sum, item) => sum + item.totalCost, 0);
-
-  const getPeriodRevenue=(days:number)=>{const cutoff=new Date(selectedDate);cutoff.setDate(cutoff.getDate()-(days-1));const start=format(cutoff,'yyyy-MM-dd');return receipts.filter(row=>row.date>=start&&row.date<=selectedDateKey).reduce((sum,row)=>sum+row.totalCost,0);};
-  const monthRevenue=receipts.filter(row=>row.date.startsWith(selectedDateKey.slice(0,7))).reduce((sum,row)=>sum+row.totalCost,0);
-  const yearRevenue=receipts.filter(row=>row.date.startsWith(selectedDateKey.slice(0,4))).reduce((sum,row)=>sum+row.totalCost,0);
-  const returningCustomers=customerStats.returning;
-  const retentionRate=customerStats.retention;
+  const appointmentRevenueRows = useMemo(() => tallyItems
+    .filter(item => sameBranch(item, reportingShopId) && item.paymentStatus === 'completed' && collectionDay(item))
+    .map(item => ({ date: collectionDay(item), amount: money(item.totalCost) })), [tallyItems, reportingShopId]);
+  const storeRevenueRows = useMemo(() => orders
+    .filter(order => sameBranch(order, reportingShopId) && order.paymentStatus === 'completed' && order.orderStatus !== 'cancelled' && storeCollectionDay(order))
+    .map(order => ({ date: storeCollectionDay(order), amount: money(order.totalAmount) })), [orders, reportingShopId]);
+  const weeklyStart = useMemo(() => format(addDays(selectedDate, -6), 'yyyy-MM-dd'), [selectedDate]);
+  const summarizeRevenue = useCallback((rows: Array<{ date: string; amount: number }>) => ({
+    today: rows.filter(row => row.date === selectedDateKey).reduce((sum, row) => sum + row.amount, 0),
+    week: rows.filter(row => row.date >= weeklyStart && row.date <= selectedDateKey).reduce((sum, row) => sum + row.amount, 0),
+    month: rows.filter(row => row.date.startsWith(selectedDateKey.slice(0, 7))).reduce((sum, row) => sum + row.amount, 0),
+    year: rows.filter(row => row.date.startsWith(selectedDateKey.slice(0, 4))).reduce((sum, row) => sum + row.amount, 0),
+  }), [selectedDateKey, weeklyStart]);
+  const appointmentRevenue = useMemo(() => summarizeRevenue(appointmentRevenueRows), [appointmentRevenueRows, summarizeRevenue]);
+  const storeRevenue = useMemo(() => summarizeRevenue(storeRevenueRows), [storeRevenueRows, summarizeRevenue]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -695,118 +728,33 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* SALONIQ 4 Hero KPI Cards (2-in-a-row on mobile) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        {/* Revenue Card */}
-        <Card className="border sm:border-2 border-emerald-400 dark:border-emerald-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-emerald-50/50 dark:bg-emerald-950/20">
-          <CardContent className="p-2.5 sm:p-4">
-            <div className="flex items-start justify-between gap-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
-                  {isTodaySelected ? "Today's Revenue" : `Revenue (${format(selectedDate, "dd MMM")})`}
-                </p>
-                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">
-                  ₹{todaysRevenue.toLocaleString('en-IN')}
-                </h3>
-                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1">
-                  <TrendingUp className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{isTodaySelected ? "Completed today" : `Payments on ${format(selectedDate, "dd MMM")}`}</span>
-                </div>
-              </div>
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm sm:text-xl shadow-xs shrink-0">
-                ₹
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Appointments Card */}
-        <Card className="border sm:border-2 border-sky-400 dark:border-sky-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-sky-50/50 dark:bg-sky-950/20">
-          <CardContent className="p-2.5 sm:p-4">
-            <div className="flex items-start justify-between gap-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
-                  {isTodaySelected ? "Today's Appointments" : `Appointments (${format(selectedDate, "dd MMM")})`}
-                </p>
-                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">
-                  {todaysAppointments.length}
-                </h3>
-                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-sky-600 dark:text-sky-400 mt-0.5 sm:mt-1">
-                  <TrendingUp className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{todaysAppointments.filter(a => a.status === 'completed').length} done, {todaysAppointments.filter(a => a.status === 'scheduled').length} booked</span>
-                </div>
-              </div>
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shadow-xs shrink-0">
-                <Calendar className="h-4 w-4 sm:h-6 sm:w-6" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* New Customers Card */}
-        <Card className="border sm:border-2 border-purple-400 dark:border-purple-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-purple-50/50 dark:bg-purple-950/20">
-          <CardContent className="p-2.5 sm:p-4">
-            <div className="flex items-start justify-between gap-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">
-                  {isTodaySelected ? "New Customers Today" : `New Customers (${format(selectedDate, "dd MMM")})`}
-                </p>
-                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">{newCustomersToday}</h3>
-                <div className="flex items-center gap-1 text-[9px] sm:text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-0.5 sm:mt-1">
-                  <TrendingUp className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{isTodaySelected ? "Added today" : `Active on ${format(selectedDate, "dd MMM")}`}</span>
-                </div>
-              </div>
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs shrink-0">
-                <User className="h-4 w-4 sm:h-6 sm:w-6" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Pending Payments */}
-        <Card className="border sm:border-2 border-amber-400 dark:border-amber-700/80 shadow-xs sm:shadow-md hover:shadow-lg transition-all bg-amber-50/50 dark:bg-amber-950/20">
-          <CardContent className="p-2.5 sm:p-4">
-            <div className="flex items-start justify-between gap-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground truncate">Pending Payments</p>
-                <h3 className="text-base sm:text-2xl font-extrabold text-foreground mt-0.5 sm:mt-1 truncate">₹{pendingPayments.toLocaleString('en-IN')}</h3>
-                <p className="text-[9px] sm:text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-1 truncate">
-                  {pendingItems.length} {pendingItems.length === 1 ? 'bill' : 'bills'} pending
-                </p>
-              </div>
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs shrink-0">
-                <Wallet className="h-4 w-4 sm:h-6 sm:w-6" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Expandable Extra Stats Cards */}
-      <div>
-        <div className="flex justify-end mb-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowAllStats(!showAllStats)}
-            className="text-xs text-primary font-semibold hover:bg-muted"
-          >
-            {showAllStats ? 'Hide Extra Stats ▲' : 'View More Stats ▼'}
-          </Button>
+      <section className="space-y-3" aria-labelledby="appointment-revenue-heading">
+        <div>
+          <h2 id="appointment-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Salon Appointments Revenue</h2>
+          <p className="text-[11px] text-muted-foreground sm:text-xs">Completed appointment payments for the selected branch.</p>
         </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
+          <RevenueSummaryCard title="Today's Apt Revenue" value={appointmentRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Scissors className="h-4 w-4" />} tone="appointment" />
+          <RevenueSummaryCard title="Weekly Apt Revenue" value={appointmentRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="appointment" />
+          <RevenueSummaryCard title="Monthly Apt Revenue" value={appointmentRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="appointment" />
+          <RevenueSummaryCard title="Yearly Apt Revenue" value={appointmentRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="appointment" />
+        </div>
+      </section>
 
-        {showAllStats && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 pt-2 pb-4">
-            <StatsCard title="Weekly Appts" value={weeklyComboData.reduce((sum, item) => sum + item.appointments, 0).toString()} description="Last 7 days" icon={<Calendar className="h-3.5 w-3.5" />} compact={true} />
-            <StatsCard title="Weekly Rev" value={`₹${getPeriodRevenue(7).toLocaleString('en-IN')}`} description="Last 7 days" icon={<TrendingUp className="h-3.5 w-3.5" />} compact={true} />
-            <StatsCard title="Monthly Rev" value={`₹${monthRevenue.toLocaleString('en-IN')}`} description="This month" icon={<TrendingUp className="h-3.5 w-3.5" />} compact={true} />
-            <StatsCard title="Yearly Rev" value={`₹${yearRevenue.toLocaleString('en-IN')}`} description="This year" icon={<TrendingUp className="h-3.5 w-3.5" />} compact={true} />
-            <StatsCard title="Staff" value={`${employees.filter(e => e.available).length}/${employees.length}`} description="Available/Total" icon={<Users className="h-3.5 w-3.5" />} compact={true} />
-            <StatsCard title="Retention" value={`${retentionRate}%`} description={`${returningCustomers} returning`} icon={<Repeat className="h-3.5 w-3.5" />} compact={true} />
+      {isAdmin && (
+        <section className="space-y-3" aria-labelledby="store-revenue-heading">
+          <div>
+            <h2 id="store-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Store Sales Revenue</h2>
+            <p className="text-[11px] text-muted-foreground sm:text-xs">Completed product orders for the selected branch.</p>
           </div>
-        )}
-      </div>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-4">
+            <RevenueSummaryCard title="Today's Store Revenue" value={storeRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Store className="h-4 w-4" />} tone="store" />
+            <RevenueSummaryCard title="Weekly Store Revenue" value={storeRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="store" />
+            <RevenueSummaryCard title="Monthly Store Revenue" value={storeRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="store" />
+            <RevenueSummaryCard title="Yearly Store Revenue" value={storeRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="store" />
+          </div>
+        </section>
+      )}
 
       {/* Bold Section Separator Divider */}
       <div className="my-6 border-b-2 border-slate-300 dark:border-slate-700" />
@@ -873,7 +821,7 @@ const Dashboard = () => {
           {/* Tab 1: Today's Appointments Table & Widgets Grid */}
           <TabsContent value="schedule" className="space-y-6">
             {/* Row 1: Desktop Side-by-Side Appointment Cards (>=lg) */}
-            <div className="hidden xl:grid xl:grid-cols-2 gap-6 items-stretch">
+            <div className="hidden lg:grid lg:grid-cols-2 gap-6 items-stretch">
               {/* Left Column: Today's Appointments Card */}
               <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col h-full bg-card">
                 <CardHeader className="p-3.5 sm:p-4 pb-2.5 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
@@ -1693,7 +1641,7 @@ const Dashboard = () => {
             </div>
 
             {/* Row 1: Mobile Unified Appointments Card with 3 Sub-Tabs (<lg) */}
-            <div className="block xl:hidden">
+            <div className="block lg:hidden">
               <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col bg-card">
                 {/* 3 Sub-tabs Navigation Bar */}
                 <div className="p-2.5 pb-0">

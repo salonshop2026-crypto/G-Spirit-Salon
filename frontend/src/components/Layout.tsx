@@ -63,6 +63,9 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { getActiveShopIdSync, setActiveShopId, subscribeToActiveShop } from '@/services/salonDataService';
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { imageHint } from '@/services/imageUploadPolicy';
+import { useAppointments } from '@/contexts/AppointmentsContext';
+import { useTally } from '@/contexts/TallyContext';
+import { businessDay } from '@/utils/reporting';
 
 interface NavItemDef {
   name: string;
@@ -225,11 +228,19 @@ export default function Layout({ children }: LayoutProps) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [location.pathname, dashboardTab]);
   const { user, isAuthenticated, logout } = useAuth();
+  const { appointments } = useAppointments();
+  const { tallyItems } = useTally();
   const profileDisplayName = user?.fullName || user?.staffName || user?.userName || '';
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
   const isAdmin = !isStaff && !isManager;
   const isDarkNavRole = isAdmin || isManager;
+  const todayKey = businessDay(new Date().toISOString());
+  const todayAppointmentsCount = appointments.filter(
+    appointment => appointment.date === todayKey && appointment.status !== 'cancelled',
+  ).length;
+  const pendingPaymentItems = tallyItems.filter(item => item.paymentStatus === 'pending');
+  const pendingPaymentAmount = pendingPaymentItems.reduce((sum, item) => sum + Number(item.totalCost || 0), 0);
 
   const managerAssignedShopName = (() => {
     const targetShopId = user?.shopId ? String(user.shopId) : (isManager ? String(getActiveShopIdSync() || '2') : null);
@@ -717,6 +728,33 @@ export default function Layout({ children }: LayoutProps) {
                 ? "gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-3"
                 : "space-x-1 sm:space-x-2 md:space-x-3"
             )}>
+              {!isStaff && (
+                <div className="hidden xl:flex items-center gap-2" aria-label="Today's salon status">
+                  <button
+                    type="button"
+                    onClick={() => navigate(isManager ? '/manager/booking' : '/admin/booking')}
+                    className="flex h-9 min-w-[142px] items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3 text-left transition-colors hover:border-sky-300 hover:bg-sky-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-900 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
+                  >
+                    <CalendarCheck className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[10px] font-semibold text-sky-800 dark:text-sky-200">Today's Appointments</span>
+                      <span className="block text-xs font-extrabold text-sky-950 dark:text-sky-50">{todayAppointmentsCount}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(isManager ? '/manager/tally' : '/admin/tally')}
+                    className="flex h-9 min-w-[158px] items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 text-left transition-colors hover:border-amber-300 hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/70"
+                  >
+                    <CreditCard className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[10px] font-semibold text-amber-800 dark:text-amber-200">Pending Payments</span>
+                      <span className="block text-xs font-extrabold text-amber-950 dark:text-amber-50">₹{pendingPaymentAmount.toLocaleString('en-IN')} · {pendingPaymentItems.length}</span>
+                    </span>
+                  </button>
+                </div>
+              )}
+
               {/* Notifications */}
               <div className={cn(isDarkNavRole && "text-gray-300 [&_button]:hover:bg-gray-800/80 [&_button]:hover:text-white md:text-foreground md:[&_button]:hover:bg-muted")}>
                 <NotificationPopover triggerClassName="shrink-0" />
