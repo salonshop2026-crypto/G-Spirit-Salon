@@ -13,13 +13,13 @@ const date = dates.format(new Date(), 'yyyy-MM-dd');
 const matchingExports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/utils/customerMatching.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:matchingExports});
 const reportingExports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/utils/reporting.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:reportingExports,require:()=>matchingExports});
 
-function report({ branch = 1, monthly = false, transactions = [], orders = [], appointments = [], expenses = [], purchases = [], chosenDate = new Date() } = {}) {
+function report({ branch = 1, monthly = false, yearly = false, transactions = [], orders = [], appointments = [], expenses = [], purchases = [], chosenDate = new Date() } = {}) {
   let result;
   let stateIndex = 0;
   const react = {
-    useState: init => {const index=stateIndex++;const value=index===0&&monthly?'monthly':index===1?chosenDate:index===6?expenses:index===7?branch+':'+dates.format(chosenDate,'yyyy-MM'):typeof init==='function'?init():init;return[value,()=>{}];},
+    useState: init => {const index=stateIndex++;const month=dates.format(chosenDate,'yyyy-MM');const scope=yearly?branch+':'+dates.format(chosenDate,'yyyy')+'-01-01:'+dates.format(chosenDate,'yyyy')+'-12-01':branch+':'+month+'-01:'+month+'-01';const value=index===0?(yearly?'yearly':monthly?'monthly':typeof init==='function'?init():init):index===1?chosenDate:index===6?expenses:index===7?scope:typeof init==='function'?init():init;return[value,()=>{}];},
     useEffect: () => {}, useCallback: fn => fn,
-    useMemo: fn => { result = fn(); return result; }, createElement: () => null,
+    useMemo: fn => { const value = fn(); if (value?.stats && value?.expensesBreakdown) result = value; return value; }, createElement: () => null,
   };
   const modules = {
     react, 'date-fns': dates, '@/utils/reporting':reportingExports,
@@ -55,6 +55,11 @@ for (const monthly of [false, true]) {
   assert.equal(report({ ...input, transactions: [{ ...paid, date: '2000-01-01' }], orders: [] }).totalRevenue, 0);
 }
 console.log('Download revenue checks passed: 16/16 (daily and monthly).');
+
+const reportYear=String(new Date().getFullYear());
+assert.equal(report({yearly:true,transactions:[paid]}).totalRevenue,230,'Yearly mode includes paid receipts from the selected year');
+assert.equal(report({yearly:true,transactions:[{...paid,date:'2000-01-01'}]}).totalRevenue,0,'Yearly mode excludes receipts outside the selected year');
+assert.equal(report({yearly:true,expenses:[{id:'annual',expense_type:'rent',amount:500,expense_date:reportYear+'-03-01',reference_id:'r'}]}).expenses.totalExpenses,500,'Yearly mode aggregates recorded expenses across the selected year');
 
 const r=reportingExports;
 let checks=16;const check=value=>{assert.ok(value);checks++;};

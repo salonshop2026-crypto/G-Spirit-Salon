@@ -35,6 +35,11 @@ assert.match(layout, /overflow-x-clip min-w-0/, 'Admin layout must prevent page-
 const dashboard = read('src/pages/Index.tsx');
 assert.match(dashboard, /hidden xl:grid xl:grid-cols-2/, 'Dashboard desktop split view must not activate at tablet width');
 assert.match(dashboard, /block xl:hidden/, 'Dashboard tablet view must remain active below xl');
+assert.match(
+  dashboard,
+  /flex w-full flex-col items-stretch[\s\S]*?Reset to Today[\s\S]*?Stepper with Previous Day, Date Picker, and Next Day/,
+  'Reset to Today must sit above the date stepper so tablet navigation cannot overflow',
+);
 
 const purchases = read('src/pages/Purchases.tsx');
 assert.match(purchases, /block xl:hidden/, 'Purchase cards must remain available on tablet');

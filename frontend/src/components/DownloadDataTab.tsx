@@ -29,8 +29,21 @@ import {
   ArrowDownRight,
   Info,
   Filter,
-  UserCheck
+  UserCheck,
+  Award,
+  BarChart3
 } from 'lucide-react';
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -48,6 +61,9 @@ import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { getActiveShopIdSync, reportPersistenceError, subscribeToActiveShop } from '@/services/salonDataService';
+import { StaffPerformanceWidget, type StaffPerformanceRow } from '@/components/dashboard/StaffPerformanceWidget';
+import { CustomerRetentionWidget } from '@/components/dashboard/CustomerRetentionWidget';
+import { BusinessSummaryWidget } from '@/components/dashboard/BusinessSummaryWidget';
 
 import {businessDay,collectionDay,storeCollectionDay,sameBranch,allocateServices,recordedExpenses,csvRow,money,businessCalendarDate} from '@/utils/reporting';
 
@@ -64,8 +80,8 @@ interface ReportExpenseRow {
 }
 
 export function DownloadDataTab() {
-  // Report Mode: 'daily' | 'monthly'
-  const [reportMode, setReportMode] = useState<'daily' | 'monthly'>('daily');
+  // Report Mode: daily, monthly, or yearly
+  const [reportMode, setReportMode] = useState<'daily' | 'monthly' | 'yearly'>('daily');
 
   // Daily Mode State
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(()=>businessCalendarDate());
@@ -87,8 +103,17 @@ export function DownloadDataTab() {
   const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
   const [expenseRows, setExpenseRows] = useState<ReportExpenseRow[]>([]);
   const [expenseScope,setExpenseScope]=useState('');
-  const expenseMonth=reportMode==='daily'&&selectedDate?format(selectedDate,'yyyy-MM'):selectedYear+'-'+selectedMonth;
-  const expectedExpenseScope=activeShopId+':'+expenseMonth;
+  const expensePeriod = reportMode === 'yearly'
+    ? { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-01` }
+    : {
+        start: `${reportMode === 'daily' && selectedDate ? format(selectedDate, 'yyyy-MM') : `${selectedYear}-${selectedMonth}`}-01`,
+        end: `${reportMode === 'daily' && selectedDate ? format(selectedDate, 'yyyy-MM') : `${selectedYear}-${selectedMonth}`}-01`,
+      };
+  const expectedExpenseScope=`${activeShopId}:${expensePeriod.start}:${expensePeriod.end}`;
+  const reportYears = Array.from(
+    { length: Math.max(4, currentDate.getFullYear() - 2024 + 2) },
+    (_, index) => String(2024 + index),
+  );
 
   useEffect(() => subscribeToActiveShop(setActiveShopId), []);
 
@@ -101,7 +126,8 @@ export function DownloadDataTab() {
         .from('operational_expenses')
         .select('id, expense_type, reference_id, amount, quantity, expense_date, title, category, notes')
         .eq('shop_id', activeShopId)
-        .eq('expense_month', expenseMonth+'-01');
+        .gte('expense_month', expensePeriod.start)
+        .lte('expense_month', expensePeriod.end);
       if (cancelled||version!==loadVersion) return;
       if (error) {
         setExpenseScope('');
@@ -113,7 +139,7 @@ export function DownloadDataTab() {
     void load();
     const refresh=()=>{void load();};window.addEventListener('focus',refresh);const timer=setInterval(refresh,60000);
     return () => { cancelled = true;window.removeEventListener('focus',refresh);clearInterval(timer); };
-  }, [activeShopId, expenseMonth, expectedExpenseScope]);
+  }, [activeShopId, expensePeriod.start, expensePeriod.end, expectedExpenseScope]);
 
   // Time slots for daily schedule
   const timeSlots = [
@@ -169,15 +195,19 @@ export function DownloadDataTab() {
     }).format(price);
   };
 
-  // Main Aggregated Data Calculation (Daily or Monthly)
+  // Main Aggregated Data Calculation (Daily, Monthly, or Yearly)
   const filteredData = useMemo(() => {
     const periodKey = reportMode === 'daily'
       ? (selectedDate ? format(selectedDate, 'yyyy-MM-dd') : '')
-      : `${selectedYear}-${selectedMonth}`;
+      : reportMode === 'monthly'
+        ? `${selectedYear}-${selectedMonth}`
+        : selectedYear;
 
     const periodLabel = reportMode === 'daily'
       ? (selectedDate ? format(selectedDate, 'dd MMM yyyy') : 'No Date')
-      : `${new Date(Number(selectedYear), Number(selectedMonth) - 1).toLocaleString('default', { month: 'long' })} ${selectedYear}`;
+      : reportMode === 'monthly'
+        ? `${new Date(Number(selectedYear), Number(selectedMonth) - 1).toLocaleString('default', { month: 'long' })} ${selectedYear}`
+        : selectedYear;
 
     // Filter appointments
     const filteredAppointments = appointments.filter(appt => {
@@ -248,7 +278,7 @@ export function DownloadDataTab() {
     // Analytics Breakdown
     const serviceRevenue: Record<string, number> = {};
     const paymentMethods: Record<string, number> = {};
-    const staffPerformance: Record<string, { count: number; revenue: number }> = {};
+    const staffPerformance: Record<string, { count: number; servicesCount: number; revenue: number }> = {};
 
     completedTransactions.forEach(tx => {
       allocateServices(tx).forEach(service => {
@@ -257,9 +287,10 @@ export function DownloadDataTab() {
       paymentMethods[tx.paymentMethod] = (paymentMethods[tx.paymentMethod] || 0) + 1;
 
       if (!staffPerformance[tx.staffName]) {
-        staffPerformance[tx.staffName] = { count: 0, revenue: 0 };
+        staffPerformance[tx.staffName] = { count: 0, servicesCount: 0, revenue: 0 };
       }
       staffPerformance[tx.staffName].count += 1;
+      staffPerformance[tx.staffName].servicesCount += allocateServices(tx).length;
       staffPerformance[tx.staffName].revenue += tx.totalCost;
     });
 
@@ -389,9 +420,10 @@ export function DownloadDataTab() {
           .map(([method, count]) => ({ method, count }))
           .sort((a, b) => b.count - a.count),
         staffPerformance: Object.entries(staffPerformance)
-          .map(([name, { count, revenue }]) => ({
+          .map(([name, { count, servicesCount, revenue }]) => ({
             name,
             appointments: count,
+            servicesCount,
             revenue,
             averageRevenue: revenue / count
           }))
@@ -402,6 +434,90 @@ export function DownloadDataTab() {
     };
   }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, purchases, employees, customers, services, expenseRows,expenseScope,expectedExpenseScope]);
 
+  const staffPerformanceRows = useMemo<StaffPerformanceRow[]>(() => {
+    const periodRows = new Map(filteredData.analytics.staffPerformance.map(row => [row.name, row]));
+    return employees
+      .map(employee => {
+        const performance = periodRows.get(employee.name);
+        return {
+          id: employee.id,
+          name: employee.name,
+          initials: employee.name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase(),
+          servicesCount: performance?.servicesCount ?? 0,
+          revenue: performance?.revenue ?? 0,
+        };
+      })
+      .sort((a, b) => b.revenue - a.revenue);
+  }, [employees, filteredData.analytics.staffPerformance]);
+
+  const topPerformers = useMemo(() => staffPerformanceRows
+    .filter(row => row.revenue > 0 || row.servicesCount > 0)
+    .slice(0, 4), [staffPerformanceRows]);
+
+  const revenueOverviewData = useMemo(() => {
+    const parseHour = (value?: string) => {
+      if (!value) return 12;
+      if (/T|Z|[+-]\d{2}:?\d{2}$/.test(value)) {
+        const parsed = new Date(value);
+        if (!Number.isNaN(parsed.getTime())) {
+          return Number(new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            hourCycle: 'h23',
+          }).format(parsed));
+        }
+      }
+      const match = value.match(/(\d{1,2})(?::\d{2})?\s*(AM|PM)?/i);
+      if (!match) return 12;
+      let hour = Number(match[1]);
+      const meridiem = match[2]?.toUpperCase();
+      if (meridiem === 'PM' && hour < 12) hour += 12;
+      if (meridiem === 'AM' && hour === 12) hour = 0;
+      return Math.min(23, Math.max(0, hour));
+    };
+
+    const buckets = reportMode === 'daily'
+      ? Array.from({ length: 15 }, (_, index) => {
+          const hour = index + 9;
+          return { key: String(hour), label: `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`, revenue: 0, appointments: 0 };
+        })
+      : reportMode === 'monthly'
+        ? Array.from(
+            { length: new Date(Number(selectedYear), Number(selectedMonth), 0).getDate() },
+            (_, index) => ({ key: String(index + 1).padStart(2, '0'), label: String(index + 1), revenue: 0, appointments: 0 }),
+          )
+        : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+            .map((label, index) => ({ key: String(index + 1).padStart(2, '0'), label, revenue: 0, appointments: 0 }));
+    const byKey = new Map(buckets.map(bucket => [bucket.key, bucket]));
+    const keyFor = (date: string, time?: string) => reportMode === 'daily'
+      ? String(parseHour(time))
+      : reportMode === 'monthly'
+        ? date.slice(8, 10)
+        : date.slice(5, 7);
+
+    filteredData.transactions
+      .filter(item => item.paymentStatus === 'completed')
+      .forEach(item => {
+        const date = collectionDay(item);
+        const bucket = byKey.get(keyFor(date, item.time));
+        if (bucket) bucket.revenue += money(item.totalCost);
+      });
+    filteredData.storeOrders
+      .filter(order => order.paymentStatus === 'completed' && order.orderStatus !== 'cancelled')
+      .forEach(order => {
+        const date = storeCollectionDay(order);
+        const bucket = byKey.get(keyFor(date, order.orderDate));
+        if (bucket) bucket.revenue += money(order.totalAmount);
+      });
+    filteredData.appointments.forEach(appointment => {
+      const date = businessDay(appointment.date);
+      const bucket = byKey.get(keyFor(date, appointment.time));
+      if (bucket && appointment.status !== 'cancelled') bucket.appointments += 1;
+    });
+
+    return buckets;
+  }, [filteredData, reportMode, selectedMonth, selectedYear]);
+
   // Export to CSV Function
   const exportAllToCSV = () => {
     if(expenseScope!==expectedExpenseScope){toast.error('Wait for expense records to load before exporting.');return;}
@@ -410,7 +526,7 @@ export function DownloadDataTab() {
       const csvLines: string[] = [];
 
       // Header
-      csvLines.push(`"SALONIQ - ${reportMode === 'monthly' ? 'MONTHLY' : 'DAILY'} SALON REPORT"`);
+      csvLines.push(`"SALONIQ - ${reportMode.toUpperCase()} SALON REPORT"`);
       csvLines.push(`"Report Period","${periodLabel}"`);
       csvLines.push(`"Report Mode","${reportMode.toUpperCase()}"`);
       csvLines.push(`"Generated At","${format(new Date(), 'yyyy-MM-dd HH:mm:ss')}"`);
@@ -858,7 +974,7 @@ export function DownloadDataTab() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 reportMode === 'daily'
-                  ? "bg-amber-500 text-slate-950 shadow-md"
+                  ? "bg-amber-500 text-amber-950 shadow-md"
                   : "text-slate-400 hover:text-white"
               )}
             >
@@ -870,11 +986,23 @@ export function DownloadDataTab() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 reportMode === 'monthly'
-                  ? "bg-amber-500 text-slate-950 shadow-md"
+                  ? "bg-amber-500 text-amber-950 shadow-md"
                   : "text-slate-400 hover:text-white"
               )}
             >
               Monthly Report
+            </button>
+            <button
+              type="button"
+              onClick={() => setReportMode('yearly')}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                reportMode === 'yearly'
+                  ? "bg-amber-500 text-amber-950 shadow-md"
+                  : "text-slate-400 hover:text-white"
+              )}
+            >
+              Yearly Report
             </button>
           </div>
 
@@ -905,7 +1033,7 @@ export function DownloadDataTab() {
                 />
               </PopoverContent>
             </Popover>
-          ) : (
+          ) : reportMode === 'monthly' ? (
             /* Monthly Mode Month/Year Dropdown */
             <div className="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
               <CalendarIcon className="h-4 w-4 text-amber-400 ml-1.5" />
@@ -934,10 +1062,19 @@ export function DownloadDataTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="2024">2024</SelectItem>
-                  <SelectItem value="2025">2025</SelectItem>
-                  <SelectItem value="2026">2026</SelectItem>
-                  <SelectItem value="2027">2027</SelectItem>
+                  {reportYears.map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
+              <CalendarIcon className="h-4 w-4 text-amber-400 ml-1.5" />
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger aria-label="Yearly report year" className="w-[100px] h-8 text-xs bg-slate-900 border-slate-700 text-white font-medium">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {reportYears.map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -947,7 +1084,7 @@ export function DownloadDataTab() {
           <div className="flex items-center gap-2">
             <Button 
               size="sm"
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9 shadow-md cursor-pointer gap-1.5"
+              className="bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold text-xs h-9 shadow-md cursor-pointer gap-1.5"
               onClick={generatePDF}
             >
               <Download className="h-3.5 w-3.5" />
@@ -966,6 +1103,91 @@ export function DownloadDataTab() {
           </div>
         </div>
       </div>
+
+      {/* Analytics snapshot reused from the dashboard Analytics tab */}
+      <section aria-labelledby="download-analytics-heading" className="space-y-6">
+        <div>
+          <h3 id="download-analytics-heading" className="text-lg font-bold text-foreground">Analytics Snapshot</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Revenue, staff performance and business health for {filteredData.periodLabel}.
+          </p>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="min-w-0 space-y-6 xl:col-span-2">
+            <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+              <CardHeader className="flex flex-row items-center justify-between gap-4 p-4 pb-2">
+                <CardTitle className="flex min-w-0 items-center gap-2 text-base font-semibold">
+                  <BarChart3 className="h-4 w-4 shrink-0 text-amber-500" />
+                  <span className="truncate">Revenue Overview ({filteredData.periodLabel})</span>
+                </CardTitle>
+                <div className="shrink-0 text-right">
+                  <span className="text-xs text-muted-foreground">Total Revenue</span>
+                  <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                    ₹{filteredData.stats.totalRevenue.toLocaleString('en-IN')}
+                  </p>
+                </div>
+              </CardHeader>
+              <CardContent className="p-4 pt-2">
+                <div className="h-64 w-full min-w-0" role="img" aria-label={`Revenue and appointments chart for ${filteredData.periodLabel}`}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={revenueOverviewData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                      <XAxis dataKey="label" style={{ fontSize: '11px' }} minTickGap={12} />
+                      <YAxis yAxisId="revenue" style={{ fontSize: '11px' }} />
+                      <YAxis yAxisId="appointments" orientation="right" allowDecimals={false} style={{ fontSize: '11px' }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: '11px' }} />
+                      <Bar yAxisId="revenue" dataKey="revenue" name="Revenue (₹)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Line yAxisId="appointments" type="monotone" dataKey="appointments" name="Appointments" stroke="#f59e0b" strokeWidth={3} dot={false} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <StaffPerformanceWidget data={staffPerformanceRows} showViewAll={false} />
+          </div>
+
+          <div className="min-w-0 space-y-6">
+            <CustomerRetentionWidget />
+            <BusinessSummaryWidget />
+            <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b-2 border-slate-300 p-4 dark:border-slate-700">
+                <CardTitle className="flex items-center gap-2 text-sm font-bold">
+                  <Award className="h-4 w-4 text-amber-500" />
+                  Top Performers
+                </CardTitle>
+                <Badge variant="outline" className="max-w-[150px] truncate text-[10px] font-semibold">
+                  {filteredData.periodLabel}
+                </Badge>
+              </CardHeader>
+              <CardContent className="space-y-2 p-4">
+                {topPerformers.map((staff, index) => (
+                  <div key={staff.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg p-2 hover:bg-muted/40">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className={cn(
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white',
+                        index === 0 ? 'bg-amber-500' : index === 1 ? 'bg-slate-500' : index === 2 ? 'bg-amber-700' : 'bg-slate-700',
+                      )}>
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">{staff.name}</p>
+                        <p className="text-[11px] text-muted-foreground">{staff.servicesCount} services</p>
+                      </div>
+                    </div>
+                    <p className="shrink-0 text-xs font-bold text-foreground">₹{staff.revenue.toLocaleString('en-IN')}</p>
+                  </div>
+                ))}
+                {topPerformers.length === 0 && (
+                  <p className="py-8 text-center text-xs text-muted-foreground">No staff performance data for this period.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
 
       {/* Main Report Preview Content */}
       <div className="space-y-6">
@@ -1246,7 +1468,7 @@ export function DownloadDataTab() {
         </div>
 
         {/* Analytics Grid */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6">
           {/* Service Revenue */}
           <Card className="border-border/60 shadow-sm">
             <CardHeader className="pb-3">
@@ -1277,30 +1499,6 @@ export function DownloadDataTab() {
             </CardContent>
           </Card>
 
-          {/* Staff Performance */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-bold">Staff Performance</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {filteredData.analytics.staffPerformance.length > 0 ? (
-                filteredData.analytics.staffPerformance.map((staff, idx) => (
-                  <div key={idx} className="p-3 rounded-xl bg-muted/30 border border-border/40 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-bold">{staff.name}</p>
-                      <p className="text-[10px] text-muted-foreground">{staff.appointments} appointment(s)</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-black text-emerald-500">₹{staff.revenue.toFixed(0)}</p>
-                      <p className="text-[10px] text-muted-foreground">Avg ₹{staff.averageRevenue.toFixed(0)}</p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-xs text-muted-foreground">No staff performance recorded for this period.</p>
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

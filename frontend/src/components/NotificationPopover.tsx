@@ -11,6 +11,7 @@ import {
   CheckCheck, 
   Trash2, 
   ArrowRight,
+  Send,
   Sparkles,
   AlertTriangle
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useNotifications, NotificationItem } from '@/contexts/NotificationsContext';
 import { usePublicNotifications } from '@/contexts/PublicNotificationsContext';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
 
 export interface NotificationPopoverProps {
@@ -31,6 +33,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
   const [filter, setFilter] = useState<'all' | 'unread' | 'alerts' | 'appointments'>('all');
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   type DisplayNotification = NotificationItem & { source?: 'operational' | 'broadcast'; sourceId?: string };
   const notifications: DisplayNotification[] = [
@@ -83,7 +86,13 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
     if (filter === 'alerts') return n.type === 'stock' || n.type === 'payment';
     if (filter === 'appointments') return n.type === 'appointment' || n.type === 'cancelled';
     return true;
-  });
+  }).sort((a, b) => Number(a.read) - Number(b.read));
+
+  const notificationCenterPath = user?.role === 'MANAGER'
+    ? '/manager/notifications'
+    : user?.role === 'STAFF'
+      ? '/staff/notifications'
+      : '/admin/notifications';
 
   const handleNotificationClick = (item: DisplayNotification) => {
     if (item.source === 'broadcast' && item.sourceId) void markBroadcastRead(item.sourceId);
@@ -229,17 +238,36 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
         </div>
 
         {/* Footer */}
-        <div className="bg-muted/40 p-2.5 border-t border-border/50 text-center">
+        <div className={cn(
+          "bg-muted/40 p-2.5 border-t border-border/50",
+          user?.role === 'ADMIN' ? "grid grid-cols-2 gap-2" : "text-center",
+        )}>
           <button 
             onClick={() => {
               setIsOpen(false);
-              navigate('/admin');
+              navigate(notificationCenterPath);
             }}
-            className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center justify-center gap-1 w-full cursor-pointer"
+            className={cn(
+              "flex min-w-0 items-center gap-1 text-xs font-bold text-amber-600 hover:underline dark:text-amber-400 cursor-pointer",
+              user?.role === 'ADMIN' ? "justify-start text-left" : "w-full justify-center",
+            )}
           >
-            <span>View All Dashboard Alerts</span>
-            <ArrowRight className="h-3 w-3" />
+            <span className="truncate">View All Dashboard Alerts</span>
+            <ArrowRight className="h-3 w-3 shrink-0" />
           </button>
+          {user?.role === 'ADMIN' && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/admin/notifications/push');
+              }}
+              className="flex min-w-0 items-center justify-end gap-1 text-right text-xs font-bold text-violet-600 hover:underline dark:text-violet-400 cursor-pointer"
+            >
+              <Send className="h-3 w-3 shrink-0" />
+              <span className="truncate">Push Notification</span>
+            </button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

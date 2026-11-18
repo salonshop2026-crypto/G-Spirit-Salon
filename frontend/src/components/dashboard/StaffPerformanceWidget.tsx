@@ -4,10 +4,23 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStaff } from '@/contexts/StaffContext';
 import { useTally } from '@/contexts/TallyContext';
 
-export const StaffPerformanceWidget: React.FC = () => {
+export interface StaffPerformanceRow {
+  id: string;
+  name: string;
+  initials: string;
+  servicesCount: number;
+  revenue: number;
+}
+
+interface StaffPerformanceWidgetProps {
+  data?: StaffPerformanceRow[];
+  showViewAll?: boolean;
+}
+
+export const StaffPerformanceWidget: React.FC<StaffPerformanceWidgetProps> = ({ data, showViewAll = true }) => {
   const { employees } = useStaff();
   const { tallyItems } = useTally();
-  const staffPerformance = employees.map(employee => {
+  const calculatedPerformance = employees.map(employee => {
     const entries = tallyItems.filter(item => item.staffName === employee.name && item.paymentStatus === 'completed');
     const revenue = entries.reduce((sum, item) => sum + item.totalCost, 0);
     return {
@@ -19,6 +32,7 @@ export const StaffPerformanceWidget: React.FC = () => {
 
     };
   }).sort((a, b) => b.revenue - a.revenue);
+  const staffPerformance = data ?? calculatedPerformance;
 
   return (
     <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
@@ -27,9 +41,11 @@ export const StaffPerformanceWidget: React.FC = () => {
           <UserCheck className="h-4 w-4 text-emerald-500" />
           <span>Staff Performance</span>
         </CardTitle>
-        <button className="text-xs text-primary font-medium flex items-center hover:underline cursor-pointer">
-          View All <ArrowRight className="h-3 w-3 ml-1" />
-        </button>
+        {showViewAll && (
+          <button className="text-xs text-primary font-medium flex items-center hover:underline cursor-pointer">
+            View All <ArrowRight className="h-3 w-3 ml-1" />
+          </button>
+        )}
       </CardHeader>
       <CardContent className="p-4 pt-0">
         <div className="overflow-x-auto">

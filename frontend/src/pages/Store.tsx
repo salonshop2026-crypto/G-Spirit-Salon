@@ -49,6 +49,9 @@ import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { isSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { useInventory, InventoryItem } from '@/contexts/InventoryContext';
+import { businessCalendarDate, businessDay } from '@/utils/reporting';
+import { filterStoreOrdersByPeriod, summarizeStoreSales } from '@/utils/storeSalesAnalytics';
+import type { StoreSalesTimeframe } from '@/utils/storeSalesAnalytics';
 
 export default function Store() {
   const { 
@@ -439,14 +442,12 @@ export default function Store() {
 
   // Store Sales Analytics Modal state
   const [isSalesAnalyticsOpen, setIsSalesAnalyticsOpen] = useState(false);
-  const [salesTimeframe, setSalesTimeframe] = useState<'daily' | 'monthly' | 'yearly'>('daily');
-  const [selectedSalesDate, setSelectedSalesDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [selectedSalesMonth, setSelectedSalesMonth] = useState<string>(String(new Date().getMonth() + 1).padStart(2, '0'));
-  const [selectedSalesYear, setSelectedSalesYear] = useState<string>(String(new Date().getFullYear()));
+  const [salesTimeframe, setSalesTimeframe] = useState<StoreSalesTimeframe>('daily');
+  const [selectedSalesDate, setSelectedSalesDate] = useState<string>(() => businessDay(new Date().toISOString()));
+  const [selectedSalesMonth, setSelectedSalesMonth] = useState<string>(() => String(businessCalendarDate().getMonth() + 1).padStart(2, '0'));
+  const [selectedSalesYear, setSelectedSalesYear] = useState<string>(() => String(businessCalendarDate().getFullYear()));
 
-  const totalStoreRevenue = orders
-    .filter(o => o.orderStatus === 'completed' || o.paymentStatus === 'completed')
-    .reduce((sum, o) => sum + o.totalAmount, 0);
+  const totalStoreRevenue = useMemo(() => summarizeStoreSales(orders).totalRevenue, [orders]);
 
   const pendingOrdersCount = orders.filter(o =>
     o.orderStatus === 'pending' ||
@@ -455,44 +456,29 @@ export default function Store() {
     o.orderStatus === 'processing'
   ).length;
 
-  // Analytics filtering logic by Daily, Monthly, Yearly
-  const filteredAnalyticsOrders = orders.filter(ord => {
-    if (!ord.orderDate) return true;
-    const orderDateStr = ord.orderDate.split('T')[0];
-    if (salesTimeframe === 'daily') {
-      return orderDateStr === selectedSalesDate;
-    } else if (salesTimeframe === 'monthly') {
-      const targetMonthStr = `${selectedSalesYear}-${selectedSalesMonth.padStart(2, '0')}`;
-      return orderDateStr.startsWith(targetMonthStr);
-    } else if (salesTimeframe === 'yearly') {
-      return orderDateStr.startsWith(selectedSalesYear);
-    }
-    return true;
-  });
+  const analyticsOrdersToDisplay = useMemo(() => filterStoreOrdersByPeriod(orders, {
+    timeframe: salesTimeframe,
+    selectedDate: selectedSalesDate,
+    selectedMonth: selectedSalesMonth,
+    selectedYear: selectedSalesYear,
+  }), [orders, salesTimeframe, selectedSalesDate, selectedSalesMonth, selectedSalesYear]);
 
-  const analyticsOrdersToDisplay = filteredAnalyticsOrders.length > 0 ? filteredAnalyticsOrders : orders;
-  const totalAnalyticsRevenue = analyticsOrdersToDisplay.reduce((sum, o) => sum + o.totalAmount, 0);
-  const totalAnalyticsOrders = analyticsOrdersToDisplay.length;
-  const avgOrderValue = totalAnalyticsOrders > 0 ? Math.round(totalAnalyticsRevenue / totalAnalyticsOrders) : 0;
-  const completedPaymentsCount = analyticsOrdersToDisplay.filter(o => o.paymentStatus === 'completed').length;
+  const {
+    totalRevenue: totalAnalyticsRevenue,
+    totalOrders: totalAnalyticsOrders,
+    averageOrderValue: avgOrderValue,
+    completedPayments: completedPaymentsCount,
+    topSellingProducts,
+  } = useMemo(() => summarizeStoreSales(analyticsOrdersToDisplay), [analyticsOrdersToDisplay]);
 
-  const productSalesMap: { [key: string]: { name: string; quantity: number; revenue: number; image: string } } = {};
-  analyticsOrdersToDisplay.forEach(order => {
-    order.items.forEach(item => {
-      if (!productSalesMap[item.productId]) {
-        productSalesMap[item.productId] = {
-          name: item.productName,
-          quantity: 0,
-          revenue: 0,
-          image: item.productImage
-        };
-      }
-      productSalesMap[item.productId].quantity += item.quantity;
-      productSalesMap[item.productId].revenue += (item.price * item.quantity);
+  const availableSalesYears = useMemo(() => {
+    const years = new Set<string>([String(businessCalendarDate().getFullYear())]);
+    orders.forEach((order) => {
+      const year = businessDay(order.orderDate).slice(0, 4);
+      if (/^\d{4}$/.test(year)) years.add(year);
     });
-  });
-
-  const topSellingProducts = Object.values(productSalesMap).sort((a, b) => b.revenue - a.revenue);
+    return [...years].sort((a, b) => Number(b) - Number(a));
+  }, [orders]);
 
   return (
     <div className="min-w-0 max-w-full space-y-6 pb-12">
@@ -1595,9 +1581,7 @@ export default function Store() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="2026">2026</SelectItem>
-                        <SelectItem value="2025">2025</SelectItem>
-                        <SelectItem value="2024">2024</SelectItem>
+                        {availableSalesYears.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1611,9 +1595,7 @@ export default function Store() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="2026">2026</SelectItem>
-                        <SelectItem value="2025">2025</SelectItem>
-                        <SelectItem value="2024">2024</SelectItem>
+                        {availableSalesYears.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>

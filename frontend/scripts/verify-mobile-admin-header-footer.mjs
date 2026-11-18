@@ -37,20 +37,22 @@ function assert(condition, message) {
 }
 
 // -------------------------------------------------------------
-// 1. Manager Header: Assigned Shop Only & No Dropdown/Search
+// 1. Manager Header: Assigned Shop Only & Global Search Removed
 // -------------------------------------------------------------
 console.log('\n[1. Manager Header: Assigned Shop Name Only]');
 
-// 1.1 Manager mobile search button removed
+// 1.1 Global search controls removed from every role and breakpoint
 assert(
-  layoutCode.includes('!isAdmin && !isManager && (') && layoutCode.includes('aria-label="Toggle mobile search"'),
-  'Mobile search button is strictly hidden for both Admin and Manager on mobile'
+  !layoutCode.includes('aria-label="Toggle mobile search"') &&
+  !layoutCode.includes('Search customers, appointments, services...') &&
+  !layoutCode.includes('handleGlobalSearch'),
+  'Unused global search controls are removed from admin, manager, and staff headers'
 );
 
-// 1.2 Desktop search bar preserved for all roles
+// 1.2 Header no longer reserves desktop space for the removed search form
 assert(
-  layoutCode.includes('form onSubmit={handleGlobalSearch} className="relative flex-1 max-w-md hidden md:block"'),
-  'Desktop global search bar is fully preserved with hidden md:block'
+  !layoutCode.includes('max-w-md hidden md:block'),
+  'Desktop header does not retain the removed global search form or its width constraint'
 );
 
 // 1.3 Manager displays assigned shop name non-interactively (no DropdownMenuTrigger / no toggle)

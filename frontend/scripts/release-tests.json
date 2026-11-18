@@ -13,8 +13,10 @@
   "verify-dependency-compatibility.mjs",
   "verify-development-refresh.mjs",
   "verify-deployment-hardening.mjs",
+  "verify-dashboard-notification-center.mjs",
   "verify-dob-flow.mjs",
   "verify-download-revenue.mjs",
+  "verify-dashboard-download-analytics.mjs",
   "verify-homepage-content.mjs",
   "verify-homepage-privacy-db.mjs",
   "verify-hosted-api.mjs",
@@ -51,6 +53,7 @@
   "verify-staff-persistence.mjs",
   "verify-staff-mobile-responsiveness.mjs",
   "verify-store-order-flow.mjs",
+  "verify-store-sales-analytics.mjs",
   "verify-styles-youtube.mjs",
   "verify-homepage-reset-persistence.mjs",
   "verify-realtime-refresh.mjs"

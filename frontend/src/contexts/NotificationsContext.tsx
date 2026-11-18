@@ -16,8 +16,14 @@ export interface NotificationItem {
   priority: 'high' | 'medium' | 'low';
 }
 
+export interface NotificationHistoryItem extends NotificationItem {
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
 interface NotificationsContextType {
   notifications: NotificationItem[];
+  notificationHistory: NotificationHistoryItem[];
   unreadCount: number;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
@@ -43,6 +49,15 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
     return saved ? new Set(JSON.parse(saved)) : new Set();
   });
 
+  const [historyById, setHistoryById] = useState<Record<string, NotificationHistoryItem>>(() => {
+    try {
+      const saved = localStorage.getItem('salon_notification_history_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
   useEffect(() => {
     localStorage.setItem('salon_read_notifications', JSON.stringify(Array.from(readIds)));
   }, [readIds]);
@@ -50,6 +65,14 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   useEffect(() => {
     localStorage.setItem('salon_cleared_notifications', JSON.stringify(Array.from(clearedIds)));
   }, [clearedIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('salon_notification_history_v1', JSON.stringify(historyById));
+    } catch {
+      // Notification history remains available for this session when storage is unavailable.
+    }
+  }, [historyById]);
 
   // Dynamically compile real-time notifications from all app modules
   const notifications = useMemo(() => {
@@ -152,6 +175,33 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
     return notifications.filter(n => !n.read).length;
   }, [notifications]);
 
+  useEffect(() => {
+    if (notifications.length === 0) return;
+    const observedAt = new Date().toISOString();
+    setHistoryById(previous => {
+      const next = { ...previous };
+      let changed = false;
+      notifications.forEach(notification => {
+        const existing = previous[notification.id];
+        const updated: NotificationHistoryItem = {
+          ...notification,
+          firstSeenAt: existing?.firstSeenAt || observedAt,
+          lastSeenAt: observedAt,
+        };
+        if (!existing || existing.title !== updated.title || existing.message !== updated.message || existing.read !== updated.read || existing.actionUrl !== updated.actionUrl) {
+          next[notification.id] = updated;
+          changed = true;
+        }
+      });
+      return changed ? next : previous;
+    });
+  }, [notifications]);
+
+  const notificationHistory = useMemo(() => Object.values(historyById)
+    .filter(item => !clearedIds.has(item.id))
+    .map(item => ({ ...item, read: readIds.has(item.id) }))
+    .sort((a, b) => new Date(b.firstSeenAt).getTime() - new Date(a.firstSeenAt).getTime()), [historyById, clearedIds, readIds]);
+
   const markAsRead = (id: string) => {
     setReadIds(prev => {
       const updated = new Set(prev);
@@ -161,7 +211,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   };
 
   const markAllAsRead = () => {
-    setReadIds(new Set(notifications.map(n => n.id)));
+    setReadIds(new Set([...notifications.map(n => n.id), ...notificationHistory.map(n => n.id)]));
   };
 
   const clearNotification = (id: string) => {
@@ -176,6 +226,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
     <NotificationsContext.Provider
       value={{
         notifications,
+        notificationHistory,
         unreadCount,
         markAsRead,
         markAllAsRead,

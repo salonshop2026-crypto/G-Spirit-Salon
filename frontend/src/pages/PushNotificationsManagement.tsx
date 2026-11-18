@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   Bell,
   Send,
   Trash2,
@@ -23,6 +25,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 export default function PushNotificationsManagement() {
+  const navigate = useNavigate();
   const {
     notifications,
     createNotification,
@@ -124,6 +127,15 @@ export default function PushNotificationsManagement() {
 
   return (
     <div className="min-w-0 max-w-4xl mx-auto space-y-6 pb-12">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => navigate('/admin/notifications')}
+        className="-ml-3 gap-2 text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to notifications
+      </Button>
       {/* Page Header */}
       <div className="flex items-center gap-3 border-b border-border/40 pb-5">
         <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">

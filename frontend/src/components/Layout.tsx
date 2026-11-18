@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, type ChangeEvent } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Calendar,
   Store,
@@ -17,8 +16,6 @@ import {
   LogOut,
   User as UserIcon,
   UserPlus,
-  Bell,
-  Search,
   MapPin,
   Check,
   ChevronDown,
@@ -186,12 +183,6 @@ const allNavigation: NavItemDef[] = [
     adminOnly: true,
   },
   {
-    name: "Push Notifications",
-    href: "/admin/notifications",
-    icon: Bell,
-    adminOnly: true,
-  },
-  {
     name: "Settings",
     href: "/settings",
     icon: Settings,
@@ -250,21 +241,9 @@ export default function Layout({ children }: LayoutProps) {
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
   const [mounted, setMounted] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
   const logoInputRef = useRef<HTMLInputElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const { logo, saveLogo } = useSalonLogo();
-
-  const handleGlobalSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!globalSearchQuery.trim()) return;
-    const targetRoute = isManager 
-      ? `/manager/customers?search=${encodeURIComponent(globalSearchQuery.trim())}` 
-      : `/admin/customers?search=${encodeURIComponent(globalSearchQuery.trim())}`;
-    navigate(targetRoute);
-    setMobileSearchOpen(false);
-  };
 
   useEffect(() => {
     const header = headerRef.current;
@@ -281,18 +260,17 @@ export default function Layout({ children }: LayoutProps) {
       observer.disconnect();
       document.documentElement.style.removeProperty('--app-header-height');
     };
-  }, [mobileSearchOpen]);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (mobileSearchOpen) setMobileSearchOpen(false);
         if (sidebarOpen) setSidebarOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileSearchOpen, sidebarOpen]);
+  }, [sidebarOpen]);
 
   useEffect(() => {
     setMounted(true);
@@ -730,16 +708,6 @@ export default function Layout({ children }: LayoutProps) {
                 </DropdownMenu>
               )}
 
-              {/* Global Search Bar (Desktop) */}
-              <form onSubmit={handleGlobalSearch} className="relative flex-1 max-w-md hidden md:block">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  value={globalSearchQuery}
-                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
-                  placeholder="Search customers, appointments, services..."
-                  className="pl-9 text-xs h-9 bg-muted/40 border-border/60 focus-visible:ring-amber-500"
-                />
-              </form>
             </div>
 
             {/* Header Right Controls */}
@@ -749,20 +717,6 @@ export default function Layout({ children }: LayoutProps) {
                 ? "gap-0.5 min-[360px]:gap-1 sm:gap-1.5 md:gap-3"
                 : "space-x-1 sm:space-x-2 md:space-x-3"
             )}>
-              {/* Mobile Search Toggle (Hidden for Admin and Manager on mobile per design requirement) */}
-              {!isAdmin && !isManager && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-                  className="h-8 w-8 sm:h-9 sm:w-9 md:hidden text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="Search"
-                  aria-label="Toggle mobile search"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
-              )}
-
               {/* Notifications */}
               <div className={cn(isDarkNavRole && "text-gray-300 [&_button]:hover:bg-gray-800/80 [&_button]:hover:text-white md:text-foreground md:[&_button]:hover:bg-muted")}>
                 <NotificationPopover triggerClassName="shrink-0" />
@@ -854,30 +808,6 @@ export default function Layout({ children }: LayoutProps) {
             </div>
           </div>
 
-          {/* Mobile Collapsible Search Row */}
-          {mobileSearchOpen && (
-            <div className="md:hidden pt-2.5 pb-1 border-t border-border/40 mt-2">
-              <form onSubmit={handleGlobalSearch} className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  autoFocus
-                  value={globalSearchQuery}
-                  onChange={(e) => setGlobalSearchQuery(e.target.value)}
-                  placeholder="Search customers, appointments, services..."
-                  className="pl-9 pr-8 text-xs h-9 bg-muted/40 border-border/60 focus-visible:ring-amber-500 w-full"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMobileSearchOpen(false)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
-                  title="Close Search"
-                  aria-label="Close search"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </form>
-            </div>
-          )}
         </header>
 
         {/* Page View Body */}

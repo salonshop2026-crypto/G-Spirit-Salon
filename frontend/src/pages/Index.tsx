@@ -635,12 +635,12 @@ const Dashboard = () => {
           )}
         </div>
 
-        <div className="flex items-center w-full sm:w-auto justify-end gap-1.5 sm:gap-2">
+        <div className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end sm:gap-2">
           {!isTodaySelected && (
             <Button 
               variant="outline" 
               size="sm" 
-              className="text-xs h-9 border-2 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold gap-1 hidden sm:inline-flex"
+              className="hidden h-9 self-end border-2 border-amber-500/50 text-xs font-bold text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 sm:inline-flex"
               onClick={handleResetToToday}
             >
               <RotateCcw className="h-3.5 w-3.5" />

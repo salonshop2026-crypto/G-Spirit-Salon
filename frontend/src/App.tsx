@@ -84,6 +84,7 @@ const StylesManagement = lazy(() => import("./pages/StylesManagement"));
 const HeroManagement = lazy(() => import("./pages/HeroManagement"));
 const HomepageContentManagement = lazy(() => import("./pages/HomepageContentManagement"));
 const PushNotificationsManagement = lazy(() => import("./pages/PushNotificationsManagement"));
+const DashboardNotifications = lazy(() => import("./pages/DashboardNotifications"));
 const ServicesManagement = lazy(() => import("./pages/ServicesManagement"));
 const AccountDataProviders = lazy(() => import("./app/AccountDataProviders"));
 const OperationalDataProviders = lazy(() => import("./app/OperationalDataProviders"));
@@ -369,6 +370,11 @@ const App = () => {
                                 <Layout><Profile /></Layout>
                               </ProtectedRoute>
                             } />
+                            <Route path="/manager/notifications" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><DashboardNotifications /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/manager/*" element={<ManagerDashboard />} />
 
                             {/* Staff PWA Routes */}
@@ -381,6 +387,11 @@ const App = () => {
                             <Route path="/staff/expenses" element={<StaffDashboard />} />
                             <Route path="/staff/attendance" element={<StaffDashboard />} />
                             <Route path="/staff/profile" element={<StaffDashboard />} />
+                            <Route path="/staff/notifications" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'STAFF']}>
+                                <Layout><DashboardNotifications /></Layout>
+                              </ProtectedRoute>
+                            } />
                             <Route path="/staff/*" element={<StaffDashboard />} />
                             <Route path="/staff-dashboard" element={<Navigate to="/staff" replace />} />
 
@@ -477,6 +488,11 @@ const App = () => {
                               </ProtectedRoute>
                             } />
                             <Route path="/admin/notifications" element={
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
+                                <Layout><DashboardNotifications /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/admin/notifications/push" element={
                               <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><PushNotificationsManagement /></Layout>
                               </ProtectedRoute>
