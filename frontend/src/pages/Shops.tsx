@@ -200,11 +200,11 @@ export default function Shops() {
   const isManager = user?.role === 'MANAGER' && Boolean(user.shopId);
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2.5">
             <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
               <Store className="h-6 w-6" />
             </span>
@@ -299,9 +299,9 @@ export default function Shops() {
       {/* Filter and View Toolbar */}
       <Card className="bg-gradient-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
         <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative flex-1 min-w-0 w-full">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
                 placeholder="Search shops by name, address, or manager..."

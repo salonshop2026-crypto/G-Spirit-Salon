@@ -123,7 +123,7 @@ export function HomePage() {
   }, [displaySalonSpaces]);
 
   // Store products & orders from Admin Context (Data-driven sales ranking)
-  const { products: storeProducts, orders } = useStore();
+  const { products: storeProducts, orders, isProductsLoading } = useStore();
 
   // Bestsellers Sales Ranking Engine (Issue 2A)
   // Ranks products by confirmed completed orders (units sold -> revenue -> order count)
@@ -188,7 +188,7 @@ export function HomePage() {
   }, [storeProducts, orders]);
 
   // Live salon services from ServicesContext (reconciled against Tanmay Surse Hair.pdf)
-  const { services: liveServices, catalogError } = useServices();
+  const { services: liveServices, isLoading: servicesLoading, catalogError } = useServices();
 
   const dynamicGenderCatalog = useMemo<FeaturedServiceItem[]>(() => {
     const active = liveServices.filter(s => s.isActive !== false);
@@ -529,7 +529,13 @@ export function HomePage() {
 
         {/* 2x2 Grid of Service Cards */}
         <section className="mt-2.5 sm:mt-3 flex-1 flex flex-col justify-between">
-          {displayedServices.length === 0 ? (
+          {servicesLoading && liveServices.length === 0 ? (
+            <div role="status" aria-label="Loading featured services" className="grid grid-cols-2 gap-2.5 sm:gap-3.5 flex-1">
+              {[1, 2, 3, 4].map((item) => (
+                <div key={item} className="h-[142px] sm:h-[155px] rounded-2xl bg-stone-200 animate-pulse" />
+              ))}
+            </div>
+          ) : displayedServices.length === 0 ? (
             <div className="p-8 text-center bg-white rounded-2xl border border-[#EAE4D9] text-xs text-stone-500">
               {catalogError ? "Services are temporarily unavailable. Please try again later." : searchQuery.trim() ? `No services found matching "${searchQuery}".` : "No services are currently available for this selection."}
             </div>
@@ -631,12 +637,17 @@ export function HomePage() {
 
         {/* 2x2 Grid of Compact Product Cards (Ranked by Sales) */}
         <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mt-2 flex-1">
-          {bestsellerProducts.length === 0 && (
+          {isProductsLoading && storeProducts.length === 0 ? (
+            [1, 2, 3, 4].map((item) => (
+              <div key={item} className="h-44 rounded-2xl bg-stone-200 animate-pulse" />
+            ))
+          ) : bestsellerProducts.length === 0 ? (
             <p className="col-span-2 p-8 text-center text-sm text-stone-500">Products are currently unavailable. Please check back later.</p>
+          ) : (
+            bestsellerProducts.map((p) => (
+              <ProductCard key={p.id} p={p} variant="compact" />
+            ))
           )}
-          {bestsellerProducts.map((p) => (
-            <ProductCard key={p.id} p={p} variant="compact" />
-          ))}
         </div>
       </section>
     </div>

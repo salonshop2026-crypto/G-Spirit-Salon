@@ -159,12 +159,13 @@ export function AccountPage() {
 
   // Query genuine customer appointments from database
   const [dbAppointments, setDbAppointments] = useState<Appointment[]>([]);
-  const [loadingAppointments, setLoadingAppointments] = useState(false);
+  const [loadingAppointments, setLoadingAppointments] = useState(true);
 
   const fetchCustomerAppointments = useCallback(async () => {
     const phoneToFilter = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
     if (!isLoggedIn || (!phoneToFilter && !customerAuth.profile?.id) || !isSupabaseConfigured || !supabase) {
       setDbAppointments([]);
+      setLoadingAppointments(false);
       return;
     }
     setLoadingAppointments(true);
@@ -374,12 +375,13 @@ export function AccountPage() {
 
   // Real database customer store orders
   const [customerDbOrders, setCustomerDbOrders] = useState<StoreOrder[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loadingOrders, setLoadingOrders] = useState(true);
 
   const loadCustomerOrders = useCallback(async () => {
     const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
     if (!phoneToUse || phoneToUse.length < 10) {
       setCustomerDbOrders([]);
+      setLoadingOrders(false);
       return;
     }
     setLoadingOrders(true);
@@ -840,7 +842,7 @@ export function AccountPage() {
                         onClick={() => setBookingTime(slot)}
                         className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
                           bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
-                            ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs"
+                            ? "bg-amber-500 text-amber-950 border-amber-500 shadow-xs"
                             : "bg-background border-border text-foreground hover:bg-muted"
                         }`}
                       >
@@ -850,7 +852,7 @@ export function AccountPage() {
                   </div>
                 </div>
                 <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
-                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-slate-950 disabled:opacity-50 w-full md:w-auto">
+                <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-50 w-full md:w-auto">
                   {isBooking ? 'Requesting…' : 'Confirm Appointment'}
                 </button>
               </form>
@@ -873,7 +875,12 @@ export function AccountPage() {
             </div>
 
             {/* Real Appointments or Empty State */}
-            {allCustomerAppointments.length === 0 ? (
+            {loadingAppointments ? (
+              <div role="status" className="rounded-3xl border border-border bg-card p-10 text-center">
+                <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-500" />
+                <p className="mt-3 text-xs font-semibold text-muted-foreground">Loading your appointments…</p>
+              </div>
+            ) : allCustomerAppointments.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center space-y-3">
                 <div className="h-14 w-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 grid place-items-center mx-auto">
                   <Calendar className="h-7 w-7 text-amber-500" />
@@ -1067,7 +1074,12 @@ export function AccountPage() {
             </div>
 
             {/* Real Orders or Empty State */}
-            {customerOrders.length === 0 ? (
+            {loadingOrders ? (
+              <div role="status" className="rounded-3xl border border-border bg-card p-10 text-center">
+                <Loader2 className="mx-auto h-7 w-7 animate-spin text-brand" />
+                <p className="mt-3 text-xs font-semibold text-muted-foreground">Loading your orders…</p>
+              </div>
+            ) : customerOrders.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center space-y-3">
                 <div className="h-14 w-14 rounded-2xl bg-brand/10 text-brand grid place-items-center mx-auto">
                   <ShoppingBag className="h-7 w-7 text-brand" />
@@ -1363,7 +1375,7 @@ export function AccountPage() {
                         </div>
                         {!isSingle && (
                           <div className="absolute top-2.5 right-2.5">
-                            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase shadow-xs">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-black uppercase shadow-xs">
                               Before & After
                             </span>
                           </div>
@@ -1740,7 +1752,7 @@ export function AccountPage() {
                             onClick={() => setBookingTime(slot)}
                             className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all ${
                               bookingTime === slot || toDatabaseTime(bookingTime) === toDatabaseTime(slot)
-                                ? "bg-amber-500 text-slate-950 border-amber-500 shadow-xs"
+                                ? "bg-amber-500 text-amber-950 border-amber-500 shadow-xs"
                                 : "bg-background border-border text-foreground hover:bg-muted"
                             }`}
                           >
@@ -1751,7 +1763,7 @@ export function AccountPage() {
                     </div>
                     <input value={bookingNotes} onChange={e => setBookingNotes(e.target.value)} placeholder="Optional notes" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" />
                   </div>
-                  <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-slate-950 disabled:opacity-50 w-full md:w-auto">
+                  <button type="submit" disabled={isBooking || !!catalogError} className="rounded-full bg-amber-500 px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-50 w-full md:w-auto">
                     {isBooking ? 'Requesting…' : 'Confirm Appointment'}
                   </button>
                 </form>

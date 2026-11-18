@@ -495,10 +495,10 @@ export default function Store() {
   const topSellingProducts = Object.values(productSalesMap).sort((a, b) => b.revenue - a.revenue);
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {/* Header Bar */}
       <div className="flex flex-col gap-5 bg-card/60 dark:bg-card/40 p-5 rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md">
-        <div className="flex flex-col lg:flex-row lg:items-baseline gap-1.5 lg:gap-4 min-w-0">
+        <div className="flex flex-col xl:flex-row xl:items-baseline gap-1.5 xl:gap-4 min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 shrink-0">
             <StoreIcon className="h-6 w-6 text-amber-500" />
             Salon Store & Orders Panel

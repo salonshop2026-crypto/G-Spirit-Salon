@@ -256,9 +256,9 @@ export default function AttendanceManagement() {
   const isTodaySelected = selectedDate === todayKey;
 
   return (
-    <div className="space-y-6 pb-12 text-foreground animate-in fade-in duration-200">
+    <div className="min-w-0 max-w-full space-y-6 pb-12 text-foreground animate-in fade-in duration-200">
       {/* Greeting Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-4 sm:p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold">
             <CalendarCheck className="w-3.5 h-3.5" />
@@ -275,7 +275,7 @@ export default function AttendanceManagement() {
         </div>
 
         {/* Branch Context & Primary Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
           {/* Branch Filter: Locked Pill for Manager, Dropdown for Admin */}
           {isManager ? (
             <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-bold text-amber-700 dark:text-amber-300">

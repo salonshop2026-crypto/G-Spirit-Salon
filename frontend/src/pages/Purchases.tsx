@@ -471,7 +471,7 @@ export default function Purchases() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {purchases.some(p=>p.stockReviewRequired) && <div className="rounded border border-amber-500 p-3 space-y-3"><p>Historical purchase receipts need review before further payments.</p>{purchases.filter(p=>p.stockReviewRequired).map(p=><HistoricalPurchaseReview key={p.id} purchase={p}/>)}</div>}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -573,7 +573,7 @@ export default function Purchases() {
 
       {/* Filter & Search Toolbar */}
       <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-sm p-3.5 sm:p-4">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 sm:gap-4">
           {/* Search bar */}
           <div className="relative flex-1 w-full lg:max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -717,7 +717,7 @@ export default function Purchases() {
           {filteredPurchases.length > 0 ? (
             <>
               {/* Compact cards for phone and tablet layouts */}
-              <div className="block lg:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
+              <div className="block xl:hidden p-2.5 sm:p-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
                 {filteredPurchases.map((purchase) => {
                   const itemsSummary = (purchase.items || [])
                     .map(item => `${item.productName} (x${item.quantity})`)
@@ -878,7 +878,7 @@ export default function Purchases() {
               </div>
 
               {/* Compact desktop table — all columns fit without horizontal scrolling */}
-              <div className="hidden lg:block overflow-hidden">
+              <div className="hidden xl:block overflow-hidden">
                 <table className="w-full table-fixed text-[11px] xl:text-xs text-left">
                   <colgroup>
                     <col className="w-[14%]" />
@@ -1154,7 +1154,7 @@ export default function Purchases() {
               </div>
 
               <div className="space-y-2 border rounded-lg p-2.5 bg-card">
-                <div className="hidden lg:grid grid-cols-12 gap-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                <div className="hidden xl:grid grid-cols-12 gap-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                   <div className="col-span-5">Item Name</div>
                   <div className="col-span-2 text-center">Select Quantity</div>
                   <div className="col-span-2 text-right">Add Purchase Cost</div>

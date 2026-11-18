@@ -51,7 +51,12 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   const loadVersion=useRef(0);
   useEffect(() => {
     return subscribeToActiveShop((newId) => {
-      ++loadVersion.current; setCustomers([]); setActiveShopIdState(newId);
+      setActiveShopIdState(currentShop => {
+        if (currentShop === newId) return currentShop;
+        ++loadVersion.current;
+        setCustomers([]);
+        return newId;
+      });
     });
   }, []);
 

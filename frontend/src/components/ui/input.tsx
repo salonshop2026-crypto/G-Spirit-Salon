@@ -3,7 +3,14 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+  ({ className, type, onFocus, onClick, ...props }, ref) => {
+    const selectInitialZero = (event: React.FocusEvent<HTMLInputElement> | React.MouseEvent<HTMLInputElement>) => {
+      const currentValue = event.currentTarget.value.trim()
+      if (type === "number" && currentValue !== "" && Number(currentValue) === 0) {
+        event.currentTarget.select()
+      }
+    }
+
     return (
       <input
         type={type}
@@ -12,6 +19,14 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
           className
         )}
         ref={ref}
+        onFocus={(event) => {
+          onFocus?.(event)
+          if (!event.defaultPrevented) selectInitialZero(event)
+        }}
+        onClick={(event) => {
+          onClick?.(event)
+          if (!event.defaultPrevented) selectInitialZero(event)
+        }}
         {...props}
       />
     )

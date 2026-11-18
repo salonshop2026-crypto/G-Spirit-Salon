@@ -78,7 +78,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
     || pathname.startsWith('/manager/styles');
   const [styles, setStyles] = useState<StyleItem[]>([]);
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [publicShopId, setPublicShopId] = useState<number>(1);
   const [savedStyleIds, setSavedStyleIds] = useState<string[]>(() => {
     try {
@@ -104,7 +104,10 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
   // Fetch styles from Supabase
   const fetchStylesFromSupabase = useCallback(async () => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);

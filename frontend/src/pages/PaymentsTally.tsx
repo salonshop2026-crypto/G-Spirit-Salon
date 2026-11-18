@@ -191,18 +191,6 @@ export default function PaymentsTally() {
   const [expenseNote, setExpenseNote] = useState<string>('');
   const [isSubmittingExpense, setIsSubmittingExpense] = useState<boolean>(false);
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState<boolean>(false);
-  const desktopStaffSelectorRef = useRef<HTMLDivElement | null>(null);
-  const [desktopStaffSelectorHeight, setDesktopStaffSelectorHeight] = useState(0);
-
-  useEffect(() => {
-    const element = desktopStaffSelectorRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const updateHeight = () => setDesktopStaffSelectorHeight(element.getBoundingClientRect().height);
-    updateHeight();
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [shopStaff.length]);
 
   const openExpenseDialogForDate = (date: string) => {
     setExpenseDate(date);
@@ -557,11 +545,11 @@ export default function PaymentsTally() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+    <div className="min-w-0 max-w-7xl mx-auto space-y-6 pb-16">
       {/* 1. Header & Navigation Context */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border/60 pb-4">
-        <div className="min-w-0 lg:flex lg:items-center lg:gap-4">
-          <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-border/60 pb-4">
+        <div className="min-w-0 lg:flex-1">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5 whitespace-nowrap">
               <span className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-xs">
                 <Coins className="h-6 w-6 stroke-[2.5]" />
@@ -572,7 +560,7 @@ export default function PaymentsTally() {
               {isManagerShopLocked() ? 'Branch Staff Settlement & Tally' : 'Admin Commission & Staff Settlement'}
             </Badge>
           </div>
-          <p className="text-xs lg:text-sm text-muted-foreground mt-1 lg:mt-0 lg:max-w-xl lg:leading-snug">
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground lg:text-sm">
             Track daily appointments earnings (55% Admin / 45% Staff), log daily expenses, recover staff loans, and calculate monthly settlements.
           </p>
         </div>
@@ -623,7 +611,7 @@ export default function PaymentsTally() {
 
       <div className="contents md:block md:space-y-6">
       {/* 2. Staff Selector Bar (Desktop view - hidden on mobile) */}
-      <Card ref={desktopStaffSelectorRef} className="hidden md:block md:sticky md:top-[60px] md:z-30 bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <Card className="hidden md:block md:sticky md:top-[60px] md:z-30 bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-2 px-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -638,7 +626,7 @@ export default function PaymentsTally() {
           </div>
         </CardHeader>
         <CardContent className="p-2.5">
-          <div className="grid grid-cols-3 lg:grid-cols-5 xl:grid-cols-10 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-7 gap-1.5">
             {shopStaff.map((emp) => {
               const isSelected = emp.id === selectedStaff?.id;
               const hasLoan = (emp.credits || 0) > 0;
@@ -839,7 +827,7 @@ export default function PaymentsTally() {
           </div>
         </DialogHeader>
         <div className="p-4 space-y-4">
-          <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
             <div>
               <Label className="text-xs text-foreground font-semibold mb-1.5 block">Expense Date</Label>
               <Input
@@ -1024,11 +1012,15 @@ export default function PaymentsTally() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto lg:overflow-visible scrollbar-thin scrollbar-thumb-border">
+          <div
+            className="relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={`Daily earnings table for ${selectedStaff ? selectedStaff.name : 'staff'}, ${monthName} ${selectedYear}`}
+          >
             <table className="w-full text-xs text-left border-collapse">
               <thead
-                className="sticky z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
-                style={{ top: `${60 + desktopStaffSelectorHeight + 8}px` }}
+                className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
               >
                 <tr>
                   <th className="py-3 px-4">Staff Member</th>
@@ -1435,7 +1427,7 @@ export default function PaymentsTally() {
 
       {/* 5. Monthly Settlement Calculation & Final Admin Commission */}
       <div className="hidden md:block">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* Card A: Monthly Settlement Summary (Staff Payout) */}
         <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
           <CardHeader className="bg-muted/30 border-b border-border/60 pb-3">

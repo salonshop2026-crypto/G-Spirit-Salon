@@ -108,6 +108,7 @@ interface TaxFeeRow {id:string;shop_id?:number;name:string;type:StoreTaxFeeConfi
 interface CustomerOrderRow extends StoreOrderRow {items?:StoreOrderItemRow[];}
 interface StoreContextType {
   products: StoreProduct[];
+  isProductsLoading: boolean;
   orders: StoreOrder[];
   taxFeeConfigs: StoreTaxFeeConfig[];
   addProduct: (product: Omit<StoreProduct, 'id' | 'createdDate'>, inventorySource?: StoreInventorySource) => Promise<StoreProduct>;
@@ -160,6 +161,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const [scopedShopId, setScopedShopId] = useState<number | null>(null);
 
   const [products, setProducts] = useState<StoreProduct[]>(() => []);
+  const [isProductsLoading, setIsProductsLoading] = useState(true);
 
   const [orders, setOrders] = useState<StoreOrder[]>(() => []);
 
@@ -256,7 +258,10 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
   }, [isPublicStore, scopedShopId]);
 
   const fetchProductsFromSupabase = useCallback(async (requestedShopId?: number) => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase) {
+      setIsProductsLoading(false);
+      return;
+    }
     try {
       const shopId = requestedShopId ?? scopedShopId;
       if (!shopId) throw new Error('No authoritative shop scope is available for the store.');
@@ -340,6 +345,8 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       reportPersistenceError('store.load', error);
       if (isPublicStore) setProducts([]);
+    } finally {
+      setIsProductsLoading(false);
     }
   }, [isPublicStore, scopedShopId]);
 
@@ -964,6 +971,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     <StoreContext.Provider
       value={{
         products,
+        isProductsLoading,
         orders,
         taxFeeConfigs,
         addProduct,

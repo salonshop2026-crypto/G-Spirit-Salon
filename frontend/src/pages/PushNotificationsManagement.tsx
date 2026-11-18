@@ -123,7 +123,7 @@ export default function PushNotificationsManagement() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12">
+    <div className="min-w-0 max-w-4xl mx-auto space-y-6 pb-12">
       {/* Page Header */}
       <div className="flex items-center gap-3 border-b border-border/40 pb-5">
         <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">

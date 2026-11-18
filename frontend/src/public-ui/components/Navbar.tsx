@@ -87,6 +87,36 @@ export function Navbar() {
     navigateFromOverlay(to, 'sidebar', () => setOpen(false));
   };
 
+  const handleBookAppointment = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+
+    let hasSelectedServices = false;
+    try {
+      const savedIds = JSON.parse(
+        sessionStorage.getItem('saloniq_public_booking_service_ids') || '[]',
+      );
+      hasSelectedServices = Array.isArray(savedIds) && savedIds.length > 0;
+    } catch {
+      hasSelectedServices = false;
+    }
+
+    if (hasSelectedServices) {
+      navigate('/account?tab=appointments&booking=1');
+      return;
+    }
+
+    if (location.pathname === '/services') {
+      document.getElementById('service-catalog')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+      toast.info('Select at least one service to continue booking.');
+      return;
+    }
+
+    navigate('/services#service-catalog');
+  };
+
   const [likedCount, setLikedCount] = useState<number>(() => {
     try {
       const saved = localStorage.getItem("gspirit_liked_products");
@@ -387,6 +417,7 @@ export function Navbar() {
             {/* Book Appointment CTA on Desktop */}
             <Link
               to="/services"
+              onClick={handleBookAppointment}
               className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#C9982E] via-[#DDB04E] to-[#B38328] hover:from-[#B88722] hover:to-[#9F721E] text-stone-950 font-serif font-bold text-xs tracking-wider shadow-2xs hover:shadow-md transition-all active:scale-95"
             >
               <Calendar className="h-3.5 w-3.5 text-stone-950" />
@@ -757,7 +788,7 @@ export function Navbar() {
                     setNotificationsOpen(false);
                   });
                 }}
-                className="w-full py-3 rounded-2xl bg-[#1C1B1F] dark:bg-amber-500 hover:bg-black dark:hover:bg-amber-400 text-white dark:text-stone-950 text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
+                className="w-full py-3 rounded-2xl bg-[#1C1B1F] dark:bg-amber-500 hover:bg-black dark:hover:bg-amber-400 text-white dark:text-amber-950 text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 active:scale-[0.99]"
               >
                 <Scissors className="h-3.5 w-3.5" />
                 <span>Explore Salon Services</span>

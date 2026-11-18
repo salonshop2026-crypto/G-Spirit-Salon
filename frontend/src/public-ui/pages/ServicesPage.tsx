@@ -515,7 +515,7 @@ export function ServicesPage() {
   };
 
   return (
-    <main className={`min-h-screen bg-[#FAF8F5] pb-6 ${selectedServices.length > 0 ? "max-md:pb-32" : ""} text-stone-900 font-sans`}>
+    <main className={`min-h-screen bg-[#FAF8F5] ${selectedServices.length > 0 ? "pb-32 md:pb-28" : "pb-6"} text-stone-900 font-sans`}>
       {/* Top Header & Gender Toggle */}
       <div className="bg-[#FAF8F5] px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#EAE4D9]/60">
         <div className="flex items-center gap-2">
@@ -562,7 +562,7 @@ export function ServicesPage() {
           {catalogError} Booking is disabled until the salon configuration is corrected.
         </div>
       )}
-      {currentSections.length === 0 && (
+      {!isLoading && currentSections.length === 0 && (
         <div className="py-20 text-center max-w-md mx-auto px-4">
           <div className="h-12 w-12 rounded-full bg-[#EDE7DC] flex items-center justify-center mx-auto text-stone-500 mb-3">
             <Scissors className="h-6 w-6" />
@@ -577,7 +577,24 @@ export function ServicesPage() {
       )}
 
       {/* Services List: 4 in a Row per Section */}
-      <div className="px-2.5 sm:px-6 py-3 space-y-6 max-w-7xl mx-auto">
+      <div id="service-catalog" className="px-2.5 sm:px-6 py-3 space-y-6 max-w-7xl mx-auto scroll-mt-24" aria-busy={isLoading}>
+        {isLoading && currentSections.length === 0 && (
+          <div role="status" aria-label="Loading salon services" className="space-y-3">
+            <div className="h-7 w-28 rounded-lg bg-stone-200 animate-pulse" />
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
+                <div key={index} className="overflow-hidden rounded-2xl border border-[#EAE4D9] bg-white">
+                  <div className="aspect-[4/3] bg-stone-200 animate-pulse" />
+                  <div className="space-y-2 p-3">
+                    <div className="h-3.5 w-3/4 rounded bg-stone-200 animate-pulse" />
+                    <div className="h-3 w-1/3 rounded bg-stone-100 animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-stone-100 animate-pulse" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {currentSections.map((sec) => (
           <section key={sec.id} className="space-y-2.5">
             {/* Section Header */}
@@ -699,7 +716,7 @@ export function ServicesPage() {
 
       {/* Floating Selected Summary Bar (When 1+ services selected) */}
       {selectedServices.length > 0 && (
-        <div className="fixed bottom-18 max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] z-30 max-md:z-50 pointer-events-auto">
+        <div className="fixed bottom-6 max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] sm:max-w-[calc(100vw-2rem)] z-50 pointer-events-auto">
           <div className="flex items-center justify-between gap-3 bg-stone-950 text-white rounded-2xl p-3 shadow-2xl border border-stone-800 backdrop-blur-md">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#C9982E] to-[#E5B558] text-stone-950 font-black grid place-items-center text-sm shadow-inner shrink-0">

@@ -127,7 +127,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     || pathname.startsWith('/stores')
     || pathname.startsWith('/styles') || pathname.startsWith('/customer');
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const activeShopIdRef = useRef<number>(activeShopId);
   activeShopIdRef.current = activeShopId;
@@ -135,9 +135,10 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const [services,setServices]=useState<SalonService[]>([]);
   const serviceLoadVersion=useRef(0);
   // Re-load services for a specific shop
-  const loadServicesForShop = useCallback(async (shopId: number, failClosed = false) => {
+  const loadServicesForShop = useCallback(async (shopId: number, failClosed = false, clearExisting = false) => {
     const request=++serviceLoadVersion.current;
-    setServices([]); setIsLoading(true);
+    if (clearExisting) setServices([]);
+    setIsLoading(true);
     try {
       const cacheKey=getStorageKey(shopId);
       // Fetch fresh services from Supabase if online
@@ -196,7 +197,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       if(request!==serviceLoadVersion.current)return;
-      setServices([]);
+      if (clearExisting) setServices([]);
       reportPersistenceError('services.load', error);
       if (failClosed) {
         setServices([]);
@@ -225,17 +226,19 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     if (isPublicCatalog) {
       let cancelled=false;
       setServices([]);
+      setIsLoading(true);
       setCatalogError(null);
       void resolvePublicShopId()
         .then((shopId) => {
           if(cancelled)return;
           setActiveShopIdState(shopId);
           activeShopIdRef.current = shopId;
-          return loadServicesForShop(shopId, true);
+          return loadServicesForShop(shopId, true, true);
         })
         .catch((error: unknown) => {
           if(cancelled)return;
           setServices([]);
+          setIsLoading(false);
           setCatalogError(error instanceof Error ? error.message : 'The public catalog is unavailable.');
         });
       return ()=>{cancelled=true;++serviceLoadVersion.current;};
@@ -244,7 +247,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     const unsubscribe = subscribeToActiveShop((newShopId: number) => {
       activeShopIdRef.current=newShopId;
       setActiveShopIdState(newShopId);
-      void loadServicesForShop(newShopId);
+      void loadServicesForShop(newShopId, false, true);
     });
 
     // Initial dashboard load restores the authorized operational shop even when
@@ -253,14 +256,14 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     activeShopIdRef.current = dashboardShopId;
     setActiveShopIdState(dashboardShopId);
     setCatalogError(null);
-    void loadServicesForShop(dashboardShopId);
+    void loadServicesForShop(dashboardShopId, false, true);
 
     return () => {
       unsubscribe();
     };
   }, [isPublicCatalog, loadServicesForShop, resolvePublicShopId]);
 
-  useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop,isPublicCatalog);}});return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
+  useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop);}});return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
     requireSalonCloudinaryUrl(service.imageUrl || '', 'Service image');

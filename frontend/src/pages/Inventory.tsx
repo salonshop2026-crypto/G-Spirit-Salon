@@ -350,10 +350,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const lowStockCount = items.filter(item => item.stock <= item.minThreshold).length;
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {items.some(item=>item.stockReviewRequired) && <div className="rounded border border-amber-500 p-3 space-y-3"><p>Verify existing physical stock before using the new inventory controls.</p>{items.filter(item=>item.stockReviewRequired).map(item=><InventoryStockReview key={item.id} item={item}/>)}</div>}
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-5 rounded-xl border border-border/60 shadow-sm">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-4 sm:p-5 rounded-xl border border-border/60 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Package className="h-6 w-6 text-amber-500" />

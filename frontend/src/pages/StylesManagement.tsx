@@ -247,9 +247,9 @@ export default function StylesManagement() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2.5">
             <Sparkles className="h-7 w-7 text-primary" />
@@ -272,7 +272,7 @@ export default function StylesManagement() {
       {/* Filters Bar */}
       <Card className="bg-card/50 dark:bg-card border-2 border-slate-300 dark:border-slate-700 shadow-sm">
         <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row gap-4 justify-between items-center">
+          <div className="flex flex-col xl:flex-row gap-4 justify-between items-stretch xl:items-center">
             <div className="relative w-full md:w-80">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input

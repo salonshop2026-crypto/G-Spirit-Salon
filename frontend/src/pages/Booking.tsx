@@ -518,7 +518,7 @@ export default function Booking() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="min-w-0 max-w-7xl mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -719,7 +719,7 @@ export default function Booking() {
         <div className="space-y-6">
           <Card className="bg-card border-2 border-slate-300 dark:border-slate-700 shadow-md">
             <CardHeader className="pb-4 border-b-2 border-slate-300 dark:border-slate-700">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div>
                   <CardTitle className="text-lg font-extrabold flex items-center gap-2">
                     <Sparkles className="h-5 w-5 text-amber-500" />

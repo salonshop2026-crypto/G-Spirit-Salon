@@ -49,7 +49,9 @@
     "test:reporting": "node scripts/verify-download-revenue.mjs && node scripts/verify-reporting-providers.mjs",
     "test:reporting-db": "node scripts/verify-reporting-db.mjs",
     "release:check": "node scripts/verify-release.mjs",
-    "test:performance": "node scripts/verify-reporting-performance.mjs"
+    "test:performance": "node scripts/verify-reporting-performance.mjs",
+    "test:numeric-inputs": "node scripts/verify-numeric-input-zero-replacement.mjs",
+    "test:admin-tablet": "node scripts/verify-admin-tablet-responsiveness.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "6.0.2",

@@ -595,7 +595,7 @@ const Dashboard = () => {
   const weeklyRevenue = weeklyComboData.reduce((sum, item) => sum + item.revenue, 0);
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {zoomedImage && (
         <ImageModal 
           src={zoomedImage.src} 
@@ -797,7 +797,7 @@ const Dashboard = () => {
         </div>
 
         {showAllStats && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 pb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 pt-2 pb-4">
             <StatsCard title="Weekly Appts" value={weeklyComboData.reduce((sum, item) => sum + item.appointments, 0).toString()} description="Last 7 days" icon={<Calendar className="h-3.5 w-3.5" />} compact={true} />
             <StatsCard title="Weekly Rev" value={`₹${getPeriodRevenue(7).toLocaleString('en-IN')}`} description="Last 7 days" icon={<TrendingUp className="h-3.5 w-3.5" />} compact={true} />
             <StatsCard title="Monthly Rev" value={`₹${monthRevenue.toLocaleString('en-IN')}`} description="This month" icon={<TrendingUp className="h-3.5 w-3.5" />} compact={true} />
@@ -873,7 +873,7 @@ const Dashboard = () => {
           {/* Tab 1: Today's Appointments Table & Widgets Grid */}
           <TabsContent value="schedule" className="space-y-6">
             {/* Row 1: Desktop Side-by-Side Appointment Cards (>=lg) */}
-            <div className="hidden lg:grid lg:grid-cols-2 gap-6 items-stretch">
+            <div className="hidden xl:grid xl:grid-cols-2 gap-6 items-stretch">
               {/* Left Column: Today's Appointments Card */}
               <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col h-full bg-card">
                 <CardHeader className="p-3.5 sm:p-4 pb-2.5 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800">
@@ -1693,7 +1693,7 @@ const Dashboard = () => {
             </div>
 
             {/* Row 1: Mobile Unified Appointments Card with 3 Sub-Tabs (<lg) */}
-            <div className="block lg:hidden">
+            <div className="block xl:hidden">
               <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md flex flex-col bg-card">
                 {/* 3 Sub-tabs Navigation Bar */}
                 <div className="p-2.5 pb-0">
@@ -2570,9 +2570,9 @@ const Dashboard = () => {
           {/* Tab 2: Analytics */}
           <TabsContent value="analytics" className="space-y-6">
             {/* Analytics & Actions Overview: Revenue Overview, Staff Performance, Quick Actions, Alerts, Retention & Business Summary */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               {/* Left Column (2/3 width on desktop): Revenue Overview Chart & Staff Performance */}
-              <div className="lg:col-span-2 space-y-6">
+              <div className="xl:col-span-2 space-y-6">
                 {/* 7-Day Revenue & Appointments Overview Chart */}
                 <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
                   <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">

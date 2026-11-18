@@ -369,7 +369,7 @@ export default function ServicesManagement() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="min-w-0 max-w-7xl mx-auto space-y-6">
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/60 pb-5">
         <div>
@@ -459,9 +459,9 @@ export default function ServicesManagement() {
       {/* Filter and Search Bar */}
       <Card className="bg-card border-border/60 shadow-2xs">
         <CardContent className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
             {/* Search Input */}
-            <div className="relative lg:col-span-2">
+            <div className="relative sm:col-span-2 xl:col-span-2">
               <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
               <Input
                 placeholder="Search services by title, category, or notes..."
@@ -576,7 +576,7 @@ export default function ServicesManagement() {
         </Card>
       ) : (
         <div 
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5 items-stretch"
+          className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 xl:gap-5 items-stretch"
         >
           {filteredServices.map((service) => {
             const isActive = service.isActive !== false;

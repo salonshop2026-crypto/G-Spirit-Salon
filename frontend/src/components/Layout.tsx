@@ -234,6 +234,7 @@ export default function Layout({ children }: LayoutProps) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [location.pathname, dashboardTab]);
   const { user, isAuthenticated, logout } = useAuth();
+  const profileDisplayName = user?.fullName || user?.staffName || user?.userName || '';
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
   const isAdmin = !isStaff && !isManager;
@@ -335,6 +336,17 @@ export default function Layout({ children }: LayoutProps) {
       if (match) setSelectedBranch(match.name);
     });
   }, [branches]);
+
+  useEffect(() => {
+    const handleShopUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: number; name?: string }>).detail;
+      if (!Number.isSafeInteger(detail?.id) || !detail?.name) return;
+      setBranches(current => current.map(branch => branch.id === detail.id ? { ...branch, name: detail.name! } : branch));
+      if (detail.id === getActiveShopIdSync()) setSelectedBranch(detail.name);
+    };
+    window.addEventListener('saloniq_shop_updated', handleShopUpdated);
+    return () => window.removeEventListener('saloniq_shop_updated', handleShopUpdated);
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -799,11 +811,11 @@ export default function Layout({ children }: LayoutProps) {
                     >
                       <Avatar className="h-7 w-7 sm:h-7 sm:w-7 bg-amber-500 text-slate-950 font-bold shrink-0">
                         <AvatarFallback className="bg-amber-500 text-slate-950 font-bold text-xs">
-                          {(user.staffName || user.userName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
+                          {(profileDisplayName || (isStaff ? 'S' : isManager ? 'M' : 'A')).charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="hidden sm:flex flex-col text-left">
-                        <span className="text-xs font-bold leading-none">{user.staffName || user.userName || (isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner')}</span>
+                        <span className="text-xs font-bold leading-none">{profileDisplayName || (isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner')}</span>
                         <span className="text-[10px] text-muted-foreground">{isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Owner'}</span>
                       </div>
                     </Button>
@@ -811,7 +823,7 @@ export default function Layout({ children }: LayoutProps) {
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">
-                        <p className="text-xs font-bold">{user.staffName || user.userName}</p>
+                        <p className="text-xs font-bold">{profileDisplayName}</p>
                         <p className="text-[10px] text-muted-foreground">{isStaff ? 'Salon Stylist' : isManager ? 'Branch Manager' : 'Salon Owner'}</p>
                       </div>
                     </DropdownMenuLabel>

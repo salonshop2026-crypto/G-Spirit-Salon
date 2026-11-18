@@ -527,7 +527,7 @@ export default function HomepageContentManagement() {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6 max-w-6xl mx-auto pb-28 md:pb-16 px-1 sm:px-0">
+    <div className="min-w-0 max-w-6xl mx-auto space-y-5 sm:space-y-6 pb-28 md:pb-16 px-1 sm:px-0">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 border-b border-border/40 pb-4 sm:pb-5">
         <div className="flex items-start sm:items-center gap-3">
@@ -828,9 +828,9 @@ export default function HomepageContentManagement() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
               {/* Left Column: Portrait & Basic Credentials */}
-              <div className="lg:col-span-5 space-y-4">
+              <div className="xl:col-span-5 space-y-4">
                 <Card className="bg-card/70 border-border/70 p-4 space-y-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-amber-500">
                     Portrait & Header
@@ -977,7 +977,7 @@ export default function HomepageContentManagement() {
               </div>
 
               {/* Right Column: Bio Quote & 4 Metric Cards */}
-              <div className="lg:col-span-7 space-y-4">
+              <div className="xl:col-span-7 space-y-4">
                 <Card className="bg-card/70 border-border/70 p-4 space-y-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-amber-500">
                     Biography Quote / Narrative

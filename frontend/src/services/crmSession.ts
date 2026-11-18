@@ -2,6 +2,8 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export interface CrmUser {
   userName: string;
+  fullName?: string;
+  photoUrl?: string;
   email?: string;
   authUserId?: string;
   role: 'ADMIN' | 'MANAGER' | 'STAFF';
@@ -24,7 +26,7 @@ export async function resolveCrmSession(): Promise<{ user: CrmUser; token: strin
   if (!identity || identity.id !== session.user.id) return null;
 
   const { data: profile, error: profileError } = await supabase.from('profiles')
-    .select('id, user_name, role, shop_id, is_active, first_login').eq('id', identity.id).maybeSingle();
+    .select('id, user_name, full_name, photo_url, role, shop_id, is_active, first_login').eq('id', identity.id).maybeSingle();
   if (profileError) throw profileError;
   // Customer sessions can coexist with the public portal, but grant no CRM access.
   if (!profile || profile.is_active !== true || !['ADMIN', 'MANAGER', 'STAFF'].includes(profile.role)) return null;
@@ -52,7 +54,8 @@ export async function resolveCrmSession(): Promise<{ user: CrmUser; token: strin
   return {
     token: session.access_token,
     tokenExpiry: new Date(expiry * 1000),
-    user: { userName: profile.user_name || identity.email || '', email: identity.email, authUserId: identity.id,
+    user: { userName: profile.user_name || identity.email || '', fullName: profile.full_name || undefined,
+      photoUrl: profile.photo_url || undefined, email: identity.email, authUserId: identity.id,
       role, adminId: 1, shopId, staffId, staffName, firstLogin: profile.first_login ?? false,
       token: session.access_token },
   };

@@ -13,6 +13,9 @@ const orderMigration = read('supabase/migrations/20261028_transactional_public_o
 const services = read('frontend/src/contexts/ServicesContext.tsx');
 const store = read('frontend/src/contexts/StoreContext.tsx');
 const styles = read('frontend/src/contexts/StylesContext.tsx');
+const salonData = read('frontend/src/services/salonDataService.ts');
+const tally = read('frontend/src/contexts/TallyContext.tsx');
+const customers = read('frontend/src/contexts/CustomersContext.tsx');
 
 expect('Main Branch stored explicitly', catalogMigration.includes('public_catalog_shop_id'));
 expect('Two Admins supported', catalogMigration.includes('matching_admins < 1'));
@@ -30,6 +33,9 @@ expect('Public order RPC resolves Main Branch server-side', orderMigration.inclu
 expect('Public order total uses database prices', orderMigration.includes('sum(p.price * r.quantity)'));
 expect('Public order inventory change is atomic', orderMigration.includes("raise exception 'Inventory changed while the order was being placed'"));
 expect('Public frontend uses transactional order RPC', store.includes("rpc('create_public_store_order'"));
+expect('Repeated auth refresh does not emit a duplicate branch change', salonData.includes('if (activeShopIdState === nextShopId) return false;'));
+expect('Tally data is not cleared for the already-active branch', tally.includes('if (currentShop === shop) return currentShop;'));
+expect('Customer data is not cleared for the already-active branch', customers.includes('if (currentShop === newId) return currentShop;'));
 
 const failed = checks.filter((check) => !check.condition);
 for (const check of checks) console.log(`${check.condition ? 'PASS' : 'FAIL'} ${check.name}`);

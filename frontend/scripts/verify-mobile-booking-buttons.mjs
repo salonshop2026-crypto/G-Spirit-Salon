@@ -5,6 +5,7 @@ console.log('--- Verifying Mobile Booking Button Visibility & Functionality ---\
 
 const bookingPath = fileURLToPath(new URL('../src/pages/Booking.tsx', import.meta.url));
 const servicesPagePath = fileURLToPath(new URL('../src/public-ui/pages/ServicesPage.tsx', import.meta.url));
+const navbarPath = fileURLToPath(new URL('../src/public-ui/components/Navbar.tsx', import.meta.url));
 const accountPagePath = fileURLToPath(new URL('../src/public-ui/pages/AccountPage.tsx', import.meta.url));
 const mobileNavPath = fileURLToPath(new URL('../src/components/navigation/MobileBottomNav.tsx', import.meta.url));
 const mobileTabBarPath = fileURLToPath(new URL('../src/public-ui/components/MobileTabBar.tsx', import.meta.url));
@@ -12,6 +13,7 @@ const staffSelectorPath = fileURLToPath(new URL('../src/components/StaffAndTimeS
 
 if (!existsSync(bookingPath)) throw new Error(`Booking.tsx not found at: ${bookingPath}`);
 if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
+if (!existsSync(navbarPath)) throw new Error(`Navbar.tsx not found at: ${navbarPath}`);
 if (!existsSync(accountPagePath)) throw new Error(`AccountPage.tsx not found at: ${accountPagePath}`);
 if (!existsSync(mobileNavPath)) throw new Error(`MobileBottomNav.tsx not found at: ${mobileNavPath}`);
 if (!existsSync(mobileTabBarPath)) throw new Error(`MobileTabBar.tsx not found at: ${mobileTabBarPath}`);
@@ -19,6 +21,7 @@ if (!existsSync(staffSelectorPath)) throw new Error(`StaffAndTimeSelector.tsx no
 
 const bookingCode = readFileSync(bookingPath, 'utf8');
 const servicesCode = readFileSync(servicesPagePath, 'utf8');
+const navbarCode = readFileSync(navbarPath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
 const mobileNavCode = readFileSync(mobileNavPath, 'utf8');
 const mobileTabBarCode = readFileSync(mobileTabBarPath, 'utf8');
@@ -90,19 +93,19 @@ assert(
 );
 
 assert(
-  servicesCode.includes('z-30 max-md:z-50'),
-  'ServicesPage floating bar elevates to max-md:z-50 on mobile (<768px) while strictly retaining original z-30 on desktop'
+  servicesCode.includes('z-50 pointer-events-auto'),
+  'ServicesPage floating bar stays above page content on desktop and mobile'
 );
 
 assert(
-  servicesCode.includes('bottom-18') &&
-  servicesCode.includes('sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px]'),
-  'ServicesPage retains original desktop positioning classes (bottom-18, sm:w-[480px], sm:left-1/2)'
+  servicesCode.includes('bottom-6') &&
+  servicesCode.includes('sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] sm:max-w-[calc(100vw-2rem)]'),
+  'ServicesPage has a valid desktop bottom anchor and centered responsive width'
 );
 
 assert(
-  servicesCode.includes('max-md:pb-32'),
-  'ServicesPage main container adds max-md:pb-32 when services are selected, allowing the last service card to scroll clear'
+  servicesCode.includes('pb-32 md:pb-28'),
+  'ServicesPage leaves room for the floating action bar on mobile and desktop'
 );
 assert(
   servicesCode.includes('pb-6'),
@@ -128,6 +131,18 @@ assert(
 assert(
   servicesCode.includes("sessionStorage.setItem('saloniq_public_booking_service_ids'"),
   'preparePublicBooking sets saloniq_public_booking_service_ids in sessionStorage'
+);
+
+assert(
+  navbarCode.includes('onClick={handleBookAppointment}') &&
+  navbarCode.includes("sessionStorage.getItem('saloniq_public_booking_service_ids')"),
+  'Navbar Book Appointment action reads current selected services instead of becoming a no-op on /services'
+);
+
+assert(
+  navbarCode.includes("navigate('/account?tab=appointments&booking=1')") &&
+  navbarCode.includes("toast.info('Select at least one service to continue booking.')"),
+  'Navbar continues selected bookings and gives actionable feedback when no service is selected'
 );
 
 // -------------------------------------------------------------

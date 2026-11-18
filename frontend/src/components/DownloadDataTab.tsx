@@ -42,6 +42,7 @@ import { useServices } from '@/contexts/ServicesContext';
 import { useCustomers } from '@/contexts/CustomersContext';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useStore } from '@/contexts/StoreContext';
+import { usePurchases } from '@/contexts/PurchasesContext';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
@@ -82,6 +83,7 @@ export function DownloadDataTab() {
   const { services } = useServices();
   const { customers } = useCustomers();
   const { orders: storeOrders } = useStore();
+  const { purchases } = usePurchases();
   const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
   const [expenseRows, setExpenseRows] = useState<ReportExpenseRow[]>([]);
   const [expenseScope,setExpenseScope]=useState('');
@@ -199,6 +201,15 @@ export function DownloadDataTab() {
       const orderDate=order.paymentStatus==='completed'?storeCollectionDay(order):businessDay(order.orderDate);
       if(!orderDate)return false;
       return reportMode === 'daily' ? orderDate === periodKey : orderDate.startsWith(periodKey);
+    });
+
+    // Purchase invoices are exported as itemized records. Their expense impact is
+    // sourced from operational_expenses so the profit/loss summary is not counted twice.
+    const filteredPurchases = purchases.filter(purchase => {
+      if (Number(purchase.shopId) !== activeShopId) return false;
+      const purchaseDate = businessDay(purchase.purchaseDate);
+      if (!purchaseDate) return false;
+      return reportMode === 'daily' ? purchaseDate === periodKey : purchaseDate.startsWith(periodKey);
     });
 
     const workingStaff = employees.filter(emp => emp.available);
@@ -343,6 +354,7 @@ export function DownloadDataTab() {
       appointments: filteredAppointments,
       transactions: filteredTransactions,
       storeOrders: filteredStoreOrders,
+      purchases: filteredPurchases,
       staff: workingStaff,
       services: [...new Map(bookedServices.map(item => [item.id, item])).values()],
       expensesBreakdown: {
@@ -388,13 +400,13 @@ export function DownloadDataTab() {
       tallyRecords,
       dailySchedule: timeSlotsArr
     };
-  }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, employees, customers, services, expenseRows,expenseScope,expectedExpenseScope]);
+  }, [activeShopId, reportMode, selectedDate, selectedMonth, selectedYear, appointments, tallyItems, storeOrders, purchases, employees, customers, services, expenseRows,expenseScope,expectedExpenseScope]);
 
   // Export to CSV Function
   const exportAllToCSV = () => {
     if(expenseScope!==expectedExpenseScope){toast.error('Wait for expense records to load before exporting.');return;}
     try {
-      const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList } = filteredData;
+      const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList, purchases: purchaseList } = filteredData;
       const csvLines: string[] = [];
 
       // Header
@@ -442,8 +454,31 @@ export function DownloadDataTab() {
       }
       csvLines.push('');
 
+      // Itemized Purchase Invoices
+      csvLines.push(`"--- 4. PURCHASE INVOICES ---"`);
+      csvLines.push(`"Invoice #","Purchase Date","Supplier","Items","Total (INR)","Paid (INR)","Balance (INR)","Payment Status","Payment Mode"`);
+      if (purchaseList.length > 0) {
+        purchaseList.forEach(purchase => {
+          const itemSummary = purchase.items.map(item => `${item.productName} x ${item.quantity}`).join(', ');
+          csvLines.push(csvRow([
+            purchase.invoiceNumber,
+            purchase.purchaseDate,
+            purchase.supplierName,
+            itemSummary,
+            purchase.totalAmount.toFixed(2),
+            purchase.paidAmount.toFixed(2),
+            purchase.balanceAmount.toFixed(2),
+            purchase.paymentStatus,
+            purchase.paymentMode
+          ]));
+        });
+      } else {
+        csvLines.push(`"No purchase invoices for this period","","","","","","","",""`);
+      }
+      csvLines.push('');
+
       // Schedule & Appointments
-      csvLines.push(`"--- 4. SCHEDULE & APPOINTMENTS ---"`);
+      csvLines.push(`"--- 5. SCHEDULE & APPOINTMENTS ---"`);
       csvLines.push(`"Time Slot","Customer","Services","Staff","Status"`);
       let hasSchedule = false;
       dailySchedule.forEach(slot => {
@@ -456,7 +491,7 @@ export function DownloadDataTab() {
       csvLines.push('');
 
       // Tally Billing Records
-      csvLines.push(`"--- 5. TALLY & BILLING RECORDS ---"`);
+      csvLines.push(`"--- 6. TRANSACTIONS & TALLY RECORDS ---"`);
       csvLines.push(`"Collection / Entry Date","Time","Customer Name","Staff Name","Services","Amount (INR)","Payment Method","Status"`);
       if (tallyRecords.length > 0) {
         tallyRecords.forEach(rec => {
@@ -468,7 +503,7 @@ export function DownloadDataTab() {
       csvLines.push('');
 
       // Store Product Orders
-      csvLines.push(`"--- 6. ONLINE STORE ORDERS ---"`);
+      csvLines.push(`"--- 7. ONLINE STORE ORDERS ---"`);
       csvLines.push(`"Order #","Customer","Order Date","Items Count","Total Amount (INR)","Payment","Status","Collection Date"`);
       if (ordersList.length > 0) {
         ordersList.forEach(ord => {
@@ -480,7 +515,7 @@ export function DownloadDataTab() {
       csvLines.push('');
 
       // Service Revenue
-      csvLines.push(`"--- 7. SERVICE REVENUE BREAKDOWN ---"`);
+      csvLines.push(`"--- 8. SERVICE REVENUE ANALYTICS ---"`);
       csvLines.push(`"Service Name","Revenue (INR)","Percentage Share"`);
       if (analytics.serviceRevenue.length > 0) {
         const totalRev = stats.totalRevenue || 1;
@@ -494,7 +529,7 @@ export function DownloadDataTab() {
       csvLines.push('');
 
       // Staff Performance
-      csvLines.push(`"--- 8. STAFF PERFORMANCE ---"`);
+      csvLines.push(`"--- 9. STAFF PERFORMANCE ANALYTICS ---"`);
       csvLines.push(`"Staff Name","Collected Receipts","Total Revenue (INR)","Average Revenue per Receipt (INR)"`);
       if (analytics.staffPerformance.length > 0) {
         analytics.staffPerformance.forEach(st => {
@@ -527,7 +562,7 @@ export function DownloadDataTab() {
   const generatePDF = () => {
     if(expenseScope!==expectedExpenseScope){toast.error('Wait for expense records to load before exporting.');return;}
     try {
-      const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, storeOrders: ordersList } = filteredData;
+      const { periodLabel, stats, expensesBreakdown, analytics, tallyRecords, dailySchedule, purchases: purchaseList } = filteredData;
       const doc: jsPDF & { lastAutoTable?: { finalY: number } } = new jsPDF();
       let yPos = 20;
 
@@ -609,11 +644,54 @@ export function DownloadDataTab() {
 
       yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 35;
 
-      // Section 3: Schedule & Appointments
+      // Section 3: Itemized Purchase Invoices
+      if (yPos > 215) { doc.addPage(); yPos = 20; }
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('3. Purchase Invoices', 14, yPos);
+      yPos += 5;
+
+      if (purchaseList.length > 0) {
+        autoTable(doc, {
+          startY: yPos,
+          head: [['Invoice', 'Date', 'Supplier', 'Items', 'Total', 'Paid', 'Balance', 'Status']],
+          body: purchaseList.map(purchase => [
+            purchase.invoiceNumber,
+            purchase.purchaseDate,
+            purchase.supplierName,
+            purchase.items.map(item => `${item.productName} x ${item.quantity}`).join(', '),
+            `INR ${purchase.totalAmount.toFixed(2)}`,
+            `INR ${purchase.paidAmount.toFixed(2)}`,
+            `INR ${purchase.balanceAmount.toFixed(2)}`,
+            purchase.paymentStatus
+          ]),
+          theme: 'grid',
+          headStyles: { fillColor: [124, 58, 237], textColor: [255, 255, 255] },
+          styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak' },
+          columnStyles: {
+            0: { cellWidth: 22 },
+            1: { cellWidth: 20 },
+            2: { cellWidth: 28 },
+            3: { cellWidth: 42 },
+            4: { cellWidth: 22 },
+            5: { cellWidth: 20 },
+            6: { cellWidth: 20 },
+            7: { cellWidth: 20 }
+          }
+        });
+        yPos = doc.lastAutoTable?.finalY ? doc.lastAutoTable.finalY + 12 : yPos + 30;
+      } else {
+        doc.setFontSize(9);
+        doc.setTextColor(100);
+        doc.text('No purchase invoices for this period.', 14, yPos + 4);
+        yPos += 12;
+      }
+
+      // Section 4: Schedule & Appointments
       if (yPos > 230) { doc.addPage(); yPos = 20; }
       doc.setFontSize(13);
       doc.setTextColor(15, 23, 42);
-      doc.text('3. Schedule & Appointments', 14, yPos);
+      doc.text('4. Schedule & Appointments', 14, yPos);
       yPos += 5;
 
       const scheduleRows: Array<[string, string, string, string, string]> = [];
@@ -653,11 +731,11 @@ export function DownloadDataTab() {
         yPos += 12;
       }
 
-      // Section 4: Tally Billing Records
+      // Section 5: Transactions & Tally Records
       if (yPos > 230) { doc.addPage(); yPos = 20; }
       doc.setFontSize(13);
       doc.setTextColor(15, 23, 42);
-      doc.text('4. Tally & Billing Records', 14, yPos);
+      doc.text('5. Transactions & Tally Records', 14, yPos);
       yPos += 5;
 
       if (tallyRecords.length > 0) {
@@ -696,11 +774,11 @@ export function DownloadDataTab() {
         yPos += 12;
       }
 
-      // Section 5: Staff Performance
+      // Section 6: Staff Performance
       if (yPos > 230) { doc.addPage(); yPos = 20; }
       doc.setFontSize(13);
       doc.setTextColor(15, 23, 42);
-      doc.text('5. Staff Performance Summary', 14, yPos);
+      doc.text('6. Staff Performance Analytics', 14, yPos);
       yPos += 5;
 
       if (analytics.staffPerformance.length > 0) {
@@ -753,18 +831,25 @@ export function DownloadDataTab() {
       <p className="text-xs text-muted-foreground">Collections use Asia/Kolkata payment dates. Expenses use recorded dates and amounts. Average transaction is per collected receipt, including store collections. Historical paid store orders without a collection date are excluded.</p>
       {expenseScope!==expectedExpenseScope&&<p role="status" className="text-amber-700">Expense records are loading or unavailable. Financial exports are disabled until they load.</p>}
       {/* Report Options Header Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white shadow-xl border border-slate-800">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 p-5 rounded-2xl bg-slate-900 text-white shadow-xl border border-slate-800">
         <div>
-          <h3 className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 bg-clip-text text-transparent flex items-center gap-2">
-            <Download className="h-5 w-5 text-amber-400" /> Download Business Reports
+          <h3 className="text-xl font-extrabold tracking-tight text-amber-300 flex items-center gap-2">
+            <Download className="h-5 w-5 text-amber-400" /> Business Export Center
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Export comprehensive daily or monthly reports containing revenue, expenses, net profit, tally, and appointments.
+          <p className="text-xs text-slate-300 mt-1 max-w-2xl">
+            Download one branch-scoped report containing analytics, profit/loss, purchases, transactions, expenses and tally records.
           </p>
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Records included in each export">
+            {['Revenue analytics', 'Profit & loss', 'Purchases', 'Transactions & tally', 'Expenses'].map(label => (
+              <span key={label} className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200">
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Mode Selector & Date Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 xl:justify-end">
           {/* Report Mode Tabs */}
           <div className="bg-slate-800 p-1 rounded-xl flex items-center border border-slate-700">
             <button
@@ -900,7 +985,7 @@ export function DownloadDataTab() {
             </Badge>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
+          <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
             {/* Total Revenue */}
             <div className="bg-emerald-50 dark:bg-emerald-950/20 p-4 rounded-xl border-2 border-emerald-300 dark:border-emerald-800">
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Total Revenue</p>

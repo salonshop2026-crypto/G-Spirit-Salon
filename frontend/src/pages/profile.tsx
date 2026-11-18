@@ -34,8 +34,21 @@ import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudin
 import { provisionAccount } from '@/services/accountProvisioning';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 
+function splitShopDisplayName(value: string) {
+  const separatorIndex = value.lastIndexOf(' - ');
+  if (separatorIndex < 1) return { salonName: value, branchName: '' };
+  return {
+    salonName: value.slice(0, separatorIndex).trim(),
+    branchName: value.slice(separatorIndex + 3).trim(),
+  };
+}
+
+function composeShopDisplayName(salonName: string, branchName: string) {
+  return `${salonName.trim()} - ${branchName.trim()}`;
+}
+
 export default function ProfilePage() {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, refreshUserProfile, changePassword } = useAuth();
   const { logo, saveLogo } = useSalonLogo();
   const navigate = useNavigate();
 
@@ -49,16 +62,16 @@ export default function ProfilePage() {
 
   // Shop Form State
   const [shopData, setShopData] = useState({
-    shopName: 'SALONIQ Salon',
-    branchName: 'Main Branch',
-    phone: '+91 98765 43210',
-    email: 'info@saloniq.com',
-    address: '123 Beauty Avenue, Central City'
+    shopName: '',
+    branchName: '',
+    phone: '',
+    email: '',
+    address: ''
   });
 
   // Admin Form State
   const [adminData, setAdminData] = useState({
-    name: user?.userName || '',
+    name: user?.fullName || user?.userName || '',
     email: user?.email || '',
     phone: '',
     role: user?.role || 'ADMIN',
@@ -101,7 +114,7 @@ export default function ProfilePage() {
             setAdminPhoto(data.photo_url && isSalonCloudinaryUrl(data.photo_url) ? data.photo_url : '');
             setAdminData(prev => ({
               ...prev,
-              name: data.full_name || user.userName || '',
+              name: data.full_name || user.fullName || user.userName || '',
               email: data.email || user.email || '',
               phone: data.phone_number || '',
               gender: data.gender || '',
@@ -111,7 +124,7 @@ export default function ProfilePage() {
       }
       setAdminData(prev => ({
         ...prev,
-        name: user.userName || prev.name,
+        name: user.fullName || user.userName || prev.name,
         email: user.email || prev.email,
         role: user.role || prev.role
       }));
@@ -121,17 +134,19 @@ export default function ProfilePage() {
           const shopId = await getActiveShopId();
           const { data, error } = await supabase
             .from('shops')
-            .select('shop_name, owner_name, phone_number, address')
+            .select('shop_name, phone_number, email, address')
             .eq('id', shopId)
             .single();
           if (error) throw error;
           if (data) {
-            setShopData(prev => ({
-              ...prev,
-              shopName: data.shop_name || prev.shopName,
-              phone: data.phone_number || prev.phone,
-              address: data.address || prev.address
-            }));
+            const names = splitShopDisplayName(data.shop_name || '');
+            setShopData({
+              shopName: names.salonName,
+              branchName: names.branchName,
+              phone: data.phone_number || '',
+              email: data.email || '',
+              address: data.address || '',
+            });
           }
         } catch (error) {
           reportPersistenceError('settings.load', error);
@@ -192,6 +207,7 @@ export default function ProfilePage() {
         .eq('id', user.authUserId).select('photo_url').single();
       if (error || data?.photo_url !== photoUrl) throw error || new Error('Profile photo save was not confirmed.');
       setAdminPhoto(photoUrl);
+      await refreshUserProfile();
       toast.success('Profile photo saved.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Profile photo could not be saved.');
@@ -219,14 +235,28 @@ export default function ProfilePage() {
     try {
       const shopId = await getActiveShopId();
       if (!isSupabaseConfigured) throw new Error('Database connection is required.');
+      if (!shopData.shopName.trim() || !shopData.branchName.trim()) throw new Error('Salon and branch names are required.');
+      const persistedShopName = composeShopDisplayName(shopData.shopName, shopData.branchName);
       {
         const { data, error } = await supabase.from('shops').update({
-          shop_name: shopData.shopName,
-          phone_number: shopData.phone,
-          address: shopData.address,
+          shop_name: persistedShopName,
+          phone_number: shopData.phone.trim(),
+          email: shopData.email.trim().toLowerCase(),
+          address: shopData.address.trim(),
           updated_at: new Date().toISOString(),
-        }).eq('id', shopId).select('id').single();
+        }).eq('id', shopId).select('id, shop_name, phone_number, email, address').single();
         if (error || !data) throw error || new Error('Shop save was not confirmed.');
+        const names = splitShopDisplayName(data.shop_name);
+        setShopData({
+          shopName: names.salonName,
+          branchName: names.branchName,
+          phone: data.phone_number || '',
+          email: data.email || '',
+          address: data.address || '',
+        });
+        window.dispatchEvent(new CustomEvent('saloniq_shop_updated', {
+          detail: { id: Number(data.id), name: data.shop_name },
+        }));
       }
       toast.success('Shop details saved successfully!');
     } catch (error) {
@@ -261,9 +291,17 @@ export default function ProfilePage() {
           phone_number: adminData.phone.trim(),
           gender: adminData.gender || null,
           updated_at: new Date().toISOString(),
-        }).eq('id', user.authUserId).eq('role', 'ADMIN').select('id').single();
+        }).eq('id', user.authUserId).eq('role', 'ADMIN').select('id, full_name, phone_number, gender').single();
         if (error || !data) throw error || new Error('Admin save was not confirmed.');
+        setAdminData(prev => ({
+          ...prev,
+          name: data.full_name || prev.name,
+          phone: data.phone_number || '',
+          gender: data.gender || '',
+        }));
       }
+      const refreshed = await refreshUserProfile();
+      if (!refreshed) throw new Error('Admin profile was saved, but the active session could not be refreshed.');
       await loadAdminAccounts();
       toast.success('Admin profile details updated!');
     } catch (error) {
@@ -275,7 +313,7 @@ export default function ProfilePage() {
   };
 
   // Handle Change Password
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!passwordData.oldPassword) {
       toast.error('Please enter your current password.');
@@ -289,13 +327,30 @@ export default function ProfilePage() {
       toast.error('New password and confirm password do not match.');
       return;
     }
+    if (passwordData.oldPassword === passwordData.newPassword) {
+      toast.error('New password must be different from your current password.');
+      return;
+    }
 
     setSavingPassword(true);
-    setTimeout(() => {
-      setSavingPassword(false);
+    try {
+      const result = await changePassword({
+        userId: user?.adminId || 0,
+        oldPassword: passwordData.oldPassword,
+        newPassword: passwordData.newPassword,
+        confirmPassword: passwordData.confirmPassword,
+      });
+      if (!result.success) {
+        toast.error(result.message);
+        return;
+      }
       setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
-      toast.success('Password changed successfully!');
-    }, 800);
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Password could not be updated.');
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   if (user?.role === 'STAFF') {
@@ -303,7 +358,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div className="min-w-0 max-w-5xl mx-auto space-y-6 pb-12">
       {/* Page Title */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Salon Settings & Profile</h1>

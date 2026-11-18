@@ -12,7 +12,7 @@ async function resolve(options = {}) {
   const calls = [];
   const identity = { id: 'verified-user', email: 'real@example.com', user_metadata: { role: 'ADMIN' } };
   const session = { access_token: 'verified-access-token', user: identity, expires_at: Date.now() / 1000 + 3600 };
-  const profile = { id: identity.id, role: 'ADMIN', is_active: true, user_name: 'real', ...options.profile };
+  const profile = { id: identity.id, role: 'ADMIN', is_active: true, user_name: 'real', full_name: 'Real Admin', photo_url: 'https://example.com/admin.jpg', ...options.profile };
   const exports = {};
   const supabase = {
     auth: {
@@ -44,6 +44,8 @@ for (const field of ['identityError', 'sessionError', 'databaseError']) {
 }
 const admin = await resolve();
 assert.equal(admin.result.user.role, 'ADMIN');
+assert.equal(admin.result.user.fullName, 'Real Admin', 'The verified profile name hydrates the active CRM user');
+assert.equal(admin.result.user.photoUrl, 'https://example.com/admin.jpg', 'The verified profile photo hydrates the active CRM user');
 assert.equal(admin.calls[0][0], 'getUser'); tests++;
 const manager = await resolve({ profile: { role: 'MANAGER', shop_id: 2 } });
 assert.equal(manager.result.user.shopId, 2);
@@ -56,6 +58,18 @@ const auth = read('contexts/AuthContext-Loginpage.tsx');
 assert.ok(!auth.includes('createMockToken') && !auth.includes('passToTry') && !auth.includes('isKnownAdminDemo'));
 assert.ok(!auth.includes("localStorage.getItem('user')"));
 assert.ok(auth.includes('signInWithPassword(phone ? { phone, password } : { email: loginId, password })')); tests++;
+assert.ok(auth.includes('refreshUserProfile: checkAndRefreshToken'), 'Profile saves must refresh the shared authenticated user'); tests++;
+const profilePage = read('pages/profile.tsx');
+assert.ok(profilePage.includes('await refreshUserProfile()'), 'Admin detail saves must synchronize the header identity');
+assert.ok(profilePage.includes("select('id, full_name, phone_number, gender').single()"), 'Admin saves must confirm persisted values'); tests++;
+assert.ok(profilePage.includes("select('shop_name, phone_number, email, address')"), 'Shop settings must hydrate every editable persisted field');
+assert.ok(profilePage.includes("select('id, shop_name, phone_number, email, address').single()"), 'Shop saves must confirm every persisted field');
+assert.ok(profilePage.includes("new CustomEvent('saloniq_shop_updated'"), 'Shop saves must synchronize the active branch header'); tests++;
+assert.ok(profilePage.includes('await changePassword({'), 'Settings password form must call the authenticated password service');
+assert.ok(!profilePage.includes('setTimeout(() => {\n      setSavingPassword'), 'Settings must not simulate password changes'); tests++;
+const layout = read('components/Layout.tsx');
+assert.ok(layout.includes('user?.fullName || user?.staffName || user?.userName'), 'Header must prefer the persisted profile name'); tests++;
+assert.ok(layout.includes("addEventListener('saloniq_shop_updated'"), 'Header must react to saved shop names'); tests++;
 const supabaseClient = read('lib/supabase.ts');
 assert.ok(supabaseClient.includes('storageKey: `gspirit-${supabasePortalScope}-auth`'));
 const portalStorage = read('lib/portalAuthStorage.ts');
@@ -73,6 +87,7 @@ let exposed;
 let releaseValidation;
 let validation = async () => manager.result;
 const loginCalls = [];
+const passwordUpdateCalls = [];
 const react = {
   createContext: () => ({ Provider: 'provider' }), createElement: (_, props) => { exposed = props.value; },
   useState: initial => [initial, () => {}], useCallback: fn => fn, useRef: value => ({ current: value }), useEffect: () => {},
@@ -86,6 +101,7 @@ vm.runInNewContext(ts.transpileModule(auth, { compilerOptions: {
   require: name => name === 'react' ? react : name === '@/lib/supabase' ? {
     isSupabaseConfigured: true, supabase: { auth: {
       signInWithPassword: async credentials => { loginCalls.push(credentials); return { error: null }; },
+      updateUser: async updates => { passwordUpdateCalls.push(updates); return { data: { user: { id: 'verified-user' } }, error: null }; },
       signOut: async () => {},
     } },
   } : name === '@/services/crmSession' ? { resolveCrmSession: () => validation() }
@@ -103,6 +119,10 @@ assert.equal((await exposed.login('9876543210', 'staff-password')).success, true
 assert.equal(loginCalls[1].phone, '+919876543210', 'Staff can sign in with their mobile number');
 assert.equal((await exposed.login('admin', 'anything')).success, false);
 assert.equal(loginCalls.length, 2, 'Bare demo aliases do not become privileged accounts');
+const changed = await exposed.changePassword({ userId: 1, oldPassword: 'old-password', newPassword: 'new-password', confirmPassword: 'new-password' });
+assert.equal(changed.success, true, 'A verified current password can be replaced');
+assert.equal(loginCalls[2].password, 'old-password', 'The current password is re-authenticated without modification');
+assert.equal(passwordUpdateCalls[0].password, 'new-password', 'Supabase receives the new password');
 validation = () => new Promise(resolve => { releaseValidation = resolve; });
 const pending = exposed.login('real@example.com', 'real-password');
 for (let i = 0; i < 8 && !releaseValidation; i++) await Promise.resolve();

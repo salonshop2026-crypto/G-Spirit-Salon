@@ -35,7 +35,14 @@ export const TallyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const { appointments, applyPaymentResult } = useAppointments();
   const settlingRequests = useRef(new Map<string, string>());
   const loadVersion = useRef(0);
-  useEffect(() => subscribeToActiveShop(shop => { setTallyItems([]); setActiveShopId(shop); }), []);
+  useEffect(() => subscribeToActiveShop(shop => {
+    setActiveShopId(currentShop => {
+      if (currentShop === shop) return currentShop;
+      ++loadVersion.current;
+      setTallyItems([]);
+      return shop;
+    });
+  }), []);
   const loadTally = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     const request = ++loadVersion.current;

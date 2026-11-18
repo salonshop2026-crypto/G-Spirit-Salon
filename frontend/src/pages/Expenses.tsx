@@ -361,7 +361,7 @@ export default function Expenses() {
   );
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="min-w-0 max-w-full space-y-6 pb-12">
       {expensesLoading && (
         <p className="text-xs text-muted-foreground" role="status">Loading live shop expenses…</p>
       )}

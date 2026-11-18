@@ -65,6 +65,16 @@ try {
 
 const activeShopListeners = new Set<(shopId: number) => void>();
 
+function applyActiveShopId(shopId: number): boolean {
+  const nextShopId = Number(shopId);
+  if (!Number.isSafeInteger(nextShopId) || nextShopId <= 0) return false;
+  if (activeShopIdState === nextShopId) return false;
+  activeShopIdState = nextShopId;
+  localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
+  notifyActiveShopListeners();
+  return true;
+}
+
 export const createId = () => crypto.randomUUID();
 
 export const isUuid = (value?: string | null) =>
@@ -85,9 +95,7 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
     trustedStaffIdState = null;
     trustedStaffNameState = null;
     if (user?.shopId) {
-      activeShopIdState = Number(user.shopId);
-      localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
-      notifyActiveShopListeners();
+      applyActiveShopId(user.shopId);
     }
     return;
   }
@@ -121,24 +129,20 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
       }
     }
 
-    activeShopIdState = shId;
     isShopLockedToManager = true;
     isStaffLocked = true;
     trustedStaffIdState = sid;
     trustedStaffNameState = sname;
-    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
-    notifyActiveShopListeners();
+    applyActiveShopId(shId);
     return;
   }
 
   if (user?.role === 'MANAGER' && user.shopId) {
-    activeShopIdState = Number(user.shopId);
     isShopLockedToManager = true;
     isStaffLocked = false;
     trustedStaffIdState = null;
     trustedStaffNameState = null;
-    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
-    notifyActiveShopListeners();
+    applyActiveShopId(user.shopId);
     return;
   }
 
@@ -147,9 +151,7 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
   trustedStaffIdState = null;
   trustedStaffNameState = null;
   if (user?.shopId) {
-    activeShopIdState = Number(user.shopId);
-    localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
-    notifyActiveShopListeners();
+    applyActiveShopId(user.shopId);
   }
 }
 
@@ -197,11 +199,8 @@ export function setActiveShopId(shopId: number, adminOverride = false): boolean 
     trustedStaffNameState = null;
   }
   const idNum = Number(shopId);
-  if (isNaN(idNum) || idNum <= 0) return false;
-
-  activeShopIdState = idNum;
-  localStorage.setItem('saloniq_active_shop_id', String(activeShopIdState));
-  notifyActiveShopListeners();
+  if (!Number.isSafeInteger(idNum) || idNum <= 0) return false;
+  applyActiveShopId(idNum);
   return true;
 }
 

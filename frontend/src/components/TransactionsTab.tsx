@@ -299,9 +299,9 @@ export function TransactionsTab() {
     <div className="space-y-6">
       {/* Top Header & Mode Switcher Bar */}
       <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card p-3 sm:p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 min-w-0">
           {/* Left Title Section - arranged horizontally with clean compact alignment */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
               <BarChart3 className="h-4.5 w-4.5" />
             </div>
@@ -316,7 +316,7 @@ export function TransactionsTab() {
           </div>
 
           {/* Right Action Controls: Mode Switcher + Date/Month Filter + Search + Export */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto justify-start lg:justify-end">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full min-w-0 lg:flex-1 justify-start lg:justify-end">
             {/* Mode Switcher Tabs (Daily vs Monthly) */}
             <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 shrink-0">
               <button
@@ -418,13 +418,13 @@ export function TransactionsTab() {
             )}
 
             {/* Search Input */}
-            <div className="relative shrink-0 flex-1 sm:flex-initial">
+            <div className="relative order-last w-full min-w-0 sm:order-none sm:w-[180px] sm:flex-none xl:w-[170px]">
               <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 placeholder="Search transactions..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="pl-8 h-8 text-xs w-full sm:w-[145px] xl:w-[170px] border-slate-300 dark:border-slate-700"
+                className="pl-8 h-8 text-xs w-full min-w-0 border-slate-300 dark:border-slate-700"
               />
             </div>
 

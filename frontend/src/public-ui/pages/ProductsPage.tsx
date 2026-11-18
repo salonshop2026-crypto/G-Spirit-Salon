@@ -27,7 +27,7 @@ const sorts = [
 ] as const;
 
 export function ProductsPage() {
-  const { products: allStoreProducts } = useStore();
+  const { products: allStoreProducts, isProductsLoading } = useStore();
 
   // Only published products (non-draft) appear on the public store
   const products = useMemo(() => {
@@ -183,7 +183,7 @@ export function ProductsPage() {
             Store
           </h1>
           <p className="text-[11px] sm:text-xs text-stone-500 font-medium mt-0.5">
-            {products.length} products · {Math.max(0, brandList.length - 1)} brands
+            {isProductsLoading ? "Loading products…" : `${products.length} products · ${Math.max(0, brandList.length - 1)} brands`}
           </p>
         </div>
 
@@ -289,7 +289,19 @@ export function ProductsPage() {
       </div>
 
       {/* 4. Product Grid */}
-      {list.length === 0 ? (
+      {isProductsLoading && products.length === 0 ? (
+        <div role="status" aria-label="Loading salon products" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="overflow-hidden rounded-2xl border border-[#EAE4D9] bg-white">
+              <div className="aspect-square bg-stone-200 animate-pulse" />
+              <div className="space-y-2 p-3">
+                <div className="h-3.5 w-3/4 rounded bg-stone-200 animate-pulse" />
+                <div className="h-3 w-1/3 rounded bg-stone-100 animate-pulse" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : list.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#DACFBD] rounded-2xl bg-white/60 p-6">
           <Search className="h-10 w-10 mx-auto text-stone-400 mb-3" />
           <h3 className="font-serif font-bold text-lg text-stone-900">No products found</h3>

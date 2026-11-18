@@ -272,10 +272,10 @@ export default function TallyPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="min-w-0 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 min-w-0">
-          <h1 className="shrink-0 text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 lg:whitespace-nowrap">
+      <div className="flex flex-col xl:flex-row xl:items-center gap-2 xl:gap-4 min-w-0">
+          <h1 className="shrink-0 text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 xl:whitespace-nowrap">
             <BarChart3 className="h-6 w-6 text-amber-500" />
             Tally Records & Revenue Log
           </h1>
@@ -285,7 +285,7 @@ export default function TallyPage() {
       </div>
 
         {/* Sticky Action Bar (Mode Switcher + Date/Month Filter + Export Dropdown) */}
-        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center sm:justify-end gap-2 w-full p-2.5 bg-card/95 backdrop-blur-md border-2 border-slate-300 dark:border-slate-700 rounded-xl shadow-sm lg:sticky lg:top-[60px] lg:z-30">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center sm:justify-end gap-2 w-full p-2.5 bg-card/95 backdrop-blur-md border-2 border-slate-300 dark:border-slate-700 rounded-xl shadow-sm xl:sticky xl:top-[60px] xl:z-30">
           {/* Mode Switcher Tabs (Daily vs Monthly) */}
           <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
             <button

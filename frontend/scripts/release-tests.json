@@ -1,5 +1,6 @@
 [
   "verify-appointment-payments-db.mjs",
+  "verify-admin-tablet-responsiveness.mjs",
   "verify-appointment-payments.mjs",
   "verify-api-rate-limiting.mjs",
   "verify-booking-overlap-db.mjs",
@@ -27,6 +28,7 @@
   "verify-mobile-staff-modal.mjs",
   "verify-multi-shop-architecture.mjs",
   "verify-new-customer-detection.mjs",
+  "verify-numeric-input-zero-replacement.mjs",
   "verify-no-supabase-media-writes.mjs",
   "verify-storage-upload-block-db.mjs",
   "verify-paginated-reads.mjs",
@@ -35,6 +37,7 @@
   "verify-proxy-config.mjs",
   "verify-public-booking-flow.mjs",
   "verify-public-catalog-failure.mjs",
+  "verify-public-loading-stability.mjs",
   "verify-pwa-configuration.mjs",
   "verify-release-failure-safety.mjs",
   "verify-reporting-db.mjs",

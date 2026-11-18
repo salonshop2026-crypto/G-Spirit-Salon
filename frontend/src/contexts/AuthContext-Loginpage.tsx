@@ -13,6 +13,7 @@ interface AuthContextType {
   token: string | null;
   tokenExpiry: Date | null;
   checkAndRefreshToken: () => Promise<boolean>;
+  refreshUserProfile: () => Promise<boolean>;
   login: (userName: string, password: string) => Promise<{
     success: boolean;
     message: string;
@@ -145,13 +146,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const changePassword = async (data: { userId: number; oldPassword: string; newPassword: string; confirmPassword: string }) => {
     setIsLoading(true);
     try {
+      if (!data.oldPassword) throw new Error('Enter your current password.');
+      if (data.newPassword.length < 6) throw new Error('New password must be at least 6 characters long.');
       if (data.newPassword !== data.confirmPassword) throw new Error('Passwords do not match.');
+      if (data.oldPassword === data.newPassword) throw new Error('New password must be different from your current password.');
       const resolved = await resolveCrmSession();
       if (!resolved?.user.email) throw new Error('Please sign in again.');
       const { error: passwordError } = await supabase.auth.signInWithPassword({ email: resolved.user.email, password: data.oldPassword });
       if (passwordError) throw new Error('Your current password is incorrect.');
-      const { error } = await supabase.auth.updateUser({ password: data.newPassword });
-      if (error) throw error;
+      const { data: updatedIdentity, error } = await supabase.auth.updateUser({ password: data.newPassword });
+      if (error || !updatedIdentity.user) throw error || new Error('Password update was not confirmed.');
       return { success: true, message: 'Password changed successfully', statusCode: 200, timestamp: new Date().toISOString() };
     } catch (error) {
       return { success: false, message: error instanceof Error ? error.message : 'Unable to update password.',
@@ -166,7 +170,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [updateAuthState]);
 
   return <AuthContext.Provider value={{ user: authState.user, token: authState.token, tokenExpiry: authState.tokenExpiry,
-    login, logout, changePassword, checkAndRefreshToken, isLoading,
+    login, logout, changePassword, checkAndRefreshToken, refreshUserProfile: checkAndRefreshToken, isLoading,
     isAuthenticated: Boolean(authState.user && authState.token && authState.tokenExpiry && authState.tokenExpiry.getTime() > Date.now()),
   }}>{children}</AuthContext.Provider>;
 };
