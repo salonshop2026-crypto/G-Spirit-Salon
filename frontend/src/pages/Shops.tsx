@@ -38,7 +38,12 @@ import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { ShopRecord, shopService } from '@/services/shopService';
 import { ShopDetailsModal } from '@/components/shops/ShopDetailsModal';
 import { cn } from '@/lib/utils';
-import { normalizeShopName, parseOpeningHours, serializeOpeningHours } from '@/lib/shopHours';
+import {
+  FIXED_SHOP_CLOSES_AT,
+  FIXED_SHOP_OPENS_AT,
+  normalizeShopName,
+  serializeOpeningHours,
+} from '@/lib/shopHours';
 
 export default function Shops() {
   const { shopId: routeShopId } = useParams<{ shopId?: string }>();
@@ -61,8 +66,6 @@ export default function Shops() {
   const [editAddress, setEditAddress] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editOpensAt, setEditOpensAt] = useState('09:00');
-  const [editClosesAt, setEditClosesAt] = useState('21:00');
   const [isSavingQuickEdit, setIsSavingQuickEdit] = useState(false);
 
   const fetchShops = async () => {
@@ -109,9 +112,6 @@ export default function Shops() {
     setEditAddress(shop.address);
     setEditPhone(shop.phone);
     setEditEmail(shop.email);
-    const hours = parseOpeningHours(shop.openingHours);
-    setEditOpensAt(hours.opensAt);
-    setEditClosesAt(hours.closesAt);
   };
 
   const quickEditNameExists = Boolean(
@@ -127,10 +127,6 @@ export default function Shops() {
       toast.error('Shop name already exists.');
       return;
     }
-    if (editOpensAt >= editClosesAt) {
-      toast.error('Closing time must be later than opening time.');
-      return;
-    }
     const phoneVal = validateIndianPhone(editPhone);
     if (!phoneVal.isValid) {
       toast.error(phoneVal.error);
@@ -143,7 +139,7 @@ export default function Shops() {
         address: editAddress.trim(),
         phone: editPhone.trim(),
         email: editEmail.trim(),
-        openingHours: serializeOpeningHours(editOpensAt, editClosesAt),
+        openingHours: serializeOpeningHours(FIXED_SHOP_OPENS_AT, FIXED_SHOP_CLOSES_AT),
       });
       toast.success(`${editName} updated successfully`);
       setQuickEditShop(null);
@@ -751,13 +747,16 @@ export default function Shops() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold text-foreground">Opens At</Label>
-                  <Input type="time" value={editOpensAt} onChange={e => setEditOpensAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                  <Input value="09:00 AM" readOnly aria-readonly="true" className="h-9 text-xs bg-muted border-input text-foreground cursor-not-allowed" />
                 </div>
               </div>
 
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-foreground">Closes At</Label>
-                <Input type="time" value={editClosesAt} onChange={e => setEditClosesAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                <Input value="12:00 AM" readOnly aria-readonly="true" className="h-9 text-xs bg-muted border-input text-foreground cursor-not-allowed" />
+                <span className="text-[10px] text-muted-foreground block mt-0.5">
+                  Fixed closing time (midnight)
+                </span>
               </div>
 
               <div className="space-y-1">

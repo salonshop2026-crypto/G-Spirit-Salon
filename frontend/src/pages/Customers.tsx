@@ -25,7 +25,10 @@ import {
   UserCheck,
   RotateCcw,
   X,
-  Mail
+  Mail,
+  CreditCard,
+  PackageCheck,
+  PackageX
 } from "lucide-react";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { CustomerProfileModal } from "@/components/CustomerProfileModal";
@@ -72,12 +75,16 @@ export default function Customers() {
 
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
   const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager') || isManagerShopLocked());
+  const isAdmin = !isStaff && !isManager;
   const managerShopId = String(user?.shopId || getActiveShopIdSync());
+  const routeFilters = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const showPendingOnly = routeFilters.get('payment') === 'pending';
+  const requestedShop = routeFilters.get('shop');
 
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("name");
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('all');
-  const [selectedShop, setSelectedShop] = useState<string>(() => isManager ? managerShopId : "all");
+  const [selectedShop, setSelectedShop] = useState<string>(() => isManager ? managerShopId : (requestedShop || "all"));
   const [selectedStaff, setSelectedStaff] = useState<string>("all");
   const [shops, setShops] = useState<ShopOption[]>(DEFAULT_SHOPS);
   const [zoomedImage, setZoomedImage] = useState<ZoomedImage | null>(null);
@@ -86,8 +93,10 @@ export default function Customers() {
   useEffect(() => {
     if (isManager) {
       setSelectedShop(managerShopId);
+    } else if (requestedShop) {
+      setSelectedShop(requestedShop);
     }
-  }, [isManager, managerShopId]);
+  }, [isManager, managerShopId, requestedShop]);
 
   // Customer Profile Modal state
   const [selectedProfileCustomer, setSelectedProfileCustomer] = useState<Customer | null>(null);
@@ -155,6 +164,7 @@ export default function Customers() {
     setSelectedStaff("all");
     setGenderFilter("all");
     setSearchTerm("");
+    if (location.search) navigate(location.pathname, { replace: true });
   };
 
   // Check if a customer matches the active Shop and Staff filters
@@ -182,8 +192,9 @@ export default function Customers() {
 
         // Apply shop and staff filter
         const matchesShopAndStaff = doesCustomerMatchShopAndStaff(customer);
+        const matchesPayment = !showPendingOnly || Number(customer.pendingAmount || 0) > 0;
         
-        return matchesSearch && matchesGender && matchesShopAndStaff;
+        return matchesSearch && matchesGender && matchesShopAndStaff && matchesPayment;
       })
       .sort((a: Customer, b: Customer) => {
         // Apply sorting based on sortBy state
@@ -200,7 +211,7 @@ export default function Customers() {
             return 0;
         }
       });
-  }, [customers, searchTerm, genderFilter, sortBy, selectedShop, selectedStaff, appointments, tallyItems, employees]);
+  }, [customers, searchTerm, genderFilter, sortBy, selectedShop, selectedStaff, appointments, tallyItems, employees, showPendingOnly]);
 
   // Format price with Indian Rupee symbol
   const formatPrice = (price: number = 0) => {
@@ -221,6 +232,13 @@ export default function Customers() {
       console.error('Error formatting date:', error);
       return 'N/A';
     }
+  };
+
+  const getDaysSinceLastVisit = (lastVisit?: string) => {
+    if (!lastVisit) return '—';
+    const timestamp = new Date(lastVisit).getTime();
+    if (!Number.isFinite(timestamp)) return '—';
+    return Math.max(0, Math.floor((Date.now() - timestamp) / (1000 * 60 * 60 * 24)));
   };
 
   const getLoyaltyLevel = (visitCount: number = 0) => {
@@ -387,7 +405,7 @@ export default function Customers() {
                 </div>
 
                 {/* Reset Button (shows when any filter or search is active) */}
-                {(((!isManager && selectedShop !== 'all') || (isManager && selectedShop !== managerShopId)) || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '') && (
+                {(((!isManager && selectedShop !== 'all') || (isManager && selectedShop !== managerShopId)) || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -455,6 +473,25 @@ export default function Customers() {
                 onClick={() => setSelectedStaff('all')}
                 className="ml-1 hover:text-rose-500 rounded-full p-0.5 hover:bg-purple-200/50 dark:hover:bg-purple-900/50 cursor-pointer"
                 title="Remove staff filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {showPendingOnly && (
+            <Badge variant="outline" className="gap-1 border-rose-300 bg-rose-50 py-0.5 pl-2 pr-1.5 text-[11px] font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+              <CreditCard className="h-3 w-3 text-rose-600 dark:text-rose-400" />
+              <span>Pending payments only</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(location.search);
+                  next.delete('payment');
+                  navigate(`${location.pathname}${next.size ? `?${next.toString()}` : ''}`, { replace: true });
+                }}
+                className="ml-1 cursor-pointer rounded-full p-0.5 hover:bg-rose-200/60 hover:text-rose-600 dark:hover:bg-rose-900/60"
+                aria-label="Show all customers"
+                title="Show all customers"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -642,6 +679,23 @@ export default function Customers() {
                     </div>
                   </div>
 
+                  {isAdmin && (
+                    <div className="grid grid-cols-2 gap-1.5 text-center">
+                      <div className="p-1.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg">
+                        <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                          {customer.completedOrdersCount || 0}
+                        </div>
+                        <div className="text-[9px] text-emerald-700 dark:text-emerald-300 uppercase font-semibold">Completed orders</div>
+                      </div>
+                      <div className="p-1.5 bg-rose-50 dark:bg-rose-950/30 rounded-lg">
+                        <div className="text-xs font-bold text-rose-700 dark:text-rose-300 truncate">
+                          {customer.cancelledOrdersCount || 0}
+                        </div>
+                        <div className="text-[9px] text-rose-700 dark:text-rose-300 uppercase font-semibold">Cancelled orders</div>
+                      </div>
+                    </div>
+                  )}
+
                   <Button 
                     size="sm" 
                     variant="outline" 
@@ -658,8 +712,8 @@ export default function Customers() {
 
                 {/* Tablet & Desktop Detailed View (>= sm) */}
                 <div className="hidden sm:block space-y-4 flex-1">
-                  {/* Stats Row - 4 Cards including Pending */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 text-center">
+                  {/* Manager sees salon metrics; admin also sees store-order outcomes. */}
+                  <div className={`grid grid-cols-2 gap-2 sm:gap-2.5 text-center ${isAdmin ? 'lg:grid-cols-3 2xl:grid-cols-6' : 'sm:grid-cols-4'}`}>
                     <div className="p-2 sm:p-2.5 bg-accent/50 rounded-lg">
                       <div className="text-sm sm:text-base font-bold text-primary truncate">{customer.visitCount}</div>
                       <div className="text-[10px] sm:text-[11px] text-muted-foreground uppercase font-semibold">Visits</div>
@@ -688,10 +742,28 @@ export default function Customers() {
                     </div>
                     <div className="p-2 sm:p-2.5 bg-accent/50 rounded-lg">
                       <div className="text-sm sm:text-base font-bold text-primary truncate">
-                        {Math.floor((Date.now() - new Date(customer.lastVisit).getTime()) / (1000 * 60 * 60 * 24))}
+                        {getDaysSinceLastVisit(customer.lastVisit)}
                       </div>
                       <div className="text-[10px] sm:text-[11px] text-muted-foreground uppercase font-semibold">Days ago</div>
                     </div>
+                    {isAdmin && (
+                      <>
+                        <div className="p-2 sm:p-2.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg">
+                          <PackageCheck className="mx-auto mb-1 h-4 w-4 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+                          <div className="text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                            {customer.completedOrdersCount || 0}
+                          </div>
+                          <div className="text-[10px] sm:text-[11px] text-emerald-700 dark:text-emerald-300 uppercase font-semibold">Completed orders</div>
+                        </div>
+                        <div className="p-2 sm:p-2.5 bg-rose-50 dark:bg-rose-950/30 rounded-lg">
+                          <PackageX className="mx-auto mb-1 h-4 w-4 text-rose-600 dark:text-rose-300" aria-hidden="true" />
+                          <div className="text-sm sm:text-base font-bold text-rose-700 dark:text-rose-300 truncate">
+                            {customer.cancelledOrdersCount || 0}
+                          </div>
+                          <div className="text-[10px] sm:text-[11px] text-rose-700 dark:text-rose-300 uppercase font-semibold">Cancelled orders</div>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Pending Amount Alert Box */}
@@ -799,12 +871,12 @@ export default function Customers() {
               <Users className="h-12 w-12 mx-auto mb-4 opacity-40 text-muted-foreground" />
               <p className="text-lg font-semibold text-foreground">No customers found</p>
               <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                {selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== ''
-                  ? 'No customer records match the selected shop, staff, gender, or search criteria.'
+                {selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly
+                  ? 'No customer records match the selected shop, staff, payment, gender, or search criteria.'
                   : 'There are currently no customers recorded in the system.'}
               </p>
             </div>
-            {(selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '') && (
+            {(selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
               <Button onClick={handleResetFilters} variant="salon" className="gap-2 font-bold cursor-pointer">
                 <RotateCcw className="h-4 w-4" />
                 Reset All Filters

@@ -3,10 +3,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Customer } from '@/contexts/CustomersContext';
+import { Customer, useCustomers } from '@/contexts/CustomersContext';
 import { useTally } from '@/contexts/TallyContext';
 import { useAppointments } from '@/contexts/AppointmentsContext';
-import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText, Store, Cake } from 'lucide-react';
+import { Phone, Mail, Calendar, Clock, DollarSign, AlertCircle, CheckCircle2, User, Star, FileText, Store, Cake, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateOfBirth } from '@/lib/dateUtils';
 
@@ -20,16 +20,20 @@ interface CustomerProfileModalProps {
 }
 
 export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
-  customer,
+  customer: providedCustomer,
   open,
   onOpenChange,
   onBookAppointment,
 }) => {
   const { tallyItems, updatePaymentStatus } = useTally();
   const { appointments } = useAppointments();
+  const { customers, settlePendingBalance } = useCustomers();
   const [activeTab, setActiveTab] = useState<'pending' | 'history' | 'info'>('pending');
+  const [settlingItemId, setSettlingItemId] = useState<string | null>(null);
 
-  if (!customer) return null;
+  if (!providedCustomer) return null;
+  const customer = customers.find(item => item.id === providedCustomer.id && item.shopId === providedCustomer.shopId)
+    || providedCustomer;
 
   // Filter pending tally items for this customer
   const pendingTallyItems = tallyItems.filter(
@@ -75,12 +79,20 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     : customer.pendingAmount || 0;
 
   const handleSettlePayment = async (itemId: string, amount: number) => {
+    if (settlingItemId) return;
+    setSettlingItemId(itemId);
     try {
-      if (itemId === 'p-default') throw new Error('Open the original invoice to reconcile this customer balance.');
-      await updatePaymentStatus(itemId, 'completed');
+      const bill = pendingTallyItems.find(item => item.id === itemId);
+      if (itemId === 'p-default' || !bill?.appointmentId) {
+        await settlePendingBalance(customer.id, amount, totalPending, bill?.id);
+      } else {
+        await updatePaymentStatus(itemId, 'completed');
+      }
       toast.success(`Payment receipt of ₹${amount.toLocaleString('en-IN')} saved.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Payment was not confirmed.');
+    } finally {
+      setSettlingItemId(null);
     }
   };
 
@@ -215,8 +227,10 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                         size="sm"
                         className="h-6 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2"
                         onClick={() => handleSettlePayment(item.id, item.amount)}
+                        disabled={settlingItemId !== null}
+                        aria-busy={settlingItemId === item.id}
                       >
-                        Mark Paid
+                        {settlingItemId === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Mark Paid'}
                       </Button>
                     </div>
                   </div>
@@ -293,7 +307,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
           {onBookAppointment && (
             <Button
               size="sm"
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
+              className="bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold text-xs"
               onClick={() => {
                 onOpenChange(false);
                 onBookAppointment(customer.id);

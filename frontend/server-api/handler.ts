@@ -37,6 +37,7 @@ async function enforceRateLimit(path:string,user:{id:string;role:string}){
   if(!result.allowed){const retryAfter=Math.max(1,Number(result.retry_after_seconds)||policy.windowSeconds);throw new ApiError(429,'Too many requests. Please retry later.',{'Retry-After':String(retryAfter)});}
 }
 type CrmAccountPayload={role:'MANAGER'|'STAFF';email:string;password?:string;userName:string;fullName:string;phone:string;shopId:number;userId?:string;staffId?:string};
+function crmMobile(value:string){const digits=value.replace(/\D/g,'');const local=digits.length===12&&digits.startsWith('91')?digits.slice(2):digits;if(!/^[6-9]\d{9}$/.test(local))throw new ApiError(400,'Enter a valid 10-digit mobile number.');return local;}
 function serverSupabase(){
   const url=(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
@@ -48,12 +49,12 @@ async function parseAccountPayload(request:Request):Promise<CrmAccountPayload>{
   const raw=await request.text();if(Buffer.byteLength(raw)>32*1024)throw new ApiError(413,'Account request is too large.');
   let value:unknown;try{value=JSON.parse(raw);}catch{throw new ApiError(400,'Invalid JSON request.');}
   const body=value as Partial<CrmAccountPayload>;
-  const role=body.role,email=String(body.email||'').trim().toLowerCase(),password=body.password==null||body.password===''?undefined:String(body.password),userName=String(body.userName||'').trim(),fullName=String(body.fullName||'').trim(),phone=String(body.phone||'').trim(),shopId=Number(body.shopId);
+  const role=body.role,email=String(body.email||'').trim().toLowerCase(),password=body.password==null||body.password===''?undefined:String(body.password),fullName=String(body.fullName||'').trim(),phone=crmMobile(String(body.phone||body.userName||'')),shopId=Number(body.shopId);
   if(!['MANAGER','STAFF'].includes(String(role)))throw new ApiError(400,'Choose a valid CRM role.');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'Enter a valid login email.');
   if(password!==undefined&&password.length<6)throw new ApiError(400,'Password must contain at least 6 characters.');
-  if(!userName||!fullName||!Number.isSafeInteger(shopId)||shopId<=0)throw new ApiError(400,'Name, username, and branch are required.');
-  return {role:role as 'MANAGER'|'STAFF',email,password,userName,fullName,phone,shopId,userId:body.userId,staffId:body.staffId};
+  if(!fullName||!Number.isSafeInteger(shopId)||shopId<=0)throw new ApiError(400,'Name, mobile number, and branch are required.');
+  return {role:role as 'MANAGER'|'STAFF',email,password,userName:phone,fullName,phone,shopId,userId:body.userId,staffId:body.staffId};
 }
 async function upsertCrmAccount(request:Request,user:{role:string}){
   if(user.role!=='ADMIN')throw new ApiError(403,'Only an administrator can manage login accounts.');
@@ -61,6 +62,11 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
   const {data:shop,error:shopError}=await client.from('shops').select('id,is_available').eq('id',body.shopId).maybeSingle();
   if(shopError||!shop)throw new ApiError(400,'The selected branch does not exist.');
   let authUserId=body.userId&&/^[0-9a-f-]{36}$/i.test(body.userId)?body.userId:undefined;
+  if(!authUserId&&body.staffId){
+    const {data:staff,error}=await client.from('staff_members').select('profile_user_id').eq('id',body.staffId).maybeSingle();
+    if(error)throw new ApiError(502,'Could not check the staff login account.');
+    authUserId=staff?.profile_user_id||undefined;
+  }
   if(!authUserId){
     const {data:profile,error}=await client.from('profiles').select('id').eq('email',body.email).maybeSingle();
     if(error)throw new ApiError(502,'Could not check the existing login account.');
@@ -77,11 +83,11 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
     }
   }
   if(authUserId){
-    const {data,error}=await client.auth.admin.updateUserById(authUserId,{email:body.email,...(body.password?{password:body.password}:{}),email_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId}});
+    const {data,error}=await client.auth.admin.updateUserById(authUserId,{email:body.email,phone:`+91${body.phone}`,...(body.password?{password:body.password}:{}),email_confirm:true,phone_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId,phone_number:body.phone}});
     if(error||!data.user)throw new ApiError(400,error?.message||'Could not update the login account.');
   }else{
     if(!body.password)throw new ApiError(400,'A password is required when creating a login account.');
-    const {data,error}=await client.auth.admin.createUser({email:body.email,password:body.password,email_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId}});
+    const {data,error}=await client.auth.admin.createUser({email:body.email,phone:`+91${body.phone}`,password:body.password,email_confirm:true,phone_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId,phone_number:body.phone}});
     if(error||!data.user)throw new ApiError(400,error?.message||'Could not create the login account.');
     authUserId=data.user.id;
   }
@@ -91,7 +97,7 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
     const {error}=await client.from('shops').update({manager_id:authUserId,manager_name:body.fullName,manager_phone:body.phone,manager_email:body.email,updated_at:new Date().toISOString()}).eq('id',body.shopId);
     if(error)throw new ApiError(502,'Login was created, but the manager could not be linked to the branch.');
   }else if(body.staffId){
-    const {error}=await client.from('staff_members').update({profile_user_id:authUserId,email:body.email,user_name:body.userName,shop_id:body.shopId}).eq('id',body.staffId);
+    const {error}=await client.from('staff_members').update({profile_user_id:authUserId,email:body.email,phone_number:body.phone,user_name:body.userName,shop_id:body.shopId}).eq('id',body.staffId);
     if(error)throw new ApiError(502,'Login was created, but the staff member could not be linked to it.');
   }
   return json(200,{success:true,data:{userId:authUserId,email:body.email,role:body.role,shopId:body.shopId}});

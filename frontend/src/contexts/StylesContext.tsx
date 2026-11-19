@@ -153,47 +153,35 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Fetch Saved Styles for authenticated customer
-  const refetchSavedStyles = useCallback(async (phoneParam?: string) => {
-    const phone = phoneParam || localStorage.getItem('enrich_customer_phone');
-    if (!phone) {
-      // Unauthenticated: load generic local bookmarks
-      try {
-        const generic = localStorage.getItem('saloniq_saved_styles');
-        setSavedStyleIds(generic ? JSON.parse(generic) : []);
-      } catch {
-        setSavedStyleIds([]);
-      }
-      return;
-    }
-
-    // Try Supabase RPC first
+  const refetchSavedStyles = useCallback(async () => {
     if (isSupabaseConfigured && supabase) {
       try {
-        const { data, error } = await supabase.rpc('get_customer_saved_styles', {
-          p_customer_phone: phone
-        });
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session?.user) {
+          const { data, error } = await supabase.rpc('get_current_customer_saved_styles');
+          if (error) throw error;
 
-        if (!error && Array.isArray(data)) {
-          const ids = data.map((item: { style_id: string | number }) => String(item.style_id));
+          const rows = Array.isArray(data) ? data : [];
+          const ids = rows.map((item: { style_id: string | number }) => String(item.style_id));
           setSavedStyleIds(ids);
-          localStorage.setItem(`saloniq_saved_styles_${phone}`, JSON.stringify(ids));
+          const phone = localStorage.getItem('enrich_customer_phone');
+          if (phone) localStorage.setItem(`saloniq_saved_styles_${phone}`, JSON.stringify(ids));
           return;
-        } else if (error) {
-          console.warn('[StylesContext] get_customer_saved_styles error:', error.message);
         }
       } catch (err) {
-        console.warn('[StylesContext] Exception fetching saved styles:', err);
+        reportPersistenceError('styles.saved.fetch', err);
+        setSavedStyleIds([]);
+        return;
       }
     }
 
-    // Fallback to customer-specific localStorage
+    // Guests may keep device-local bookmarks, but authenticated customer data
+    // is always loaded from Supabase above.
     try {
-      const saved = localStorage.getItem(`saloniq_saved_styles_${phone}`);
-      if (saved) {
-        setSavedStyleIds(JSON.parse(saved));
-      }
+      const generic = localStorage.getItem('saloniq_saved_styles');
+      setSavedStyleIds(generic ? JSON.parse(generic) : []);
     } catch {
-      // ignore
+      setSavedStyleIds([]);
     }
   }, []);
 
@@ -204,8 +192,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
     // Listen to customer auth changes
     const handleAuthEvent = (e: Event) => {
-      const phone = e instanceof CustomEvent ? e.detail?.phone : undefined;
-      refetchSavedStyles(phone);
+      void refetchSavedStyles();
     };
     window.addEventListener('saloniq_customer_auth', handleAuthEvent);
 
@@ -407,11 +394,11 @@ export function StylesProvider({ children }: { children: ReactNode }) {
   };
 
   // Toggle Save Post (Bookmark)
-  const toggleSaveStyle = async (styleId: string, phoneParam?: string): Promise<boolean> => {
-    const phone = phoneParam || localStorage.getItem('enrich_customer_phone');
-    if (!phone) {
-      return false; // Not authenticated
-    }
+  const toggleSaveStyle = async (styleId: string, _phoneParam?: string): Promise<boolean> => {
+    if (!isSupabaseConfigured || !supabase || !isUuid(styleId)) return false;
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session?.user) return false;
 
     const isAlreadySaved = savedStyleIds.includes(styleId);
     const newSaved = !isAlreadySaved;
@@ -422,29 +409,20 @@ export function StylesProvider({ children }: { children: ReactNode }) {
       : savedStyleIds.filter(id => id !== styleId);
 
     setSavedStyleIds(updated);
-    localStorage.setItem(`saloniq_saved_styles_${phone}`, JSON.stringify(updated));
-    localStorage.setItem('saloniq_saved_styles', JSON.stringify(updated));
-
-    // Supabase RPC
-    if (isSupabaseConfigured && supabase && isUuid(styleId)) {
-      try {
-        const { data, error } = await supabase.rpc('toggle_customer_saved_style', {
-          p_customer_phone: phone,
-          p_style_id: styleId,
-          p_shop_id: publicShopId
-        });
-
-        if (!error && typeof data === 'boolean') {
-          return data;
-        } else if (error) {
-          console.warn('[StylesContext] toggle_customer_saved_style RPC error:', error.message);
-        }
-      } catch (err) {
-        console.warn('[StylesContext] toggle_customer_saved_style exception:', err);
-      }
+    try {
+      const { data, error } = await supabase.rpc('toggle_current_customer_saved_style', {
+        p_style_id: styleId,
+        p_shop_id: publicShopId
+      });
+      if (error) throw error;
+      const persistedState = typeof data === 'boolean' ? data : newSaved;
+      await refetchSavedStyles();
+      return persistedState;
+    } catch (err) {
+      setSavedStyleIds(savedStyleIds);
+      reportPersistenceError('styles.saved.toggle', err);
+      return isAlreadySaved;
     }
-
-    return newSaved;
   };
 
   const isStyleSaved = (styleId: string): boolean => {

@@ -93,7 +93,7 @@ function friendlyAuthMessage(message: string): string {
   if (normalized.includes('rate') || normalized.includes('too many') || normalized.includes('over_email_send_rate_limit')) {
     return 'Too many verification requests. Please wait a minute before requesting another code.';
   }
-  if (normalized.includes('already registered') || normalized.includes('already been registered')) return 'An account already exists for this email. Please sign in instead.';
+  if (normalized.includes('already registered') || normalized.includes('already been registered') || normalized.includes('email address already exists')) return 'This email address is already registered. Please use a different email address to create a new account.';
   return message;
 }
 
@@ -229,6 +229,16 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       return { success: false, message: 'Enter a valid 10-digit Indian mobile number.' };
     }
     const cleanDob = normalizePastDate(details.dob);
+    const { data: emailAvailable, error: availabilityError } = await supabase.rpc('customer_signup_email_available', {
+      p_email: email,
+    });
+    if (availabilityError) {
+      return { success: false, message: 'Unable to verify this email address right now. Please try again.' };
+    }
+    if (emailAvailable !== true) {
+      return { success: false, message: 'This email address is already registered. Please use a different email address to create a new account.' };
+    }
+
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password: details.password,
@@ -245,20 +255,6 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     });
     if (error) return { success: false, message: friendlyAuthMessage(error.message) };
 
-    // Broadcast customer registration event so any open CRM tab or context can update
-    try {
-      window.dispatchEvent(new CustomEvent('saloniq_customer_registered', {
-        detail: {
-          name: details.name.trim(),
-          email,
-          phone: `+91${cleanPhone}`,
-          gender: details.gender,
-        }
-      }));
-    } catch {
-      // ignore
-    }
-
     if (signUpData?.session) {
       void syncCustomerSession(signUpData.session);
     }
@@ -274,6 +270,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       if (!customerProfile) {
         return { success: false, message: 'Email verified, but the customer profile could not be prepared. Please contact support before continuing.' };
       }
+      window.dispatchEvent(new CustomEvent('saloniq_customer_registered', { detail: customerProfile }));
       return { success: true, message: 'Your email is verified and your customer account is ready.' };
     } catch {
       console.error('[CustomerAuth] Customer profile creation failed after OTP verification.');

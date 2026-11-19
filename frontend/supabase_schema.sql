@@ -69,7 +69,10 @@ create table if not exists public.appointments (
   service_ids bigint[] not null default '{}', service_names text[] not null default '{}',
   appointment_date date not null, appointment_time time not null,
   status text not null default 'scheduled' check (status in ('scheduled','in_progress','completed','cancelled')),
-  total numeric(12,2) not null default 0, notes text,
+  total numeric(12,2) not null default 0,
+  paid_amount numeric(12,2) not null default 0,
+  payment_status text not null default 'pending' check (payment_status in ('pending','partial','completed')),
+  notes text,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 
@@ -90,6 +93,7 @@ create table if not exists public.inventory_items (
 create table if not exists public.inventory_in_use (
   id uuid primary key default uuid_generate_v4(),
   item_id uuid not null references public.inventory_items(id) on delete cascade,
+  shop_id bigint not null references public.shops(id) on delete cascade,
   quantity integer not null check (quantity > 0), assigned_station text,
   opened_date date not null default current_date, notes text, created_at timestamptz not null default now()
 );
@@ -107,6 +111,7 @@ create table if not exists public.store_products (
 create table if not exists public.store_orders (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint not null references public.shops(id) on delete cascade,
+  customer_id uuid references public.customers(id) on delete set null,
   order_number text unique not null, customer_name text not null, customer_phone text not null,
   delivery_type text not null check (delivery_type in ('pickup','delivery')), address text,
   total_amount numeric(12,2) not null default 0,
@@ -122,6 +127,15 @@ create table if not exists public.store_order_items (
   product_name text not null, product_image text, price numeric(12,2) not null,
   quantity integer not null check (quantity > 0)
 );
+
+-- Keep the reusable schema safe for projects that were created from an older
+-- version of this file before these linkage/payment fields were introduced.
+alter table public.appointments
+  add column if not exists paid_amount numeric(12,2) not null default 0,
+  add column if not exists payment_status text not null default 'pending';
+
+alter table public.store_orders
+  add column if not exists customer_id uuid references public.customers(id) on delete set null;
 
 create table if not exists public.tally_items (
   id uuid primary key default uuid_generate_v4(),
@@ -309,7 +323,7 @@ alter table public.shops
   add column if not exists manager_name text,
   add column if not exists manager_phone text,
   add column if not exists manager_email text,
-  add column if not exists opening_hours text default '09:00 AM - 09:00 PM';
+  add column if not exists opening_hours text default '09:00 - 00:00';
 
 -- 2. Extend profiles with identity document fields
 alter table public.profiles
@@ -453,6 +467,57 @@ begin
   order by s.created_at desc;
 end;
 $$;
++
+
+-- CRM mobile login identity contract (manager/staff)
+-- The application stores a local 10-digit number in both phone_number and
+-- user_name. Supabase Auth stores the same identity as +91XXXXXXXXXX.
+create or replace function public.normalize_crm_mobile(value text)
+returns text language sql immutable strict as $$
+  select case
+    when regexp_replace(value, '\D', '', 'g') ~ '^91[6-9][0-9]{9}$' then right(regexp_replace(value, '\D', '', 'g'), 10)
+    when regexp_replace(value, '\D', '', 'g') ~ '^[6-9][0-9]{9}$' then regexp_replace(value, '\D', '', 'g')
+    else null
+  end
+$$;
+
+create or replace function public.enforce_crm_mobile_identity()
+returns trigger language plpgsql as $$
+declare mobile text;
+begin
+  if new.role in ('MANAGER', 'STAFF') then
+    mobile := public.normalize_crm_mobile(coalesce(new.phone_number, new.user_name));
+    if mobile is null then raise exception 'Manager and staff accounts require a valid 10-digit mobile number'; end if;
+    new.phone_number := mobile;
+    new.user_name := mobile;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists profiles_enforce_crm_mobile_identity on public.profiles;
+create trigger profiles_enforce_crm_mobile_identity before insert or update of role, phone_number, user_name
+on public.profiles for each row execute function public.enforce_crm_mobile_identity();
+
+create or replace function public.enforce_staff_mobile_identity()
+returns trigger language plpgsql as $$
+declare mobile text;
+begin
+  mobile := public.normalize_crm_mobile(coalesce(new.phone_number, new.user_name));
+  if mobile is null then raise exception 'Staff members require a valid 10-digit mobile number'; end if;
+  new.phone_number := mobile;
+  new.user_name := mobile;
+  return new;
+end
+$$;
+
+drop trigger if exists staff_members_enforce_mobile_identity on public.staff_members;
+create trigger staff_members_enforce_mobile_identity before insert or update of phone_number, user_name
+on public.staff_members for each row execute function public.enforce_staff_mobile_identity();
+
+create unique index if not exists profiles_crm_mobile_username_unique on public.profiles(user_name) where role in ('MANAGER','STAFF');
+create unique index if not exists staff_members_mobile_username_unique on public.staff_members(user_name);
+
 
 create or replace function public.toggle_customer_saved_style(
   p_customer_phone text, 
@@ -486,4 +551,120 @@ $$;
 
 grant execute on function public.get_customer_saved_styles(text) to anon, authenticated;
 grant execute on function public.toggle_customer_saved_style(text, uuid, bigint) to anon, authenticated;
+
+-- Reusable customer-card read model. Counts and amounts are derived from the
+-- authoritative records, so a new client database never relies on UI code to
+-- keep denormalized counters synchronized.
+create or replace function public.get_customer_live_metrics(p_shop_id bigint default null)
+returns table (
+  customer_id uuid,
+  visit_count bigint,
+  total_spent numeric,
+  pending_amount numeric,
+  last_visit timestamptz,
+  completed_orders_count bigint,
+  cancelled_orders_count bigint
+)
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  caller_role text := public.get_auth_user_role();
+  target_shop_id bigint;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if caller_role in ('SUPER_ADMIN', 'ADMIN') then
+    target_shop_id := p_shop_id;
+  elsif caller_role in ('MANAGER', 'STAFF') then
+    target_shop_id := public.get_auth_user_shop_id();
+    if p_shop_id is not null and p_shop_id <> target_shop_id then
+      raise exception 'Not authorized for this branch';
+    end if;
+  else
+    raise exception 'Not authorized to view customer business metrics';
+  end if;
+
+  return query
+  select customer.id,
+    coalesce(appointment_metrics.visit_count, 0)::bigint,
+    coalesce(appointment_metrics.total_spent, 0)::numeric,
+    coalesce(customer.pending_amount, 0)::numeric,
+    appointment_metrics.last_visit,
+    coalesce(order_metrics.completed_orders_count, 0)::bigint,
+    coalesce(order_metrics.cancelled_orders_count, 0)::bigint
+  from public.customers customer
+  left join lateral (
+    select
+      count(*) filter (where appointment.status = 'completed')::bigint visit_count,
+      coalesce(sum(appointment.paid_amount) filter (
+        where appointment.status <> 'cancelled'
+          and appointment.payment_status in ('partial', 'completed')
+      ), 0)::numeric total_spent,
+      max(appointment.appointment_date::timestamptz) filter (
+        where appointment.status = 'completed'
+      ) last_visit
+    from public.appointments appointment
+    where appointment.shop_id = customer.shop_id
+      and (appointment.customer_id = customer.id or (
+        appointment.customer_id is null
+        and right(regexp_replace(coalesce(appointment.customer_phone, ''), '\D', '', 'g'), 10)
+          = right(regexp_replace(coalesce(customer.phone, ''), '\D', '', 'g'), 10)
+      ))
+  ) appointment_metrics on true
+  left join lateral (
+    select
+      count(*) filter (where store_order.order_status = 'completed')::bigint completed_orders_count,
+      count(*) filter (where store_order.order_status = 'cancelled')::bigint cancelled_orders_count
+    from public.store_orders store_order
+    where store_order.shop_id = customer.shop_id
+      and (store_order.customer_id = customer.id or (
+        store_order.customer_id is null
+        and right(regexp_replace(coalesce(store_order.customer_phone, ''), '\D', '', 'g'), 10)
+          = right(regexp_replace(coalesce(customer.phone, ''), '\D', '', 'g'), 10)
+      ))
+  ) order_metrics on true
+  where target_shop_id is null or customer.shop_id = target_shop_id
+  order by customer.created_at desc, customer.id;
+end;
+$$;
+
+revoke all on function public.get_customer_live_metrics(bigint) from public, anon;
+grant execute on function public.get_customer_live_metrics(bigint) to authenticated;
+
+do $$
+declare
+  target_table text;
+begin
+  if exists (
+    select 1 from pg_publication
+    where pubname = 'supabase_realtime' and not puballtables
+  ) then
+    foreach target_table in array array['customers', 'appointments', 'tally_items', 'store_orders'] loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = target_table
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', target_table);
+      end if;
+    end loop;
+  end if;
+end;
+$$;
+
+
+-- Fixed business hours contract: all branches operate from 09:00 AM to midnight.
+alter table public.shops
+  alter column opening_hours set default '09:00 - 00:00';
+
+update public.shops
+set opening_hours = '09:00 - 00:00'
+where opening_hours is distinct from '09:00 - 00:00';
+
+alter table public.shops
+  drop constraint if exists shops_fixed_business_hours_check;
+
+alter table public.shops
+  add constraint shops_fixed_business_hours_check
+  check (opening_hours = '09:00 - 00:00');
 

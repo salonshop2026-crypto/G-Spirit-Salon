@@ -31,7 +31,10 @@ import {
   Filter,
   UserCheck,
   Award,
-  BarChart3
+  BarChart3,
+  ShoppingCart,
+  Store as StoreIcon,
+  FileSpreadsheet
 } from 'lucide-react';
 import {
   Bar,
@@ -64,6 +67,11 @@ import { getActiveShopIdSync, reportPersistenceError, subscribeToActiveShop } fr
 import { StaffPerformanceWidget, type StaffPerformanceRow } from '@/components/dashboard/StaffPerformanceWidget';
 import { CustomerRetentionWidget } from '@/components/dashboard/CustomerRetentionWidget';
 import { BusinessSummaryWidget } from '@/components/dashboard/BusinessSummaryWidget';
+import {
+  fetchStaffExpenses,
+  subscribeToStaffExpenses,
+  type StaffDailyExpense,
+} from '@/services/staffExpenseService';
 
 import {businessDay,collectionDay,storeCollectionDay,sameBranch,allocateServices,recordedExpenses,csvRow,money,businessCalendarDate} from '@/utils/reporting';
 
@@ -79,7 +87,11 @@ interface ReportExpenseRow {
   notes: string | null;
 }
 
-export function DownloadDataTab() {
+interface DownloadDataTabProps {
+  enableStoreReport?: boolean;
+}
+
+export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabProps = {}) {
   // Report Mode: daily, monthly, or yearly
   const [reportMode, setReportMode] = useState<'daily' | 'monthly' | 'yearly'>('daily');
 
@@ -103,6 +115,10 @@ export function DownloadDataTab() {
   const [activeShopId, setActiveShopId] = useState(() => getActiveShopIdSync());
   const [expenseRows, setExpenseRows] = useState<ReportExpenseRow[]>([]);
   const [expenseScope,setExpenseScope]=useState('');
+  const [reportCategory, setReportCategory] = useState<'salon' | 'store'>('salon');
+  const [staffExpenses, setStaffExpenses] = useState<StaffDailyExpense[]>([]);
+  const [staffExpensesReady, setStaffExpensesReady] = useState(false);
+  const [selectedTallyStaffId, setSelectedTallyStaffId] = useState('');
   const expensePeriod = reportMode === 'yearly'
     ? { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-01` }
     : {
@@ -116,6 +132,39 @@ export function DownloadDataTab() {
   );
 
   useEffect(() => subscribeToActiveShop(setActiveShopId), []);
+
+  useEffect(() => {
+    if (!enableStoreReport || !isSupabaseConfigured) {
+      setStaffExpenses([]);
+      setStaffExpensesReady(!enableStoreReport);
+      return;
+    }
+
+    let cancelled = false;
+    const load = async () => {
+      setStaffExpensesReady(false);
+      try {
+        const rows = await fetchStaffExpenses(activeShopId);
+        if (!cancelled) {
+          setStaffExpenses(rows);
+          setStaffExpensesReady(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setStaffExpenses([]);
+          setStaffExpensesReady(false);
+          reportPersistenceError('public.staff_expenses:download_report_select', error);
+        }
+      }
+    };
+
+    void load();
+    const unsubscribe = subscribeToStaffExpenses(() => void load());
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [activeShopId, enableStoreReport]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -454,6 +503,108 @@ export function DownloadDataTab() {
     .filter(row => row.revenue > 0 || row.servicesCount > 0)
     .slice(0, 4), [staffPerformanceRows]);
 
+  const branchStaff = useMemo(
+    () => employees.filter(employee => Number(employee.shopId || 1) === activeShopId),
+    [activeShopId, employees],
+  );
+
+  useEffect(() => {
+    if (branchStaff.length === 0) {
+      setSelectedTallyStaffId('');
+      return;
+    }
+    if (!branchStaff.some(employee => employee.id === selectedTallyStaffId)) {
+      setSelectedTallyStaffId(branchStaff[0].id);
+    }
+  }, [branchStaff, selectedTallyStaffId]);
+
+  const staffTallyReports = useMemo(() => {
+    const monthPrefix = `${selectedYear}-${selectedMonth}`;
+    const yearPrefix = selectedYear;
+    const matchesStaff = (appointment: typeof appointments[number], staff: typeof branchStaff[number]) => {
+      const employeeId = String(appointment.employeeId || '').toLowerCase();
+      const employeeName = String(appointment.employeeName || '').toLowerCase();
+      return employeeId === String(staff.id).toLowerCase()
+        || employeeId === staff.name.toLowerCase()
+        || employeeName === staff.name.toLowerCase()
+        || (!!staff.userName && employeeId === staff.userName.toLowerCase());
+    };
+    const periodRows = reportMode === 'monthly'
+      ? Array.from({ length: new Date(Number(selectedYear), Number(selectedMonth), 0).getDate() }, (_, index) => {
+          const day = index + 1;
+          const key = `${monthPrefix}-${String(day).padStart(2, '0')}`;
+          const date = new Date(Number(selectedYear), Number(selectedMonth) - 1, day);
+          return { key, label: `${String(day).padStart(2, '0')} ${date.toLocaleString('en-IN', { month: 'short' })} (${date.toLocaleString('en-IN', { weekday: 'short' })})` };
+        })
+      : Array.from({ length: 12 }, (_, index) => ({
+          key: `${yearPrefix}-${String(index + 1).padStart(2, '0')}`,
+          label: new Date(Number(selectedYear), index, 1).toLocaleString('en-IN', { month: 'long' }),
+        }));
+
+    return branchStaff.map(staff => {
+      const staffType = staff.staffType || 'REGULAR_STAFF';
+      const rows = periodRows.map(period => {
+        const paidAppointments = appointments.filter(appointment => {
+          if (!sameBranch(appointment, activeShopId) || appointment.status === 'cancelled') return false;
+          if (!matchesStaff(appointment, staff)) return false;
+          const appointmentDate = businessDay(appointment.date);
+          const inPeriod = reportMode === 'monthly' ? appointmentDate === period.key : appointmentDate.startsWith(period.key);
+          return inPeriod && !appointment.paymentReconciliationRequired && money(appointment.paidAmount) > 0;
+        });
+        const totalEarning = money(paidAppointments.reduce((sum, appointment) => sum + money(appointment.paidAmount), 0));
+        const adminShare = staffType === 'ADMIN_STAFF'
+          ? totalEarning
+          : staffType === 'MANAGER_STAFF'
+            ? 0
+            : Math.round(totalEarning * 0.55);
+        const staffShare = money(totalEarning - adminShare);
+        const expenses = money(staffExpenses
+          .filter(expense => {
+            if (String(expense.staffId) !== String(staff.id)) return false;
+            const effectiveDate = expense.deferredToMonth || expense.date;
+            return reportMode === 'monthly' ? effectiveDate === period.key : effectiveDate.startsWith(period.key);
+          })
+          .reduce((sum, expense) => sum + money(expense.amount), 0));
+        return {
+          ...period,
+          appointmentCount: paidAppointments.length,
+          totalEarning,
+          adminShare,
+          staffShare,
+          expenses,
+        };
+      });
+      const totals = rows.reduce((summary, row) => ({
+        appointmentCount: summary.appointmentCount + row.appointmentCount,
+        totalEarning: money(summary.totalEarning + row.totalEarning),
+        adminShare: money(summary.adminShare + row.adminShare),
+        staffShare: money(summary.staffShare + row.staffShare),
+        expenses: money(summary.expenses + row.expenses),
+      }), { appointmentCount: 0, totalEarning: 0, adminShare: 0, staffShare: 0, expenses: 0 });
+      const commissionAvailable = Math.max(0, totals.staffShare - totals.expenses);
+      const loanDeduction = staffType === 'ADMIN_STAFF' ? 0 : Math.min(money(staff.credits), commissionAvailable);
+      const finalStaffPayment = staffType === 'ADMIN_STAFF'
+        ? 0
+        : Math.max(0, money(totals.staffShare - totals.expenses - money(staff.credits)));
+      const finalAdminCommission = staffType === 'ADMIN_STAFF'
+        ? Math.max(0, money(totals.totalEarning - totals.expenses))
+        : money(totals.adminShare + totals.expenses + loanDeduction);
+      return {
+        staff,
+        staffType,
+        rows,
+        totals,
+        loanDeduction,
+        finalStaffPayment,
+        finalAdminCommission,
+      };
+    });
+  }, [activeShopId, appointments, branchStaff, reportMode, selectedMonth, selectedYear, staffExpenses]);
+
+  const selectedStaffTally = staffTallyReports.find(report => report.staff.id === selectedTallyStaffId)
+    || staffTallyReports[0]
+    || null;
+
   const revenueOverviewData = useMemo(() => {
     const parseHour = (value?: string) => {
       if (!value) return 12;
@@ -517,6 +668,76 @@ export function DownloadDataTab() {
 
     return buckets;
   }, [filteredData, reportMode, selectedMonth, selectedYear]);
+
+  const storeReportData = useMemo(() => {
+    const completedOrders = filteredData.storeOrders.filter(
+      order => order.paymentStatus === 'completed' && order.orderStatus !== 'cancelled' && !!storeCollectionDay(order),
+    );
+    const purchaseCost = money(filteredData.purchases.reduce((sum, purchase) => sum + money(purchase.totalAmount), 0));
+    const purchasePaid = money(filteredData.purchases.reduce((sum, purchase) => sum + money(purchase.paidAmount), 0));
+    const purchaseBalance = money(filteredData.purchases.reduce((sum, purchase) => sum + money(purchase.balanceAmount), 0));
+    const salesRevenue = money(completedOrders.reduce((sum, order) => sum + money(order.totalAmount), 0));
+    const profitLoss = money(salesRevenue - purchaseCost);
+    const profitMargin = salesRevenue > 0 ? (profitLoss / salesRevenue) * 100 : 0;
+
+    return {
+      completedOrders,
+      purchaseCost,
+      purchasePaid,
+      purchaseBalance,
+      salesRevenue,
+      profitLoss,
+      profitMargin,
+      totalOrders: filteredData.storeOrders.length,
+      completedOrderCount: completedOrders.length,
+      cancelledOrderCount: filteredData.storeOrders.filter(order => order.orderStatus === 'cancelled').length,
+      totalPurchaseInvoices: filteredData.purchases.length,
+      averageOrderValue: completedOrders.length > 0 ? salesRevenue / completedOrders.length : 0,
+    };
+  }, [filteredData.purchases, filteredData.storeOrders]);
+
+  const storeTrendData = useMemo(() => {
+    if (reportMode === 'daily') {
+      return [{
+        key: filteredData.periodKey,
+        label: filteredData.periodLabel,
+        salesRevenue: storeReportData.salesRevenue,
+        purchaseCost: storeReportData.purchaseCost,
+      }];
+    }
+
+    const buckets = reportMode === 'monthly'
+      ? Array.from(
+          { length: new Date(Number(selectedYear), Number(selectedMonth), 0).getDate() },
+          (_, index) => ({
+            key: String(index + 1).padStart(2, '0'),
+            label: String(index + 1),
+            salesRevenue: 0,
+            purchaseCost: 0,
+          }),
+        )
+      : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((label, index) => ({
+          key: String(index + 1).padStart(2, '0'),
+          label,
+          salesRevenue: 0,
+          purchaseCost: 0,
+        }));
+    const byKey = new Map(buckets.map(bucket => [bucket.key, bucket]));
+    const bucketKey = (date: string) => reportMode === 'monthly' ? date.slice(8, 10) : date.slice(5, 7);
+
+    storeReportData.completedOrders.forEach(order => {
+      const date = storeCollectionDay(order);
+      const bucket = byKey.get(bucketKey(date));
+      if (bucket) bucket.salesRevenue += money(order.totalAmount);
+    });
+    filteredData.purchases.forEach(purchase => {
+      const date = businessDay(purchase.purchaseDate);
+      const bucket = byKey.get(bucketKey(date));
+      if (bucket) bucket.purchaseCost += money(purchase.totalAmount);
+    });
+
+    return buckets;
+  }, [filteredData.periodKey, filteredData.periodLabel, filteredData.purchases, reportMode, selectedMonth, selectedYear, storeReportData]);
 
   // Export to CSV Function
   const exportAllToCSV = () => {
@@ -655,6 +876,40 @@ export function DownloadDataTab() {
         csvLines.push(`"No staff performance data for this period","","",""`);
       }
 
+      if (reportMode !== 'daily') {
+        csvLines.push('');
+        csvLines.push(`"--- 10. STAFF PAYMENTS TALLY (${reportMode.toUpperCase()}) ---"`);
+        staffTallyReports.forEach(report => {
+          csvLines.push(csvRow(['Staff', report.staff.name, 'Type', report.staffType]));
+          csvLines.push(csvRow([
+            reportMode === 'monthly' ? 'Date' : 'Month',
+            'Paid Bookings',
+            'Total Earning (INR)',
+            'Admin Share (INR)',
+            'Staff Share (INR)',
+            'Staff Expenses (INR)',
+          ]));
+          report.rows.forEach(row => csvLines.push(csvRow([
+            row.label,
+            row.appointmentCount,
+            row.totalEarning.toFixed(2),
+            row.adminShare.toFixed(2),
+            row.staffShare.toFixed(2),
+            row.expenses.toFixed(2),
+          ])));
+          csvLines.push(csvRow([
+            reportMode === 'monthly' ? 'MONTH TOTAL' : 'YEAR TOTAL',
+            report.totals.appointmentCount,
+            report.totals.totalEarning.toFixed(2),
+            report.totals.adminShare.toFixed(2),
+            report.totals.staffShare.toFixed(2),
+            report.totals.expenses.toFixed(2),
+          ]));
+          csvLines.push(csvRow(['Settlement Summary', 'Loan Recovery', report.loanDeduction.toFixed(2), 'Final Staff Payment', report.finalStaffPayment.toFixed(2), 'Final Admin Commission', report.finalAdminCommission.toFixed(2)]));
+          csvLines.push('');
+        });
+      }
+
       // Download CSV File
       const csvContent = csvLines.join('\n');
       const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -671,6 +926,94 @@ export function DownloadDataTab() {
     } catch (err) {
       console.error('CSV Generation error:', err);
       toast.error('Failed to generate CSV report. Please try again.');
+    }
+  };
+
+  const exportStoreToCSV = () => {
+    try {
+      const csvLines: string[] = [
+        `"SALONIQ - ${reportMode.toUpperCase()} STORE REPORT"`,
+        csvRow(['Report Period', filteredData.periodLabel]),
+        csvRow(['Report Mode', reportMode.toUpperCase()]),
+        csvRow(['Generated At', format(new Date(), 'yyyy-MM-dd HH:mm:ss')]),
+        '',
+        '"--- 1. STORE FINANCIAL SUMMARY ---"',
+        csvRow(['Metric', 'Value']),
+        csvRow(['Store Sales Revenue (INR)', storeReportData.salesRevenue.toFixed(2)]),
+        csvRow(['Purchase Cost (INR)', storeReportData.purchaseCost.toFixed(2)]),
+        csvRow(['Paid Purchase Cost (INR)', storeReportData.purchasePaid.toFixed(2)]),
+        csvRow(['Outstanding Purchase Balance (INR)', storeReportData.purchaseBalance.toFixed(2)]),
+        csvRow(['Profit / Loss (INR)', storeReportData.profitLoss.toFixed(2)]),
+        csvRow(['Profit Margin (%)', storeReportData.profitMargin.toFixed(1)]),
+        csvRow(['Total Store Orders', storeReportData.totalOrders]),
+        csvRow(['Completed Paid Orders', storeReportData.completedOrderCount]),
+        csvRow(['Cancelled Orders', storeReportData.cancelledOrderCount]),
+        csvRow(['Average Order Value (INR)', storeReportData.averageOrderValue.toFixed(2)]),
+        '',
+        '"--- 2. PURCHASE HISTORY ---"',
+        csvRow(['Invoice #', 'Date', 'Supplier', 'Items', 'Total (INR)', 'Paid (INR)', 'Balance (INR)', 'Status', 'Payment Mode']),
+      ];
+
+      if (filteredData.purchases.length > 0) {
+        filteredData.purchases.forEach(purchase => csvLines.push(csvRow([
+          purchase.invoiceNumber,
+          purchase.purchaseDate,
+          purchase.supplierName,
+          purchase.items.map(item => `${item.productName} x ${item.quantity}`).join(', '),
+          purchase.totalAmount.toFixed(2),
+          purchase.paidAmount.toFixed(2),
+          purchase.balanceAmount.toFixed(2),
+          purchase.paymentStatus,
+          purchase.paymentMode,
+        ])));
+      } else {
+        csvLines.push(csvRow(['No purchase invoices for this period']));
+      }
+
+      csvLines.push('', '"--- 3. STORE SALES ORDER HISTORY ---"');
+      csvLines.push(csvRow(['Order #', 'Customer', 'Phone', 'Order Date', 'Items', 'Total (INR)', 'Payment Method', 'Payment Status', 'Order Status', 'Collection Date']));
+      if (filteredData.storeOrders.length > 0) {
+        filteredData.storeOrders.forEach(order => csvLines.push(csvRow([
+          order.orderNumber,
+          order.customerName,
+          order.customerPhone,
+          order.orderDate,
+          order.items.map(item => `${item.productName} x ${item.quantity}`).join(', '),
+          order.totalAmount.toFixed(2),
+          order.paymentMethod,
+          order.paymentStatus,
+          order.orderStatus,
+          storeCollectionDay(order),
+        ])));
+      } else {
+        csvLines.push(csvRow(['No store orders for this period']));
+      }
+
+      csvLines.push('', '"--- 4. PURCHASE COST VS SALES REVENUE ---"');
+      csvLines.push(csvRow(['Period', 'Purchase Cost (INR)', 'Sales Revenue (INR)', 'Profit / Loss (INR)']));
+      storeTrendData.forEach(row => csvLines.push(csvRow([
+        row.label,
+        row.purchaseCost.toFixed(2),
+        row.salesRevenue.toFixed(2),
+        money(row.salesRevenue - row.purchaseCost).toFixed(2),
+      ])));
+
+      const csvContent = csvLines.join('\n');
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const fileName = `saloniq-${reportMode}-store-report-${filteredData.periodKey}.csv`;
+      link.href = url;
+      link.download = fileName;
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Store CSV report downloaded: ${fileName}`);
+    } catch (error) {
+      console.error('Store CSV generation error:', error);
+      toast.error('Failed to generate the store CSV report. Please try again.');
     }
   };
 
@@ -919,6 +1262,63 @@ export function DownloadDataTab() {
         doc.text('No staff performance data for this period.', 14, yPos + 4);
       }
 
+      if (reportMode !== 'daily') {
+        staffTallyReports.forEach(report => {
+          doc.addPage();
+          doc.setFontSize(13);
+          doc.setTextColor(15, 23, 42);
+          doc.text(`7. ${reportMode === 'monthly' ? 'Daily' : 'Monthly'} Payments Tally - ${report.staff.name}`, 14, 20);
+          doc.setFontSize(8.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(`${periodLabel} | ${report.staffType.replace(/_/g, ' ')}`, 14, 27);
+          autoTable(doc, {
+            startY: 32,
+            head: [[reportMode === 'monthly' ? 'Date' : 'Month', 'Paid', 'Total', 'Admin', 'Staff', 'Expenses']],
+            body: report.rows.map(row => [
+              row.label,
+              String(row.appointmentCount),
+              `INR ${row.totalEarning.toFixed(2)}`,
+              `INR ${row.adminShare.toFixed(2)}`,
+              `INR ${row.staffShare.toFixed(2)}`,
+              `INR ${row.expenses.toFixed(2)}`,
+            ]),
+            foot: [[
+              reportMode === 'monthly' ? 'MONTH TOTAL' : 'YEAR TOTAL',
+              String(report.totals.appointmentCount),
+              `INR ${report.totals.totalEarning.toFixed(2)}`,
+              `INR ${report.totals.adminShare.toFixed(2)}`,
+              `INR ${report.totals.staffShare.toFixed(2)}`,
+              `INR ${report.totals.expenses.toFixed(2)}`,
+            ]],
+            theme: 'grid',
+            headStyles: { fillColor: [217, 119, 6], textColor: [255, 255, 255] },
+            footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+            styles: { fontSize: 7.5, cellPadding: 2.2 },
+          });
+          const summaryY = (doc.lastAutoTable?.finalY || 32) + 8;
+          if (summaryY > 245) doc.addPage();
+          const startY = summaryY > 245 ? 20 : summaryY;
+          doc.setFontSize(11);
+          doc.setTextColor(15, 23, 42);
+          doc.text(`${reportMode === 'monthly' ? 'Monthly' : 'Yearly'} Settlement Summary`, 14, startY);
+          autoTable(doc, {
+            startY: startY + 4,
+            head: [['Gross Earnings', 'Admin Share', 'Staff Share', 'Expenses', 'Loan Recovery', 'Final Staff Payment']],
+            body: [[
+              `INR ${report.totals.totalEarning.toFixed(2)}`,
+              `INR ${report.totals.adminShare.toFixed(2)}`,
+              `INR ${report.totals.staffShare.toFixed(2)}`,
+              `INR ${report.totals.expenses.toFixed(2)}`,
+              `INR ${report.loanDeduction.toFixed(2)}`,
+              `INR ${report.finalStaffPayment.toFixed(2)}`,
+            ]],
+            theme: 'grid',
+            headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
+            styles: { fontSize: 7.5, cellPadding: 2.5 },
+          });
+        });
+      }
+
       // Footer Page Numbers
       const totalPages = doc.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
@@ -942,21 +1342,200 @@ export function DownloadDataTab() {
     }
   };
 
+  const generateStorePDF = () => {
+    try {
+      const doc: jsPDF & { lastAutoTable?: { finalY: number } } = new jsPDF();
+      let yPos = 20;
+
+      doc.setFontSize(21);
+      doc.setTextColor(30, 41, 59);
+      doc.text('SALONIQ - Store Report', 105, 24, { align: 'center' });
+      doc.setFontSize(12);
+      doc.setTextColor(217, 119, 6);
+      doc.text(`${filteredData.periodLabel} (${reportMode.toUpperCase()} REPORT)`, 105, 33, { align: 'center' });
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Generated on: ${format(new Date(), 'dd MMM yyyy, hh:mm a')}`, 105, 40, { align: 'center' });
+      yPos = 49;
+
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('1. Store Financial Summary', 14, yPos);
+      autoTable(doc, {
+        startY: yPos + 5,
+        head: [['Metric', 'Value']],
+        body: [
+          ['Store Sales Revenue', `INR ${storeReportData.salesRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+          ['Total Purchase Cost', `INR ${storeReportData.purchaseCost.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+          ['Purchase Amount Paid', `INR ${storeReportData.purchasePaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+          ['Outstanding Purchase Balance', `INR ${storeReportData.purchaseBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+          ['Profit / Loss', `INR ${storeReportData.profitLoss.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+          ['Profit Margin', `${storeReportData.profitMargin.toFixed(1)}%`],
+          ['Completed / Total Orders', `${storeReportData.completedOrderCount} / ${storeReportData.totalOrders}`],
+          ['Average Order Value', `INR ${storeReportData.averageOrderValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [217, 119, 6], textColor: [255, 255, 255] },
+        styles: { fontSize: 8.5, cellPadding: 3.5 },
+      });
+      yPos = (doc.lastAutoTable?.finalY ?? yPos + 45) + 12;
+
+      if (yPos > 205) { doc.addPage(); yPos = 20; }
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('2. Purchase History', 14, yPos);
+      if (filteredData.purchases.length > 0) {
+        autoTable(doc, {
+          startY: yPos + 5,
+          head: [['Invoice', 'Date', 'Supplier', 'Total', 'Paid', 'Balance', 'Status']],
+          body: filteredData.purchases.map(purchase => [
+            purchase.invoiceNumber,
+            purchase.purchaseDate,
+            purchase.supplierName,
+            `INR ${purchase.totalAmount.toFixed(2)}`,
+            `INR ${purchase.paidAmount.toFixed(2)}`,
+            `INR ${purchase.balanceAmount.toFixed(2)}`,
+            purchase.paymentStatus,
+          ]),
+          theme: 'grid',
+          headStyles: { fillColor: [124, 58, 237], textColor: [255, 255, 255] },
+          styles: { fontSize: 7.5, cellPadding: 2.5, overflow: 'linebreak' },
+        });
+        yPos = (doc.lastAutoTable?.finalY ?? yPos + 35) + 12;
+      } else {
+        doc.setFontSize(9);
+        doc.setTextColor(100);
+        doc.text('No purchase invoices for this period.', 14, yPos + 9);
+        yPos += 18;
+      }
+
+      if (yPos > 205) { doc.addPage(); yPos = 20; }
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('3. Store Sales Order History', 14, yPos);
+      if (filteredData.storeOrders.length > 0) {
+        autoTable(doc, {
+          startY: yPos + 5,
+          head: [['Order', 'Customer', 'Date', 'Items', 'Total', 'Payment', 'Status']],
+          body: filteredData.storeOrders.map(order => [
+            order.orderNumber,
+            order.customerName,
+            businessDay(order.orderDate),
+            String(order.items.reduce((sum, item) => sum + item.quantity, 0)),
+            `INR ${order.totalAmount.toFixed(2)}`,
+            `${order.paymentMethod} / ${order.paymentStatus}`,
+            order.orderStatus,
+          ]),
+          theme: 'grid',
+          headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255] },
+          styles: { fontSize: 7.2, cellPadding: 2.5, overflow: 'linebreak' },
+        });
+        yPos = (doc.lastAutoTable?.finalY ?? yPos + 35) + 12;
+      } else {
+        doc.setFontSize(9);
+        doc.setTextColor(100);
+        doc.text('No store orders for this period.', 14, yPos + 9);
+        yPos += 18;
+      }
+
+      if (yPos > 205) { doc.addPage(); yPos = 20; }
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text('4. Purchase Cost vs Sales Revenue', 14, yPos);
+      autoTable(doc, {
+        startY: yPos + 5,
+        head: [['Period', 'Purchase Cost', 'Sales Revenue', 'Profit / Loss']],
+        body: storeTrendData.map(row => [
+          row.label,
+          `INR ${row.purchaseCost.toFixed(2)}`,
+          `INR ${row.salesRevenue.toFixed(2)}`,
+          `INR ${money(row.salesRevenue - row.purchaseCost).toFixed(2)}`,
+        ]),
+        theme: 'grid',
+        headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255] },
+        styles: { fontSize: 8, cellPadding: 3 },
+      });
+
+      const totalPages = doc.getNumberOfPages();
+      for (let page = 1; page <= totalPages; page += 1) {
+        doc.setPage(page);
+        doc.setFontSize(8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          `Page ${page} of ${totalPages}  |  SALONIQ STORE REPORT  |  ${filteredData.periodLabel}`,
+          105,
+          doc.internal.pageSize.height - 10,
+          { align: 'center' },
+        );
+      }
+
+      const fileName = `saloniq-${reportMode}-store-report-${filteredData.periodKey}.pdf`;
+      doc.save(fileName);
+      toast.success(`Store PDF report downloaded: ${fileName}`);
+    } catch (error) {
+      console.error('Store PDF generation error:', error);
+      toast.error('Failed to generate the store PDF report. Please try again.');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <p className="text-xs text-muted-foreground">Collections use Asia/Kolkata payment dates. Expenses use recorded dates and amounts. Average transaction is per collected receipt, including store collections. Historical paid store orders without a collection date are excluded.</p>
-      {expenseScope!==expectedExpenseScope&&<p role="status" className="text-amber-700">Expense records are loading or unavailable. Financial exports are disabled until they load.</p>}
+      {enableStoreReport && (
+        <div className="inline-flex w-full rounded-xl border border-border bg-muted/35 p-1 sm:w-auto" role="group" aria-label="Choose report download type">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={reportCategory === 'salon'}
+            onClick={() => setReportCategory('salon')}
+            className={cn(
+              'h-9 flex-1 gap-2 px-4 text-xs font-bold sm:flex-none',
+              reportCategory === 'salon' && 'bg-background text-amber-700 shadow-sm hover:bg-background dark:text-amber-300',
+            )}
+          >
+            <Scissors className="h-4 w-4" />
+            Salon Report Download
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={reportCategory === 'store'}
+            onClick={() => setReportCategory('store')}
+            className={cn(
+              'h-9 flex-1 gap-2 px-4 text-xs font-bold sm:flex-none',
+              reportCategory === 'store' && 'bg-background text-emerald-700 shadow-sm hover:bg-background dark:text-emerald-300',
+            )}
+          >
+            <StoreIcon className="h-4 w-4" />
+            Store Report Download
+          </Button>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        {reportCategory === 'store'
+          ? 'Store reports use branch-scoped purchase invoices and paid store collections recorded in Supabase. Cancelled and unpaid orders are excluded from sales revenue.'
+          : 'Collections use Asia/Kolkata payment dates. Expenses use recorded dates and amounts. Historical paid store orders without a collection date are excluded.'}
+      </p>
+      {reportCategory === 'salon' && expenseScope!==expectedExpenseScope&&<p role="status" className="text-amber-700">Expense records are loading or unavailable. Financial exports are disabled until they load.</p>}
       {/* Report Options Header Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 p-5 rounded-2xl bg-slate-900 text-white shadow-xl border border-slate-800">
         <div>
           <h3 className="text-xl font-extrabold tracking-tight text-amber-300 flex items-center gap-2">
-            <Download className="h-5 w-5 text-amber-400" /> Business Export Center
+            {reportCategory === 'store' ? <StoreIcon className="h-5 w-5 text-emerald-400" /> : <Download className="h-5 w-5 text-amber-400" />}
+            {reportCategory === 'store' ? 'Store Export Center' : 'Salon Export Center'}
           </h3>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-            Download one branch-scoped report containing analytics, profit/loss, purchases, transactions, expenses and tally records.
+            {reportCategory === 'store'
+              ? 'Download branch-scoped purchases, sales orders, revenue, profit/loss and cost-versus-sales performance.'
+              : 'Download one branch-scoped report containing salon analytics, profit/loss, appointments, transactions, expenses and tally records.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Records included in each export">
-            {['Revenue analytics', 'Profit & loss', 'Purchases', 'Transactions & tally', 'Expenses'].map(label => (
+            {(reportCategory === 'store'
+              ? ['Purchase history', 'Store sales orders', 'Store revenue', 'Profit & loss', 'Cost vs sales']
+              : ['Revenue analytics', 'Profit & loss', 'Appointments', 'Transactions & tally', 'Expenses']
+            ).map(label => (
               <span key={label} className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200">
                 {label}
               </span>
@@ -1085,7 +1664,7 @@ export function DownloadDataTab() {
             <Button 
               size="sm"
               className="bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold text-xs h-9 shadow-md cursor-pointer gap-1.5"
-              onClick={generatePDF}
+              onClick={reportCategory === 'store' ? generateStorePDF : generatePDF}
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export PDF</span>
@@ -1095,7 +1674,7 @@ export function DownloadDataTab() {
               variant="outline"
               size="sm"
               className="border-emerald-500/40 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-bold text-xs h-9 cursor-pointer gap-1.5"
-              onClick={exportAllToCSV}
+              onClick={reportCategory === 'store' ? exportStoreToCSV : exportAllToCSV}
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export CSV</span>
@@ -1104,6 +1683,162 @@ export function DownloadDataTab() {
         </div>
       </div>
 
+      {reportCategory === 'store' ? (
+        <section aria-labelledby="store-download-heading" className="space-y-6">
+          <div>
+            <h3 id="store-download-heading" className="text-lg font-bold text-foreground">Store Report Snapshot</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Purchases, paid store collections and store profitability for {filteredData.periodLabel}.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+            {[
+              { label: 'Store Revenue', value: `₹${storeReportData.salesRevenue.toLocaleString('en-IN')}`, help: `${storeReportData.completedOrderCount} paid orders`, tone: 'emerald' },
+              { label: 'Purchase Cost', value: `₹${storeReportData.purchaseCost.toLocaleString('en-IN')}`, help: `${storeReportData.totalPurchaseInvoices} invoices`, tone: 'violet' },
+              { label: 'Profit / Loss', value: `₹${storeReportData.profitLoss.toLocaleString('en-IN')}`, help: `${storeReportData.profitMargin.toFixed(1)}% margin`, tone: storeReportData.profitLoss >= 0 ? 'amber' : 'rose' },
+              { label: 'Purchase Paid', value: `₹${storeReportData.purchasePaid.toLocaleString('en-IN')}`, help: 'Supplier payments', tone: 'sky' },
+              { label: 'Purchase Balance', value: `₹${storeReportData.purchaseBalance.toLocaleString('en-IN')}`, help: 'Outstanding amount', tone: 'rose' },
+              { label: 'Average Order', value: `₹${storeReportData.averageOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, help: `${storeReportData.totalOrders} total orders`, tone: 'slate' },
+            ].map(metric => (
+              <div
+                key={metric.label}
+                className={cn(
+                  'min-h-28 rounded-xl border p-3.5',
+                  metric.tone === 'emerald' && 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/25',
+                  metric.tone === 'violet' && 'border-violet-200 bg-violet-50/70 dark:border-violet-900 dark:bg-violet-950/25',
+                  metric.tone === 'amber' && 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/25',
+                  metric.tone === 'rose' && 'border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/25',
+                  metric.tone === 'sky' && 'border-sky-200 bg-sky-50/70 dark:border-sky-900 dark:bg-sky-950/25',
+                  metric.tone === 'slate' && 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/40',
+                )}
+              >
+                <p className="text-[11px] font-bold text-muted-foreground">{metric.label}</p>
+                <p className="mt-2 text-lg font-black tracking-tight text-foreground">{metric.value}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{metric.help}</p>
+              </div>
+            ))}
+          </div>
+
+          <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                <BarChart3 className="h-4 w-4 text-amber-500" />
+                Purchase Cost vs Sales Revenue
+              </CardTitle>
+              <CardDescription className="text-xs">Recorded purchases compared with paid store collections for {filteredData.periodLabel}.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 pt-2">
+              <div className="h-72 w-full min-w-0" role="img" aria-label={`Purchase cost versus store sales revenue chart for ${filteredData.periodLabel}`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={storeTrendData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                    <XAxis dataKey="label" style={{ fontSize: '11px' }} minTickGap={12} />
+                    <YAxis style={{ fontSize: '11px' }} />
+                    <Tooltip formatter={(value: number) => `₹${Number(value).toLocaleString('en-IN')}`} />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar dataKey="purchaseCost" name="Purchase Cost (₹)" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    <Line type="monotone" dataKey="salesRevenue" name="Sales Revenue (₹)" stroke="#10b981" strokeWidth={3} dot={{ r: 3 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <ShoppingCart className="h-4 w-4 text-emerald-500" /> Store Sales Order History
+                </CardTitle>
+                <CardDescription className="text-xs">All store orders recorded during the selected period.</CardDescription>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-[10px]">{filteredData.storeOrders.length} orders</Badge>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[850px] text-left text-xs">
+                  <thead className="border-y bg-muted/60 text-[10px] uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Order</th>
+                      <th className="px-4 py-3">Customer</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Items</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3">Payment</th>
+                      <th className="px-4 py-3">Order Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredData.storeOrders.map(order => (
+                      <tr key={order.id} className="hover:bg-muted/25">
+                        <td className="px-4 py-3 font-bold">{order.orderNumber}</td>
+                        <td className="px-4 py-3"><span className="block font-semibold">{order.customerName}</span><span className="text-[10px] text-muted-foreground">{order.customerPhone}</span></td>
+                        <td className="px-4 py-3">{businessDay(order.orderDate)}</td>
+                        <td className="px-4 py-3">{order.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
+                        <td className="px-4 py-3 text-right font-black">₹{order.totalAmount.toLocaleString('en-IN')}</td>
+                        <td className="px-4 py-3 capitalize">{order.paymentMethod} · {order.paymentStatus}</td>
+                        <td className="px-4 py-3"><Badge variant={order.orderStatus === 'cancelled' ? 'destructive' : 'secondary'} className="text-[10px] capitalize">{order.orderStatus.replace(/_/g, ' ')}</Badge></td>
+                      </tr>
+                    ))}
+                    {filteredData.storeOrders.length === 0 && (
+                      <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">No store orders found for this period.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <FileSpreadsheet className="h-4 w-4 text-violet-500" /> Total Purchase History
+                </CardTitle>
+                <CardDescription className="text-xs">Supplier invoices and payment balances for the selected period.</CardDescription>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-[10px]">₹{storeReportData.purchaseCost.toLocaleString('en-IN')} total</Badge>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-xs">
+                  <thead className="border-y bg-muted/60 text-[10px] uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Invoice</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Supplier</th>
+                      <th className="px-4 py-3">Items</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3 text-right">Paid</th>
+                      <th className="px-4 py-3 text-right">Balance</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredData.purchases.map(purchase => (
+                      <tr key={purchase.id} className="hover:bg-muted/25">
+                        <td className="px-4 py-3 font-bold">{purchase.invoiceNumber}</td>
+                        <td className="px-4 py-3">{purchase.purchaseDate}</td>
+                        <td className="px-4 py-3 font-semibold">{purchase.supplierName}</td>
+                        <td className="px-4 py-3">{purchase.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
+                        <td className="px-4 py-3 text-right font-black">₹{purchase.totalAmount.toLocaleString('en-IN')}</td>
+                        <td className="px-4 py-3 text-right">₹{purchase.paidAmount.toLocaleString('en-IN')}</td>
+                        <td className="px-4 py-3 text-right">₹{purchase.balanceAmount.toLocaleString('en-IN')}</td>
+                        <td className="px-4 py-3"><Badge variant="outline" className="text-[10px]">{purchase.paymentStatus}</Badge></td>
+                      </tr>
+                    ))}
+                    {filteredData.purchases.length === 0 && (
+                      <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">No purchase invoices found for this period.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      ) : (
+        <>
       {/* Analytics snapshot reused from the dashboard Analytics tab */}
       <section aria-labelledby="download-analytics-heading" className="space-y-6">
         <div>
@@ -1188,6 +1923,144 @@ export function DownloadDataTab() {
           </div>
         </div>
       </section>
+
+      {enableStoreReport && reportMode !== 'daily' && (
+        <section aria-labelledby="staff-tally-download-heading" className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h3 id="staff-tally-download-heading" className="flex items-center gap-2 text-lg font-bold text-foreground">
+                <Calculator className="h-5 w-5 text-amber-500" />
+                Staff Payments Tally
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {reportMode === 'monthly'
+                  ? `Daily earnings, commission split and monthly settlement for ${filteredData.periodLabel}.`
+                  : `Month-wise earnings, commission split and yearly settlement summary for ${filteredData.periodLabel}.`}
+              </p>
+            </div>
+            <Select value={selectedStaffTally?.staff.id || ''} onValueChange={setSelectedTallyStaffId}>
+              <SelectTrigger aria-label="Select staff member for payments tally report" className="w-full sm:w-[260px]">
+                <SelectValue placeholder="Select staff member" />
+              </SelectTrigger>
+              <SelectContent>
+                {staffTallyReports.map(report => (
+                  <SelectItem key={report.staff.id} value={report.staff.id}>{report.staff.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {!staffExpensesReady ? (
+            <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              Staff expense records are loading. The tally will appear after the saved data is verified.
+            </div>
+          ) : selectedStaffTally ? (
+            <>
+              <Card className="overflow-hidden border-2 border-slate-300 shadow-md dark:border-slate-700">
+                <CardHeader className="border-b bg-muted/30 p-4">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar className="h-10 w-10 border">
+                        <AvatarImage src={selectedStaffTally.staff.photo} alt="" />
+                        <AvatarFallback>{selectedStaffTally.staff.name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <CardTitle className="truncate text-base">
+                          {reportMode === 'monthly' ? 'Daily' : 'Monthly'} Earnings & Commission — {selectedStaffTally.staff.name}
+                        </CardTitle>
+                        <CardDescription className="text-xs">{filteredData.periodLabel} · Saved paid appointments and staff expenses</CardDescription>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">
+                        {selectedStaffTally.staffType === 'ADMIN_STAFF'
+                          ? 'Admin 100% / Staff 0%'
+                          : selectedStaffTally.staffType === 'MANAGER_STAFF'
+                            ? 'Admin 0% / Manager 100%'
+                            : 'Admin 55% / Staff 45%'}
+                      </Badge>
+                      <Badge variant="secondary">{selectedStaffTally.totals.appointmentCount} paid bookings</Badge>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[32rem] overflow-auto" tabIndex={0} role="region" aria-label={`${reportMode} payments tally for ${selectedStaffTally.staff.name}`}>
+                    <table className="w-full min-w-[780px] text-left text-xs">
+                      <thead className="sticky top-0 z-10 border-b bg-muted/95 text-[10px] uppercase text-muted-foreground backdrop-blur">
+                        <tr>
+                          <th className="px-4 py-3">{reportMode === 'monthly' ? 'Date' : 'Month'}</th>
+                          <th className="px-4 py-3 text-right">Paid bookings</th>
+                          <th className="px-4 py-3 text-right">Total earning</th>
+                          <th className="bg-amber-500/5 px-4 py-3 text-right text-amber-700 dark:text-amber-300">Admin share</th>
+                          <th className="bg-emerald-500/5 px-4 py-3 text-right text-emerald-700 dark:text-emerald-300">Staff share</th>
+                          <th className="bg-rose-500/5 px-4 py-3 text-right text-rose-700 dark:text-rose-300">Staff expenses</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {selectedStaffTally.rows.map(row => (
+                          <tr key={row.key} className="hover:bg-muted/30">
+                            <td className="px-4 py-2.5 font-semibold">{row.label}</td>
+                            <td className="px-4 py-2.5 text-right">{row.appointmentCount}</td>
+                            <td className="px-4 py-2.5 text-right font-bold">₹{row.totalEarning.toLocaleString('en-IN')}</td>
+                            <td className="bg-amber-500/5 px-4 py-2.5 text-right">₹{row.adminShare.toLocaleString('en-IN')}</td>
+                            <td className="bg-emerald-500/5 px-4 py-2.5 text-right">₹{row.staffShare.toLocaleString('en-IN')}</td>
+                            <td className="bg-rose-500/5 px-4 py-2.5 text-right">₹{row.expenses.toLocaleString('en-IN')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 border-t-2 bg-background font-bold shadow-[0_-4px_10px_rgba(15,23,42,0.06)]">
+                        <tr>
+                          <td className="px-4 py-3">{reportMode === 'monthly' ? 'Month total' : 'Year total'}</td>
+                          <td className="px-4 py-3 text-right">{selectedStaffTally.totals.appointmentCount}</td>
+                          <td className="px-4 py-3 text-right">₹{selectedStaffTally.totals.totalEarning.toLocaleString('en-IN')}</td>
+                          <td className="bg-amber-500/10 px-4 py-3 text-right text-amber-700 dark:text-amber-300">₹{selectedStaffTally.totals.adminShare.toLocaleString('en-IN')}</td>
+                          <td className="bg-emerald-500/10 px-4 py-3 text-right text-emerald-700 dark:text-emerald-300">₹{selectedStaffTally.totals.staffShare.toLocaleString('en-IN')}</td>
+                          <td className="bg-rose-500/10 px-4 py-3 text-right text-rose-700 dark:text-rose-300">₹{selectedStaffTally.totals.expenses.toLocaleString('en-IN')}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <CreditCard className="h-4 w-4 text-amber-500" />
+                    {reportMode === 'monthly' ? 'Monthly' : 'Yearly'} Settlement Summary — {selectedStaffTally.staff.name}
+                  </CardTitle>
+                  <CardDescription className="text-xs">Calculated with the same split and expense rules used in Payments Tally.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-6">
+                  {[
+                    ['Total earnings', selectedStaffTally.totals.totalEarning, 'slate'],
+                    ['Admin base share', selectedStaffTally.totals.adminShare, 'amber'],
+                    ['Staff gross share', selectedStaffTally.totals.staffShare, 'emerald'],
+                    ['Expense deduction', selectedStaffTally.totals.expenses, 'rose'],
+                    ['Loan recovery', selectedStaffTally.loanDeduction, 'violet'],
+                    [selectedStaffTally.staffType === 'ADMIN_STAFF' ? 'Net admin retained' : 'Final staff payment', selectedStaffTally.staffType === 'ADMIN_STAFF' ? selectedStaffTally.finalAdminCommission : selectedStaffTally.finalStaffPayment, 'blue'],
+                  ].map(([label, value, tone]) => (
+                    <div key={String(label)} className={cn(
+                      'min-h-24 rounded-xl border p-3',
+                      tone === 'amber' && 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20',
+                      tone === 'emerald' && 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20',
+                      tone === 'rose' && 'border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/20',
+                      tone === 'violet' && 'border-violet-200 bg-violet-50/70 dark:border-violet-900 dark:bg-violet-950/20',
+                      tone === 'blue' && 'border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/20',
+                      tone === 'slate' && 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/30',
+                    )}>
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+                      <p className="mt-2 text-lg font-black text-foreground">₹{Number(value).toLocaleString('en-IN')}</p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </>
+          ) : (
+            <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">No staff members found for this branch.</div>
+          )}
+        </section>
+      )}
 
       {/* Main Report Preview Content */}
       <div className="space-y-6">
@@ -1501,6 +2374,8 @@ export function DownloadDataTab() {
 
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -4,27 +4,12 @@ import { stickyOnScrollUpClassName, useStickyOnScrollUp } from '@/hooks/useStick
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, isSameDay, isSameMonth, isSameYear, addDays } from "date-fns";
-import {
-  BarChart,
-  Bar,
-  Line,
-  ComposedChart,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  Cell,
-  LabelList
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DownloadDataTab } from '@/components/DownloadDataTab';
-import { AnalyticsTab } from '@/components/AnalyticsTab';
 import { TransactionsTab } from '@/components/TransactionsTab';
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -49,6 +34,7 @@ import {
   TrendingUp, 
   User,
   CalendarDays, 
+  CalendarCheck,
   CalendarPlus,
   Download,
   BarChart3,
@@ -87,12 +73,7 @@ import { RegisterCustomerModal } from '@/components/appointments/RegisterCustome
 import { getAppointmentPaymentInfo, isStaffSlotBooked } from '@/utils/staffAvailability';
 import { cn } from "@/lib/utils";
 
-// Dashboard Widget Sub-components
-import { QuickActions } from "@/components/dashboard/QuickActions";
-import { AlertsWidget } from "@/components/dashboard/AlertsWidget";
-import { StaffPerformanceWidget } from "@/components/dashboard/StaffPerformanceWidget";
-import { CustomerRetentionWidget } from "@/components/dashboard/CustomerRetentionWidget";
-import { BusinessSummaryWidget } from "@/components/dashboard/BusinessSummaryWidget";
+const AttendanceManagement = React.lazy(() => import('@/pages/AttendanceManagement'));
 
 interface RevenueSummaryCardProps {
   title: string;
@@ -610,25 +591,6 @@ const Dashboard = () => {
     }
   };
 
-  // 7-day revenue & appointments data ending on selectedDate
-  const getWeeklyComboData = () => {
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(selectedDate);
-      date.setDate(date.getDate() - (6 - index));
-      const dateKey = format(date, 'yyyy-MM-dd');
-      return {
-        day: format(date, 'dd MMM'),
-        revenue: tallyItems
-          .filter(item => item.date === dateKey && item.paymentStatus === 'completed')
-          .reduce((sum, item) => sum + item.totalCost, 0),
-        appointments: appointments.filter(item => item.date === dateKey && item.status !== 'cancelled').length,
-      };
-    });
-  };
-
-  const weeklyComboData = getWeeklyComboData();
-  const weeklyRevenue = weeklyComboData.reduce((sum, item) => sum + item.revenue, 0);
-
   return (
     <div className="min-w-0 max-w-full space-y-6 pb-12">
       {zoomedImage && (
@@ -730,21 +692,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-9 gap-2 px-3 text-xs font-bold text-muted-foreground hover:text-foreground"
-          aria-expanded={revenueCardsVisible}
-          aria-controls="dashboard-revenue-cards"
-          onClick={() => setRevenueCardsVisible((visible) => !visible)}
-        >
-          {revenueCardsVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          {revenueCardsVisible ? `Hide ${isAdmin ? 8 : 4} revenue cards` : `Show ${isAdmin ? 8 : 4} revenue cards`}
-        </Button>
-      </div>
-
       {revenueCardsVisible && (
         <div id="dashboard-revenue-cards" className="space-y-6">
           <section className="space-y-3" aria-labelledby="appointment-revenue-heading">
@@ -777,11 +724,26 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* Bold Section Separator Divider */}
-      <div className="my-6 border-b-2 border-slate-300 dark:border-slate-700" />
+      {/* Compact revenue toggle anchored to the section divider. */}
+      <div className={cn("relative h-7", revenueCardsVisible ? "!mt-3" : "!mt-0")}>
+        <div className="absolute inset-x-0 top-1/2 border-b-2 border-slate-300 dark:border-slate-700" />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="absolute right-0 top-1/2 h-7 w-7 -translate-y-1/2 rounded-lg bg-background text-muted-foreground shadow-none hover:text-foreground"
+          aria-expanded={revenueCardsVisible}
+          aria-controls="dashboard-revenue-cards"
+          aria-label={`${revenueCardsVisible ? 'Hide' : 'Show'} ${isAdmin ? 8 : 4} revenue cards`}
+          title={`${revenueCardsVisible ? 'Hide' : 'Show'} ${isAdmin ? 8 : 4} revenue cards`}
+          onClick={() => setRevenueCardsVisible((visible) => !visible)}
+        >
+          {revenueCardsVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        </Button>
+      </div>
 
-      {/* Main 4 Dashboard Tabs */}
-      <div ref={tabsRef} id="tabs-section" className="scroll-mt-[calc(var(--app-header-height,56px)+16px)]">
+      {/* Dashboard report tabs */}
+      <div ref={tabsRef} id="tabs-section" className="!mt-0 scroll-mt-[calc(var(--app-header-height,56px)+16px)]">
         <Tabs defaultValue="schedule" className="space-y-6" onValueChange={scrollToTabs}>
           <div ref={dashboardTabsSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
           <div
@@ -816,18 +778,18 @@ const Dashboard = () => {
               </TabsTrigger>
             )}
             <TabsTrigger 
-              value="analytics" 
-              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
-            >
-              <BarChart3 className="h-4 w-4 mr-1.5 sm:mr-2" />
-              Analytics
-            </TabsTrigger>
-            <TabsTrigger 
               value="transactions" 
               className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
               <CreditCard className="h-4 w-4 mr-1.5 sm:mr-2" />
               Transactions
+            </TabsTrigger>
+            <TabsTrigger
+              value="attendance"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
+            >
+              <CalendarCheck className="h-4 w-4 mr-1.5 sm:mr-2" />
+              Attendance
             </TabsTrigger>
             <TabsTrigger 
               value="download" 
@@ -2536,73 +2498,21 @@ const Dashboard = () => {
             </TabsContent>
           )}
 
-          {/* Tab 2: Analytics */}
-          <TabsContent value="analytics" className="space-y-6">
-            {/* Analytics & Actions Overview: Revenue Overview, Staff Performance, Quick Actions, Alerts, Retention & Business Summary */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-              {/* Left Column (2/3 width on desktop): Revenue Overview Chart & Staff Performance */}
-              <div className="xl:col-span-2 space-y-6">
-                {/* 7-Day Revenue & Appointments Overview Chart */}
-                <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md">
-                  <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-                    <div>
-                      <CardTitle className="text-base font-semibold flex items-center gap-2">
-                        <BarChart3 className="h-4 w-4 text-amber-500" />
-                        <span>Revenue Overview (Last 7 Days)</span>
-                      </CardTitle>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs text-muted-foreground">Total Revenue</span>
-                      <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">₹{weeklyRevenue.toLocaleString('en-IN')}</p>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4 pt-2">
-                    <div className="h-64 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <ComposedChart data={weeklyComboData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                          <XAxis dataKey="day" style={{ fontSize: '11px' }} />
-                          <YAxis yAxisId="left" style={{ fontSize: '11px' }} />
-                          <YAxis yAxisId="right" orientation="right" style={{ fontSize: '11px' }} />
-                          <Tooltip />
-                          <Legend wrapperStyle={{ fontSize: '11px' }} />
-                          <Bar yAxisId="left" dataKey="revenue" name="Revenue (₹)" fill="#10b981" radius={[4, 4, 0, 0]} />
-                          <Line yAxisId="right" type="monotone" dataKey="appointments" name="Appointments" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4 }} />
-                        </ComposedChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Staff Performance & Commissions */}
-                <StaffPerformanceWidget />
-              </div>
-
-              {/* Right Column (1/3 width on desktop): Quick Actions, Alerts, Retention & Business Summary */}
-              <div className="space-y-6">
-                <QuickActions
-                  onNewAppointment={() => navigate(bookingBasePath)}
-                />
-                <AlertsWidget />
-                <CustomerRetentionWidget />
-                <BusinessSummaryWidget />
-              </div>
-            </div>
-
-            {/* In-Depth Historical Trends & Service Breakdown */}
-            <div className="pt-2 border-t-2 border-slate-300 dark:border-slate-700">
-              <AnalyticsTab />
-            </div>
-          </TabsContent>
-
-          {/* Tab 3: Transactions */}
+          {/* Transactions */}
           <TabsContent value="transactions" className="space-y-6">
-            <TransactionsTab />
+            <TransactionsTab enableStoreTransactions={isAdmin} />
           </TabsContent>
 
-          {/* Tab 4: Download Data */}
+          {/* Attendance */}
+          <TabsContent value="attendance" className="space-y-6">
+            <React.Suspense fallback={<div role="status" className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Loading attendance…</div>}>
+              <AttendanceManagement />
+            </React.Suspense>
+          </TabsContent>
+
+          {/* Download Data */}
           <TabsContent value="download" className="space-y-6">
-            <DownloadDataTab />
+            <DownloadDataTab enableStoreReport={isAdmin} />
           </TabsContent>
         </Tabs>
       </div>

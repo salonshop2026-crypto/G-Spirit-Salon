@@ -118,8 +118,23 @@ assert(
   accountContent.includes('dbAppointments') &&
   accountContent.includes('allCustomerAppointments') &&
   accountContent.includes('upcomingAppointments') &&
-  accountContent.includes('pastAppointments'),
+  accountContent.includes('completedAppointments') &&
+  accountContent.includes('cancelledAppointments'),
   'Queries genuine customer appointments filtered by customer ID and phone'
+);
+
+assert(
+  accountContent.includes("type AppointmentFilter = \"all\" | \"upcoming\" | \"completed\" | \"cancelled\"") &&
+  accountContent.includes('aria-label="Filter salon appointments"') &&
+  accountContent.includes('setAppointmentFilter(value)'),
+  'Appointments history exposes All, Upcoming, Completed, and Cancelled filters'
+);
+
+assert(
+  accountContent.includes(".from('appointments')") &&
+  accountContent.includes(".eq('customer_id', customerAuth.profile.id)") &&
+  accountContent.includes('get_current_customer_appointments'),
+  'Customer appointment history merges the secure RPC with the customer-owned table fallback'
 );
 
 assert(
@@ -133,6 +148,21 @@ assert(
   accountContent.includes('customerOrders') &&
   accountContent.includes('allStoreOrders.filter'),
   'Queries genuine customer orders filtered by customer phone'
+);
+
+assert(
+  accountContent.includes("type OrderFilter = \"all\" | \"upcoming\" | \"completed\" | \"cancelled\"") &&
+  accountContent.includes('aria-label="Filter retail orders"') &&
+  accountContent.includes('setOrderFilter(value)') &&
+  accountContent.includes('filteredOrders.map'),
+  'Retail order history exposes working All, Upcoming, Completed, and Cancelled filters'
+);
+
+assert(
+  accountContent.includes('upcomingOrders') &&
+  accountContent.includes('completedOrders') &&
+  accountContent.includes('cancelledOrders'),
+  'Retail orders are grouped from their persisted lifecycle status'
 );
 
 assert(

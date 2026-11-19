@@ -48,6 +48,8 @@ import {
 import { formatDateOfBirth } from "@/lib/dateUtils";
 
 type AccountTab = "appointments" | "orders" | "favorites" | "saved" | "profile";
+type AppointmentFilter = "all" | "upcoming" | "completed" | "cancelled";
+type OrderFilter = "all" | "upcoming" | "completed" | "cancelled";
 
 export function AccountPage() {
   const customerAuth = useCustomerAuth();
@@ -115,6 +117,7 @@ export function AccountPage() {
   // Query genuine customer appointments from database
   const [dbAppointments, setDbAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
+  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>("all");
 
   const fetchCustomerAppointments = useCallback(async () => {
     if (!isLoggedIn || !customerAuth.profile?.id || !isSupabaseConfigured || !supabase) {
@@ -124,16 +127,31 @@ export function AccountPage() {
     }
     setLoadingAppointments(true);
     try {
-      const { data, error } = await supabase.rpc('get_current_customer_appointments');
-      if (error) throw error;
+      const [rpcResult, tableResult] = await Promise.all([
+        supabase.rpc('get_current_customer_appointments'),
+        supabase
+          .from('appointments')
+          .select('id, customer_id, customer_name, customer_phone, staff_member_id, service_ids, appointment_date, appointment_time, status, total, notes, shop_id')
+          .eq('customer_id', customerAuth.profile.id)
+          .order('appointment_date', { ascending: false })
+          .order('appointment_time', { ascending: false }),
+      ]);
 
-      if (Array.isArray(data)) {
-        const mapped: Appointment[] = data.map(row => ({
+      if (rpcResult.error && tableResult.error) throw rpcResult.error;
+
+      const rows = [
+        ...(Array.isArray(tableResult.data) ? tableResult.data : []),
+        ...(Array.isArray(rpcResult.data) ? rpcResult.data : []),
+      ];
+      const uniqueRows = Array.from(new Map(rows.map(row => [String(row.id), row])).values());
+
+      if (uniqueRows.length > 0 || !rpcResult.error || !tableResult.error) {
+        const mapped: Appointment[] = uniqueRows.map(row => ({
           id: row.id,
           customerId: row.customer_id || '',
           employeeId: row.staff_member_id || '',
           employeeName: row.employee_name || row.staff_name || '',
-          serviceIds: (row.service_ids || []).map(String),
+          serviceIds: (Array.isArray(row.service_ids) ? row.service_ids : []).map(String),
           date: row.appointment_date,
           time: row.appointment_time,
           status: row.status,
@@ -267,25 +285,44 @@ export function AccountPage() {
       }
     });
 
-    return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
+    return Array.from(map.values()).sort((a, b) =>
+      `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`)
+    );
   }, [dbAppointments, contextAppointments, isLoggedIn, cleanPhone, customerAuth.profile?.id]);
 
-  const todayIso = new Date().toISOString().split('T')[0];
   const upcomingAppointments = useMemo(() => {
     return allCustomerAppointments.filter(apt =>
-      apt.status !== 'cancelled' && (apt.date >= todayIso || apt.status === 'scheduled')
+      !['completed', 'cancelled'].includes(String(apt.status || 'scheduled').toLowerCase())
     );
-  }, [allCustomerAppointments, todayIso]);
+  }, [allCustomerAppointments]);
 
-  const pastAppointments = useMemo(() => {
-    return allCustomerAppointments.filter(apt =>
-      apt.status === 'completed' || apt.status === 'cancelled' || apt.date < todayIso
+  const completedAppointments = useMemo(
+    () => allCustomerAppointments.filter(apt => String(apt.status || '').toLowerCase() === 'completed'),
+    [allCustomerAppointments],
+  );
+  const cancelledAppointments = useMemo(
+    () => allCustomerAppointments.filter(apt => String(apt.status || '').toLowerCase() === 'cancelled'),
+    [allCustomerAppointments],
+  );
+  const historicalAppointments = useMemo(() => {
+    if (appointmentFilter === 'completed') return completedAppointments;
+    if (appointmentFilter === 'cancelled') return cancelledAppointments;
+    return [...completedAppointments, ...cancelledAppointments].sort((a, b) =>
+      `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`)
     );
-  }, [allCustomerAppointments, todayIso]);
+  }, [appointmentFilter, cancelledAppointments, completedAppointments]);
+  const filteredAppointmentCount = appointmentFilter === 'all'
+    ? allCustomerAppointments.length
+    : appointmentFilter === 'upcoming'
+      ? upcomingAppointments.length
+      : appointmentFilter === 'completed'
+        ? completedAppointments.length
+        : cancelledAppointments.length;
 
   // Real database customer store orders
   const [customerDbOrders, setCustomerDbOrders] = useState<StoreOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
 
   const loadCustomerOrders = useCallback(async () => {
     const phoneToUse = cleanPhone || (customerPhone ? customerPhone.replace(/\D/g, '').slice(-10) : '');
@@ -338,6 +375,26 @@ export function AccountPage() {
     });
     return Array.from(map.values()).sort((a, b) => (b.orderDate || '').localeCompare(a.orderDate || ''));
   }, [customerDbOrders, allStoreOrders, cleanPhone, customerPhone]);
+
+  const upcomingOrders = useMemo(
+    () => customerOrders.filter(order => !['completed', 'cancelled'].includes(String(order.orderStatus).toLowerCase())),
+    [customerOrders],
+  );
+  const completedOrders = useMemo(
+    () => customerOrders.filter(order => String(order.orderStatus).toLowerCase() === 'completed'),
+    [customerOrders],
+  );
+  const cancelledOrders = useMemo(
+    () => customerOrders.filter(order => String(order.orderStatus).toLowerCase() === 'cancelled'),
+    [customerOrders],
+  );
+  const filteredOrders = orderFilter === 'all'
+    ? customerOrders
+    : orderFilter === 'upcoming'
+      ? upcomingOrders
+      : orderFilter === 'completed'
+        ? completedOrders
+        : cancelledOrders;
 
   // Appointment cancellation dialog state
   const [aptToCancel, setAptToCancel] = useState<Appointment | null>(null);
@@ -773,6 +830,35 @@ export function AccountPage() {
               </Link>
             </div>
 
+            <div
+              className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-muted/60 p-1"
+              role="tablist"
+              aria-label="Filter salon appointments"
+            >
+              {([
+                ['all', 'All', allCustomerAppointments.length],
+                ['upcoming', 'Upcoming', upcomingAppointments.length],
+                ['completed', 'Completed', completedAppointments.length],
+                ['cancelled', 'Cancelled', cancelledAppointments.length],
+              ] as const).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={appointmentFilter === value}
+                  onClick={() => setAppointmentFilter(value)}
+                  className={`min-w-0 rounded-lg px-1.5 py-2 text-[10px] font-extrabold transition-colors sm:px-3 sm:text-xs ${
+                    appointmentFilter === value
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                  <span className="ms-1 text-[9px] font-bold text-muted-foreground sm:text-[10px]">{count}</span>
+                </button>
+              ))}
+            </div>
+
             {/* Real Appointments or Empty State */}
             {loadingAppointments ? (
               <div role="status" className="rounded-3xl border border-border bg-card p-10 text-center">
@@ -800,10 +886,18 @@ export function AccountPage() {
                   </Link>
                 </div>
               </div>
+            ) : filteredAppointmentCount === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
+                <Calendar className="mx-auto h-6 w-6 text-amber-500" />
+                <h3 className="mt-3 text-sm font-bold text-foreground">No {appointmentFilter} appointments</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Choose another filter to view the rest of your appointment history.
+                </p>
+              </div>
             ) : (
               <div className="space-y-6">
                 {/* Upcoming Appointments Section */}
-                {upcomingAppointments.length > 0 ? (
+                {(appointmentFilter === 'all' || appointmentFilter === 'upcoming') && upcomingAppointments.length > 0 && (
                   <div className="space-y-4">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                       Upcoming ({upcomingAppointments.length})
@@ -888,18 +982,20 @@ export function AccountPage() {
                       );
                     })}
                   </div>
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-border bg-card/60 p-5 text-center text-xs text-muted-foreground">
-                    No upcoming appointments scheduled.
-                  </div>
                 )}
 
                 {/* Past Appointments Section */}
-                {pastAppointments.length > 0 && (
+                {appointmentFilter !== 'upcoming' && historicalAppointments.length > 0 && (
                   <div className="pt-2">
-                    <h3 className="text-sm font-bold text-foreground mb-3">Past Appointments</h3>
+                    <h3 className="text-sm font-bold text-foreground mb-3">
+                      {appointmentFilter === 'all'
+                        ? 'Appointment History'
+                        : appointmentFilter === 'completed'
+                          ? 'Completed Appointments'
+                          : 'Cancelled Appointments'}
+                    </h3>
                     <div className="space-y-3">
-                      {pastAppointments.map((apt) => {
+                      {historicalAppointments.map((apt) => {
                         const serviceNames = getAppointmentServiceNames(apt.serviceIds);
                         const stylist = getStylistName(apt.employeeId);
                         return (
@@ -972,6 +1068,35 @@ export function AccountPage() {
               </Link>
             </div>
 
+            <div
+              className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-muted/60 p-1"
+              role="tablist"
+              aria-label="Filter retail orders"
+            >
+              {([
+                ['all', 'All', customerOrders.length],
+                ['upcoming', 'Upcoming', upcomingOrders.length],
+                ['completed', 'Completed', completedOrders.length],
+                ['cancelled', 'Cancelled', cancelledOrders.length],
+              ] as const).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={orderFilter === value}
+                  onClick={() => setOrderFilter(value)}
+                  className={`min-w-0 rounded-lg px-1.5 py-2 text-[10px] font-extrabold transition-colors sm:px-3 sm:text-xs ${
+                    orderFilter === value
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                  <span className="ms-1 text-[9px] font-bold text-muted-foreground sm:text-[10px]">{count}</span>
+                </button>
+              ))}
+            </div>
+
             {/* Real Orders or Empty State */}
             {loadingOrders ? (
               <div role="status" className="rounded-3xl border border-border bg-card p-10 text-center">
@@ -999,9 +1124,17 @@ export function AccountPage() {
                   </Link>
                 </div>
               </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
+                <ShoppingBag className="mx-auto h-6 w-6 text-brand" />
+                <h3 className="mt-3 text-sm font-bold text-foreground">No {orderFilter} orders</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Choose another filter to view the rest of your retail order history.
+                </p>
+              </div>
             ) : (
               <div className="space-y-4">
-                {customerOrders.map((order) => (
+                {filteredOrders.map((order) => (
                   <div key={order.id} className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-border">
                       <div>

@@ -28,6 +28,7 @@ import { toast } from 'sonner';
 import { DocumentUploadField } from './DocumentUploadField';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { normalizeIndianPhone } from '@/utils/phoneLogin';
+import { saveCrmLoginAccount } from '@/services/adminCrmAccountService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from '@/utils/validation';
 import {
@@ -104,8 +105,9 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       if (mode === 'edit' && staffMember) {
         setName(staffMember.name);
         setRole(staffMember.role || ROLES[0]);
-        setPhone(staffMember.phone || '');
-        setUserName(staffMember.userName || '');
+        const existingPhone = formatIndianPhoneInput(staffMember.phone || staffMember.userName || '');
+        setPhone(existingPhone);
+        setUserName(existingPhone);
         setEmail(staffMember.email || '');
         setPassword('');
         setConfirmPassword('');
@@ -168,8 +170,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       toast.error(nameVal.error);
       return;
     }
-    const normalizedPhone = normalizeIndianPhone(phone);
-    if (!normalizedPhone) {
+    const normalizedAuthPhone = normalizeIndianPhone(phone);
+    if (!normalizedAuthPhone) {
       toast.error('Valid 10-digit mobile number is required');
       return;
     }
@@ -178,7 +180,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
       toast.error(phoneVal.error);
       return;
     }
-    if (mode === 'add' && userName !== normalizedPhone) {
+    const mobileUsername = phoneVal.clean || '';
+    if (userName !== mobileUsername) {
       toast.error('Login username must match the mobile number.');
       return;
     }
@@ -205,22 +208,23 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
     setIsSubmitting(true);
     try {
       if (mode === 'edit' && staffMember) {
+        await saveCrmLoginAccount({
+          role: 'STAFF', email: email.trim().toLowerCase(), password: password || undefined,
+          userName: mobileUsername, fullName: name.trim(), phone: mobileUsername,
+          shopId: Number(shop.id), staffId: staffMember.id,
+        });
         const updated = await shopService.updateShopStaff(shop.id, staffMember.id, {
           name: name.trim(),
           role,
-          phone: staffMember.phone,
-          userName: staffMember.userName,
-          email: staffMember.email,
+          phone: mobileUsername,
+          userName: mobileUsername,
+          email: email.trim().toLowerCase(),
           photo,
           specialties,
           workingHours: { start: workStart, end: workEnd },
           aadhaarDoc,
           panDoc,
         });
-
-        if (password) {
-          await shopService.resetStaffCredentials(staffMember.id, password);
-        }
 
         toast.success(`Staff member ${name} updated successfully`);
         onSuccess({ staff: updated, temporaryPassword: password || undefined });
@@ -229,8 +233,8 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
         const result = await shopService.addShopStaff(shop.id, {
           name: name.trim(),
           role,
-          phone: normalizedPhone,
-          userName: normalizedPhone,
+          phone: mobileUsername,
+          userName: mobileUsername,
           email: email.trim().toLowerCase(),
           photo,
           specialties,
@@ -376,8 +380,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 inputMode="numeric"
                 maxLength={10}
                 value={phone}
-                onChange={e => { const value = formatIndianPhoneInput(e.target.value); setPhone(value); if (mode === 'add') setUserName(normalizeIndianPhone(value) || ''); }}
-                readOnly={mode === 'edit'}
+                onChange={e => { const value = formatIndianPhoneInput(e.target.value); setPhone(value); setUserName(value); }}
                 className="h-9 text-xs bg-background border-input text-foreground"
                 required
               />
@@ -397,7 +400,7 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 className="h-9 text-xs bg-background border-input text-foreground font-mono"
                 required
               />
-              <p className="text-[10px] text-muted-foreground">New staff sign in with this mobile number. Existing account numbers stay unchanged here.</p>
+              <p className="text-[10px] text-muted-foreground">Automatically matches the mobile number. Staff sign in with this 10-digit number.</p>
             </div>
 
             <div className="space-y-1 sm:col-span-2">
@@ -409,7 +412,6 @@ export const StaffFormModal: React.FC<StaffFormModalProps> = ({
                 placeholder="sneha.roy@saloniq.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                readOnly={mode === 'edit'}
                 className="h-9 text-xs bg-background border-input text-foreground"
                 required
               />

@@ -73,8 +73,9 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
     if (isOpen) {
       if (mode === 'edit' && currentManager) {
         setFullName(currentManager.fullName);
-        setPhone(currentManager.phone);
-        setUserName(currentManager.userName);
+        const existingPhone = formatIndianPhoneInput(currentManager.phone || currentManager.userName);
+        setPhone(existingPhone);
+        setUserName(existingPhone);
         setEmail(currentManager.email);
         setPassword('');
         setConfirmPassword('');
@@ -130,8 +131,9 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
       toast.error(phoneVal.error);
       return;
     }
-    if (!userName.trim() || userName.length < 3) {
-      toast.error('Username must be at least 3 characters');
+    const mobileUsername = phoneVal.clean || '';
+    if (userName !== mobileUsername) {
+      toast.error('Login username must match the mobile number.');
       return;
     }
     const emailVal = validateEmail(email, true);
@@ -161,8 +163,8 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
         const updatedManager: ShopManager = {
           ...currentManager,
           fullName: fullName.trim(),
-          phone: phone.trim(),
-          userName: userName.trim(),
+          phone: mobileUsername,
+          userName: mobileUsername,
           email: email.trim().toLowerCase(),
           password: password,
           photoUrl,
@@ -185,8 +187,8 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
         // Assign or replace manager (with admin-created password)
         const result = await shopService.assignShopManager(shop.id, {
           fullName: fullName.trim(),
-          phone: phone.trim(),
-          userName: userName.trim().toLowerCase(),
+          phone: mobileUsername,
+          userName: mobileUsername,
           email: email.trim().toLowerCase(),
           photoUrl,
           aadhaarDoc,
@@ -333,7 +335,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                 inputMode="numeric"
                 maxLength={10}
                 value={phone}
-                onChange={e => setPhone(formatIndianPhoneInput(e.target.value))}
+                onChange={e => { const value = formatIndianPhoneInput(e.target.value); setPhone(value); setUserName(value); }}
                 className="h-9 text-xs bg-background border-input text-foreground font-mono"
                 required
               />
@@ -347,13 +349,13 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                 Login Username <span className="text-amber-500">*</span>
               </Label>
               <Input
-                placeholder="e.g. rahul_verma"
+                placeholder="Filled from mobile number"
                 value={userName}
-                onChange={e => setUserName(e.target.value.replace(/\s+/g, ''))}
+                readOnly
                 className="h-9 text-xs bg-background border-input text-foreground font-mono"
                 required
               />
-              <p className="text-[10px] text-muted-foreground">Used for Admin Panel login.</p>
+              <p className="text-[10px] text-muted-foreground">Automatically matches the mobile number used for Manager Portal login.</p>
             </div>
 
             <div className="space-y-1">

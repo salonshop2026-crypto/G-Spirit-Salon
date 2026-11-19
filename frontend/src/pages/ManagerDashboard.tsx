@@ -42,7 +42,7 @@ export default function ManagerDashboard() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userName.trim() || !password) {
-      toast.error("Please enter both manager username and password.");
+      toast.error("Please enter your 10-digit mobile number and password.");
       return;
     }
 
@@ -138,13 +138,16 @@ export default function ManagerDashboard() {
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-foreground">
-                  Manager Email
+                  Username (Mobile Number)
                 </Label>
                 <Input
-                  type="email"
-                  placeholder="Enter your registered manager email"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="username"
+                  maxLength={10}
+                  placeholder="Enter 10-digit mobile number"
                   value={userName}
-                  onChange={(e) => setUserName(e.target.value)}
+                  onChange={(e) => setUserName(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   className="h-10 text-sm bg-background border-input text-foreground placeholder:text-muted-foreground focus-visible:ring-amber-500"
                   required
                 />

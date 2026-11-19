@@ -33,7 +33,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useInventory, InventoryItem, InUseRecord } from '@/contexts/InventoryContext';
 import { toast } from 'sonner';
-import { InventoryStockReview } from '@/components/InventoryReviews';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
@@ -351,7 +350,6 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
   return (
     <div className="min-w-0 max-w-full space-y-6 pb-12">
-      {items.some(item=>item.stockReviewRequired) && <div className="rounded border border-amber-500 p-3 space-y-3"><p>Verify existing physical stock before using the new inventory controls.</p>{items.filter(item=>item.stockReviewRequired).map(item=><InventoryStockReview key={item.id} item={item}/>)}</div>}
       {/* Top Header */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-4 sm:p-5 rounded-xl border border-border/60 shadow-sm">
         <div>

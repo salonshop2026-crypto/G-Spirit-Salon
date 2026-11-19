@@ -67,6 +67,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { settlePaymentTallyMonth } from '@/services/paymentTallySettlement';
@@ -79,6 +80,13 @@ const EXPENSE_CATEGORIES = [
   'Medical / Personal',
   'Other'
 ];
+
+const formatShortAppointmentNumber = (appointmentId: string) => {
+  const compactId = String(appointmentId || '').replace(/[^a-z0-9]/gi, '');
+  const shortSuffix = compactId.slice(-4).toUpperCase();
+
+  return shortSuffix ? `#GS-APT-${shortSuffix}` : '#GS-APT';
+};
 
 export default function PaymentsTally() {
   const { employees } = useStaff();
@@ -136,6 +144,14 @@ export default function PaymentsTally() {
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1); // 1-12
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+
+  const tallyAnchorRef = useRef<HTMLDivElement>(null);
+  const tallyScrollerRef = useRef<HTMLDivElement>(null);
+  const tallyScrollPhaseRef = useRef<'before' | 'pinned' | 'after'>('before');
+  const tallyPinnedRef = useRef(false);
+  const [isTallyPinned, setIsTallyPinned] = useState(false);
+  const [tallyDockRect, setTallyDockRect] = useState({ left: 0, width: 0 });
 
   const monthYearString = useMemo(() => {
     return `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
@@ -144,6 +160,170 @@ export default function PaymentsTally() {
   const monthName = useMemo(() => {
     return new Date(selectedYear, selectedMonth - 1, 1).toLocaleString('default', { month: 'long' });
   }, [selectedYear, selectedMonth]);
+
+  const monthOptions = useMemo(() => (
+    Array.from({ length: 12 }, (_, index) => ({
+      value: index + 1,
+      label: new Date(2000, index, 1).toLocaleString('default', { month: 'short' }),
+      fullLabel: new Date(2000, index, 1).toLocaleString('default', { month: 'long' }),
+    }))
+  ), []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    let lastWindowScrollY = window.scrollY;
+    let lastTouchY: number | null = null;
+    let frame = 0;
+
+    const readHeaderHeight = () => {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-height');
+      const parsed = Number.parseFloat(raw);
+      return Number.isFinite(parsed) ? parsed : 60;
+    };
+
+    const updateDockRect = () => {
+      const anchor = tallyAnchorRef.current;
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      setTallyDockRect({ left: rect.left, width: rect.width });
+    };
+
+    const setPinned = (pinned: boolean) => {
+      tallyPinnedRef.current = pinned;
+      setIsTallyPinned(pinned);
+    };
+
+    const pinTable = (entry: 'top' | 'bottom') => {
+      if (!mediaQuery.matches || tallyPinnedRef.current) return;
+      updateDockRect();
+      const scroller = tallyScrollerRef.current;
+      if (scroller) {
+        scroller.scrollTop = entry === 'bottom' ? scroller.scrollHeight - scroller.clientHeight : 0;
+      }
+      tallyScrollPhaseRef.current = 'pinned';
+      setPinned(true);
+    };
+
+    const releaseTable = (direction: 'before' | 'after', remainingDelta: number) => {
+      tallyScrollPhaseRef.current = direction;
+      setPinned(false);
+      requestAnimationFrame(() => {
+        window.scrollBy({ top: remainingDelta, behavior: 'auto' });
+      });
+    };
+
+    const consumeDelta = (deltaY: number) => {
+      const scroller = tallyScrollerRef.current;
+      if (!scroller || !tallyPinnedRef.current || deltaY === 0) return false;
+
+      const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const currentScrollTop = scroller.scrollTop;
+
+      if (deltaY > 0) {
+        const available = maxScrollTop - currentScrollTop;
+        if (available <= 1) {
+          releaseTable('after', deltaY);
+        } else if (deltaY > available) {
+          scroller.scrollTop = maxScrollTop;
+          releaseTable('after', deltaY - available);
+        } else {
+          scroller.scrollTop = currentScrollTop + deltaY;
+        }
+      } else {
+        const available = currentScrollTop;
+        const requested = Math.abs(deltaY);
+        if (available <= 1) {
+          releaseTable('before', deltaY);
+        } else if (requested > available) {
+          scroller.scrollTop = 0;
+          releaseTable('before', -(requested - available));
+        } else {
+          scroller.scrollTop = currentScrollTop + deltaY;
+        }
+      }
+      return true;
+    };
+
+    const handleWindowScroll = () => {
+      if (!mediaQuery.matches || tallyPinnedRef.current) {
+        lastWindowScrollY = window.scrollY;
+        return;
+      }
+
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const anchor = tallyAnchorRef.current;
+        if (!anchor) return;
+        const rect = anchor.getBoundingClientRect();
+        const headerHeight = readHeaderHeight();
+        const direction = window.scrollY - lastWindowScrollY;
+
+        if (
+          direction > 0 &&
+          tallyScrollPhaseRef.current === 'before' &&
+          rect.top <= headerHeight + 1 &&
+          rect.bottom > headerHeight + 80
+        ) {
+          pinTable('top');
+        } else if (
+          direction < 0 &&
+          tallyScrollPhaseRef.current === 'after' &&
+          rect.top >= headerHeight - 1 &&
+          rect.top <= headerHeight + 80
+        ) {
+          pinTable('bottom');
+        }
+
+        lastWindowScrollY = window.scrollY;
+      });
+    };
+
+    const handleWheel = (event: WheelEvent) => {
+      if (!tallyPinnedRef.current || (event.target as Element | null)?.closest('[role="dialog"]')) return;
+      event.preventDefault();
+      consumeDelta(event.deltaY);
+    };
+
+    const handleTouchStart = (event: TouchEvent) => {
+      lastTouchY = event.touches[0]?.clientY ?? null;
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      if (!tallyPinnedRef.current || lastTouchY === null || (event.target as Element | null)?.closest('[role="dialog"]')) return;
+      const nextTouchY = event.touches[0]?.clientY;
+      if (nextTouchY === undefined) return;
+      const deltaY = lastTouchY - nextTouchY;
+      lastTouchY = nextTouchY;
+      event.preventDefault();
+      consumeDelta(deltaY);
+    };
+
+    const handleResize = () => {
+      if (!mediaQuery.matches) {
+        tallyScrollPhaseRef.current = 'before';
+        setPinned(false);
+      } else if (tallyPinnedRef.current) {
+        updateDockRect();
+      }
+    };
+
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true, capture: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: false, capture: true });
+    mediaQuery.addEventListener('change', handleResize);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', handleWindowScroll);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('wheel', handleWheel, true);
+      window.removeEventListener('touchstart', handleTouchStart, true);
+      window.removeEventListener('touchmove', handleTouchMove, true);
+      mediaQuery.removeEventListener('change', handleResize);
+    };
+  }, []);
 
   // Days in selected month
   const daysInMonth = useMemo(() => {
@@ -577,12 +757,68 @@ export default function PaymentsTally() {
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
-          <div className="flex items-center gap-2 px-2">
-            <CalendarIcon className="h-4 w-4 text-amber-500" />
-            <span className="text-xs sm:text-sm font-bold text-foreground min-w-[130px] text-center">
-              {monthName} {selectedYear}
-            </span>
-          </div>
+          <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex min-h-8 min-w-[154px] items-center justify-center gap-2 rounded-lg px-2 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label={`Choose month. Currently ${monthName} ${selectedYear}`}
+                title="Choose month"
+              >
+                <CalendarIcon className="h-4 w-4 text-amber-500" />
+                <span className="text-xs sm:text-sm font-bold text-center">
+                  {monthName} {selectedYear}
+                </span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="center" className="w-72 rounded-xl p-3">
+              <div className="mb-3 flex items-center justify-between">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  onClick={() => setSelectedYear(year => year - 1)}
+                  aria-label="Previous year"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <p className="text-sm font-extrabold text-foreground">{selectedYear}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  onClick={() => setSelectedYear(year => year + 1)}
+                  aria-label="Next year"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={`Months in ${selectedYear}`}>
+                {monthOptions.map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(option.value);
+                      setIsMonthPickerOpen(false);
+                    }}
+                    className={cn(
+                      'min-h-11 rounded-lg border px-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500',
+                      selectedMonth === option.value
+                        ? 'border-amber-500 bg-amber-500 text-amber-950 shadow-sm'
+                        : 'border-border/70 bg-background text-foreground hover:border-amber-500/60 hover:bg-amber-500/10'
+                    )}
+                    aria-label={`${option.fullLabel} ${selectedYear}`}
+                    aria-pressed={selectedMonth === option.value}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
 
           <Button
             variant="ghost"
@@ -611,7 +847,7 @@ export default function PaymentsTally() {
 
       <div className="contents md:block md:space-y-6">
       {/* 2. Staff Selector Bar (Desktop view - hidden on mobile) */}
-      <Card className="hidden md:block md:sticky md:top-[60px] md:z-30 bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <Card className="hidden md:block bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-2 px-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -979,7 +1215,23 @@ export default function PaymentsTally() {
       </Dialog>
 
       {/* 4. Daily Earnings Table */}
-      <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      <div
+        ref={tallyAnchorRef}
+        className="md:h-[calc(100dvh-var(--app-header-height,3.75rem))]"
+      >
+      <div
+        className={cn(
+          'h-full [&>div]:h-full',
+          isTallyPinned && 'fixed z-[35]'
+        )}
+        style={isTallyPinned ? {
+          top: 'var(--app-header-height, 3.75rem)',
+          left: tallyDockRect.left,
+          width: tallyDockRect.width,
+          height: 'calc(100dvh - var(--app-header-height, 3.75rem))',
+        } : undefined}
+      >
+      <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden md:flex md:h-full md:flex-col">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
@@ -1011,13 +1263,21 @@ export default function PaymentsTally() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 md:min-h-0 md:flex-1">
           <div
-            className="relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto"
+            ref={tallyScrollerRef}
+            className={cn(
+              'relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:h-full',
+              isTallyPinned ? 'md:overflow-y-auto' : 'md:overflow-y-hidden'
+            )}
             tabIndex={0}
             role="region"
             aria-label={`Daily earnings table for ${selectedStaff ? selectedStaff.name : 'staff'}, ${monthName} ${selectedYear}`}
+            aria-describedby="tally-scroll-instructions"
           >
+            <span id="tally-scroll-instructions" className="sr-only">
+              The table begins scrolling when it reaches the dashboard header. At the first or last row, scrolling continues on the page.
+            </span>
             <table className="w-full text-xs text-left border-collapse">
               <thead
                 className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
@@ -1294,9 +1554,7 @@ export default function PaymentsTally() {
 
                                         const cost = Number(apt.paidAmount || 0);
 
-                                        const aptNo = apt.id.startsWith('apt-')
-                                          ? `#${apt.id.toUpperCase()}`
-                                          : `#APT-${apt.id}`;
+                                        const aptNo = formatShortAppointmentNumber(apt.id);
 
                                         return (
                                           <tr key={apt.id} className="hover:bg-amber-500/5 transition-colors">
@@ -1422,6 +1680,8 @@ export default function PaymentsTally() {
           </div>
         </CardContent>
       </Card>
+      </div>
+      </div>
       </div>
       </div>
 
@@ -2057,9 +2317,7 @@ export default function PaymentsTally() {
 
                                       const cost = Number(apt.paidAmount || 0);
 
-                                      const aptNo = apt.id.startsWith('apt-')
-                                        ? `#${apt.id.toUpperCase()}`
-                                        : `#APT-${apt.id}`;
+                                      const aptNo = formatShortAppointmentNumber(apt.id);
 
                                       return (
                                         <div

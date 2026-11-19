@@ -8,9 +8,13 @@ const panel = read('src/public-ui/components/CustomerAuthPanel.tsx');
 const account = read('src/public-ui/pages/AccountPage.tsx');
 const reset = read('src/public-ui/pages/CustomerResetPasswordPage.tsx');
 const migration = read('../supabase/migrations/20261024_customer_auth_profiles.sql');
+const emailGuardMigration = read('../supabase/migrations/20261210_unique_customer_email_guard.sql');
+const customersContext = read('src/contexts/CustomersContext.tsx');
+const addCustomer = read('src/components/AddCustomerButton.tsx');
 
 const checks = [
   ['signup uses Supabase Auth', context.includes('supabase.auth.signUp')],
+  ['signup checks CRM email availability before creating auth user', context.indexOf("rpc('customer_signup_email_available'") < context.indexOf('supabase.auth.signUp')],
   ['signup OTP uses the signup verification type', context.includes("type: 'signup'")],
   ['OTP length is configurable and defaults to audited value', context.includes('VITE_SUPABASE_EMAIL_OTP_LENGTH')],
   ['login uses password auth', context.includes('signInWithPassword')],
@@ -26,6 +30,11 @@ const checks = [
   ['authenticated clients cannot use anonymous customer insert policy', /for insert\s+to anon\s+with check/s.test(migration)],
   ['customer own-profile RLS is auth scoped', migration.includes('auth_user_id = auth.uid()')],
   ['migration does not store passwords', !/password_hash|plaintext password/i.test(migration)],
+  ['verified signup notifies CRM only after profile persistence', context.indexOf("new CustomEvent('saloniq_customer_registered'") > context.indexOf('await ensureProfile(data.user)')],
+  ['admin add-customer checks duplicate email', addCustomer.includes('checkDuplicateCustomer(null, normalizedEmail)')],
+  ['context protects all customer writers from duplicate email', customersContext.includes('DUPLICATE_CUSTOMER_EMAIL_MESSAGE') && customersContext.includes(".ilike('email', normalizedEmail)")],
+  ['database serializes and rejects concurrent duplicate emails', emailGuardMigration.includes('pg_advisory_xact_lock') && emailGuardMigration.includes('customers_unique_email_guard')],
+  ['anonymous signup can only call the scoped availability RPC', emailGuardMigration.includes('grant execute on function public.customer_signup_email_available(text) to anon, authenticated')],
 ];
 
 let failed = 0;

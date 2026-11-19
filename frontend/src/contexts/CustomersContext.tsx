@@ -16,6 +16,8 @@ export interface Customer {
   totalSpent: number;
   pendingAmount?: number;
   lastVisit: string;
+  completedOrdersCount?: number;
+  cancelledOrdersCount?: number;
   preferredServices: string[];
   notes?: string;
   photo: string;
@@ -31,6 +33,16 @@ interface CustomerRow {
   notes?: string; photo?: string; shop_id?: string | number;
 }
 
+interface CustomerLiveMetricsRow {
+  customer_id: string;
+  visit_count?: number | string;
+  total_spent?: number | string;
+  pending_amount?: number | string;
+  last_visit?: string | null;
+  completed_orders_count?: number | string;
+  cancelled_orders_count?: number | string;
+}
+
 interface CustomersContextType {
   customers: Customer[];
   branchCustomers: Customer[];
@@ -38,17 +50,23 @@ interface CustomersContextType {
   updateCustomer: (id: string, updates: Partial<Customer>) => Promise<void>;
   deleteCustomer: (id: string) => Promise<void>;
   addPendingAmount: (idOrPhone: string, amount: number) => Promise<void>;
+  settlePendingBalance: (customerId: string, amount: number, expectedPending: number, sourceTallyId?: string) => Promise<void>;
   checkDuplicateCustomer: (phone?: string | null, email?: string | null, shopId?: string | number) => Promise<Customer | null>;
   refreshCustomers: () => Promise<void>;
 }
 
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);
 
+export const DUPLICATE_CUSTOMER_EMAIL_MESSAGE = 'A customer with this email address already exists. Please enter a different email address.';
+
+const normalizeCustomerEmail = (email?: string | null) => (email || '').trim().toLowerCase();
+
 export function CustomersProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
   const loadVersion=useRef(0);
+  const settlementRequests = useRef(new Map<string, string>());
   useEffect(() => {
     return subscribeToActiveShop((newId) => {
       setActiveShopIdState(currentShop => {
@@ -72,23 +90,37 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       }
       const { data, error } = await readAllRows<CustomerRow>(query.order('created_at', { ascending: false }).order('id'));
       if (error) throw error;
-      const fetched = (data || []).map((row: CustomerRow) => ({
-        id: row.id,
-        name: row.name,
-        phone: row.phone,
-        email: row.email || '',
-        gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
-        dob: row.dob || null,
-        visitCount: row.visit_count || 0,
-        totalSpent: Number(row.total_spent || 0),
-        pendingAmount: Number(row.pending_amount || 0),
-        lastVisit: row.last_visit || row.created_at,
-        preferredServices: row.preferred_services || [],
-        notes: row.notes || '',
-        photo: row.photo || '',
-        createdAt: row.created_at,
-        shopId: row.shop_id == null ? undefined : String(row.shop_id),
-      }));
+      const { data: liveMetricRows, error: liveMetricsError } = await supabase.rpc('get_customer_live_metrics', {
+        p_shop_id: isLocked ? activeShopId : null,
+      });
+      if (liveMetricsError) {
+        reportPersistenceError('customers.liveMetrics', liveMetricsError);
+      }
+      const metricsByCustomer = new Map(
+        ((liveMetricRows || []) as CustomerLiveMetricsRow[]).map((metric) => [metric.customer_id, metric]),
+      );
+      const fetched = (data || []).map((row: CustomerRow) => {
+        const metric = metricsByCustomer.get(row.id);
+        return {
+          id: row.id,
+          name: row.name,
+          phone: row.phone,
+          email: row.email || '',
+          gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
+          dob: row.dob || null,
+          visitCount: Number(metric?.visit_count ?? row.visit_count ?? 0),
+          totalSpent: Number(metric?.total_spent ?? row.total_spent ?? 0),
+          pendingAmount: Number(metric?.pending_amount ?? row.pending_amount ?? 0),
+          lastVisit: metric ? (metric.last_visit || '') : (row.last_visit || ''),
+          completedOrdersCount: Number(metric?.completed_orders_count || 0),
+          cancelledOrdersCount: Number(metric?.cancelled_orders_count || 0),
+          preferredServices: row.preferred_services || [],
+          notes: row.notes || '',
+          photo: row.photo || '',
+          createdAt: row.created_at,
+          shopId: row.shop_id == null ? undefined : String(row.shop_id),
+        };
+      });
 
       if(request!==loadVersion.current||getActiveShopIdSync()!==activeShopId)return;
       setCustomers(fetched);
@@ -102,7 +134,8 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
 
     if (!isSupabaseConfigured || !supabase) return;
 
-    // Supabase Realtime channel subscription for instant live customer visibility
+    // Customer profile rows and the business records that feed their live
+    // metrics all invalidate the same read model.
     const channel = supabase
       .channel('saloniq_customers_realtime')
       .on(
@@ -114,6 +147,9 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         },
         () => { void loadCustomers(); }
       )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => { void loadCustomers(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tally_items' }, () => { void loadCustomers(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_orders' }, () => { void loadCustomers(); })
       .subscribe();
 
     const handleCustomerRegistered = () => {
@@ -134,6 +170,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
     const effectiveShopId = isManagerShopLocked() ? String(activeShopId) : (customerData.shopId || String(activeShopId));
     const cleanPhone = customerData.phone.replace(/\D/g, '');
+    const normalizedEmail = normalizeCustomerEmail(customerData.email);
     const { data: remoteExisting, error: lookupError } = await supabase.from('customers')
       .select('id, name, email, gender, dob, visit_count, total_spent, pending_amount, last_visit, preferred_services, notes, photo, created_at')
       .eq('shop_id', Number(effectiveShopId)).eq('phone', customerData.phone).maybeSingle();
@@ -147,9 +184,21 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       preferredServices: remoteExisting.preferred_services || [], notes: remoteExisting.notes || '',
       photo: remoteExisting.photo || '', createdAt: remoteExisting.created_at, shopId: effectiveShopId,
     } : cachedExisting;
+    if (normalizedEmail) {
+      const { data: emailOwner, error: emailLookupError } = await supabase
+        .from('customers')
+        .select('id')
+        .ilike('email', normalizedEmail)
+        .limit(1)
+        .maybeSingle();
+      if (emailLookupError) throw emailLookupError;
+      if (emailOwner && emailOwner.id !== existing?.id) {
+        throw new Error(DUPLICATE_CUSTOMER_EMAIL_MESSAGE);
+      }
+    }
     const saved: Customer = {
       id: existing?.id || createId(), name: customerData.name || existing?.name || '', phone: customerData.phone,
-      email: customerData.email || existing?.email || '', gender: customerData.gender || existing?.gender || 'female',
+      email: normalizedEmail || existing?.email || '', gender: customerData.gender || existing?.gender || 'female',
       dob: customerData.dob ?? existing?.dob, visitCount: (existing?.visitCount || 0) + (customerData.visitCount ?? 1),
       totalSpent: (existing?.totalSpent || 0) + (customerData.totalSpent || 0), pendingAmount: existing?.pendingAmount || 0,
       lastVisit: new Date().toISOString(), preferredServices: Array.from(new Set([...(existing?.preferredServices || []), ...(customerData.preferredServices || [])])),
@@ -219,6 +268,40 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     setCustomers(prev => prev.map(item => item.id === customer.id ? { ...item, pendingAmount } : item));
   };
 
+  const settlePendingBalance = async (
+    customerId: string,
+    amount: number,
+    expectedPending: number,
+    sourceTallyId?: string,
+  ): Promise<void> => {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Database connection is unavailable.');
+    const customer = customers.find(item => item.id === customerId && Number(item.shopId) === activeShopId);
+    if (!customer) throw new Error('Customer was not found in this branch.');
+
+    const requestKey = `${customerId}:${sourceTallyId || 'balance'}:${amount}:${expectedPending}`;
+    const requestId = settlementRequests.current.get(requestKey) || createId();
+    settlementRequests.current.set(requestKey, requestId);
+    const { data, error } = await supabase.rpc('settle_customer_pending_balance', {
+      p_customer_id: customerId,
+      p_amount: amount,
+      p_expected_pending: expectedPending,
+      p_payment_method: 'cash',
+      p_request_id: requestId,
+      p_source_tally_id: sourceTallyId || null,
+    });
+    if (error) throw new Error(error.message);
+    if (!data || data.customer_id !== customerId) throw new Error('Customer settlement was not confirmed.');
+
+    settlementRequests.current.delete(requestKey);
+    setCustomers(previous => {
+      const updated = previous.map(item => item.id === customerId && Number(item.shopId) === activeShopId
+        ? { ...item, pendingAmount: Number(data.pending_amount || 0), totalSpent: Number(data.total_spent || 0) }
+        : item);
+      writeBrowserCache('saloniq_customers', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   const checkDuplicateCustomer = async (
     phone?: string | null,
     email?: string | null,
@@ -230,20 +313,51 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     const normPhone = cleanPhoneDigits.length >= 10 ? cleanPhoneDigits.slice(-10) : cleanPhoneDigits;
     const normEmail = (email || '').trim().toLowerCase();
 
-    // 1. Check in-memory list first
+    // Email is the public account identity, so it is unique across all branches.
+    if (normEmail) {
+      const inMemoryEmailMatch = customers.find((customer) => normalizeCustomerEmail(customer.email) === normEmail);
+      if (inMemoryEmailMatch) return inMemoryEmailMatch;
+
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('customers')
+            .select('id, name, phone, email, gender, shop_id, visit_count, total_spent, pending_amount, last_visit, preferred_services, notes, photo, created_at')
+            .ilike('email', normEmail)
+            .limit(1)
+            .maybeSingle();
+          if (error) throw error;
+          if (data) {
+            const row = data as CustomerRow;
+            return {
+              id: row.id, name: row.name, phone: row.phone, email: row.email || '',
+              gender: row.gender || 'female', visitCount: row.visit_count || 0,
+              totalSpent: Number(row.total_spent || 0), pendingAmount: Number(row.pending_amount || 0),
+              lastVisit: row.last_visit || row.created_at, preferredServices: row.preferred_services || [],
+              notes: row.notes || '', photo: row.photo || '', createdAt: row.created_at,
+              shopId: String(row.shop_id || targetShopId),
+            };
+          }
+        } catch (err) {
+          reportPersistenceError('customers.checkDuplicateEmail', err);
+          throw err;
+        }
+      }
+    }
+
+    // Phone duplicates remain branch-specific.
     const inMemMatch = customers.find((c) => {
       if (Number(c.shopId) !== targetShopId) return false;
       const cPhoneDigits = (c.phone || '').replace(/\D/g, '');
       const cNormPhone = cPhoneDigits.length >= 10 ? cPhoneDigits.slice(-10) : cPhoneDigits;
       if (normPhone && cNormPhone && normPhone === cNormPhone) return true;
-      if (normEmail && c.email && c.email.trim().toLowerCase() === normEmail) return true;
       return false;
     });
 
     if (inMemMatch) return inMemMatch;
 
-    // 2. Query Supabase if configured
-    if (isSupabaseConfigured && supabase && (normPhone || normEmail)) {
+    // Query Supabase for a matching phone if configured.
+    if (isSupabaseConfigured && supabase && normPhone) {
       try {
         let query = supabase
           .from('customers')
@@ -254,10 +368,6 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         if (normPhone) {
           conditions.push(`phone.ilike.%${normPhone}%`);
         }
-        if (normEmail) {
-          conditions.push(`email.ilike.${normEmail}`);
-        }
-
         if (conditions.length > 0) {
           query = query.or(conditions.join(','));
         }
@@ -298,7 +408,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
     : customers;
 
   return (
-    <CustomersContext.Provider value={{ customers: visibleCustomers, branchCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, checkDuplicateCustomer, refreshCustomers: loadCustomers }}>
+    <CustomersContext.Provider value={{ customers: visibleCustomers, branchCustomers, addCustomer, updateCustomer, deleteCustomer, addPendingAmount, settlePendingBalance, checkDuplicateCustomer, refreshCustomers: loadCustomers }}>
       {children}
     </CustomersContext.Provider>
   );

@@ -28,6 +28,7 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [signupEmailError, setSignupEmailError] = useState('');
   const [resendSeconds, setResendSeconds] = useState(0);
   const isSubmittingRef = useRef(false);
 
@@ -38,6 +39,7 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
   }, [resendSeconds]);
 
   const setSignupField = <K extends keyof CustomerSignupDetails>(field: K, value: CustomerSignupDetails[K]) => {
+    if (field === 'email') setSignupEmailError('');
     setSignup(current => ({ ...current, [field]: value }));
   };
 
@@ -97,6 +99,9 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
         setMode('verify');
         setResendSeconds(60);
       } else {
+        if (result.message.toLowerCase().includes('email address') && result.message.toLowerCase().includes('registered')) {
+          setSignupEmailError(result.message);
+        }
         toast.error(result.message);
       }
     } catch (err: unknown) {
@@ -170,7 +175,7 @@ export function CustomerAuthPanel({ initialMode = 'login', onAuthenticated, comp
         <form onSubmit={submitSignup} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Full name</span><input className={fieldClass} autoComplete="name" value={signup.name} onChange={e => setSignupField('name', e.target.value)} required /></label>
-            <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Email address</span><input className={fieldClass} type="email" autoComplete="email" value={signup.email} onChange={e => setSignupField('email', e.target.value)} required /></label>
+            <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Email address</span><input className={fieldClass} type="email" autoComplete="email" value={signup.email} onChange={e => setSignupField('email', e.target.value)} aria-invalid={Boolean(signupEmailError)} aria-describedby={signupEmailError ? 'signup-email-error' : undefined} required />{signupEmailError && <span id="signup-email-error" className="block text-[11px] font-semibold text-destructive" role="alert">{signupEmailError}</span>}</label>
             <label className="block space-y-1 sm:col-span-2"><span className="text-xs font-semibold">Indian mobile number</span><input className={fieldClass} type="tel" inputMode="numeric" maxLength={10} autoComplete="tel-national" value={signup.phone} onChange={e => setSignupField('phone', e.target.value.replace(/\D/g, ''))} required /></label>
             <div className="block space-y-1 sm:col-span-2">
               <div className="flex items-center justify-between">

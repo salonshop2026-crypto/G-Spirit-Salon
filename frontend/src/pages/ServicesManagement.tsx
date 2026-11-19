@@ -13,9 +13,6 @@ import {
   Crown,
   Clock,
   IndianRupee,
-  Upload,
-  Link as LinkIcon,
-  AlertCircle,
   Eye,
   EyeOff,
   Flame,
@@ -227,7 +224,7 @@ export default function ServicesManagement() {
       toast.success('Service photo uploaded!');
     } catch (err) {
       console.error('Image upload failed:', err);
-      toast.error('Failed to upload image. Please try a different photo or enter an image URL.');
+      toast.error(err instanceof Error ? err.message : 'Failed to upload image. Please try a different photo.');
     } finally {
       setIsUploadingImage(false);
     }
@@ -997,40 +994,32 @@ export default function ServicesManagement() {
 
             {/* Service Image Section */}
             <div className="space-y-2 pt-1 border-t border-border/40">
-              <Label className="text-xs font-semibold">
+              <Label htmlFor="srv-image-file" className="text-xs font-semibold">
                 Service Image (Recommended 4:3 or 16:9)
               </Label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Upload File */}
-                <div className="space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Upload from device (Max 5MB)</span>
-                  <div className="relative">
-                    <Input
-                      type="file"
-                      accept="image/*"
-                      disabled={isUploadingImage}
-                      onChange={handleImageFileChange}
-                      className="text-xs file:text-xs file:font-semibold file:border-0 file:bg-primary/10 file:text-primary file:rounded-md h-9"
-                    />
-                    {isUploadingImage && (
-                      <div className="absolute right-3 top-2.5">
-                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      </div>
-                    )}
-                  </div>
-                  <ImageUploadHint kind="service" />
-                </div>
-
-                {/* Direct Image URL */}
-                <div className="space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Or enter an image URL</span>
+              <div className="space-y-1 max-w-xl">
+                <span className="text-[11px] text-muted-foreground">
+                  Upload from your device. The image is saved to Cloudinary and its URL is stored in Supabase automatically.
+                </span>
+                <div className="relative">
                   <Input
-                    placeholder="Cloudinary image URL"
-                    value={formImageUrl}
-                    onChange={(e) => setFormImageUrl(e.target.value)}
-                    className="text-xs h-9 rounded-lg"
+                    id="srv-image-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={isUploadingImage}
+                    onChange={handleImageFileChange}
+                    aria-describedby="srv-image-hint"
+                    className="text-xs file:text-xs file:font-semibold file:border-0 file:bg-primary/10 file:text-primary file:rounded-md h-9"
                   />
+                  {isUploadingImage && (
+                    <div className="absolute right-3 top-2.5" role="status" aria-label="Uploading service image">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    </div>
+                  )}
+                </div>
+                <div id="srv-image-hint">
+                  <ImageUploadHint kind="service" />
                 </div>
               </div>
 

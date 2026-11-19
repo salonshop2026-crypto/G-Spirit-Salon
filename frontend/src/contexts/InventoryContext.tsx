@@ -47,7 +47,7 @@ interface InventoryRow {
 
 interface InventoryUsageRow {
   id: string; item_id: string; inventory_items?: { name?: string; image?: string };
-  quantity?: number | string; assigned_station?: string; opened_date?: string; notes?: string;
+  shop_id?: number | string; quantity?: number | string; assigned_station?: string; opened_date?: string; notes?: string;
 }
 
 export interface StockMovement {
@@ -86,7 +86,7 @@ const mapInventoryItem = (row: InventoryRow): InventoryItem => ({
   stock: Number(row.stock || 0), inUseStock: Number(row.in_use_stock || 0), minThreshold: Number(row.min_threshold || 0),
   price: Number(row.price || 0), cost: Number(row.cost ?? 0), image: row.image || '', description: row.description || '',
   supplier: row.supplier || '', lastUpdated: row.updated_at?.split('T')[0], shopId: String(row.shop_id),
-  stockVersion: Number(row.stock_version || 0), stockReviewRequired: row.stock_review_required !== false,
+  stockVersion: Number(row.stock_version || 0), stockReviewRequired: row.stock_review_required === true,
 });
 export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [activeShopId,setActiveShopId] = useState(getActiveShopIdSync);
@@ -104,7 +104,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     const request = ++revision.current;
     const [inventory,usage,ledger] = await Promise.all([
       supabase.from('inventory_items').select('*').eq('shop_id',activeShopId).eq('is_archived',false).order('created_at',{ascending:false}),
-      supabase.from('inventory_in_use').select('*, inventory_items!inner(name,image,shop_id)').eq('inventory_items.shop_id',activeShopId).is('closed_at',null).order('opened_date',{ascending:false}),
+      supabase.from('inventory_in_use').select('*, inventory_items!inner(name,image)').eq('shop_id',activeShopId).is('closed_at',null).order('opened_date',{ascending:false}),
       supabase.from('inventory_stock_ledger').select('*').eq('shop_id',activeShopId).order('created_at',{ascending:false}).limit(200),
     ]);
     for (const response of [inventory,usage,ledger]) if (response.error) throw response.error;
@@ -124,7 +124,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     const interval = setInterval(() => { if (document.visibilityState === 'visible') refresh(); },60000);
     const channel = isSupabaseConfigured ? supabase.channel('inventory-atomic-'+activeShopId)
       .on('postgres_changes',{event:'*',schema:'public',table:'inventory_items',filter:'shop_id=eq.'+activeShopId},refresh)
-      .on('postgres_changes',{event:'*',schema:'public',table:'inventory_in_use'},refresh).subscribe() : null;
+      .on('postgres_changes',{event:'*',schema:'public',table:'inventory_in_use',filter:'shop_id=eq.'+activeShopId},refresh).subscribe() : null;
     return () => { ++revision.current; clearInterval(interval); window.removeEventListener('saloniq_inventory_committed',refresh); window.removeEventListener('focus',refresh); window.removeEventListener('saloniq_order_status_updated',refresh); if(channel) void supabase.removeChannel(channel); };
   },[activeShopId,reload]);
   const run = async (action: string,payload: Record<string,unknown>,options?: InventoryOperationOptions) => {

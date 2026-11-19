@@ -1,6 +1,10 @@
 const TWELVE_HOUR_TIME = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i;
 const TWENTY_FOUR_HOUR_TIME = /^(\d{1,2}):(\d{2})$/;
 
+export const FIXED_SHOP_OPENS_AT = '09:00';
+export const FIXED_SHOP_CLOSES_AT = '00:00';
+export const FIXED_SHOP_HOURS = `${FIXED_SHOP_OPENS_AT} - ${FIXED_SHOP_CLOSES_AT}`;
+
 function toTwentyFourHour(value: string): string | null {
   const clean = value.trim();
   const twelveHourMatch = clean.match(TWELVE_HOUR_TIME);
@@ -25,13 +29,13 @@ function toTwentyFourHour(value: string): string | null {
 export function parseOpeningHours(value?: string | null): { opensAt: string; closesAt: string } {
   const [rawOpensAt = '', rawClosesAt = ''] = (value || '').split(/\s+-\s+/);
   return {
-    opensAt: toTwentyFourHour(rawOpensAt) || '09:00',
-    closesAt: toTwentyFourHour(rawClosesAt) || '21:00',
+    opensAt: toTwentyFourHour(rawOpensAt) || FIXED_SHOP_OPENS_AT,
+    closesAt: toTwentyFourHour(rawClosesAt) || FIXED_SHOP_CLOSES_AT,
   };
 }
 
-export function serializeOpeningHours(opensAt: string, closesAt: string): string {
-  return `${opensAt} - ${closesAt}`;
+export function serializeOpeningHours(_opensAt?: string, _closesAt?: string): string {
+  return FIXED_SHOP_HOURS;
 }
 
 export function normalizeShopName(value: string): string {

@@ -11,6 +11,7 @@ const inventoryLinkMigrationPath = fileURLToPath(new URL('../../supabase/migrati
 const statusConstraintRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261104_store_order_status_constraint_repair.sql', import.meta.url));
 const liveCompletionRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261105_live_store_completion_schema_repair.sql', import.meta.url));
 const authenticatedTransactionsPath = fileURLToPath(new URL('../../supabase/migrations/20261201_authenticated_public_transactions.sql', import.meta.url));
+const lifecycleRepairPath = fileURLToPath(new URL('../../supabase/migrations/20261206_store_order_lifecycle_repair.sql', import.meta.url));
 const storeContextPath = fileURLToPath(new URL('../src/contexts/StoreContext.tsx', import.meta.url));
 const cartDrawerPath = fileURLToPath(new URL('../src/public-ui/components/CartDrawer.tsx', import.meta.url));
 const servicesPagePath = fileURLToPath(new URL('../src/public-ui/pages/ServicesPage.tsx', import.meta.url));
@@ -27,6 +28,7 @@ if (!existsSync(inventoryLinkMigrationPath)) throw new Error(`Inventory link mig
 if (!existsSync(statusConstraintRepairPath)) throw new Error(`Status constraint repair migration not found at: ${statusConstraintRepairPath}`);
 if (!existsSync(liveCompletionRepairPath)) throw new Error(`Live completion repair migration not found at: ${liveCompletionRepairPath}`);
 if (!existsSync(authenticatedTransactionsPath)) throw new Error(`Authenticated transactions migration not found at: ${authenticatedTransactionsPath}`);
+if (!existsSync(lifecycleRepairPath)) throw new Error(`Store lifecycle repair migration not found at: ${lifecycleRepairPath}`);
 if (!existsSync(storeContextPath)) throw new Error(`StoreContext.tsx not found at: ${storeContextPath}`);
 if (!existsSync(cartDrawerPath)) throw new Error(`CartDrawer.tsx not found at: ${cartDrawerPath}`);
 if (!existsSync(servicesPagePath)) throw new Error(`ServicesPage.tsx not found at: ${servicesPagePath}`);
@@ -43,6 +45,7 @@ const inventoryLinkMigrationCode = readFileSync(inventoryLinkMigrationPath, 'utf
 const statusConstraintRepairCode = readFileSync(statusConstraintRepairPath, 'utf8');
 const liveCompletionRepairCode = readFileSync(liveCompletionRepairPath, 'utf8');
 const authenticatedTransactionsCode = readFileSync(authenticatedTransactionsPath, 'utf8');
+const lifecycleRepairCode = readFileSync(lifecycleRepairPath, 'utf8');
 const completionCreationRpcCode = completionMigrationCode.split('create or replace function public.set_store_order_status')[0];
 const storeContextCode = readFileSync(storeContextPath, 'utf8');
 const cartDrawerCode = readFileSync(cartDrawerPath, 'utf8');
@@ -153,6 +156,24 @@ assert(
 );
 
 assert(
+  lifecycleRepairCode.includes("right(regexp_replace(coalesce(customer.phone, ''), '\\D', '', 'g'), 10)") &&
+  lifecycleRepairCode.includes('create or replace function public.create_public_store_order') &&
+  lifecycleRepairCode.includes("grant execute on function public.create_public_store_order") &&
+  lifecycleRepairCode.includes('return query'),
+  'Checkout accepts authoritative +91 customer profiles and returns the persisted order confirmation'
+);
+
+assert(
+  lifecycleRepairCode.includes('add column if not exists inventory_restored_at') &&
+  lifecycleRepairCode.includes("if p_status = 'completed'") &&
+  lifecycleRepairCode.includes("elsif p_status = 'cancelled'") &&
+  lifecycleRepairCode.includes('inventory.stock - line.quantity') &&
+  lifecycleRepairCode.includes('inventory.stock + line.quantity') &&
+  lifecycleRepairCode.includes('coalesce(inventory_restored_at, now())'),
+  'Admin completion deducts once and cancellation restores once with durable audit markers'
+);
+
+assert(
   inventoryLinkMigrationCode.includes('publish_store_product_from_inventory') &&
   inventoryLinkMigrationCode.includes('returning id into resolved_inventory_id') &&
   inventoryLinkMigrationCode.includes('This inventory product is already posted'),
@@ -223,7 +244,8 @@ assert(
 
 assert(
   storeContextCode.includes('The database did not confirm this order') &&
-  storeContextCode.includes("throw error instanceof Error ? error"),
+  storeContextCode.includes("'message' in error") &&
+  storeContextCode.includes("throw new Error(persistenceMessage"),
   'Public checkout cannot report success after a persistence failure'
 );
 

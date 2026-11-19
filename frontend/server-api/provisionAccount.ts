@@ -19,11 +19,11 @@ interface AccountBody {
   panNumber?: string;
 }
 
-function normalizePhone(value: string): string {
+function normalizePhone(value: string): { local: string; auth: string } {
   const digits = value.replace(/\D/g, '');
   const local = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
   if (!/^[6-9]\d{9}$/.test(local)) throw new Error('Enter a valid 10-digit Indian mobile number.');
-  return `+91${local}`;
+  return { local, auth: `+91${local}` };
 }
 
 function validCloudinaryUrl(value?: string): boolean {
@@ -42,7 +42,7 @@ export async function provisionAccount(request: Request, actor: { role: string; 
   if (!['ADMIN', 'STAFF'].includes(body.type) || !body.name?.trim() || !body.email?.includes('@') || !body.password || body.password.length < 8) {
     return new Response(JSON.stringify({ error: 'Name, email, and a password of at least 8 characters are required.' }), { status: 400 });
   }
-  let phone: string;
+  let phone: { local: string; auth: string };
   try { phone = normalizePhone(body.phone); } catch (error) { return new Response(JSON.stringify({ error: (error as Error).message }), { status: 400 }); }
   if (![body.photo, body.aadhaarDocUrl, body.panDocUrl].every(validCloudinaryUrl)) {
     return new Response(JSON.stringify({ error: 'Images and documents must use the salon Cloudinary account.' }), { status: 400 });
@@ -61,15 +61,15 @@ export async function provisionAccount(request: Request, actor: { role: string; 
     if (count >= 3) return new Response(JSON.stringify({ error: 'Maximum three active admins allowed.' }), { status: 409 });
   }
   const email = body.email.trim().toLowerCase();
-  const userName = body.type === 'STAFF' ? phone : email;
+  const userName = body.type === 'STAFF' ? phone.local : email;
   const { data: created, error: authError } = await admin.auth.admin.createUser({
-    email, phone, password: body.password, email_confirm: true, phone_confirm: true,
+    email, phone: phone.auth, password: body.password, email_confirm: true, phone_confirm: true,
   });
   if (authError || !created.user) return new Response(JSON.stringify({ error: authError?.message || 'Account could not be created.' }), { status: 409 });
   try {
     const { error: profileError } = await admin.from('profiles').insert({
       id: created.user.id, user_name: userName, full_name: body.name.trim(), email,
-      phone_number: phone, role: body.type, shop_id: shopId, is_active: true,
+      phone_number: phone.local, role: body.type, shop_id: shopId, is_active: true,
       ...(body.type === 'ADMIN' ? { gender: body.gender || null } : {}),
       photo_url: body.photo || null,
     });
@@ -78,7 +78,7 @@ export async function provisionAccount(request: Request, actor: { role: string; 
     if (body.type === 'STAFF') {
       const { data: staff, error: staffError } = await admin.from('staff_members').insert({
         shop_id: shopId, name: body.name.trim(), role: body.designation || 'Stylist',
-        phone_number: phone, email, user_name: phone, profile_user_id: created.user.id,
+        phone_number: phone.local, email, user_name: phone.local, profile_user_id: created.user.id,
         photo: body.photo || null, available: true, specialties: body.specialties || [],
         working_start: body.workingStart || '09:00', working_end: body.workingEnd || '18:00',
         aadhaar_doc_url: body.aadhaarDocUrl || null, pan_doc_url: body.panDocUrl || null,
@@ -87,7 +87,7 @@ export async function provisionAccount(request: Request, actor: { role: string; 
       if (staffError || !staff) throw staffError || new Error('Staff record was not confirmed.');
       staffId = String(staff.id);
     }
-    return new Response(JSON.stringify({ success: true, data: { id: created.user.id, staffId, userName, phone } }), { status: 201 });
+    return new Response(JSON.stringify({ success: true, data: { id: created.user.id, staffId, userName, phone: phone.local } }), { status: 201 });
   } catch (error) {
     await admin.auth.admin.deleteUser(created.user.id);
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Account save failed.' }), { status: 409 });

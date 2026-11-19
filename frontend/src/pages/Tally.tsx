@@ -31,12 +31,14 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
 
+type ReportMode = 'daily' | 'monthly' | 'yearly';
+type ExportScope = ReportMode | 'all';
+
 export default function TallyPage() {
   const { tallyItems } = useTally();
   const currentDate = new Date();
 
-  // Mode: 'daily' | 'monthly'
-  const [reportMode, setReportMode] = useState<'daily' | 'monthly'>('daily');
+  const [reportMode, setReportMode] = useState<ReportMode>('daily');
 
   // Daily Mode State
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
@@ -45,7 +47,16 @@ export default function TallyPage() {
   const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1).padStart(2, '0'));
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
-  // Filter tally items by selected mode (daily vs monthly)
+  const availableYears = useMemo(() => {
+    const years = new Set<string>([String(currentDate.getFullYear())]);
+    tallyItems.forEach(item => {
+      const year = item.date?.split('-')[0];
+      if (/^\d{4}$/.test(year || '')) years.add(year);
+    });
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [tallyItems, currentDate]);
+
+  // Filter tally items by the selected reporting period.
   const filteredTallyItems = useMemo(() => {
     if (reportMode === 'daily') {
       if (!selectedDate) return tallyItems;
@@ -57,8 +68,8 @@ export default function TallyPage() {
           return item.date.split('T')[0] === format(selectedDate, 'yyyy-MM-dd');
         }
       });
-    } else {
-      // Monthly Mode
+    }
+    if (reportMode === 'monthly') {
       const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
       return tallyItems.filter(item => {
         if (!item.date) return false;
@@ -66,7 +77,15 @@ export default function TallyPage() {
         return dateStr.startsWith(targetPrefix);
       });
     }
+    return tallyItems.filter(item => item.date?.split('T')[0].startsWith(`${selectedYear}-`));
   }, [tallyItems, reportMode, selectedDate, selectedMonth, selectedYear]);
+
+  const reportModeLabel = reportMode === 'daily' ? 'Daily' : reportMode === 'monthly' ? 'Monthly' : 'Yearly';
+  const selectedPeriodLabel = reportMode === 'daily'
+    ? (selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date')
+    : reportMode === 'monthly'
+      ? `${selectedMonth}/${selectedYear}`
+      : selectedYear;
 
   // Unique dates for calendar highlight
   const availableDates = useMemo(() => {
@@ -76,7 +95,7 @@ export default function TallyPage() {
   }, [tallyItems]);
 
   // CSV Export Function (Daily / Monthly / All)
-  const handleExportCSV = (exportScope: 'daily' | 'monthly' | 'all') => {
+  const handleExportCSV = (exportScope: ExportScope) => {
     let itemsToExport = tallyItems;
     let filenamePrefix = 'tally_all';
 
@@ -98,6 +117,9 @@ export default function TallyPage() {
       const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
       itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(targetPrefix));
       filenamePrefix = `tally_monthly_${selectedYear}_${selectedMonth}`;
+    } else if (exportScope === 'yearly') {
+      itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(`${selectedYear}-`));
+      filenamePrefix = `tally_yearly_${selectedYear}`;
     }
 
     if (itemsToExport.length === 0) {
@@ -146,7 +168,7 @@ export default function TallyPage() {
   };
 
   // PDF Export Function (Daily / Monthly)
-  const handleExportPDF = (exportScope: 'daily' | 'monthly') => {
+  const handleExportPDF = (exportScope: ReportMode) => {
     let itemsToExport = tallyItems;
     let titleText = 'SALONIQ - Tally Records Report';
     let subtitleText = '';
@@ -168,7 +190,7 @@ export default function TallyPage() {
       titleText = 'SALONIQ - Daily Tally Statement';
       subtitleText = `Date: ${format(selectedDate, 'dd MMMM yyyy')}`;
       filename = `tally_daily_${format(selectedDate, 'yyyy-MM-dd')}.pdf`;
-    } else {
+    } else if (exportScope === 'monthly') {
       const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
       itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(targetPrefix));
       const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -176,6 +198,11 @@ export default function TallyPage() {
       titleText = 'SALONIQ - Monthly Tally Statement';
       subtitleText = `Period: ${monthLabel} ${selectedYear}`;
       filename = `tally_monthly_${selectedYear}_${selectedMonth}.pdf`;
+    } else {
+      itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(`${selectedYear}-`));
+      titleText = 'SALONIQ - Yearly Tally Statement';
+      subtitleText = `Year: ${selectedYear}`;
+      filename = `tally_yearly_${selectedYear}.pdf`;
     }
 
     if (itemsToExport.length === 0) {
@@ -280,13 +307,13 @@ export default function TallyPage() {
             Tally Records & Revenue Log
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground lg:leading-snug lg:max-w-xl">
-            Track daily sales, monthly revenue totals, and download statements in CSV or PDF formats.
+            Track daily, monthly, and yearly billing records, including cancelled payments, and export statements in CSV or PDF formats.
           </p>
       </div>
 
         {/* Sticky Action Bar (Mode Switcher + Date/Month Filter + Export Dropdown) */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center sm:justify-end gap-2 w-full p-2.5 bg-card/95 backdrop-blur-md border-2 border-slate-300 dark:border-slate-700 rounded-xl shadow-sm xl:sticky xl:top-[60px] xl:z-30">
-          {/* Mode Switcher Tabs (Daily vs Monthly) */}
+          {/* Reporting period switcher */}
           <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
             <button
               onClick={() => setReportMode('daily')}
@@ -311,6 +338,18 @@ export default function TallyPage() {
             >
               <BarChart3 className="h-3.5 w-3.5" />
               Monthly View
+            </button>
+            <button
+              onClick={() => setReportMode('yearly')}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+                reportMode === 'yearly'
+                  ? "bg-amber-500 text-slate-950 shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              Yearly View
             </button>
           </div>
 
@@ -350,35 +389,37 @@ export default function TallyPage() {
             </Popover>
           )}
 
-          {/* Monthly Selectors (Month & Year) */}
-          {reportMode === 'monthly' && (
+          {/* Monthly / yearly selectors */}
+          {reportMode !== 'daily' && (
             <div className="flex items-center gap-2">
-              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                <SelectTrigger className="w-[120px] text-xs h-9 border-slate-300 dark:border-slate-700">
-                  <SelectValue placeholder="Month" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="01">January</SelectItem>
-                  <SelectItem value="02">February</SelectItem>
-                  <SelectItem value="03">March</SelectItem>
-                  <SelectItem value="04">April</SelectItem>
-                  <SelectItem value="05">May</SelectItem>
-                  <SelectItem value="06">June</SelectItem>
-                  <SelectItem value="07">July</SelectItem>
-                  <SelectItem value="08">August</SelectItem>
-                  <SelectItem value="09">September</SelectItem>
-                  <SelectItem value="10">October</SelectItem>
-                  <SelectItem value="11">November</SelectItem>
-                  <SelectItem value="12">December</SelectItem>
-                </SelectContent>
-              </Select>
+              {reportMode === 'monthly' && (
+                <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                  <SelectTrigger className="w-[120px] text-xs h-9 border-slate-300 dark:border-slate-700">
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="01">January</SelectItem>
+                    <SelectItem value="02">February</SelectItem>
+                    <SelectItem value="03">March</SelectItem>
+                    <SelectItem value="04">April</SelectItem>
+                    <SelectItem value="05">May</SelectItem>
+                    <SelectItem value="06">June</SelectItem>
+                    <SelectItem value="07">July</SelectItem>
+                    <SelectItem value="08">August</SelectItem>
+                    <SelectItem value="09">September</SelectItem>
+                    <SelectItem value="10">October</SelectItem>
+                    <SelectItem value="11">November</SelectItem>
+                    <SelectItem value="12">December</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
 
               <Select value={selectedYear} onValueChange={setSelectedYear}>
                 <SelectTrigger className="w-[90px] text-xs h-9 border-slate-300 dark:border-slate-700">
                   <SelectValue placeholder="Year" />
                 </SelectTrigger>
                 <SelectContent>
-                  {['2024', '2025', '2026', '2027', '2028'].map(year => (
+                  {availableYears.map(year => (
                     <SelectItem key={year} value={year}>{year}</SelectItem>
                   ))}
                 </SelectContent>
@@ -436,6 +477,26 @@ export default function TallyPage() {
 
               <DropdownMenuSeparator className="my-1" />
 
+              <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                Yearly Exports
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => handleExportCSV('yearly')}
+                className="text-xs cursor-pointer gap-2 font-semibold text-amber-600 dark:text-amber-400"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-amber-500" />
+                Export Yearly Report (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleExportPDF('yearly')}
+                className="text-xs cursor-pointer gap-2 font-semibold text-indigo-600 dark:text-indigo-400"
+              >
+                <FileText className="h-4 w-4 text-indigo-500" />
+                Export Yearly Report (PDF)
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator className="my-1" />
+
               <DropdownMenuItem 
                 onClick={() => handleExportCSV('all')}
                 className="text-xs cursor-pointer gap-2 text-muted-foreground"
@@ -451,16 +512,14 @@ export default function TallyPage() {
       <div className="rounded-xl border-2 border-slate-300 dark:border-slate-700 shadow-md overflow-hidden bg-card">
         {/* Caption info for mobile */}
         <div className="block md:hidden px-3.5 pt-3 pb-2 text-xs text-muted-foreground border-b border-border/40 font-medium">
-          Showing {reportMode === 'daily' ? 'Daily' : 'Monthly'} Tally Records ({filteredTallyItems.length} transactions)
+          Showing {reportModeLabel} Tally Records ({filteredTallyItems.length} transactions)
         </div>
 
         {/* Mobile Transaction Cards Feed (Smartphone < 768px) */}
         <div className="block md:hidden p-2.5 sm:p-3 space-y-2.5">
           {filteredTallyItems.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground text-xs">
-              {reportMode === 'daily' 
-                ? `No payment records found for ${selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date'}.`
-                : `No payment records found for month ${selectedMonth}/${selectedYear}.`}
+              No payment records found for {selectedPeriodLabel}.
             </div>
           ) : (
             filteredTallyItems.map((item, index) => {
@@ -576,7 +635,7 @@ export default function TallyPage() {
         <div className="hidden md:block overflow-x-auto">
           <Table>
             <TableCaption className="py-2 text-xs">
-              Showing {reportMode === 'daily' ? 'Daily' : 'Monthly'} Tally Records ({filteredTallyItems.length} transactions)
+              Showing {reportModeLabel} Tally Records ({filteredTallyItems.length} transactions)
             </TableCaption>
             <TableHeader>
               <TableRow>
@@ -595,9 +654,7 @@ export default function TallyPage() {
               {filteredTallyItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
-                    {reportMode === 'daily' 
-                      ? `No payment records found for ${selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'selected date'}.`
-                      : `No payment records found for month ${selectedMonth}/${selectedYear}.`}
+                    No payment records found for {selectedPeriodLabel}.
                   </TableCell>
                 </TableRow>
               ) : (

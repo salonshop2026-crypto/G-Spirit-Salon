@@ -267,8 +267,8 @@ begin
       qty:=public.inventory_quantity((p_payload->>'stock')::numeric,true);
       delta:=public.inventory_quantity((p_payload->>'inUseStock')::numeric,true);
       update public.inventory_in_use set closed_at=now() where item_id=product.id and closed_at is null;
-      if delta>0 then insert into public.inventory_in_use(item_id,quantity,assigned_station,opened_date,notes)
-        values(product.id,delta,'Verified workstation baseline',local_day,p_payload->>'note'); end if;
+      if delta>0 then insert into public.inventory_in_use(item_id,shop_id,quantity,assigned_station,opened_date,notes)
+        values(product.id,p_shop_id,delta,'Verified workstation baseline',local_day,p_payload->>'note'); end if;
       update public.inventory_items set stock=qty,in_use_stock=delta,stock_review_required=false,updated_at=now() where id=product.id returning * into product;
     else
       if product.stock_review_required then raise exception 'Historical stock needs an administrator physical-count review'; end if;
@@ -296,8 +296,8 @@ begin
         qty:=public.inventory_quantity((p_payload->>'quantity')::numeric);
         if qty>product.stock then raise exception 'Insufficient unopened stock'; end if;
         update public.inventory_items set stock=stock-qty,in_use_stock=in_use_stock+qty,updated_at=now() where id=product.id returning * into product;
-        insert into public.inventory_in_use(id,item_id,quantity,assigned_station,opened_date,notes)
-          values(p_request_id,product.id,qty,coalesce(p_payload->>'station','General Station'),local_day,p_payload->>'note');
+        insert into public.inventory_in_use(id,item_id,shop_id,quantity,assigned_station,opened_date,notes)
+          values(p_request_id,product.id,p_shop_id,qty,coalesce(p_payload->>'station','General Station'),local_day,p_payload->>'note');
       else
         select * into batch from public.inventory_in_use where id=(p_payload->>'recordId')::uuid for update;
         if batch.closed_at is not null or batch.quantity is distinct from (p_payload->>'expectedQuantity')::numeric then raise exception 'Opened batch changed; reload before continuing'; end if;
@@ -414,8 +414,8 @@ begin
               remaining:=remaining-take; exit when remaining=0;
             end loop;
             if remaining<>0 then raise exception 'Opened-stock records do not match the balance; request a physical review'; end if;
-          else insert into public.inventory_in_use(item_id,quantity,assigned_station,opened_date,notes)
-            values(product.id,-delta,'Appointment correction',local_day,'Corrected material usage'); end if;
+          else insert into public.inventory_in_use(item_id,shop_id,quantity,assigned_station,opened_date,notes)
+            values(product.id,p_shop_id,-delta,'Appointment correction',local_day,'Corrected material usage'); end if;
           update public.inventory_items set in_use_stock=in_use_stock-delta,updated_at=now() where id=product.id;
         end if;
       end if;

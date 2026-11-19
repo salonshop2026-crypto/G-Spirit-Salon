@@ -1,561 +1,234 @@
-import React, { useState, useMemo } from 'react';
-import { format, isSameDay, parseISO } from 'date-fns';
-import { 
-  Download, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  Calendar as CalendarIcon,
-  FileSpreadsheet,
-  FileText,
-  ChevronDown,
-  BarChart3,
-  Search,
-  Filter
-} from 'lucide-react';
-import { useTally } from '@/contexts/TallyContext';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Calendar } from '@/components/ui/calendar';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
+import React, { useMemo, useState } from 'react';
+import { format } from 'date-fns';
+import { BarChart3, Calendar as CalendarIcon, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, Package, Scissors, Search } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
+import { useTally } from '@/contexts/TallyContext';
+import { useStore } from '@/contexts/StoreContext';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Card } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
-export function TransactionsTab() {
+type ReportMode = 'daily' | 'monthly' | 'yearly';
+type TransactionSource = 'salon' | 'store';
+type TransactionStatus = 'completed' | 'pending' | 'cancelled';
+
+interface DisplayTransaction {
+  id: string;
+  date: string;
+  time: string;
+  customerName: string;
+  reference: string;
+  referenceLabel: string;
+  details: string;
+  detailsLabel: string;
+  totalCost: number;
+  paymentMethod: string;
+  paymentStatus: TransactionStatus;
+  orderStatus?: string;
+}
+
+interface TransactionsTabProps {
+  enableStoreTransactions?: boolean;
+}
+
+const MONTHS = [
+  ['01', 'January'], ['02', 'February'], ['03', 'March'], ['04', 'April'], ['05', 'May'], ['06', 'June'],
+  ['07', 'July'], ['08', 'August'], ['09', 'September'], ['10', 'October'], ['11', 'November'], ['12', 'December'],
+] as const;
+
+const dateKey = (value?: string) => value?.split('T')[0] || '';
+const safeDateLabel = (value: string) => {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : format(parsed, 'dd/MM/yyyy');
+};
+const escapeCsv = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+
+export function TransactionsTab({ enableStoreTransactions = false }: TransactionsTabProps) {
   const { tallyItems } = useTally();
-  const currentDate = new Date();
+  const { orders } = useStore();
+  const today = new Date();
+  const [source, setSource] = useState<TransactionSource>('salon');
+  const [mode, setMode] = useState<ReportMode>('daily');
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(today);
+  const [selectedMonth, setSelectedMonth] = useState(String(today.getMonth() + 1).padStart(2, '0'));
+  const [selectedYear, setSelectedYear] = useState(String(today.getFullYear()));
+  const [searchTerm, setSearchTerm] = useState('');
 
-  // Mode: 'daily' | 'monthly'
-  const [reportMode, setReportMode] = useState<'daily' | 'monthly'>('daily');
+  const salonTransactions = useMemo<DisplayTransaction[]>(() => tallyItems.map(item => ({
+      id: `salon-${item.id}`,
+      date: dateKey(item.date),
+      time: item.time || '—',
+      customerName: item.customerName || 'Walk-in customer',
+      reference: item.staffName || 'Unassigned',
+      referenceLabel: 'Staff',
+      details: item.services.map(service => `${service.name} (₹${service.price})`).join(', ') || 'No services recorded',
+      detailsLabel: 'Services',
+      totalCost: Number(item.totalCost) || 0,
+      paymentMethod: String(item.paymentMethod || 'pending'),
+      paymentStatus: item.paymentStatus === 'cancelled' ? 'cancelled' : item.paymentStatus === 'completed' ? 'completed' : 'pending',
+    })), [tallyItems]);
 
-  // Daily Mode State
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const storeTransactions = useMemo<DisplayTransaction[]>(() => orders.map(order => {
+    const parsed = new Date(order.orderDate);
+    const status: TransactionStatus = order.orderStatus === 'cancelled'
+      ? 'cancelled'
+      : order.paymentStatus === 'completed' || order.orderStatus === 'completed' ? 'completed' : 'pending';
+    return {
+      id: `store-${order.id}`,
+      date: dateKey(order.orderDate),
+      time: Number.isNaN(parsed.getTime()) ? '—' : format(parsed, 'hh:mm a'),
+      customerName: order.customerName || 'Store customer',
+      reference: order.orderNumber || order.id,
+      referenceLabel: 'Order',
+      details: order.items.map(item => `${item.productName} × ${item.quantity} (₹${item.price})`).join(', ') || 'No products recorded',
+      detailsLabel: 'Products',
+      totalCost: Number(order.totalAmount) || 0,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: status,
+      orderStatus: order.orderStatus.replace(/_/g, ' '),
+    };
+  }), [orders]);
 
-  // Monthly Mode State
-  const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1).padStart(2, '0'));
-  const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
+  const activeTransactions = source === 'store' ? storeTransactions : salonTransactions;
+  const availableYears = useMemo(() => {
+    const years = new Set<string>([String(today.getFullYear())]);
+    [...salonTransactions, ...storeTransactions].forEach(item => {
+      const year = dateKey(item.date).slice(0, 4);
+      if (/^\d{4}$/.test(year)) years.add(year);
+    });
+    return [...years].sort((a, b) => Number(b) - Number(a));
+  }, [salonTransactions, storeTransactions, today]);
 
-  // Search Filter State
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const matchesPeriod = (item: DisplayTransaction, period: ReportMode) => {
+    const itemDate = dateKey(item.date);
+    if (period === 'daily') return selectedDate ? itemDate === format(selectedDate, 'yyyy-MM-dd') : false;
+    if (period === 'monthly') return itemDate.startsWith(`${selectedYear}-${selectedMonth}`);
+    return itemDate.startsWith(`${selectedYear}-`);
+  };
 
-  // Filter tally items by date mode and search term
-  const filteredTallyItems = useMemo(() => {
-    let items = tallyItems;
+  const periodTransactions = useMemo(
+    () => activeTransactions.filter(item => matchesPeriod(item, mode)),
+    [activeTransactions, mode, selectedDate, selectedMonth, selectedYear],
+  );
+  const filteredTransactions = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) return periodTransactions;
+    return periodTransactions.filter(item => [item.customerName, item.reference, item.details, item.paymentMethod, item.paymentStatus, item.orderStatus || '']
+      .some(value => value.toLowerCase().includes(query)));
+  }, [periodTransactions, searchTerm]);
+  const availableDates = useMemo(() => activeTransactions.map(item => dateKey(item.date)).filter(Boolean)
+    .map(value => new Date(`${value}T00:00:00`)).filter(value => !Number.isNaN(value.getTime())), [activeTransactions]);
 
-    if (reportMode === 'daily') {
-      if (selectedDate) {
-        items = tallyItems.filter(item => {
-          if (!item.date) return false;
-          try {
-            return isSameDay(parseISO(item.date), selectedDate);
-          } catch {
-            return item.date.split('T')[0] === format(selectedDate, 'yyyy-MM-dd');
-          }
-        });
-      }
-    } else {
-      // Monthly Mode
-      const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
-      items = tallyItems.filter(item => {
-        if (!item.date) return false;
-        return item.date.split('T')[0].startsWith(targetPrefix);
-      });
-    }
+  const periodLabel = (period: ReportMode) => {
+    if (period === 'daily') return selectedDate ? format(selectedDate, 'dd MMM yyyy') : 'Select a date';
+    if (period === 'monthly') return `${MONTHS.find(([value]) => value === selectedMonth)?.[1] || selectedMonth} ${selectedYear}`;
+    return selectedYear;
+  };
+  const transactionsForScope = (scope: ReportMode | 'all') => scope === 'all' ? activeTransactions : activeTransactions.filter(item => matchesPeriod(item, scope));
+  const exportPrefix = `${source}_${mode}_${mode === 'daily' && selectedDate ? format(selectedDate, 'yyyy-MM-dd') : mode === 'monthly' ? `${selectedYear}_${selectedMonth}` : selectedYear}`;
 
-    // Apply search filter if typed
-    if (searchTerm.trim()) {
-      const query = searchTerm.toLowerCase();
-      items = items.filter(item => 
-        item.customerName.toLowerCase().includes(query) ||
-        item.staffName.toLowerCase().includes(query) ||
-        item.paymentMethod.toLowerCase().includes(query) ||
-        item.paymentStatus.toLowerCase().includes(query) ||
-        item.services.some(s => s.name.toLowerCase().includes(query))
-      );
-    }
-
-    return items;
-  }, [tallyItems, reportMode, selectedDate, selectedMonth, selectedYear, searchTerm]);
-
-  // Unique dates for calendar highlight
-  const availableDates = useMemo(() => {
-    return Array.from(new Set(
-      tallyItems.map(item => item.date.split('T')[0])
-    )).map(date => new Date(date));
-  }, [tallyItems]);
-
-  // CSV Export Function
-  const handleExportCSV = (exportScope: 'daily' | 'monthly' | 'all') => {
-    let itemsToExport = tallyItems;
-    let filenamePrefix = 'transactions_all';
-
-    if (exportScope === 'daily') {
-      if (!selectedDate) {
-        toast.error('Please select a date first.');
-        return;
-      }
-      itemsToExport = tallyItems.filter(item => {
-        if (!item.date) return false;
-        try {
-          return isSameDay(parseISO(item.date), selectedDate);
-        } catch {
-          return item.date.split('T')[0] === format(selectedDate, 'yyyy-MM-dd');
-        }
-      });
-      filenamePrefix = `transactions_daily_${format(selectedDate, 'yyyy-MM-dd')}`;
-    } else if (exportScope === 'monthly') {
-      const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
-      itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(targetPrefix));
-      filenamePrefix = `transactions_monthly_${selectedYear}_${selectedMonth}`;
-    }
-
-    if (itemsToExport.length === 0) {
-      toast.error('No records available to export for this selection.');
-      return;
-    }
-
-    const headers = [
-      'Sr. No',
-      'Date',
-      'Time',
-      'Customer Name',
-      'Staff Name',
-      'Services',
-      'Amount (INR)',
-      'Payment Method',
-      'Status'
-    ];
-
-    const csvContent = [
-      headers.join(','),
-      ...itemsToExport.map((item, index) => (
-        [
-          index + 1,
-          format(new Date(item.date), 'dd/MM/yyyy'),
-          item.time,
-          `"${item.customerName}"`,
-          `"${item.staffName}"`,
-          `"${item.services.map(s => `${s.name} (${s.price})`).join(' | ')}"`,
-          item.totalCost,
-          item.paymentMethod.toUpperCase(),
-          item.paymentStatus.toUpperCase()
-        ].join(',')
-      ))
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const handleExportCSV = (scope: ReportMode | 'all') => {
+    if (scope === 'daily' && !selectedDate) return void toast.error('Please select a date first.');
+    const items = transactionsForScope(scope);
+    if (!items.length) return void toast.error('No records available to export for this selection.');
+    const headers = ['Sr. No', 'Date', 'Time', 'Customer', 'Reference Type', 'Reference', 'Detail Type', 'Details', 'Amount (INR)', 'Payment Method', 'Payment Status', 'Order Status'];
+    const rows = items.map((item, index) => [index + 1, safeDateLabel(item.date), item.time, item.customerName, item.referenceLabel, item.reference,
+      item.detailsLabel, item.details, item.totalCost, item.paymentMethod.toUpperCase(), item.paymentStatus.toUpperCase(), item.orderStatus?.toUpperCase() || '']
+      .map(escapeCsv).join(','));
+    const blob = new Blob([[headers.map(escapeCsv).join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${filenamePrefix}.csv`);
+    link.href = url;
+    link.download = `${scope === 'all' ? `${source}_transactions_all` : exportPrefix}.csv`;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
-    toast.success(`Exported ${exportScope.toUpperCase()} report as CSV (${itemsToExport.length} items)`);
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${items.length} ${source} transactions as CSV.`);
   };
 
-  // PDF Export Function
-  const handleExportPDF = (exportScope: 'daily' | 'monthly') => {
-    let itemsToExport = tallyItems;
-    let titleText = 'SALONIQ - Transaction Logs';
-    let subtitleText = '';
-    let filename = 'transactions_report.pdf';
-
-    if (exportScope === 'daily') {
-      if (!selectedDate) {
-        toast.error('Please select a date first.');
-        return;
-      }
-      itemsToExport = tallyItems.filter(item => {
-        if (!item.date) return false;
-        try {
-          return isSameDay(parseISO(item.date), selectedDate);
-        } catch {
-          return item.date.split('T')[0] === format(selectedDate, 'yyyy-MM-dd');
-        }
-      });
-      titleText = 'SALONIQ - Daily Transactions Report';
-      subtitleText = `Date: ${format(selectedDate, 'dd MMMM yyyy')}`;
-      filename = `transactions_daily_${format(selectedDate, 'yyyy-MM-dd')}.pdf`;
-    } else {
-      const targetPrefix = `${selectedYear}-${selectedMonth.padStart(2, '0')}`;
-      itemsToExport = tallyItems.filter(item => item.date && item.date.split('T')[0].startsWith(targetPrefix));
-      const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-      const monthLabel = monthNames[parseInt(selectedMonth, 10) - 1] || selectedMonth;
-      titleText = 'SALONIQ - Monthly Transactions Report';
-      subtitleText = `Period: ${monthLabel} ${selectedYear}`;
-      filename = `transactions_monthly_${selectedYear}_${selectedMonth}.pdf`;
-    }
-
-    if (itemsToExport.length === 0) {
-      toast.error('No records found to export PDF.');
-      return;
-    }
-
-    const doc = new jsPDF();
-
-    // Header
-    doc.setFontSize(18);
-    doc.setTextColor(234, 179, 8); // Gold accent
-    doc.text('SALONIQ SALON MANAGEMENT', 14, 20);
-
-    doc.setFontSize(14);
-    doc.setTextColor(15, 23, 42); // Dark slate
-    doc.text(titleText, 14, 28);
-
-    doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
-    doc.text(subtitleText, 14, 34);
-    doc.text(`Generated on: ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, 14, 40);
-
-    // Calculate Summary Stats
-    const totalPaid = itemsToExport
-      .filter(item => item.paymentStatus === 'completed')
-      .reduce((sum, item) => sum + item.totalCost, 0);
-
-    const totalCancelled = itemsToExport
-      .filter(item => item.paymentStatus === 'cancelled')
-      .reduce((sum, item) => sum + item.totalCost, 0);
-
-    const subtotal = itemsToExport
-      .filter(item => ['completed', 'cancelled'].includes(item.paymentStatus))
-      .reduce((sum, item) => sum + item.totalCost, 0);
-
-    // Summary Box
-    doc.setDrawColor(226, 232, 240);
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(14, 45, 182, 22, 3, 3, 'FD');
-
-    doc.setFontSize(10);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Subtotal (Paid + Cancelled): INR ${subtotal.toLocaleString('en-IN')}`, 20, 53);
-    doc.setTextColor(225, 29, 72); // Rose red
-    doc.text(`Cancelled Amount: INR ${totalCancelled.toLocaleString('en-IN')}`, 20, 60);
-    doc.setTextColor(16, 185, 129); // Emerald green
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Total Net Earnings: INR ${totalPaid.toLocaleString('en-IN')}`, 110, 57);
-
-    // Transactions Table
-    const tableData = itemsToExport.map((item, index) => [
-      index + 1,
-      format(new Date(item.date), 'dd/MM/yyyy'),
-      item.time,
-      item.customerName,
-      item.staffName,
-      item.services.map(s => `${s.name} (INR ${s.price})`).join(', '),
-      item.paymentMethod.toUpperCase(),
-      item.paymentStatus.toUpperCase(),
-      `INR ${item.totalCost.toLocaleString('en-IN')}`
-    ]);
-
+  const handleExportPDF = (scope: ReportMode) => {
+    if (scope === 'daily' && !selectedDate) return void toast.error('Please select a date first.');
+    const items = transactionsForScope(scope);
+    if (!items.length) return void toast.error('No records available to export for this selection.');
+    const paid = items.filter(item => item.paymentStatus === 'completed').reduce((sum, item) => sum + item.totalCost, 0);
+    const cancelled = items.filter(item => item.paymentStatus === 'cancelled').reduce((sum, item) => sum + item.totalCost, 0);
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(18); doc.setTextColor(217, 119, 6); doc.text('G-SPIRIT SALON MANAGEMENT', 14, 18);
+    doc.setFontSize(14); doc.setTextColor(15, 23, 42); doc.text(`${source === 'store' ? 'Store Sales' : 'Salon Appointment'} Transactions`, 14, 27);
+    doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+    doc.text(`${scope[0].toUpperCase()}${scope.slice(1)} report • ${periodLabel(scope)} • Generated ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, 14, 34);
+    doc.setTextColor(5, 150, 105); doc.text(`Completed: INR ${paid.toLocaleString('en-IN')}`, 14, 42);
+    doc.setTextColor(225, 29, 72); doc.text(`Cancelled: INR ${cancelled.toLocaleString('en-IN')}`, 80, 42);
     autoTable(doc, {
-      startY: 72,
-      head: [['#', 'Date', 'Time', 'Customer', 'Staff', 'Services', 'Method', 'Status', 'Amount']],
-      body: tableData,
-      theme: 'grid',
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 9
-      },
-      styles: {
-        fontSize: 8,
-        cellPadding: 2.5
-      }
+      startY: 48,
+      head: [['#', 'Date', 'Time', 'Customer', 'Reference', 'Details', 'Method', 'Status', 'Amount']],
+      body: items.map((item, index) => [index + 1, safeDateLabel(item.date), item.time, item.customerName, `${item.referenceLabel}: ${item.reference}`,
+        item.details, item.paymentMethod.toUpperCase(), item.orderStatus ? `${item.paymentStatus.toUpperCase()} / ${item.orderStatus.toUpperCase()}` : item.paymentStatus.toUpperCase(),
+        `INR ${item.totalCost.toLocaleString('en-IN')}`]),
+      theme: 'grid', headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 }, styles: { fontSize: 8, cellPadding: 2.5 },
     });
-
-    doc.save(filename);
-    toast.success(`Generated ${exportScope.toUpperCase()} PDF report`);
+    doc.save(`${exportPrefix}.pdf`);
+    toast.success(`Generated ${scope} ${source} transactions PDF.`);
   };
 
-  // Summary Metrics for current filtered items
-  const paidTotal = filteredTallyItems
-    .filter(item => item.paymentStatus === 'completed')
-    .reduce((sum, item) => sum + item.totalCost, 0);
+  const completedTotal = filteredTransactions.filter(item => item.paymentStatus === 'completed').reduce((sum, item) => sum + item.totalCost, 0);
+  const pendingTotal = filteredTransactions.filter(item => item.paymentStatus === 'pending').reduce((sum, item) => sum + item.totalCost, 0);
+  const cancelledTotal = filteredTransactions.filter(item => item.paymentStatus === 'cancelled').reduce((sum, item) => sum + item.totalCost, 0);
 
-  const cancelledTotal = filteredTallyItems
-    .filter(item => item.paymentStatus === 'cancelled')
-    .reduce((sum, item) => sum + item.totalCost, 0);
-
-  const subtotalTotal = filteredTallyItems
-    .filter(item => ['completed', 'cancelled'].includes(item.paymentStatus))
-    .reduce((sum, item) => sum + item.totalCost, 0);
-
-  return (
-    <div className="space-y-6">
-      {/* Top Header & Mode Switcher Bar */}
-      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card p-3 sm:p-4">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 min-w-0">
-          {/* Left Title Section - arranged horizontally with clean compact alignment */}
-          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
-              <BarChart3 className="h-4.5 w-4.5" />
-            </div>
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5">
-              <h3 className="text-base sm:text-lg font-bold text-foreground whitespace-nowrap">
-                Transaction & Tally Logs
-              </h3>
-              <span className="hidden xl:inline text-xs text-muted-foreground whitespace-nowrap">
-                • Daily & monthly revenue records
-              </span>
-            </div>
-          </div>
-
-          {/* Right Action Controls: Mode Switcher + Date/Month Filter + Search + Export */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full min-w-0 lg:flex-1 justify-start lg:justify-end">
-            {/* Mode Switcher Tabs (Daily vs Monthly) */}
-            <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 shrink-0">
-              <button
-                onClick={() => setReportMode('daily')}
-                className={cn(
-                  "px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap",
-                  reportMode === 'daily'
-                    ? "bg-amber-500 text-slate-950 shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <CalendarIcon className="h-3.5 w-3.5" />
-                <span>Daily View</span>
-              </button>
-              <button
-                onClick={() => setReportMode('monthly')}
-                className={cn(
-                  "px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap",
-                  reportMode === 'monthly'
-                    ? "bg-amber-500 text-slate-950 shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                <span>Monthly View</span>
-              </button>
-            </div>
-
-            {/* Daily Date Selector */}
-            {reportMode === 'daily' && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-[140px] sm:w-[160px] justify-start text-left text-xs font-semibold border-slate-300 dark:border-slate-700 h-8 px-2.5 shrink-0",
-                      !selectedDate && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-1.5 h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate">{selectedDate ? format(selectedDate, "dd MMM yyyy") : "Pick a date"}</span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    disabled={(date) => date > new Date()}
-                    modifiers={{
-                      hasRecords: availableDates.map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate()))
-                    }}
-                    modifiersStyles={{
-                      hasRecords: {
-                        border: '2px solid #22c55e',
-                        borderRadius: '50%'
-                      }
-                    }}
-                    className="rounded-md border"
-                  />
-                </PopoverContent>
-              </Popover>
-            )}
-
-            {/* Monthly Selectors (Month & Year) */}
-            {reportMode === 'monthly' && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                  <SelectTrigger className="w-[100px] text-xs h-8 border-slate-300 dark:border-slate-700">
-                    <SelectValue placeholder="Month" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="01">January</SelectItem>
-                    <SelectItem value="02">February</SelectItem>
-                    <SelectItem value="03">March</SelectItem>
-                    <SelectItem value="04">April</SelectItem>
-                    <SelectItem value="05">May</SelectItem>
-                    <SelectItem value="06">June</SelectItem>
-                    <SelectItem value="07">July</SelectItem>
-                    <SelectItem value="08">August</SelectItem>
-                    <SelectItem value="09">September</SelectItem>
-                    <SelectItem value="10">October</SelectItem>
-                    <SelectItem value="11">November</SelectItem>
-                    <SelectItem value="12">December</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger className="w-[75px] text-xs h-8 border-slate-300 dark:border-slate-700">
-                    <SelectValue placeholder="Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {['2024', '2025', '2026', '2027', '2028'].map(year => (
-                      <SelectItem key={year} value={year}>{year}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {/* Search Input */}
-            <div className="relative order-last w-full min-w-0 sm:order-none sm:w-[180px] sm:flex-none xl:w-[170px]">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search transactions..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="pl-8 h-8 text-xs w-full min-w-0 border-slate-300 dark:border-slate-700"
-              />
-            </div>
-
-            {/* Export Dropdown Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-1 h-8 px-2.5 shrink-0">
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Export</span>
-                  <ChevronDown className="h-3 w-3 opacity-80" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 p-1">
-                <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
-                  Daily Exports
-                </DropdownMenuLabel>
-                <DropdownMenuItem 
-                  onClick={() => handleExportCSV('daily')}
-                  className="text-xs cursor-pointer gap-2 font-medium"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  Export Daily Report (CSV)
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  onClick={() => handleExportPDF('daily')}
-                  className="text-xs cursor-pointer gap-2 font-medium"
-                >
-                  <FileText className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-                  Export Daily Report (PDF)
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator className="my-1" />
-
-                <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
-                  Monthly Exports
-                </DropdownMenuLabel>
-                <DropdownMenuItem 
-                  onClick={() => handleExportCSV('monthly')}
-                  className="text-xs cursor-pointer gap-2 font-semibold text-amber-600 dark:text-amber-400"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-amber-500" />
-                  Export Monthly Report (CSV)
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  onClick={() => handleExportPDF('monthly')}
-                  className="text-xs cursor-pointer gap-2 font-semibold text-indigo-600 dark:text-indigo-400"
-                >
-                  <FileText className="h-4 w-4 text-indigo-500" />
-                  Export Monthly Report (PDF)
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator className="my-1" />
-
-                <DropdownMenuItem 
-                  onClick={() => handleExportCSV('all')}
-                  className="text-xs cursor-pointer gap-2 text-muted-foreground"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export Complete History (CSV)
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+  return <div className="space-y-4 sm:space-y-6">
+    <Card className="border-2 border-slate-300 bg-card p-3 shadow-md dark:border-slate-700 sm:p-4">
+      <div className="flex min-w-0 flex-col justify-between gap-3 xl:flex-row xl:items-center">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400"><BarChart3 className="h-5 w-5" /></div>
+          <div className="min-w-0"><h3 className="truncate text-base font-bold sm:text-lg">Transaction Logs</h3><p className="text-xs text-muted-foreground">Live salon and store payment records</p></div>
         </div>
-      </Card>
+        {enableStoreTransactions && <div className="grid w-full grid-cols-2 rounded-xl border border-slate-300 bg-muted/60 p-1 dark:border-slate-700 xl:w-auto" aria-label="Transaction type">
+          <button type="button" aria-pressed={source === 'salon'} onClick={() => { setSource('salon'); setSearchTerm(''); }} className={cn('flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors sm:text-sm', source === 'salon' ? 'bg-card text-amber-700 shadow-sm dark:text-amber-400' : 'text-muted-foreground hover:text-foreground')}><Scissors className="h-4 w-4" /><span>Salon Apt Transactions</span></button>
+          <button type="button" aria-pressed={source === 'store'} onClick={() => { setSource('store'); setSearchTerm(''); }} className={cn('flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors sm:text-sm', source === 'store' ? 'bg-card text-amber-700 shadow-sm dark:text-amber-400' : 'text-muted-foreground hover:text-foreground')}><Package className="h-4 w-4" /><span>Store Sales Transactions</span></button>
+        </div>}
+      </div>
 
-      {/* Transactions List Card */}
-      <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md p-4 bg-card">
-        <div className="flex justify-between items-center mb-3 pb-3 border-b-2 border-slate-300 dark:border-slate-700">
-          <span className="text-xs text-muted-foreground font-semibold">
-            Showing <strong className="text-foreground">{filteredTallyItems.length}</strong> {reportMode === 'daily' ? 'Daily' : 'Monthly'} Transactions
-          </span>
-          <span className="text-xs font-bold text-primary">
-            Mode: {reportMode === 'daily' ? (selectedDate ? format(selectedDate, 'dd MMM yyyy') : 'Daily') : `${selectedMonth}/${selectedYear}`}
-          </span>
+      <div className="mt-3 flex min-w-0 flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800 lg:flex-row lg:flex-wrap lg:items-center">
+        <div className="grid grid-cols-3 rounded-lg border border-slate-300 bg-muted/60 p-0.5 dark:border-slate-700">
+          {(['daily', 'monthly', 'yearly'] as ReportMode[]).map(period => <button key={period} type="button" onClick={() => setMode(period)} className={cn('flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-bold capitalize transition-colors', mode === period ? 'bg-amber-500 text-amber-950 shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+            {period === 'daily' ? <CalendarIcon className="h-3.5 w-3.5" /> : period === 'monthly' ? <BarChart3 className="h-3.5 w-3.5" /> : <CalendarRange className="h-3.5 w-3.5" />}{period}
+          </button>)}
         </div>
 
-        <div className="divide-y-2 divide-slate-200 dark:divide-slate-800 space-y-2">
-          {filteredTallyItems.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground text-xs">
-              No transaction logs found for {reportMode === 'daily' ? 'selected day' : 'selected month'}.
-            </div>
-          ) : (
-            filteredTallyItems.map((tx) => (
-              <div key={tx.id} className="py-3 flex items-center justify-between text-xs hover:bg-muted/40 px-2 rounded-lg transition-colors">
-                <div>
-                  <p className="font-bold text-foreground text-sm">{tx.customerName}</p>
-                  <p className="text-muted-foreground text-[11px] mt-0.5">
-                    {tx.date} • {tx.staffName} • <span className="font-semibold text-foreground">{tx.paymentMethod.toUpperCase()}</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Services: <span className="font-medium">{tx.services.map(s => `${s.name} (₹${s.price})`).join(', ')}</span>
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className={`font-extrabold text-sm ${tx.paymentStatus === 'cancelled' ? 'text-rose-600 line-through' : 'text-foreground'}`}>
-                    ₹{tx.totalCost.toLocaleString('en-IN')}
-                  </p>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-1 ${
-                    tx.paymentStatus === 'cancelled' 
-                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300' 
-                      : tx.paymentStatus === 'pending'
-                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-300'
-                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300'
-                  }`}>
-                    {tx.paymentStatus.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        {mode === 'daily' && <Popover><PopoverTrigger asChild><Button variant="outline" className="h-9 w-full justify-start border-slate-300 text-xs sm:w-[160px]"><CalendarIcon className="mr-1.5 h-3.5 w-3.5 text-amber-500" /><span className="truncate">{selectedDate ? format(selectedDate, 'dd MMM yyyy') : 'Pick a date'}</span></Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} modifiers={{ hasRecords: availableDates }} modifiersStyles={{ hasRecords: { border: '2px solid #22c55e', borderRadius: '50%' } }} className="rounded-md border" /></PopoverContent></Popover>}
+        {mode === 'monthly' && <Select value={selectedMonth} onValueChange={setSelectedMonth}><SelectTrigger className="h-9 w-full border-slate-300 text-xs sm:w-[130px]"><SelectValue /></SelectTrigger><SelectContent>{MONTHS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select>}
+        {mode !== 'daily' && <Select value={selectedYear} onValueChange={setSelectedYear}><SelectTrigger className="h-9 w-full border-slate-300 text-xs sm:w-[100px]"><SelectValue /></SelectTrigger><SelectContent>{availableYears.map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}</SelectContent></Select>}
 
-        {/* Summary Footer */}
-        {filteredTallyItems.length > 0 && (
-          <div className="mt-4 pt-3 border-t-2 border-slate-300 dark:border-slate-700 bg-muted/30 p-3 rounded-xl flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div>
-              <span className="text-muted-foreground">Subtotal (Paid + Cancelled): </span>
-              <span className="font-bold">₹{subtotalTotal.toLocaleString('en-IN')}</span>
-            </div>
-            <div>
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">Cancelled: </span>
-              <span className="font-bold text-rose-600 dark:text-rose-400">₹{cancelledTotal.toLocaleString('en-IN')}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground font-semibold">Net Earning: </span>
-              <span className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">₹{paidTotal.toLocaleString('en-IN')}</span>
-            </div>
-          </div>
-        )}
-      </Card>
-    </div>
-  );
+        <div className="relative min-w-0 flex-1 lg:min-w-[190px]"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label={`Search ${source} transactions`} placeholder={`Search ${source} transactions...`} value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="h-9 w-full border-slate-300 pl-8 text-xs" /></div>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button className="h-9 shrink-0 gap-1 bg-amber-500 px-3 text-xs font-bold text-amber-950 hover:bg-amber-600"><Download className="h-4 w-4" />Export<ChevronDown className="h-3 w-3" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Selected period</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => handleExportCSV(mode)} className="cursor-pointer gap-2 text-xs"><FileSpreadsheet className="h-4 w-4 text-emerald-600" />Export {mode} CSV</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => handleExportPDF(mode)} className="cursor-pointer gap-2 text-xs"><FileText className="h-4 w-4 text-rose-600" />Export {mode} PDF</DropdownMenuItem>
+          <DropdownMenuSeparator /><DropdownMenuItem onClick={() => handleExportCSV('all')} className="cursor-pointer gap-2 text-xs"><Download className="h-4 w-4" />Export complete history CSV</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
+      </div>
+    </Card>
+
+    <Card className="border-2 border-slate-300 bg-card p-3 shadow-md dark:border-slate-700 sm:p-4">
+      <div className="flex flex-col justify-between gap-1 border-b-2 border-slate-300 pb-3 dark:border-slate-700 sm:flex-row sm:items-center">
+        <span className="text-xs font-semibold text-muted-foreground">Showing <strong className="text-foreground">{filteredTransactions.length}</strong> {source === 'store' ? 'Store Sales' : 'Salon Appointment'} Transactions</span>
+        <span className="text-xs font-bold text-primary">{periodLabel(mode)}</span>
+      </div>
+      <div className="divide-y-2 divide-slate-200 dark:divide-slate-800">
+        {!filteredTransactions.length ? <div className="py-12 text-center text-xs text-muted-foreground">No {source} transactions found for this {mode} selection.</div> : filteredTransactions.map(transaction => <div key={transaction.id} className="flex flex-col gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0"><p className="truncate text-sm font-bold">{transaction.customerName}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{safeDateLabel(transaction.date)} • {transaction.time} • {transaction.referenceLabel}: <span className="font-semibold text-foreground">{transaction.reference}</span></p><p className="mt-1 text-[11px] text-muted-foreground">{transaction.detailsLabel}: <span className="font-medium text-foreground/80">{transaction.details}</span></p>{transaction.orderStatus && <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Order: {transaction.orderStatus}</p>}</div>
+          <div className="flex shrink-0 items-center justify-between gap-3 sm:block sm:text-right"><p className={cn('text-sm font-extrabold', transaction.paymentStatus === 'cancelled' ? 'text-rose-600 line-through' : 'text-foreground')}>₹{transaction.totalCost.toLocaleString('en-IN')}</p><span className={cn('mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase', transaction.paymentStatus === 'cancelled' ? 'border-rose-300 bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : transaction.paymentStatus === 'pending' ? 'border-amber-300 bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300')}>{transaction.paymentStatus}</span></div>
+        </div>)}
+      </div>
+      {!!filteredTransactions.length && <div className="mt-4 grid gap-2 rounded-xl border border-slate-300 bg-muted/30 p-3 text-xs dark:border-slate-700 sm:grid-cols-3"><div><span className="text-muted-foreground">Pending: </span><span className="font-bold text-amber-600">₹{pendingTotal.toLocaleString('en-IN')}</span></div><div><span className="text-muted-foreground">Cancelled: </span><span className="font-bold text-rose-600">₹{cancelledTotal.toLocaleString('en-IN')}</span></div><div className="sm:text-right"><span className="font-semibold text-muted-foreground">Completed Revenue: </span><span className="font-extrabold text-emerald-600">₹{completedTotal.toLocaleString('en-IN')}</span></div></div>}
+    </Card>
+  </div>;
 }

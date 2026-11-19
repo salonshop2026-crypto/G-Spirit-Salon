@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCustomers } from "@/contexts/CustomersContext";
+import { DUPLICATE_CUSTOMER_EMAIL_MESSAGE, useCustomers } from "@/contexts/CustomersContext";
 import { Plus, UserPlus, Upload, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
@@ -35,6 +35,7 @@ export function AddCustomerButton({
 }: React.PropsWithChildren<AddCustomerButtonProps>) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const [formData, setFormData] = useState<FormData>({
     name: "",
     phone: "",
@@ -45,10 +46,11 @@ export function AddCustomerButton({
     photo: ""
   });
   
-  const { addCustomer } = useCustomers();
+  const { addCustomer, checkDuplicateCustomer } = useCustomers();
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
+    if (name === 'email') setEmailError("");
     setFormData(prev => ({
       ...prev,
       [name]: name === 'phone' ? formatIndianPhoneInput(value) : value
@@ -71,6 +73,7 @@ export function AddCustomerButton({
   };
 
   const resetForm = () => {
+    setEmailError("");
     setFormData({
       name: "",
       phone: "",
@@ -109,11 +112,21 @@ export function AddCustomerButton({
     setIsSubmitting(true);
     
     try {
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      if (normalizedEmail) {
+        const duplicate = await checkDuplicateCustomer(null, normalizedEmail);
+        if (duplicate) {
+          setEmailError(DUPLICATE_CUSTOMER_EMAIL_MESSAGE);
+          toast.error(DUPLICATE_CUSTOMER_EMAIL_MESSAGE);
+          return;
+        }
+      }
+
       // Create customer data without the id (let the context handle it)
       const newCustomer = {
         name: formData.name.trim(),
         phone: formData.phone.trim(),
-        email: formData.email.trim(),
+        email: normalizedEmail,
         gender: formData.gender,
         preferredServices: formData.preferredServices.split(',').map(s => s.trim()).filter(Boolean),
         notes: formData.notes.trim(),
@@ -131,7 +144,13 @@ export function AddCustomerButton({
       }
     } catch (error) {
       console.error("Error adding customer:", error);
-      toast.error("Failed to add customer. Please try again.");
+      const message = error instanceof Error ? error.message : "Failed to add customer. Please try again.";
+      if (message.toLowerCase().includes('email') && (message.toLowerCase().includes('exists') || message.toLowerCase().includes('duplicate'))) {
+        setEmailError(DUPLICATE_CUSTOMER_EMAIL_MESSAGE);
+        toast.error(DUPLICATE_CUSTOMER_EMAIL_MESSAGE);
+      } else {
+        toast.error(message);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -267,7 +286,10 @@ export function AddCustomerButton({
               placeholder="Email address"
               value={formData.email}
               onChange={handleChange}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? "add-customer-email-error" : undefined}
             />
+            {emailError && <p id="add-customer-email-error" className="mt-1 text-xs font-medium text-destructive" role="alert">{emailError}</p>}
           </div>
           
           <div>

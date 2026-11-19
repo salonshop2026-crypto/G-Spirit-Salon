@@ -50,7 +50,12 @@ import { ReassignStaffModal } from './ReassignStaffModal';
 import { ResetPasswordModal } from './ResetPasswordModal';
 import { CredentialsGeneratedDialog, CredentialsAccountData } from './CredentialsGeneratedDialog';
 import { cn } from '@/lib/utils';
-import { normalizeShopName, parseOpeningHours, serializeOpeningHours } from '@/lib/shopHours';
+import {
+  FIXED_SHOP_CLOSES_AT,
+  FIXED_SHOP_OPENS_AT,
+  normalizeShopName,
+  serializeOpeningHours,
+} from '@/lib/shopHours';
 
 interface ShopDetailsModalProps {
   isOpen: boolean;
@@ -106,8 +111,8 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
   const [infoAddress, setInfoAddress] = useState('');
   const [infoPhone, setInfoPhone] = useState('');
   const [infoEmail, setInfoEmail] = useState('');
-  const [infoOpensAt, setInfoOpensAt] = useState('09:00');
-  const [infoClosesAt, setInfoClosesAt] = useState('21:00');
+  const infoOpensAt = FIXED_SHOP_OPENS_AT;
+  const infoClosesAt = FIXED_SHOP_CLOSES_AT;
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
   const loadData = async () => {
@@ -123,9 +128,6 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
         setInfoAddress(shopData.address);
         setInfoPhone(shopData.phone);
         setInfoEmail(shopData.email);
-        const hours = parseOpeningHours(shopData.openingHours);
-        setInfoOpensAt(hours.opensAt);
-        setInfoClosesAt(hours.closesAt);
       }
       setAllShops(knownShops);
       setStaffList(staff);
@@ -166,10 +168,6 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
     e.preventDefault();
     if (infoNameExists) {
       toast.error('Shop name already exists.');
-      return;
-    }
-    if (infoOpensAt >= infoClosesAt) {
-      toast.error('Closing time must be later than opening time.');
       return;
     }
     const phoneVal = validateIndianPhone(infoPhone);
@@ -424,7 +422,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                     <div>
                       <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Working Hours</p>
                       <p className="text-xs font-bold text-foreground mt-1">
-                        {shop.openingHours || '09:00 AM - 09:00 PM'}
+                        {shop.openingHours || '09:00 - 00:00'}
                       </p>
                     </div>
                     <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
@@ -542,7 +540,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                       <Clock className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-[10px] text-muted-foreground font-semibold uppercase">Hours of Operation</p>
-                        <p>{shop.openingHours || '09:00 AM - 09:00 PM'}</p>
+                        <p>{shop.openingHours || '09:00 - 00:00'}</p>
                       </div>
                     </div>
                   </div>
@@ -652,7 +650,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 font-mono">
-                            Login email: <strong className="text-foreground">{shop.manager.email}</strong> • Username: <strong className="text-foreground">{shop.manager.userName}</strong>
+                            Username (mobile): <strong className="text-foreground">{formatIndianPhoneInput(shop.manager.phone || shop.manager.userName)}</strong> • Email: <strong className="text-foreground">{shop.manager.email}</strong>
                           </p>
                         </div>
                       </div>
@@ -1051,12 +1049,15 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold text-foreground">Opens At</Label>
-                      <Input type="time" value={infoOpensAt} onChange={e => setInfoOpensAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                      <Input value="09:00 AM" readOnly aria-readonly="true" className="h-9 text-xs bg-muted border-input text-foreground cursor-not-allowed" />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold text-foreground">Closes At</Label>
-                      <Input type="time" value={infoClosesAt} onChange={e => setInfoClosesAt(e.target.value)} className="h-9 text-xs bg-background border-input text-foreground" required />
+                      <Input value="12:00 AM" readOnly aria-readonly="true" className="h-9 text-xs bg-muted border-input text-foreground cursor-not-allowed" />
                     </div>
+                    <p className="col-span-2 text-[10px] text-muted-foreground">
+                      Business hours are fixed for every branch: 09:00 AM to 12:00 AM (midnight).
+                    </p>
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
@@ -1162,7 +1163,7 @@ export const ShopDetailsModal: React.FC<ShopDetailsModalProps> = ({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                            Login email: <strong className="text-foreground">{staff.email}</strong> • Username: <strong className="text-foreground">{staff.userName}</strong>
+                            Username (mobile): <strong className="text-foreground">{formatIndianPhoneInput(staff.phone || staff.userName)}</strong> • Email: <strong className="text-foreground">{staff.email}</strong>
                           </p>
                         </div>
                       </div>

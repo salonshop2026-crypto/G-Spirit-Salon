@@ -723,7 +723,12 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         reportPersistenceError('store.order.add', error);
-        throw error instanceof Error ? error : new Error('Failed to save the order. Please try again.');
+        const persistenceMessage = error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'message' in error
+            ? String((error as { message?: unknown }).message || '')
+            : '';
+        throw new Error(persistenceMessage || 'Failed to save the order. Please try again.');
       }
     }
 

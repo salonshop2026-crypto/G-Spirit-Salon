@@ -44,7 +44,7 @@ export default function StaffDashboard() {
     if (!userName.trim() || !password) {
       toast({
         title: "Validation Error",
-        description: "Please enter your staff username and password.",
+        description: "Please enter your 10-digit mobile number and password.",
         variant: "destructive",
       });
       return;
@@ -149,13 +149,16 @@ export default function StaffDashboard() {
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-foreground">
-                  Staff Email
+                  Username (Mobile Number)
                 </Label>
                 <Input
-                  type="email"
-                  placeholder="Enter your registered staff email"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="username"
+                  maxLength={10}
+                  placeholder="Enter 10-digit mobile number"
                   value={userName}
-                  onChange={(e) => setUserName(e.target.value)}
+                  onChange={(e) => setUserName(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   className="h-10 text-sm bg-background border-input text-foreground placeholder:text-muted-foreground focus-visible:ring-amber-500"
                   required
                 />

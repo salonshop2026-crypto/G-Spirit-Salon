@@ -89,7 +89,7 @@ export async function saveHomepageBranch(branch: Omit<HomepageSalonBranch, 'id'>
         ...payload,
         owner_name: 'Gaurav C. Shinde',
         email: '',
-        opening_hours: '09:00 AM - 09:00 PM',
+        opening_hours: '09:00 - 00:00',
       }).select('id, shop_name, manager_name, address, phone_number, map_url, is_available').single();
   if (response.error) throw response.error;
   return mapBranch(response.data as ShopBranchRow, branch.order);
