@@ -171,6 +171,7 @@ export default function PaymentsTally() {
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const canPinTally = () => mediaQuery.matches && (tallyAnchorRef.current?.clientWidth ?? 0) >= 900;
     let lastWindowScrollY = window.scrollY;
     let lastTouchY: number | null = null;
     let frame = 0;
@@ -194,7 +195,7 @@ export default function PaymentsTally() {
     };
 
     const pinTable = (entry: 'top' | 'bottom') => {
-      if (!mediaQuery.matches || tallyPinnedRef.current) return;
+      if (!canPinTally() || tallyPinnedRef.current) return;
       updateDockRect();
       const scroller = tallyScrollerRef.current;
       if (scroller) {
@@ -245,7 +246,7 @@ export default function PaymentsTally() {
     };
 
     const handleWindowScroll = () => {
-      if (!mediaQuery.matches || tallyPinnedRef.current) {
+      if (!canPinTally() || tallyPinnedRef.current) {
         lastWindowScrollY = window.scrollY;
         return;
       }
@@ -299,7 +300,7 @@ export default function PaymentsTally() {
     };
 
     const handleResize = () => {
-      if (!mediaQuery.matches) {
+      if (!canPinTally()) {
         tallyScrollPhaseRef.current = 'before';
         setPinned(false);
       } else if (tallyPinnedRef.current) {
@@ -847,7 +848,7 @@ export default function PaymentsTally() {
 
       <div className="contents md:block md:space-y-6">
       {/* 2. Staff Selector Bar (Desktop view - hidden on mobile) */}
-      <Card className="hidden md:block bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <Card className="payments-tally-desktop-staff hidden md:block bg-card/95 backdrop-blur-md border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-2 px-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
@@ -862,7 +863,7 @@ export default function PaymentsTally() {
           </div>
         </CardHeader>
         <CardContent className="p-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-7 gap-1.5">
+          <div className="payments-tally-staff-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-7 gap-1.5">
             {shopStaff.map((emp) => {
               const isSelected = emp.id === selectedStaff?.id;
               const hasLoan = (emp.credits || 0) > 0;
@@ -953,7 +954,7 @@ export default function PaymentsTally() {
       </Card>
 
       {/* 2b. Mobile Staff Selection Cards Feed (block md:hidden) */}
-      <div className="block md:hidden space-y-2.5">
+      <div className="payments-tally-compact-staff block md:hidden space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <User className="h-4 w-4 text-amber-500" />
@@ -1217,11 +1218,11 @@ export default function PaymentsTally() {
       {/* 4. Daily Earnings Table */}
       <div
         ref={tallyAnchorRef}
-        className="md:h-[calc(100dvh-var(--app-header-height,3.75rem))]"
+        className="payments-tally-anchor md:h-[calc(100dvh-var(--app-header-height,3.75rem))]"
       >
       <div
         className={cn(
-          'h-full [&>div]:h-full',
+          'payments-tally-dock h-full [&>div]:h-full',
           isTallyPinned && 'fixed z-[35]'
         )}
         style={isTallyPinned ? {
@@ -1231,11 +1232,11 @@ export default function PaymentsTally() {
           height: 'calc(100dvh - var(--app-header-height, 3.75rem))',
         } : undefined}
       >
-      <Card className="bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden md:flex md:h-full md:flex-col">
+      <Card className="payments-tally-card bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden md:flex md:h-full md:flex-col">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+          <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2 leading-snug">
                 <Coins className="h-5 w-5 text-amber-500" />
                 Daily Earnings & Commission Table — {selectedStaff ? selectedStaff.name : 'Staff'} ({monthName} {selectedYear})
               </CardTitle>
@@ -1263,11 +1264,11 @@ export default function PaymentsTally() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0 md:min-h-0 md:flex-1">
+        <CardContent className="payments-tally-content p-0 md:min-h-0 md:flex-1">
           <div
             ref={tallyScrollerRef}
             className={cn(
-              'relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:h-full',
+              'payments-tally-scroller relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:h-full',
               isTallyPinned ? 'md:overflow-y-auto' : 'md:overflow-y-hidden'
             )}
             tabIndex={0}
@@ -1278,7 +1279,7 @@ export default function PaymentsTally() {
             <span id="tally-scroll-instructions" className="sr-only">
               The table begins scrolling when it reaches the dashboard header. At the first or last row, scrolling continues on the page.
             </span>
-            <table className="w-full text-xs text-left border-collapse">
+            <table className="w-full min-w-[900px] text-xs text-left border-collapse">
               <thead
                 className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
               >

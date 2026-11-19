@@ -816,15 +816,6 @@ export default function HomepageContentManagement() {
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setResetDirectorConfirmOpen(true)}
-                  className="text-xs text-muted-foreground flex-1 sm:flex-initial h-9 sm:h-8"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset Defaults
-                </Button>
-                <Button
                   type="submit"
                   size="sm"
                   disabled={isSaving || isUploadingDirector}
@@ -873,16 +864,6 @@ export default function HomepageContentManagement() {
                       <p className="text-[10px] text-muted-foreground">Max 5MB. Cloudinary folder: saloniq/public/director</p>
                       <ImageUploadHint kind="profile" />
                     </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Portrait Image URL</Label>
-                    <Input
-                      value={directorForm.photoUrl}
-                      onChange={(e) => setDirectorForm({ ...directorForm, photoUrl: e.target.value })}
-                      placeholder="https://res.cloudinary.com/..."
-                      className="text-xs h-8.5"
-                    />
                   </div>
 
                   <div className="space-y-1.5">

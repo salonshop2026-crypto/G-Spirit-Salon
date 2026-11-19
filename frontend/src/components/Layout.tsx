@@ -902,7 +902,7 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page View Body */}
-        <main className="p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-clip min-w-0">
+        <main className="admin-content-container p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-clip min-w-0">
           {children || <Outlet />}
         </main>
 
