@@ -13,6 +13,7 @@ const staffLogin = read('src/pages/StaffDashboard.tsx');
 const managerLogin = read('src/pages/ManagerDashboard.tsx');
 const auth = read('src/contexts/AuthContext-Loginpage.tsx');
 const api = read('server-api/handler.ts');
+const vercelMobileLogin = read('../api/auth/mobile-login.ts');
 const reusableSchema = read('../supabase_consolidated_migration_FINAL.sql');
 const migration = read('../supabase/migrations/20261212_crm_mobile_login_identity.sql');
 
@@ -24,6 +25,7 @@ requireText(managerLogin, 'Username (Mobile Number)', 'manager mobile login labe
 requireText(auth, "fetch('/api/auth/mobile-login'", 'mobile login API call');
 requireText(auth, 'supabase.auth.setSession', 'CRM session after mobile login');
 requireText(api, "if(path==='/api/auth/mobile-login')return await signInCrmWithMobile(request)", 'mobile login API route');
+requireText(vercelMobileLogin, "frontend/server-api/handler.js", 'concrete Vercel mobile login function');
 requireText(api, 'signInWithPassword({email:profile.email,password})', 'verified email/password sign-in for mobile username');
 requireText(api, 'phone_confirm:true', 'server-side confirmed auth phone');
 requireText(api, 'userName:phone', 'server-side username enforcement');
