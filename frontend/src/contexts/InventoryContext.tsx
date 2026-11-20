@@ -72,7 +72,7 @@ interface InventoryContextType {
   deleteItem: (id: string, options?: InventoryOperationOptions) => Promise<void>;
   moveToInUse: (id: string, qty: number, station?: string, notes?: string, options?: InventoryOperationOptions) => Promise<void>;
   returnToStock: (id: string, qty?: number, options?: InventoryOperationOptions) => Promise<void>;
-  markFinishedInUse: (id: string, options?: InventoryOperationOptions) => Promise<void>;
+  markFinishedInUse: (id: string, qty: number, options?: InventoryOperationOptions) => Promise<void>;
   sendSupply: (target: number, lines: Array<{ itemId: string; quantity: number }>, options?: InventoryOperationOptions) => Promise<void>;
   recordAppointmentMaterialUsage: (id: string, lines: Array<{ materialId: string; quantity: number; source?: 'available'|'in_use' }>, previous?: AppointmentMaterialUsage[], by?: string, options?: InventoryOperationOptions) => Promise<{ success: boolean; materialsUsed: AppointmentMaterialUsage[]; error?: string }>;
   reverseAppointmentMaterialUsage: (id: string, previous: AppointmentMaterialUsage[], by?: string, options?: InventoryOperationOptions) => Promise<{ success: boolean }>;
@@ -157,7 +157,7 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     await run(action,{recordId:id,quantity:quantity ?? batch.quantity,expectedQuantity:batch.quantity},options);
   };
   const returnToStock: InventoryContextType['returnToStock'] = (id,quantity,options) => changeBatch('return',id,quantity,options);
-  const markFinishedInUse: InventoryContextType['markFinishedInUse'] = (id,options) => changeBatch('finish',id,undefined,options);
+  const markFinishedInUse: InventoryContextType['markFinishedInUse'] = (id,quantity,options) => changeBatch('finish_units',id,quantity,options);
   const sendSupply: InventoryContextType['sendSupply'] = async (targetShopId,lines,options) => { await run('transfer',{targetShopId,lines},options); };
   const recordAppointmentMaterialUsage: InventoryContextType['recordAppointmentMaterialUsage'] = async (id,lines,_previous,_by,options) => {
     const appointment=appointments.find(row=>row.id===id); if(!appointment) throw new Error('Reload this appointment before editing usage.');

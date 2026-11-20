@@ -139,19 +139,22 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isInUseModalOpen, setIsInUseModalOpen] = useState(false);
+  const [isFinishModalOpen, setIsFinishModalOpen] = useState(false);
+  const [finishRecordId, setFinishRecordId] = useState<string | null>(null);
+  const [finishQuantity, setFinishQuantity] = useState('1');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const operationId=useRef(createId());
   const pending=useRef(false);
   const [busy,setBusy]=useState(false);
   const [stockReason,setStockReason]=useState('');
-  useEffect(()=>{operationId.current=createId();setStockReason('');},[isAddModalOpen,isEditModalOpen,isInUseModalOpen,isDeleteModalOpen,isSupplyModalOpen]);
+  useEffect(()=>{operationId.current=createId();setStockReason('');},[isAddModalOpen,isEditModalOpen,isInUseModalOpen,isFinishModalOpen,isDeleteModalOpen,isSupplyModalOpen]);
   const perform = async (operation:()=>Promise<void>) => {
     if(pending.current)return;pending.current=true;setBusy(true);
     try{await operation();}catch(error){toast.error(error instanceof Error?error.message:'Inventory could not be saved.');}
     finally{pending.current=false;setBusy(false);}
   };
-  useEffect(()=>subscribeToActiveShop(()=>{setIsAddModalOpen(false);setIsEditModalOpen(false);setIsInUseModalOpen(false);setIsDeleteModalOpen(false);setIsSupplyModalOpen(false);}),[]);
+  useEffect(()=>subscribeToActiveShop(()=>{setIsAddModalOpen(false);setIsEditModalOpen(false);setIsInUseModalOpen(false);setIsFinishModalOpen(false);setFinishRecordId(null);setIsDeleteModalOpen(false);setIsSupplyModalOpen(false);}),[]);
   // Selected item for edit, delete, or move-to-in-use
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
 
@@ -303,6 +306,23 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     setInUseStation('General Station');
     setInUseNotes('');
     setIsInUseModalOpen(true);
+  };
+
+  const finishRecord = inUseRecords.find(record => record.id === finishRecordId);
+  const handleFinishSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!finishRecord) { toast.error('This in-use item changed. Refresh inventory and try again.'); return; }
+    const quantity = Number(finishQuantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > finishRecord.quantity) {
+      toast.error(`Enter a whole number from 1 to ${finishRecord.quantity}.`);
+      return;
+    }
+    void perform(async () => {
+      await markFinishedInUse(finishRecord.id, quantity, { requestId: operationId.current });
+      toast.success(`${quantity} unit${quantity === 1 ? '' : 's'} of "${finishRecord.itemName}" marked empty. ${finishRecord.quantity - quantity} remain in use.`);
+      setIsFinishModalOpen(false);
+      setFinishRecordId(null);
+    });
   };
 
   // Confirm Delete
@@ -686,7 +706,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 </Button>
               </CardTitle>
               <CardDescription className="text-xs">
-                Opening a material moves it from available stock into use. Mark Empty consumes it and updates this branch for every dashboard.
+                Opening a material moves it from available stock into use. Mark Empty lets you choose how many units were consumed and updates this branch for every dashboard.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-2">
@@ -736,9 +756,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                             size="sm"
                             variant="default"
                             disabled={busy}
-                            onClick={() => {
-                              void perform(async()=>{await markFinishedInUse(record.id);toast.success(`Marked "${record.itemName}" as empty / finished.`);});
-                            }}
+                            onClick={() => { setFinishRecordId(record.id); setFinishQuantity('1'); setIsFinishModalOpen(true); }}
                             className="w-full min-w-0 h-auto min-h-11 px-2 py-2 text-[11px] leading-tight whitespace-normal text-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                           >
                             <CheckCheck className="h-3.5 w-3.5 mr-1 shrink-0" /> <span>{busy ? 'Updating…' : 'Mark Empty'}</span>
@@ -1128,6 +1146,45 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Button type="button" variant="outline" size="sm" onClick={() => setIsInUseModalOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={busy} size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
                   Confirm & Deduct Stock
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isFinishModalOpen} onOpenChange={open => { if (!busy) { setIsFinishModalOpen(open); if (!open) setFinishRecordId(null); } }}>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-sm p-4 sm:p-6 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <CheckCheck className="h-5 w-5 text-emerald-600" /> Mark Units Empty
+            </DialogTitle>
+            <DialogDescription>
+              Choose only the units that are finished. The remaining units stay in use at this branch.
+            </DialogDescription>
+          </DialogHeader>
+          {finishRecord && (
+            <form onSubmit={handleFinishSubmit} className="space-y-4 pt-2">
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <p className="text-sm font-semibold text-foreground break-words">{finishRecord.itemName}</p>
+                <p className="text-xs text-muted-foreground mt-1">Currently in use: {finishRecord.quantity} unit{finishRecord.quantity === 1 ? '' : 's'}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="finish-in-use-quantity">How many units are empty?</Label>
+                <Input id="finish-in-use-quantity" type="text" inputMode="numeric" pattern="[0-9]+" required
+                  aria-describedby="finish-in-use-remaining" value={finishQuantity}
+                  onChange={event => { if (/^\d*$/.test(event.target.value)) setFinishQuantity(event.target.value.replace(/^0+(?=\d)/, '')); }} />
+                <p id="finish-in-use-remaining" className="text-xs text-muted-foreground">
+                  {Number.isSafeInteger(Number(finishQuantity)) && Number(finishQuantity) >= 1 && Number(finishQuantity) <= finishRecord.quantity
+                    ? `${finishRecord.quantity - Number(finishQuantity)} unit${finishRecord.quantity - Number(finishQuantity) === 1 ? '' : 's'} will remain in use.`
+                    : `Enter a whole number from 1 to ${finishRecord.quantity}.`}
+                </p>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" onClick={() => setIsFinishModalOpen(false)} disabled={busy}>Cancel</Button>
+                <Button type="submit" disabled={busy || !Number.isSafeInteger(Number(finishQuantity)) || Number(finishQuantity) < 1 || Number(finishQuantity) > finishRecord.quantity}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                  {busy ? 'Updating…' : 'Confirm Empty Units'}
                 </Button>
               </DialogFooter>
             </form>
