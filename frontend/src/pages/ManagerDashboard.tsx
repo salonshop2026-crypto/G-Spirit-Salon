@@ -52,7 +52,7 @@ export default function ManagerDashboard() {
       if (res.success) {
         toast.success(res.message || `Welcome back, Manager ${userName}!`);
       } else {
-        toast.error(res.error || res.message || "Invalid manager credentials");
+        toast.error(res.message || res.error || "Invalid manager credentials");
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "An unexpected error occurred during login");
@@ -71,7 +71,7 @@ export default function ManagerDashboard() {
         if (res.success) {
           toast.success(res.message || `Welcome back, Manager ${demoUser}!`);
         } else {
-          toast.error(res.error || res.message || "Invalid manager credentials");
+          toast.error(res.message || res.error || "Invalid manager credentials");
         }
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Login failed");

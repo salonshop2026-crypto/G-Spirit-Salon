@@ -26,7 +26,7 @@ export default defineConfig({
       }
       server.middlewares.use((req,res,next)=>{
         const path=(req.url||'').split('?')[0];
-        if(['/api/health','/api/auth/me','/api/cloudinary/upload','/api/admin/crm-account','/api/accounts/provision','/api/accounts/staff-password'].includes(path))void apiHandler(req,res);
+        if(['/api/health','/api/auth/me','/api/auth/mobile-login','/api/cloudinary/upload','/api/admin/crm-account','/api/accounts/provision','/api/accounts/staff-password'].includes(path))void apiHandler(req,res);
         else next();
       });
     },

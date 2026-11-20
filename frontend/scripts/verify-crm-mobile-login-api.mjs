@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const source = readFileSync(new URL('../server-api/handler.ts', import.meta.url), 'utf8');
+const exports = {};
+let passwordAccepted = true;
+let profileFound = true;
+let lastCredentials;
+const profileId = '11111111-1111-4111-8111-111111111111';
+const serviceClient = {
+  from(table) {
+    assert.equal(table, 'profiles');
+    return {
+      select() { return this; }, eq(column, value) { assert.equal(column, 'phone_number'); assert.equal(value, '8845451212'); return this; },
+      in() { return this; }, async limit() { return { data: profileFound ? [{ id: profileId, email: 'manager@example.test', role: 'MANAGER', shop_id: 2, is_active: true }] : [], error: null }; },
+    };
+  },
+};
+const authClient = {
+  auth: {
+    async signInWithPassword(credentials) {
+      lastCredentials = credentials;
+      return passwordAccepted
+        ? { data: { user: { id: profileId }, session: { access_token: 'access-token', refresh_token: 'refresh-token' } }, error: null }
+        : { data: { user: null, session: null }, error: { code: 'invalid_credentials' } };
+    },
+  },
+};
+const mockRequire = name => name === '@supabase/supabase-js'
+  ? { createClient: (_url, key) => key === 'service-key' ? serviceClient : authClient }
+  : name.includes('provisionAccount') ? { provisionAccount() {}, resetStaffPassword() {} }
+  : name.includes('cloudinaryPath') ? { buildStructuredCloudinaryTarget() {} }
+  : require(name);
+new Function('exports', 'require', 'process', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(
+  exports, mockRequire, { env: { SUPABASE_URL: 'https://fixture.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key', SUPABASE_ANON_KEY: 'anon-key', NODE_ENV: 'production' } },
+);
+const signIn = () => exports.handleApi(new Request('https://fixture.test/api/auth/mobile-login', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://manager.gspiritsalon.com' },
+  body: JSON.stringify({ phone: '+918845451212', password: 'sample-password' }),
+}));
+let response = await signIn();
+assert.equal(response.status, 200);
+assert.deepEqual(lastCredentials, { email: 'manager@example.test', password: 'sample-password' });
+assert.deepEqual((await response.json()).data, { access_token: 'access-token', refresh_token: 'refresh-token' });
+passwordAccepted = false;
+response = await signIn();
+assert.equal(response.status, 401);
+assert.equal((await response.json()).error, 'Invalid mobile number or password.');
+profileFound = false;
+response = await signIn();
+assert.equal(response.status, 401);
+assert.equal((await response.json()).error, 'Invalid mobile number or password.');
+console.log('CRM mobile login API checks passed.');

@@ -11,7 +11,7 @@
     "test:proxy-config": "node scripts/verify-proxy-config.mjs",
     "test:recovery": "node scripts/verify-password-recovery.mjs",
     "test:crm-auth": "node scripts/verify-crm-auth-security.mjs",
-    "test:crm-mobile-login": "node scripts/verify-crm-mobile-login.mjs",
+    "test:crm-mobile-login": "node scripts/verify-crm-mobile-login.mjs && node scripts/verify-crm-mobile-login-api.mjs",
     "test:appointment-payments": "node scripts/verify-appointment-payments.mjs",
     "test:structured-media": "node scripts/verify-structured-cloudinary-path.mjs && node scripts/verify-image-upload-auth.mjs && node scripts/verify-hosted-api.mjs",
     "test:step3-schema": "node scripts/verify-step3-parallel-schema.mjs",

@@ -126,8 +126,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const loginId = userName.trim();
       const phone = normalizeIndianPhone(loginId);
       if (!loginId.includes('@') && !phone) throw new Error('Enter a registered email or 10-digit mobile number.');
-      const { error } = await supabase.auth.signInWithPassword(phone ? { phone, password } : { email: loginId, password });
-      if (error) throw error;
+      if (phone) {
+        const response = await fetch('/api/auth/mobile-login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, password }),
+        });
+        const result = await response.json().catch(() => null) as { data?: { access_token?: string; refresh_token?: string }; error?: string } | null;
+        if (!response.ok || !result?.data?.access_token || !result.data.refresh_token) {
+          throw new Error(result?.error || 'Unable to sign in. Please try again.');
+        }
+        const { error } = await supabase.auth.setSession({ access_token: result.data.access_token, refresh_token: result.data.refresh_token });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: loginId, password });
+        if (error) throw error;
+      }
       if (loginRequest !== revision.current) throw new Error('Sign-in was cancelled. Please try again.');
       const resolved = await resolveCrmSession();
       if (loginRequest !== revision.current) throw new Error('Sign-in was cancelled. Please try again.');

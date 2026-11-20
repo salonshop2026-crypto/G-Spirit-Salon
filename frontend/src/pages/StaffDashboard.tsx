@@ -61,7 +61,7 @@ export default function StaffDashboard() {
       } else {
         toast({
           title: "Login Failed",
-          description: res.error || res.message || "Invalid credentials",
+          description: res.message || res.error || "Invalid credentials",
           variant: "destructive",
         });
       }
@@ -91,7 +91,7 @@ export default function StaffDashboard() {
         } else {
           toast({
             title: "Login Failed",
-            description: res.error || res.message || "Invalid credentials",
+            description: res.message || res.error || "Invalid credentials",
             variant: "destructive",
           });
         }

@@ -102,15 +102,40 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
   }
   return json(200,{success:true,data:{userId:authUserId,email:body.email,role:body.role,shopId:body.shopId}});
 }
+async function signInCrmWithMobile(request:Request){
+  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new ApiError(415,'Use a JSON request body.');
+  const raw=await request.text();
+  if(Buffer.byteLength(raw)>4096)throw new ApiError(413,'Sign-in request is too large.');
+  let input:unknown;try{input=JSON.parse(raw);}catch{throw new ApiError(400,'Invalid sign-in request.');}
+  const payload=input&&typeof input==='object'?input as Record<string,unknown>:{};
+  const phone=crmMobile(String(payload.phone||''));
+  const password=typeof payload.password==='string'?payload.password:'';
+  if(!password||password.length>1024)throw new ApiError(400,'Enter your password.');
+  const client=serverSupabase();
+  const {data:profiles,error:profileError}=await client.from('profiles')
+    .select('id,email,role,shop_id,is_active').eq('phone_number',phone).in('role',['MANAGER','STAFF']).limit(2);
+  if(profileError)throw new ApiError(503,'Sign-in is temporarily unavailable.');
+  const profile=profiles?.length===1?profiles[0]:null;
+  // Keep the same response for unknown and invalid credentials.
+  if(!profile?.email||profile.is_active!==true)throw new ApiError(401,'Invalid mobile number or password.');
+  const url=(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||'').replace(/\/$/,'');
+  const key=process.env.SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_ANON_KEY||'';
+  if(!key)throw new ApiError(503,'Sign-in is temporarily unavailable.');
+  const auth=createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});
+  const {data,error}=await auth.auth.signInWithPassword({email:profile.email,password});
+  if(error||!data.session||data.user?.id!==profile.id)throw new ApiError(401,'Invalid mobile number or password.');
+  return json(200,{success:true,data:{access_token:data.session.access_token,refresh_token:data.session.refresh_token}});
+}
 export async function handleApi(request:Request):Promise<Response>{
   const path=new URL(request.url).pathname;
   try {
-    if(!['/api/health','/api/auth/me','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
+    if(!['/api/health','/api/auth/me','/api/auth/mobile-login','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
     if(request.method!==(['/api/health','/api/auth/me'].includes(path)?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
     const origin=request.headers.get('origin');
     const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
     if(origin&&!allowed.has(origin)&&!(process.env.NODE_ENV!=='production'&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))throw new ApiError(403,'Origin is not permitted.');
     if(path==='/api/health')return json(200,{success:true,data:{status:'ok'}});
+    if(path==='/api/auth/mobile-login')return await signInCrmWithMobile(request);
     const user=await identity(request);
     await enforceRateLimit(path,user);
     if(path==='/api/auth/me')return json(200,{success:true,data:user});
