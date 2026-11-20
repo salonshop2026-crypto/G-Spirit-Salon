@@ -130,8 +130,10 @@ export async function handleApi(request:Request):Promise<Response>{
   const requestUrl=new URL(request.url);
   // The deployed health function is a stable concrete Vercel entry point.
   // Some installations do not expose newly added nested API functions.
-  const path=requestUrl.pathname==='/api/health'&&requestUrl.searchParams.get('crm-mobile-login')==='1'
-    ? '/api/auth/mobile-login' : requestUrl.pathname;
+  const path=requestUrl.pathname==='/api/health'
+    ? requestUrl.searchParams.get('crm-mobile-login')==='1' ? '/api/auth/mobile-login'
+      : requestUrl.searchParams.get('crm-account')==='1' ? '/api/admin/crm-account' : '/api/health'
+    : requestUrl.pathname;
   try {
     if(!['/api/health','/api/auth/me','/api/auth/mobile-login','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
     if(request.method!==(['/api/health','/api/auth/me'].includes(path)?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});

@@ -47,6 +47,11 @@ assert.deepEqual(lastCredentials, { email: 'manager@example.test', password: 'sa
 assert.deepEqual((await response.json()).data, { access_token: 'access-token', refresh_token: 'refresh-token' });
 response = await signIn('https://fixture.test/api/health?crm-mobile-login=1');
 assert.equal(response.status, 200, 'The deployed concrete API function accepts the mobile login fallback');
+response = await exports.handleApi(new Request('https://fixture.test/api/health?crm-account=1', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://gspiritsalon.com' },
+  body: '{}',
+}));
+assert.equal(response.status, 401, 'The manager password reset fallback reaches the authenticated account handler');
 passwordAccepted = false;
 response = await signIn();
 assert.equal(response.status, 401);
