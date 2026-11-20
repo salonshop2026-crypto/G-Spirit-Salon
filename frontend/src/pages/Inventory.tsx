@@ -160,7 +160,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     name: '',
     category: 'Hair Care',
     brand: '',
-    stock: 0, unit: 'pcs', cost: 0,
+    stock: '', unit: 'pcs', cost: 0,
     minThreshold: 5,
     price: 0,
     image: '',
@@ -171,7 +171,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const [imagePreview, setImagePreview] = useState<string>('');
 
   // Form states for Move to In-Use
-  const [inUseQty, setInUseQty] = useState<number>(1);
+  const [inUseQty, setInUseQty] = useState('');
   const [inUseStation, setInUseStation] = useState<string>('Station 1');
   const [inUseNotes, setInUseNotes] = useState<string>('');
 
@@ -202,7 +202,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       name: item.name,
       category: item.category,
       brand: item.brand,
-      stock: item.stock, unit:item.unit || 'pcs',cost:item.cost || 0,
+      stock: String(item.stock), unit:item.unit || 'pcs',cost:item.cost || 0,
       minThreshold: item.minThreshold,
       price: item.price,
       image: item.image,
@@ -215,7 +215,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   // Open Move to In-Use Modal
   const openMoveInUseModal = (item: InventoryItem) => {
     setSelectedItem(item);
-    setInUseQty(1);
+    setInUseQty('');
     setInUseStation('Station 1');
     setInUseNotes('');
     setIsInUseModalOpen(true);
@@ -276,19 +276,20 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     e.preventDefault();
     if (!selectedItem) return;
 
-    if (inUseQty <= 0) {
-      toast.error('Please specify a valid quantity.');
+    const quantity = Number(inUseQty);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      toast.error('Please enter a whole number of units.');
       return;
     }
 
-    if (inUseQty > selectedItem.stock) {
+    if (quantity > selectedItem.stock) {
       toast.error(`Only ${selectedItem.stock} items available in stock.`);
       return;
     }
 
     void perform(async()=>{
-    await moveToInUse(selectedItem.id, inUseQty, inUseStation, inUseNotes,{requestId:operationId.current,expectedVersion:selectedItem.stockVersion});
-    toast.success(`Moved ${inUseQty} unit(s) of "${selectedItem.name}" to (In Used)! Quantity in stock updated automatically.`);
+    await moveToInUse(selectedItem.id, quantity, inUseStation, inUseNotes,{requestId:operationId.current,expectedVersion:selectedItem.stockVersion});
+    toast.success(`Moved ${quantity} unit(s) of "${selectedItem.name}" to (In Used)! Quantity in stock updated automatically.`);
     setIsInUseModalOpen(false);
     setSelectedItem(null);
     });
@@ -298,7 +299,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     const availableItem = items.find(item => item.stock > 0);
     if (!availableItem) { toast.error('No inventory items are currently available to move into use.'); return; }
     setSelectedItem(availableItem);
-    setInUseQty(1);
+    setInUseQty('');
     setInUseStation('General Station');
     setInUseNotes('');
     setIsInUseModalOpen(true);
@@ -320,7 +321,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       name: '',
       category: 'Hair Care',
       brand: '',
-      stock: 0, unit: 'pcs', cost: 0,
+      stock: '', unit: 'pcs', cost: 0,
       minThreshold: 5,
       price: 0,
       image: '',
@@ -833,7 +834,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                   step="0.001"
                   min="0"
                   value={formData.stock}
-                  onChange={e => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, stock: e.target.value.replace(/^0+(?=\d)/, '') })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -975,7 +976,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                   step="0.001"
                   min="0"
                   value={formData.stock}
-                  onChange={e => setFormData({ ...formData, stock: Number(e.target.value) || 0 })}
+                  onChange={e => setFormData({ ...formData, stock: e.target.value.replace(/^0+(?=\d)/, '') })}
                   className="text-xs mt-1"
                 />
               </div>
@@ -1071,7 +1072,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                 <Label className="text-xs font-bold">Inventory Material *</Label>
                 <Select value={selectedItem.id} onValueChange={id => {
                   const nextItem = items.find(item => item.id === id);
-                  if (nextItem) { setSelectedItem(nextItem); setInUseQty(1); }
+                  if (nextItem) { setSelectedItem(nextItem); setInUseQty(''); }
                 }}>
                   <SelectTrigger className="text-xs mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>{items.filter(item => item.stock > 0).map(item => <SelectItem key={item.id} value={item.id}>{item.name} — {item.stock} {item.unit || 'units'} available</SelectItem>)}</SelectContent>
@@ -1088,11 +1089,11 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               <div>
                 <Label className="text-xs font-bold">Quantity to Move *</Label>
                 <Input
-                  type="number"
-                  min="0.001" step="0.001"
-                  max={selectedItem.stock}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]+"
                   value={inUseQty}
-                  onChange={e => setInUseQty(Number(e.target.value) || 1)}
+                  onChange={e => { if (/^\d*$/.test(e.target.value)) setInUseQty(e.target.value.replace(/^0+(?=\d)/, '')); }}
                   className="text-xs mt-1 font-bold"
                   required
                 />

@@ -528,7 +528,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       d.setDate(d.getDate() - i);
       const dateKey = formatLocalDateKey(d);
 
-      const existing = records.find(r => String(r.staffId) === String(staffId) && r.date === dateKey);
+      const existing = records.find(r => String(r.staffId) === String(staffId) && r.shopId === sShopId && r.date === dateKey);
       if (existing) {
         history.push(existing);
       } else {

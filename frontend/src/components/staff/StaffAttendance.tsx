@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useStaff } from '@/contexts/StaffContext';
 import { useAttendance, formatLocalDateKey, formatLocalTimeAmPm, getShopNameById } from '@/contexts/AttendanceContext';
 import { getActiveShopIdSync, subscribeToActiveShop } from '@/services/salonDataService';
+import { summarizeStaffAttendance } from '@/services/staffAttendanceSummary';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -101,7 +102,7 @@ export default function StaffAttendance() {
   // Today's Attendance Record for Current Staff
   const todayRecord = useMemo(() => {
     if (!loggedInStaff) return null;
-    return records.find(r => String(r.staffId) === loggedInStaff.id && r.date === todayKey);
+    return records.find(r => String(r.staffId) === loggedInStaff.id && r.shopId === loggedInStaff.shopId && r.date === todayKey);
   }, [loggedInStaff, records, todayKey]);
 
   // Optional Note State
@@ -111,17 +112,16 @@ export default function StaffAttendance() {
   // 30-Day History for Logged-In Staff
   const staffHistory = useMemo(() => {
     if (!loggedInStaff) return [];
-    return getStaffHistory(loggedInStaff.id, 30);
+    return getStaffHistory(loggedInStaff.id, 30)
+      .filter(record => record.staffId === loggedInStaff.id && record.shopId === loggedInStaff.shopId);
   }, [loggedInStaff, getStaffHistory]);
 
   // Summary Metrics
   const summaryMetrics = useMemo(() => {
-    const totalDays = staffHistory.length;
-    const presentCount = staffHistory.filter(h => h.status === 'PRESENT').length;
-    const absentCount = staffHistory.filter(h => h.status === 'ABSENT').length;
-    const rate = totalDays > 0 ? Math.round((presentCount / (presentCount + absentCount || 1)) * 100) : 100;
-    return { presentCount, absentCount, rate };
-  }, [staffHistory]);
+    return loggedInStaff
+      ? summarizeStaffAttendance(staffHistory, loggedInStaff.id, loggedInStaff.shopId)
+      : { presentCount: 0, pendingApprovalCount: 0, absentCount: 0, rate: 0 };
+  }, [staffHistory, loggedInStaff]);
 
   const handlePunchIn = async () => {
     if (!loggedInStaff) return;
@@ -311,7 +311,7 @@ export default function StaffAttendance() {
               />
             </div>
             <p className="text-[11px] text-muted-foreground mt-2">
-              Based on your last 30 calendar days
+              Approved shifts in your last 30 calendar days
             </p>
           </Card>
 
@@ -319,7 +319,12 @@ export default function StaffAttendance() {
             <Card className="bg-card border border-border/80 shadow-xs p-4 rounded-xl">
               <p className="text-[11px] text-muted-foreground font-semibold uppercase">Days Present</p>
               <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{summaryMetrics.presentCount}</p>
-              <p className="text-[10px] text-muted-foreground">Verified shifts</p>
+              <p className="text-[10px] text-muted-foreground">Approved shifts</p>
+              {summaryMetrics.pendingApprovalCount > 0 && (
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                  {summaryMetrics.pendingApprovalCount} punch-in{summaryMetrics.pendingApprovalCount === 1 ? '' : 's'} awaiting approval
+                </p>
+              )}
             </Card>
 
             <Card className="bg-card border border-border/80 shadow-xs p-4 rounded-xl">

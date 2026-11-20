@@ -46,7 +46,7 @@ interface InventoryRow {
 }
 
 interface InventoryUsageRow {
-  id: string; item_id: string; inventory_items?: { name?: string; image?: string };
+  id: string; item_id: string;
   shop_id?: number | string; quantity?: number | string; assigned_station?: string; opened_date?: string; notes?: string;
 }
 
@@ -104,15 +104,18 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     const request = ++revision.current;
     const [inventory,usage,ledger] = await Promise.all([
       supabase.from('inventory_items').select('*').eq('shop_id',activeShopId).eq('is_archived',false).order('created_at',{ascending:false}),
-      supabase.from('inventory_in_use').select('*, inventory_items!inner(name,image)').eq('shop_id',activeShopId).is('closed_at',null).order('opened_date',{ascending:false}),
+      supabase.from('inventory_in_use').select('*').eq('shop_id',activeShopId).is('closed_at',null).order('opened_date',{ascending:false}),
       supabase.from('inventory_stock_ledger').select('*').eq('shop_id',activeShopId).order('created_at',{ascending:false}).limit(200),
     ]);
-    for (const response of [inventory,usage,ledger]) if (response.error) throw response.error;
+    for (const response of [inventory,usage]) if (response.error) throw response.error;
     if (request !== revision.current || getActiveShopIdSync() !== activeShopId) return;
-    setItems((inventory.data || []).map(mapInventoryItem));
+    const branchItems = (inventory.data || []).map(mapInventoryItem);
+    const itemById = new Map(branchItems.map(item => [item.id, item]));
+    setItems(branchItems);
     setInUseRecords((usage.data || []).map((row: InventoryUsageRow) => ({ id: row.id, itemId: row.item_id,
-      itemName: row.inventory_items?.name || '', itemImage: row.inventory_items?.image || '', quantity: Number(row.quantity),
+      itemName: itemById.get(row.item_id)?.name || '', itemImage: itemById.get(row.item_id)?.image || '', quantity: Number(row.quantity),
       assignedStation: row.assigned_station, openedDate: row.opened_date || '', notes: row.notes })));
+    if (ledger.error) reportPersistenceError('inventory.ledger.load', ledger.error);
     setStockMovements((ledger.data || []).map(row => ({ id: row.id, materialId: row.item_id, materialName: row.item_name,
       type: row.action, quantity: Number(row.available_after)-Number(row.available_before), unit: row.unit || 'pcs',
       previousStock: Number(row.available_before), newStock: Number(row.available_after), recordedBy: row.actor || 'System',
