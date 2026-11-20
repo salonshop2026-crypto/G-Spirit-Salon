@@ -102,9 +102,62 @@ export async function resetStaffPassword(request: Request, actor: { role: string
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
   if (!url || !secret) return new Response(JSON.stringify({ error: 'Server account provisioning is not configured.' }), { status: 503 });
   const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: staff, error } = await admin.from('staff_members').select('profile_user_id').eq('id', body.staffId).maybeSingle();
-  if (error || !staff?.profile_user_id) return new Response(JSON.stringify({ error: 'Staff authentication account was not found.' }), { status: 404 });
-  const { error: updateError } = await admin.auth.admin.updateUserById(staff.profile_user_id, { password: body.password });
-  if (updateError) return new Response(JSON.stringify({ error: 'Staff password could not be updated.' }), { status: 502 });
+  const respond = (status: number, message: string) => new Response(JSON.stringify({ error: message }), { status });
+  const { data: staff, error } = await admin.from('staff_members')
+    .select('id,name,phone_number,user_name,shop_id,profile_user_id').eq('id', body.staffId).maybeSingle();
+  if (error) return respond(502, 'Staff account could not be checked.');
+  if (!staff) return respond(404, 'Staff member was not found.');
+
+  let authUserId = staff.profile_user_id as string | null;
+  let createdAuthUserId: string | null = null;
+  let phone: { local: string; auth: string } | null = null;
+  if (!authUserId) {
+    try { phone = normalizePhone(String(staff.phone_number || staff.user_name || '')); }
+    catch { return respond(409, 'Set a valid mobile number for this staff member before resetting the password.'); }
+    const { data: matches, error: profileError } = await admin.from('profiles')
+      .select('id,role,shop_id').eq('phone_number', phone.local).eq('role', 'STAFF').limit(2);
+    if (profileError) return respond(502, 'Staff login account could not be checked.');
+    if ((matches?.length || 0) > 1) return respond(409, 'More than one staff login uses this mobile number.');
+    if (matches?.length === 1) {
+      const candidate = matches[0];
+      const { data: otherStaff, error: linkError } = await admin.from('staff_members')
+        .select('id').eq('profile_user_id', candidate.id).neq('id', staff.id).limit(1);
+      if (linkError) return respond(502, 'Staff login link could not be checked.');
+      if (otherStaff?.length || Number(candidate.shop_id) !== Number(staff.shop_id))
+        return respond(409, 'This mobile number belongs to another staff account.');
+      const { data: authAccount, error: authLookupError } = await admin.auth.admin.getUserById(candidate.id);
+      if (authLookupError || !authAccount.user) return respond(409, 'The existing staff login is incomplete. Contact an administrator.');
+      authUserId = candidate.id;
+    } else {
+      // Legacy staff can have no email or Auth account. A private login email lets
+      // the existing mobile-number sign-in flow work without claiming another email.
+      const loginEmail = `staff-${String(staff.id).toLowerCase()}@login.gspiritsalon.com`;
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        email: loginEmail, password: body.password, email_confirm: true,
+        user_metadata: { full_name: staff.name, role: 'STAFF', shop_id: staff.shop_id, phone_number: phone.local },
+      });
+      if (createError || !created.user) return respond(409, createError?.message || 'Staff login account could not be created.');
+      authUserId = created.user.id;
+      createdAuthUserId = authUserId;
+      const { error: saveError } = await admin.from('profiles').insert({
+        id: authUserId, email: loginEmail, user_name: phone.local, full_name: staff.name,
+        phone_number: phone.local, role: 'STAFF', shop_id: staff.shop_id, is_active: true, first_login: true,
+      });
+      if (saveError) {
+        await admin.auth.admin.deleteUser(authUserId);
+        return respond(502, 'Staff login profile could not be saved.');
+      }
+    }
+    const { data: linked, error: saveLinkError } = await admin.from('staff_members')
+      .update({ profile_user_id: authUserId, phone_number: phone.local, user_name: phone.local })
+      .eq('id', staff.id).is('profile_user_id', null).select('id').maybeSingle();
+    if (saveLinkError || !linked) {
+      if (createdAuthUserId) await admin.auth.admin.deleteUser(createdAuthUserId);
+      return respond(409, 'Staff login could not be linked. Please retry.');
+    }
+  }
+  if (!authUserId) return respond(502, 'Staff login account could not be resolved.');
+  const { error: updateError } = await admin.auth.admin.updateUserById(authUserId, { password: body.password });
+  if (updateError) return respond(502, 'Staff password could not be updated.');
   return new Response(JSON.stringify({ success: true }), { status: 200 });
 }
