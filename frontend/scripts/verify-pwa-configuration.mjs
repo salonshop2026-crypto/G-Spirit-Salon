@@ -235,13 +235,20 @@ if (fs.existsSync(distDir)) {
       assert(content.includes(`<title>${item.title}</title>`), `dist/${item.file} has title ${item.title}`);
       assert(content.includes(`data-pwa-kind="${item.role}"`), `dist/${item.file} has data-pwa-kind="${item.role}"`);
       const browserContent = fs.readFileSync(path.join(distDir, item.browserFile), 'utf-8');
-      assert(!browserContent.includes('rel="manifest"'), `dist/${item.browserFile} has no installable manifest on the main domain`);
+      assert(browserContent.includes(`href="${item.manifest}"`), `dist/${item.browserFile} exposes the ${item.role} manifest on the main domain`);
     } else {
       if(process.env.RELEASE_DIST_DIR)assert(false,'Missing generated role HTML: '+item.file);
       else console.log(`ℹ️ dist/${item.file} not yet generated (run npm run build)`);
     }
   }
 }
+
+const installButtonContent = fs.readFileSync(path.join(frontendDir, 'src', 'components', 'PwaInstallButton.tsx'), 'utf-8');
+for (const role of ['public', 'admin', 'manager', 'staff']) {
+  const rolePath = role === 'public' ? '/' : `/${role}`;
+  assert(installButtonContent.includes(`${role}: '${rolePath}'`), `${role} install uses ${rolePath} on the current domain`);
+}
+assert(!installButtonContent.includes('pwaOrigins'), 'Install button does not redirect to another domain');
 
 console.log('\n=========================================================');
 if (failed) {

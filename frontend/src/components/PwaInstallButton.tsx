@@ -24,15 +24,14 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const resolvedKind = kind || getPwaAppKind(locationPath);
   const normalizedKind = resolvedKind === 'customer' ? 'public' : resolvedKind;
   const { install, installed, isIos } = usePwaInstall(normalizedKind);
-  const pwaOrigins: Record<string, string> = {
-    public: 'https://app.gspiritsalon.com/install',
-    admin: 'https://admin.gspiritsalon.com/admin',
-    manager: 'https://manager.gspiritsalon.com/manager',
-    staff: 'https://staff.gspiritsalon.com/staff',
+  const pwaPaths: Record<string, string> = {
+    public: '/',
+    admin: '/admin',
+    manager: '/manager',
+    staff: '/staff',
   };
-  const expectedPwaHost = new URL(pwaOrigins[normalizedKind]).hostname;
-  const isDedicatedPwaOrigin = typeof window !== 'undefined' && window.location.hostname === expectedPwaHost;
-  const displayInstalled = isDedicatedPwaOrigin && installed;
+  const isCorrectPwaPage = getPwaAppKind(locationPath) === normalizedKind;
+  const displayInstalled = isCorrectPwaPage && installed;
 
   const appNames: Record<string, string> = {
     customer: 'G-Spirit Salon — Public',
@@ -45,8 +44,8 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   const appName = appNames[normalizedKind] || 'G-Spirit Salon — Public';
 
   const handleInstall = async () => {
-    if (!isDedicatedPwaOrigin) {
-      window.location.assign(`${pwaOrigins[normalizedKind]}?install=1`);
+    if (!isCorrectPwaPage) {
+      window.location.assign(`${pwaPaths[normalizedKind]}?install=1`);
       return;
     }
 

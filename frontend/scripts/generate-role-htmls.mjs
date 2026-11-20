@@ -101,12 +101,9 @@ for (const config of roles) {
   fs.writeFileSync(pwaTargetPath, content, 'utf-8');
   console.log(`✅ Generated ${config.pwaOutFile} for isolated ${config.role} PWA with manifest [${config.manifest}]`);
 
-  // Main-domain browser pages deliberately have no manifest. This prevents the
-  // Public PWA's root scope from making Chrome treat all role paths as installed.
-  const browserContent = content.replace(/\s*<link\s+id="app-manifest"[^>]*>/i, '');
   const browserTargetPath = path.join(distDir, config.outFile);
-  fs.writeFileSync(browserTargetPath, browserContent, 'utf-8');
-  console.log(`✅ Generated ${config.outFile} for main-domain browsing without a PWA manifest`);
+  fs.writeFileSync(browserTargetPath, content, 'utf-8');
+  console.log(`✅ Generated ${config.outFile} with the ${config.role} manifest on the main domain`);
 }
 
 console.log('🎉 All 4 role-specific HTML entry files successfully generated.');
