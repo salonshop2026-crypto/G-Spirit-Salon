@@ -56,11 +56,14 @@ function assert(condition, message) {
 // 3. Verify manager/staff credential resets await the authenticated account services.
 {
   const shopServiceContent = readFileSync(join(rootDir, 'src/services/shopService.ts'), 'utf8');
+  const accountProvisioningContent = readFileSync(join(rootDir, 'src/services/accountProvisioning.ts'), 'utf8');
   assert(
     shopServiceContent.includes('resetManagerCredentials: async') &&
     shopServiceContent.includes('await saveCrmLoginAccount({') &&
     shopServiceContent.includes('resetStaffCredentials: async') &&
-    shopServiceContent.includes('await setStaffPassword(staffId, tempPassword)'),
+    shopServiceContent.includes('await setStaffPassword(staffId, tempPassword)') &&
+    accountProvisioningContent.includes("fetch('/api/accounts/staff-password', passwordRequest)") &&
+    accountProvisioningContent.includes('if (!response.ok || !result?.success)'),
     'Manager and staff password resets await confirmed account updates'
   );
 }

@@ -198,8 +198,14 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
     if(!['GET','HEAD'].includes(req.method||'GET')){
       const parsed=(req as IncomingMessage & {body?:unknown}).body;
       if(parsed!==undefined&&parsed!==null){
-        if(!Buffer.isBuffer(parsed)&&typeof parsed!=='string')throw new ApiError(400,'Expected an unmodified upload body.');
-        const data=Buffer.from(parsed);if(data.length>limit)throw new ApiError(413,'Upload must be smaller than 4 MB.');chunks.push(data);
+        const contentType=String(req.headers['content-type']||'').toLowerCase();
+        const data=Buffer.isBuffer(parsed)||typeof parsed==='string'
+          ? Buffer.from(parsed)
+          : contentType.startsWith('application/json')&&typeof parsed==='object'&&!Array.isArray(parsed)
+            ? Buffer.from(JSON.stringify(parsed))
+            : null;
+        if(!data)throw new ApiError(400,'Expected an unmodified upload body.');
+        if(data.length>limit)throw new ApiError(413,'Request body is too large.');chunks.push(data);
       }else for await(const chunk of req){const data=Buffer.from(chunk);size+=data.length;if(size>limit)throw new ApiError(413,'Upload must be smaller than 4 MB.');chunks.push(data);}
     }
     const response=await handleApi(new Request('https://api.local'+req.url,{method:req.method,headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}));

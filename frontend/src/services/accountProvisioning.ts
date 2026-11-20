@@ -1,5 +1,6 @@
 import { apiBaseUrl } from '@/config/runtime';
 import { resolveCrmSession } from '@/services/crmSession';
+import { supabase } from '@/lib/supabase';
 
 export interface ProvisionAccountInput {
   type: 'ADMIN' | 'STAFF';
@@ -33,13 +34,13 @@ export async function provisionAccount(input: ProvisionAccountInput): Promise<{ 
 }
 
 export async function setStaffPassword(staffId: string, password: string): Promise<void> {
-  const session = await resolveCrmSession();
-  if (!session?.token || session.user.role !== 'ADMIN') throw new Error('An admin session is required.');
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) throw new Error('Your admin session has expired. Please sign in again.');
   const passwordRequest = {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify({ staffId, password }),
   };
-  let response = await fetch(`${apiBaseUrl}/accounts/staff-password`, passwordRequest);
+  let response = await fetch('/api/accounts/staff-password', passwordRequest);
   if (response.status === 404) response = await fetch('/api/health?staff-password=1', passwordRequest);
   const result = await response.json().catch(() => null) as { success?: boolean; error?: string } | null;
   if (!response.ok || !result?.success) throw new Error(result?.error || 'Staff password could not be updated.');

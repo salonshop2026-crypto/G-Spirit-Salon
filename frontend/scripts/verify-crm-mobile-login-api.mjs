@@ -45,6 +45,28 @@ let response = await signIn();
 assert.equal(response.status, 200);
 assert.deepEqual(lastCredentials, { email: 'manager@example.test', password: 'sample-password' });
 assert.deepEqual((await response.json()).data, { access_token: 'access-token', refresh_token: 'refresh-token' });
+// Vercel supplies parsed JSON as req.body; it must reach the login handler.
+const invokeVercel = async (body, contentType = 'application/json') => {
+  const headers = {};
+  let output = '';
+  const res = {
+    statusCode: 200,
+    setHeader(name, value) { headers[name.toLowerCase()] = value; },
+    end(value) { output = value; },
+  };
+  await exports.default({
+    method: 'POST',
+    url: '/api/auth/mobile-login',
+    headers: { 'content-type': contentType, origin: 'https://manager.gspiritsalon.com' },
+    body,
+  }, res);
+  return { status: res.statusCode, body: JSON.parse(output), headers };
+};
+let hosted = await invokeVercel({ phone: '+918845451212', password: 'sample-password' });
+assert.equal(hosted.status, 200, 'Parsed JSON from Vercel reaches mobile login');
+assert.equal(hosted.body.data.access_token, 'access-token');
+hosted = await invokeVercel({ phone: '+918845451212', password: 'sample-password' }, 'multipart/form-data; boundary=test');
+assert.equal(hosted.status, 400, 'Parsed multipart bodies are still rejected');
 response = await signIn('https://fixture.test/api/health?crm-mobile-login=1');
 assert.equal(response.status, 200, 'The deployed concrete API function accepts the mobile login fallback');
 response = await exports.handleApi(new Request('https://fixture.test/api/health?crm-account=1', {
