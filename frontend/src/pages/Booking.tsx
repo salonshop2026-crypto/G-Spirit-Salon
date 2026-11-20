@@ -171,8 +171,8 @@ export default function Booking() {
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
   const isManager = !isStaff && (user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager')));
   const isAdmin = !isStaff && !isManager;
-  const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
-  const currentStaffName = user?.staffName || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? 'Rahul Sharma' : user?.userName?.toLowerCase().includes('deepak') ? 'Deepak Verma' : 'Priyanka Patil') : null);
+  const currentStaffId = isStaff ? user?.staffId || null : null;
+  const currentStaffName = isStaff ? user?.staffName || null : null;
 
   const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
   const { customers, addPendingAmount } = useCustomers();
@@ -204,6 +204,8 @@ export default function Booking() {
     selectedCustomerId ? customers.find(c => c.id === selectedCustomerId) || null : null
   );
   const [customerSearch, setCustomerSearch] = useState("");
+  const [walkInName, setWalkInName] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
@@ -298,6 +300,7 @@ export default function Booking() {
   const isSidebarCollapsed = useSidebarCollapsed();
   const [isServicesDialogOpen, setIsServicesDialogOpen] = useState(false);
   const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
+  const [isWalkInDialogOpen, setIsWalkInDialogOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [isBooking, setIsBooking] = useState(false);
 
@@ -321,6 +324,22 @@ export default function Booking() {
         ? prev.filter(id => id !== serviceId)
         : [...prev, serviceId]
     );
+  };
+
+  const selectWalkInCustomer = () => {
+    const name = walkInName.trim();
+    const phone = walkInPhone.replace(/\D/g, '');
+    if (name.length < 2 || phone.length !== 10) {
+      toast.error('Enter the walk-in customer name and a 10-digit mobile number.');
+      return;
+    }
+    setSelectedCustomer({
+      id: 'walk-in', name, phone, email: '', gender: 'male', visitCount: 0,
+      totalSpent: 0, lastVisit: '', preferredServices: [], photo: '', shopId: targetShopId,
+    });
+    setSelectedCustomerId(null);
+    setIsWalkInDialogOpen(false);
+    setIsCustomerDialogOpen(false);
   };
 
   const formatPrice = (price: number | undefined | null) => {
@@ -349,6 +368,14 @@ export default function Booking() {
 
     if (!selectedEmployeeData || !selectedCustomer || !selectedTime || selectedServices.length === 0) {
       toast.error('Please complete all required fields (customer, staff, time, and at least one service)');
+      return;
+    }
+    if (isStaff && selectedEmployeeData.id !== currentStaffId) {
+      toast.error('Staff bookings must be assigned to your own account.');
+      return;
+    }
+    if ((isStaff || isManager) && String(selectedEmployeeData.shopId) !== targetShopId) {
+      toast.error('The selected staff member does not belong to your branch.');
       return;
     }
 
@@ -408,7 +435,7 @@ export default function Booking() {
       setSelectedCustomer(null);
       setSelectedCustomerId(null);
       setSelectedServices([]);
-      setSelectedEmployee(isStaff && user?.staffId ? user.staffId : null);
+      setSelectedEmployee(currentStaffId);
       setSelectedTime(null);
       setStep(1);
       const isBookedForToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
@@ -1230,20 +1257,50 @@ export default function Booking() {
                             )}
                           </div>
                         </div>
-                        <AddCustomerButton 
-                          variant="outline" 
+                        {(isStaff || isManager) && (
+                          <Button type="button" variant="outline"
+                            className="w-full border-2 border-amber-400 font-bold text-xs"
+                            onClick={() => { setIsCustomerDialogOpen(false); setIsWalkInDialogOpen(true); }}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Book a Walk-in Customer
+                          </Button>
+                        )}
+                        {!isStaff && <AddCustomerButton
+                          variant="outline"
                           className="w-full border-2 border-slate-300 dark:border-slate-700 font-bold text-xs"
-                          onCustomerAdded={() => {
-                            setCustomerSearch('');
-                          }}
+                          onCustomerAdded={() => setCustomerSearch('')}
                         >
                           <Plus className="h-4 w-4 mr-2" />
                           Add New Customer
-                        </AddCustomerButton>
+                        </AddCustomerButton>}
                       </div>
                     </DialogContent>
                   </Dialog>
                 </div>
+                {(isStaff || isManager) && (
+                  <Dialog open={isWalkInDialogOpen} onOpenChange={setIsWalkInDialogOpen}>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Walk-in Customer</DialogTitle>
+                        <DialogDescription>Enter the customer details for this branch booking.</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="walk-in-name">Customer name</Label>
+                          <Input id="walk-in-name" value={walkInName} onChange={event => setWalkInName(event.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="walk-in-phone">Mobile number</Label>
+                          <Input id="walk-in-phone" type="tel" inputMode="numeric" maxLength={10}
+                            value={walkInPhone} onChange={event => setWalkInPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" onClick={selectWalkInCustomer}>Use for Booking</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
               </div>
 
               {/* Services Summary */}

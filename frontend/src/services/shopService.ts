@@ -3,6 +3,7 @@ import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { provisionAccount, setStaffPassword } from '@/services/accountProvisioning';
 import { normalizeShopName } from '@/lib/shopHours';
 import { saveCrmLoginAccount } from '@/services/adminCrmAccountService';
+import { seedBranchBookingCatalog } from '@/services/branchBookingCatalog';
 
 export interface Shop {
   [key: string]: string; // Map of shopId to shopName
@@ -901,6 +902,11 @@ export const shopService = {
             throw new Error('Shop name already exists. Please enter a different branch name.');
           }
           throw error;
+        }
+        try {
+          await seedBranchBookingCatalog(Number(data.id));
+        } catch (catalogError) {
+          throw new Error(`Branch was created, but its booking services could not be added: ${catalogError instanceof Error ? catalogError.message : 'Unknown error'}`);
         }
         return { success: true, message: 'Shop registered successfully', data };
       }

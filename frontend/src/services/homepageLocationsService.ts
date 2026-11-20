@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { seedBranchBookingCatalog } from '@/services/branchBookingCatalog';
 
 export interface HomepageSalonBranch {
   id: string;
@@ -92,6 +93,13 @@ export async function saveHomepageBranch(branch: Omit<HomepageSalonBranch, 'id'>
         opening_hours: '09:00 - 00:00',
       }).select('id, shop_name, manager_name, address, phone_number, map_url, is_available').single();
   if (response.error) throw response.error;
+  if (!branch.id) {
+    try {
+      await seedBranchBookingCatalog(Number(response.data.id));
+    } catch (catalogError) {
+      throw new Error(`Branch was created, but its booking services could not be added: ${catalogError instanceof Error ? catalogError.message : 'Unknown error'}`);
+    }
+  }
   return mapBranch(response.data as ShopBranchRow, branch.order);
 }
 

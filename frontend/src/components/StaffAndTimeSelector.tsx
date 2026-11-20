@@ -72,7 +72,7 @@ export function StaffAndTimeSelector({
     : isManager
       ? String(user?.shopId || getActiveShopIdSync() || '2')
       : String(getActiveShopIdSync() || '1');
-  const currentStaffId = user?.staffId || (isStaff ? (user?.userName?.toLowerCase().includes('rahul') ? '2' : user?.userName?.toLowerCase().includes('deepak') ? '4' : '1') : null);
+  const currentStaffId = isStaff ? user?.staffId || null : null;
 
   const isSidebarCollapsed = useSidebarCollapsed();
   const [selectedStaff, setSelectedStaff] = useState<string | null>(selectedEmployee);
@@ -107,8 +107,9 @@ export function StaffAndTimeSelector({
   // Filter to only show available staff. If user is STAFF, restrict exclusively to their own profile. If MANAGER, restrict to assigned shop.
   const availableStaff = employees.filter(emp => {
     if (!emp.available) return false;
-    if (isStaff && currentStaffId) {
-      return String(emp.id) === String(currentStaffId);
+    if (isStaff) {
+      return Boolean(currentStaffId) && String(emp.id) === String(currentStaffId)
+        && String(emp.shopId) === targetShopId;
     }
     if (isManager) {
       return String(emp.shopId || '1') === targetShopId;
@@ -147,6 +148,7 @@ export function StaffAndTimeSelector({
   };
 
   const handleStaffCardClick = (employeeId: string) => {
+    if (isStaff) return;
     if (isAbsent(employeeId)) return;
     const isDifferent = selectedStaff !== employeeId;
     setSelectedStaff(employeeId);
@@ -202,8 +204,8 @@ export function StaffAndTimeSelector({
         {/* Staff List */}
         <div className="lg:col-span-1 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-sm sm:text-base">Select Staff</h3>
-            {selectedStaff && (
+            <h3 className="font-semibold text-sm sm:text-base">{isStaff ? 'Assigned to You' : 'Select Staff'}</h3>
+            {!isStaff && selectedStaff && (
               <span className="text-xs text-amber-600 dark:text-amber-400 font-medium md:hidden">
                 1 Selected
               </span>
@@ -219,7 +221,7 @@ export function StaffAndTimeSelector({
                     key={employee.id}
                     onClick={() => handleStaffCardClick(employee.id)}
                     aria-disabled={absent}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`p-3 rounded-xl border transition-all ${isStaff ? 'cursor-default' : 'cursor-pointer'} ${
                       absent
                         ? 'border-red-200 bg-red-50/60 opacity-70 cursor-not-allowed'
                         : isSelected
@@ -276,7 +278,7 @@ export function StaffAndTimeSelector({
               })
             ) : (
               <div className="text-center py-6 border-2 border-dashed border-border rounded-xl text-muted-foreground text-xs">
-                No staff members are currently available
+                {isStaff ? 'Your staff profile is unavailable for booking. Please contact your manager.' : 'No staff members are currently available'}
               </div>
             )}
           </div>
