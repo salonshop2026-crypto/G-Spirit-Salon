@@ -127,10 +127,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const phone = normalizeIndianPhone(loginId);
       if (!loginId.includes('@') && !phone) throw new Error('Enter a registered email or 10-digit mobile number.');
       if (phone) {
-        const response = await fetch('/api/auth/mobile-login', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, password }),
-        });
+        const mobileLoginRequest = { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, password }) };
+        let response = await fetch('/api/auth/mobile-login', mobileLoginRequest);
+        if (response.status === 404) response = await fetch('/api/health?crm-mobile-login=1', mobileLoginRequest);
         const result = await response.json().catch(() => null) as { data?: { access_token?: string; refresh_token?: string }; error?: string } | null;
         if (!response.ok || !result?.data?.access_token || !result.data.refresh_token) {
           throw new Error(result?.error || 'Unable to sign in. Please try again.');

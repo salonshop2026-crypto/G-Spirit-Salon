@@ -37,7 +37,7 @@ const mockRequire = name => name === '@supabase/supabase-js'
 new Function('exports', 'require', 'process', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(
   exports, mockRequire, { env: { SUPABASE_URL: 'https://fixture.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key', SUPABASE_ANON_KEY: 'anon-key', NODE_ENV: 'production' } },
 );
-const signIn = () => exports.handleApi(new Request('https://fixture.test/api/auth/mobile-login', {
+const signIn = (url = 'https://fixture.test/api/auth/mobile-login') => exports.handleApi(new Request(url, {
   method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://manager.gspiritsalon.com' },
   body: JSON.stringify({ phone: '+918845451212', password: 'sample-password' }),
 }));
@@ -45,6 +45,8 @@ let response = await signIn();
 assert.equal(response.status, 200);
 assert.deepEqual(lastCredentials, { email: 'manager@example.test', password: 'sample-password' });
 assert.deepEqual((await response.json()).data, { access_token: 'access-token', refresh_token: 'refresh-token' });
+response = await signIn('https://fixture.test/api/health?crm-mobile-login=1');
+assert.equal(response.status, 200, 'The deployed concrete API function accepts the mobile login fallback');
 passwordAccepted = false;
 response = await signIn();
 assert.equal(response.status, 401);
