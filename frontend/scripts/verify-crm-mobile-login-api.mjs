@@ -52,6 +52,11 @@ response = await exports.handleApi(new Request('https://fixture.test/api/health?
   body: '{}',
 }));
 assert.equal(response.status, 401, 'The manager password reset fallback reaches the authenticated account handler');
+response = await exports.handleApi(new Request('https://fixture.test/api/health?staff-password=1', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://gspiritsalon.com' },
+  body: '{}',
+}));
+assert.equal(response.status, 401, 'The staff password reset fallback reaches the authenticated handler');
 passwordAccepted = false;
 response = await signIn();
 assert.equal(response.status, 401);

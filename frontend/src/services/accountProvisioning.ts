@@ -35,10 +35,12 @@ export async function provisionAccount(input: ProvisionAccountInput): Promise<{ 
 export async function setStaffPassword(staffId: string, password: string): Promise<void> {
   const session = await resolveCrmSession();
   if (!session?.token || session.user.role !== 'ADMIN') throw new Error('An admin session is required.');
-  const response = await fetch(`${apiBaseUrl}/accounts/staff-password`, {
+  const passwordRequest = {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
     body: JSON.stringify({ staffId, password }),
-  });
-  const result = await response.json();
-  if (!response.ok || !result.success) throw new Error(result.error || 'Staff password could not be updated.');
+  };
+  let response = await fetch(`${apiBaseUrl}/accounts/staff-password`, passwordRequest);
+  if (response.status === 404) response = await fetch('/api/health?staff-password=1', passwordRequest);
+  const result = await response.json().catch(() => null) as { success?: boolean; error?: string } | null;
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Staff password could not be updated.');
 }

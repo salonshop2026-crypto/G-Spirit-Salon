@@ -132,7 +132,8 @@ export async function handleApi(request:Request):Promise<Response>{
   // Some installations do not expose newly added nested API functions.
   const path=requestUrl.pathname==='/api/health'
     ? requestUrl.searchParams.get('crm-mobile-login')==='1' ? '/api/auth/mobile-login'
-      : requestUrl.searchParams.get('crm-account')==='1' ? '/api/admin/crm-account' : '/api/health'
+      : requestUrl.searchParams.get('crm-account')==='1' ? '/api/admin/crm-account'
+      : requestUrl.searchParams.get('staff-password')==='1' ? '/api/accounts/staff-password' : '/api/health'
     : requestUrl.pathname;
   try {
     if(!['/api/health','/api/auth/me','/api/auth/mobile-login','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
