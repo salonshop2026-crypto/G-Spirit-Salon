@@ -148,10 +148,7 @@ export default function PaymentsTally() {
 
   const tallyAnchorRef = useRef<HTMLDivElement>(null);
   const tallyScrollerRef = useRef<HTMLDivElement>(null);
-  const tallyScrollPhaseRef = useRef<'before' | 'pinned' | 'after'>('before');
-  const tallyPinnedRef = useRef(false);
-  const [isTallyPinned, setIsTallyPinned] = useState(false);
-  const [tallyDockRect, setTallyDockRect] = useState({ left: 0, width: 0 });
+  const [tallyScrollTravel, setTallyScrollTravel] = useState(0);
 
   const monthYearString = useMemo(() => {
     return `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
@@ -170,159 +167,39 @@ export default function PaymentsTally() {
   ), []);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(min-width: 768px)');
-    const canPinTally = () => mediaQuery.matches && (tallyAnchorRef.current?.clientWidth ?? 0) >= 900;
-    let lastWindowScrollY = window.scrollY;
-    let lastTouchY: number | null = null;
+    const anchor = tallyAnchorRef.current;
+    const scroller = tallyScrollerRef.current;
+    if (!anchor || !scroller) return;
     let frame = 0;
-
-    const readHeaderHeight = () => {
-      const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-height');
-      const parsed = Number.parseFloat(raw);
-      return Number.isFinite(parsed) ? parsed : 60;
-    };
-
-    const updateDockRect = () => {
-      const anchor = tallyAnchorRef.current;
-      if (!anchor) return;
-      const rect = anchor.getBoundingClientRect();
-      setTallyDockRect({ left: rect.left, width: rect.width });
-    };
-
-    const setPinned = (pinned: boolean) => {
-      tallyPinnedRef.current = pinned;
-      setIsTallyPinned(pinned);
-    };
-
-    const pinTable = (entry: 'top' | 'bottom') => {
-      if (!canPinTally() || tallyPinnedRef.current) return;
-      updateDockRect();
-      const scroller = tallyScrollerRef.current;
-      if (scroller) {
-        scroller.scrollTop = entry === 'bottom' ? scroller.scrollHeight - scroller.clientHeight : 0;
-      }
-      tallyScrollPhaseRef.current = 'pinned';
-      setPinned(true);
-    };
-
-    const releaseTable = (direction: 'before' | 'after', remainingDelta: number) => {
-      tallyScrollPhaseRef.current = direction;
-      setPinned(false);
-      requestAnimationFrame(() => {
-        window.scrollBy({ top: remainingDelta, behavior: 'auto' });
-      });
-    };
-
-    const consumeDelta = (deltaY: number) => {
-      const scroller = tallyScrollerRef.current;
-      if (!scroller || !tallyPinnedRef.current || deltaY === 0) return false;
-
-      const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-      const currentScrollTop = scroller.scrollTop;
-
-      if (deltaY > 0) {
-        const available = maxScrollTop - currentScrollTop;
-        if (available <= 1) {
-          releaseTable('after', deltaY);
-        } else if (deltaY > available) {
-          scroller.scrollTop = maxScrollTop;
-          releaseTable('after', deltaY - available);
-        } else {
-          scroller.scrollTop = currentScrollTop + deltaY;
-        }
-      } else {
-        const available = currentScrollTop;
-        const requested = Math.abs(deltaY);
-        if (available <= 1) {
-          releaseTable('before', deltaY);
-        } else if (requested > available) {
-          scroller.scrollTop = 0;
-          releaseTable('before', -(requested - available));
-        } else {
-          scroller.scrollTop = currentScrollTop + deltaY;
-        }
-      }
-      return true;
-    };
-
-    const handleWindowScroll = () => {
-      if (!canPinTally() || tallyPinnedRef.current) {
-        lastWindowScrollY = window.scrollY;
+    const canDock = () => window.matchMedia('(min-width: 768px)').matches && anchor.clientWidth > 900;
+    const update = () => {
+      if (!canDock()) {
+        setTallyScrollTravel(0);
+        scroller.scrollTop = 0;
         return;
       }
-
+      const travel = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      setTallyScrollTravel(previous => previous === travel ? previous : travel);
+      const headerHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-height')) || 60;
+      scroller.scrollTop = Math.min(travel, Math.max(0, headerHeight - anchor.getBoundingClientRect().top));
+    };
+    const scheduleUpdate = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const anchor = tallyAnchorRef.current;
-        if (!anchor) return;
-        const rect = anchor.getBoundingClientRect();
-        const headerHeight = readHeaderHeight();
-        const direction = window.scrollY - lastWindowScrollY;
-
-        if (
-          direction > 0 &&
-          tallyScrollPhaseRef.current === 'before' &&
-          rect.top <= headerHeight + 1 &&
-          rect.bottom > headerHeight + 80
-        ) {
-          pinTable('top');
-        } else if (
-          direction < 0 &&
-          tallyScrollPhaseRef.current === 'after' &&
-          rect.top >= headerHeight - 1 &&
-          rect.top <= headerHeight + 80
-        ) {
-          pinTable('bottom');
-        }
-
-        lastWindowScrollY = window.scrollY;
-      });
+      frame = requestAnimationFrame(update);
     };
-
-    const handleWheel = (event: WheelEvent) => {
-      if (!tallyPinnedRef.current || (event.target as Element | null)?.closest('[role="dialog"]')) return;
-      event.preventDefault();
-      consumeDelta(event.deltaY);
-    };
-
-    const handleTouchStart = (event: TouchEvent) => {
-      lastTouchY = event.touches[0]?.clientY ?? null;
-    };
-
-    const handleTouchMove = (event: TouchEvent) => {
-      if (!tallyPinnedRef.current || lastTouchY === null || (event.target as Element | null)?.closest('[role="dialog"]')) return;
-      const nextTouchY = event.touches[0]?.clientY;
-      if (nextTouchY === undefined) return;
-      const deltaY = lastTouchY - nextTouchY;
-      lastTouchY = nextTouchY;
-      event.preventDefault();
-      consumeDelta(deltaY);
-    };
-
-    const handleResize = () => {
-      if (!canPinTally()) {
-        tallyScrollPhaseRef.current = 'before';
-        setPinned(false);
-      } else if (tallyPinnedRef.current) {
-        updateDockRect();
-      }
-    };
-
-    window.addEventListener('scroll', handleWindowScroll, { passive: true });
-    window.addEventListener('resize', handleResize, { passive: true });
-    window.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-    window.addEventListener('touchstart', handleTouchStart, { passive: true, capture: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: false, capture: true });
-    mediaQuery.addEventListener('change', handleResize);
-
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(anchor);
+    observer.observe(scroller);
+    const table = scroller.querySelector('table');
+    if (table) observer.observe(table);
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    scheduleUpdate();
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', handleWindowScroll);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('wheel', handleWheel, true);
-      window.removeEventListener('touchstart', handleTouchStart, true);
-      window.removeEventListener('touchmove', handleTouchMove, true);
-      mediaQuery.removeEventListener('change', handleResize);
+      observer.disconnect();
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, []);
 
@@ -1218,19 +1095,11 @@ export default function PaymentsTally() {
       {/* 4. Daily Earnings Table */}
       <div
         ref={tallyAnchorRef}
-        className="payments-tally-anchor md:h-[calc(100dvh-var(--app-header-height,3.75rem))]"
+        className="payments-tally-anchor"
+        style={{ '--tally-scroll-travel': `${tallyScrollTravel}px` } as React.CSSProperties}
       >
       <div
-        className={cn(
-          'payments-tally-dock h-full [&>div]:h-full',
-          isTallyPinned && 'fixed z-[35]'
-        )}
-        style={isTallyPinned ? {
-          top: 'var(--app-header-height, 3.75rem)',
-          left: tallyDockRect.left,
-          width: tallyDockRect.width,
-          height: 'calc(100dvh - var(--app-header-height, 3.75rem))',
-        } : undefined}
+        className="payments-tally-dock [&>div]:h-full"
       >
       <Card className="payments-tally-card bg-card border-2 border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden md:flex md:h-full md:flex-col">
         <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-4">
@@ -1267,10 +1136,7 @@ export default function PaymentsTally() {
         <CardContent className="payments-tally-content p-0 md:min-h-0 md:flex-1">
           <div
             ref={tallyScrollerRef}
-            className={cn(
-              'payments-tally-scroller relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:h-full',
-              isTallyPinned ? 'md:overflow-y-auto' : 'md:overflow-y-hidden'
-            )}
+            className="payments-tally-scroller relative overflow-x-auto scrollbar-thin scrollbar-thumb-border md:h-full md:overflow-y-hidden"
             tabIndex={0}
             role="region"
             aria-label={`Daily earnings table for ${selectedStaff ? selectedStaff.name : 'staff'}, ${monthName} ${selectedYear}`}
@@ -1281,7 +1147,7 @@ export default function PaymentsTally() {
             </span>
             <table className="w-full min-w-[900px] text-xs text-left border-collapse">
               <thead
-                className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
+                className="sticky top-0 z-20 bg-muted text-muted-foreground font-bold uppercase text-[11px] tracking-wider border-b border-border/60 shadow-xs"
               >
                 <tr>
                   <th className="py-3 px-4">Staff Member</th>
@@ -1655,7 +1521,7 @@ export default function PaymentsTally() {
               </tbody>
 
               {/* Prominent MONTH TOTAL summary row */}
-              <tfoot className="sticky bottom-0 z-20 bg-card/95 backdrop-blur-xs border-t-2 border-amber-500 shadow-md text-xs font-black">
+              <tfoot className="sticky bottom-0 z-20 bg-card border-t-2 border-amber-500 shadow-md text-xs font-black">
                 <tr>
                   <td className="py-3 px-4 font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                     MONTH TOTAL

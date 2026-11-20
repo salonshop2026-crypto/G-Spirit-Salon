@@ -188,8 +188,8 @@ const allNavigation: NavItemDef[] = [
   {
     name: "Settings",
     href: "/settings",
+    managerHref: "/manager/settings",
     icon: Settings,
-    adminOnly: true,
   },
 ];
 
@@ -498,7 +498,7 @@ export default function Layout({ children }: LayoutProps) {
                     (item.name === 'Expenses' && (location.pathname === '/admin/expenses' || location.pathname === '/expenses')) ||
                     (item.name === 'Staff' && (location.pathname === '/admin/schedule' || location.pathname === '/schedule')) ||
                     (item.name === 'Store' && (location.pathname === '/admin/store' || location.pathname === '/store')) ||
-                    (item.name === 'Settings' && (location.pathname === '/admin/settings' || location.pathname === '/settings' || location.pathname === '/admin/profile' || location.pathname === '/profile'))
+                    (item.name === 'Settings' && (location.pathname === '/admin/settings' || location.pathname === '/settings' || location.pathname === '/admin/profile' || location.pathname === '/manager/settings' || location.pathname === '/manager/profile' || location.pathname === '/profile'))
                   )) ||
                   (isStaff && (
                     (item.name === 'Appointments' && (

@@ -16,6 +16,7 @@ import { useNotifications, type NotificationItem } from '@/contexts/Notification
 import { usePublicNotifications } from '@/contexts/PublicNotificationsContext';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
+import { getNotificationPath } from '@/lib/notificationNavigation';
 
 type Filter = 'all' | 'unread' | 'alerts' | 'appointments' | 'broadcasts';
 type FeedItem = NotificationItem & {
@@ -99,7 +100,7 @@ export default function DashboardNotifications() {
   const openNotification = async (item: FeedItem) => {
     if (item.source === 'broadcast' && item.sourceId) await markBroadcastRead(item.sourceId);
     else markOperationalRead(item.id);
-    if (item.actionUrl) navigate(item.actionUrl);
+    navigate(getNotificationPath(user?.role, item));
   };
 
   const markEverythingRead = () => {

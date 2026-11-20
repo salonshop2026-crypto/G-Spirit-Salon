@@ -169,7 +169,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (passwordError) throw new Error('Your current password is incorrect.');
       const { data: updatedIdentity, error } = await supabase.auth.updateUser({ password: data.newPassword });
       if (error || !updatedIdentity.user) throw error || new Error('Password update was not confirmed.');
-      return { success: true, message: 'Password changed successfully', statusCode: 200, timestamp: new Date().toISOString() };
+      const { data: verifiedIdentity, error: verificationError } = await supabase.auth.getUser();
+      if (verificationError || verifiedIdentity.user?.id !== updatedIdentity.user.id) {
+        throw verificationError || new Error('Password was updated, but the Supabase Auth session could not be verified.');
+      }
+      return { success: true, message: 'Password saved securely in Supabase Auth.', statusCode: 200, timestamp: new Date().toISOString() };
     } catch (error) {
       return { success: false, message: error instanceof Error ? error.message : 'Unable to update password.',
         statusCode: 400, timestamp: new Date().toISOString(), error: 'Password Change Error' };

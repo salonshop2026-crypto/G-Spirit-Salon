@@ -433,14 +433,14 @@ export default function Purchases() {
     setIsViewModalOpen(true);
   };
 
-  // Delete Purchase
+  // Cancel an unpaid purchase and reverse its received stock atomically.
   const handleDeletePurchase = async (p: Purchase) => {
-    if (window.confirm(`Are you sure you want to delete purchase ${p.invoiceNumber} from ${p.supplierName}?`)) {
+    if (window.confirm(`Cancel purchase ${p.invoiceNumber} from ${p.supplierName}? Its received products will be removed from available inventory. This requires enough unopened stock and no recorded payment.`)) {
       try {
         await deletePurchase(p.id,{expectedVersion:p.stockVersion});
-        toast.success(`Purchase ${p.invoiceNumber} deleted.`);
+        toast.success(`Purchase ${p.invoiceNumber} cancelled. Inventory updated.`);
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : 'Purchase could not be archived.');
+        toast.error(e instanceof Error ? e.message : 'Purchase could not be cancelled.');
       }
     }
   };
@@ -862,7 +862,8 @@ export default function Purchases() {
                             variant="outline"
                             size="sm"
                             className="h-8 sm:h-9 min-h-[36px] sm:min-h-[44px] px-2 sm:px-2.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                            title="Delete Purchase"
+                            title={purchase.paidAmount > 0 ? 'Reconcile payments before cancelling this purchase' : 'Cancel purchase and reverse available stock'}
+                            disabled={purchase.paidAmount > 0 || purchase.stockReviewRequired}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleDeletePurchase(purchase);
@@ -1017,12 +1018,13 @@ export default function Purchases() {
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>
 
-                              {/* Delete */}
+                              {/* Cancel unpaid purchase */}
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
-                                title="Delete Purchase"
+                                title={purchase.paidAmount > 0 ? 'Reconcile payments before cancelling this purchase' : 'Cancel purchase and reverse available stock'}
+                                disabled={purchase.paidAmount > 0 || purchase.stockReviewRequired}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleDeletePurchase(purchase);
@@ -1154,10 +1156,10 @@ export default function Purchases() {
               </div>
 
               <div className="space-y-2 border rounded-lg p-2.5 bg-card">
-                <div className="hidden xl:grid grid-cols-12 gap-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                  <div className="col-span-5">Item Name</div>
-                  <div className="col-span-2 text-center">Select Quantity</div>
-                  <div className="col-span-2 text-right">Add Purchase Cost</div>
+                <div className="hidden sm:grid grid-cols-12 gap-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <div className="col-span-5">Product Name</div>
+                  <div className="col-span-2 text-center">Quantity</div>
+                  <div className="col-span-2 text-right">Purchase Cost</div>
                   <div className="col-span-2 text-right">Total</div>
                   <div className="col-span-1"><span className="sr-only">Actions</span></div>
                 </div>

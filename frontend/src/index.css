@@ -738,6 +738,21 @@
   container-type: inline-size;
 }
 
+@media (min-width: 768px) {
+  @container admin-content (min-width: 901px) {
+    .payments-tally-anchor {
+      height: calc(100dvh - var(--app-header-height, 3.75rem) + var(--tally-scroll-travel, 0px));
+    }
+
+    .payments-tally-dock {
+      position: sticky;
+      top: var(--app-header-height, 3.75rem);
+      height: calc(100dvh - var(--app-header-height, 3.75rem));
+      z-index: 10;
+    }
+  }
+}
+
 @container admin-content (max-width: 760px) {
   .payments-tally-desktop-staff {
     display: none !important;

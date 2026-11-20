@@ -3,6 +3,12 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useMe
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, reportPersistenceError } from '@/services/salonDataService';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
+import {
+  PROMOTIONAL_BANNER_LIMIT,
+  PROMOTIONAL_BANNER_LIMIT_MESSAGE,
+  SALON_SPACES_LIMIT,
+  SALON_SPACES_LIMIT_MESSAGE,
+} from '@/lib/homepageContentLimits';
 
 // ==============================================================================
 // 1. DATA MODELS & INTERFACES
@@ -410,6 +416,16 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     requireSalonCloudinaryUrl(bannerData.imageUrl, 'Promotion image');
     setIsSaving(true);
     try {
+      if (isSupabaseConfigured && supabase) {
+        const { count, error: countError } = await supabase
+          .from('homepage_promotional_banners')
+          .select('id', { count: 'exact', head: true });
+        if (countError) throw new Error('Unable to verify the Promotional Banner upload limit. Please try again.');
+        if ((count || 0) >= PROMOTIONAL_BANNER_LIMIT) throw new Error(PROMOTIONAL_BANNER_LIMIT_MESSAGE);
+      } else if (promotionalBanners.length >= PROMOTIONAL_BANNER_LIMIT) {
+        throw new Error(PROMOTIONAL_BANNER_LIMIT_MESSAGE);
+      }
+
       const newId = createId();
       const maxOrder = promotionalBanners.reduce((acc, b) => Math.max(acc, b.order ?? 0), -1);
       const newBanner: PromotionalBanner = {
@@ -514,6 +530,16 @@ export const HomepageContentProvider: React.FC<{ children: ReactNode }> = ({ chi
     requireSalonCloudinaryUrl(spaceData.imageUrl, 'Salon space image');
     setIsSaving(true);
     try {
+      if (isSupabaseConfigured && supabase) {
+        const { count, error: countError } = await supabase
+          .from('homepage_salon_spaces')
+          .select('id', { count: 'exact', head: true });
+        if (countError) throw new Error('Unable to verify the Salon Spaces upload limit. Please try again.');
+        if ((count || 0) >= SALON_SPACES_LIMIT) throw new Error(SALON_SPACES_LIMIT_MESSAGE);
+      } else if (salonSpaces.length >= SALON_SPACES_LIMIT) {
+        throw new Error(SALON_SPACES_LIMIT_MESSAGE);
+      }
+
       const newId = createId();
       const maxOrder = salonSpaces.reduce((acc, s) => Math.max(acc, s.order ?? 0), -1);
       const newSpace: SalonSpace = {

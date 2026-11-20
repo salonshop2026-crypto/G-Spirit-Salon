@@ -343,7 +343,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   });
 
   // Calculate Metrics
-  const totalStockCount = items.reduce((sum, item) => sum + item.stock, 0);
+  // Include opened materials until they are consumed; "Mark Empty" removes them from this total.
+  const totalStockCount = items.reduce((sum, item) => sum + item.stock + item.inUseStock, 0);
   const totalInUseCount = items.reduce((sum, item) => sum + item.inUseStock, 0);
   const totalValuation = items.reduce((sum, item) => sum + (item.stock * item.price), 0);
   const lowStockCount = items.filter(item => item.stock <= item.minThreshold).length;
@@ -814,7 +815,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               </div>
 
               <div>
-                <Label className="text-xs font-bold">Brand / Supplier</Label>
+                <Label className="text-xs font-bold">Brand</Label>
                 <Input
                   placeholder="e.g. SalonPro"
                   value={formData.brand}
@@ -866,7 +867,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
             <div className="space-y-2 border-t pt-3 border-border/40">
               <Label className="text-xs font-bold flex items-center gap-1.5">
                 <ImageIcon className="h-4 w-4 text-amber-500" />
-                Product Image (Upload Photo or URL)
+                Product Image
               </Label>
               
               <div className="flex items-center gap-3">
@@ -896,16 +897,6 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                       Upload Photo from Computer
                     </label>
                   </div>
-                  
-                  <Input
-                    placeholder="or paste Image URL..."
-                    value={formData.image}
-                    onChange={e => {
-                      setFormData({ ...formData, image: e.target.value });
-                      setImagePreview(e.target.value);
-                    }}
-                    className="text-xs h-7"
-                  />
                 </div>
               </div>
             </div>
@@ -1039,14 +1030,6 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
                   >
                     <Upload className="h-3.5 w-3.5 mr-1.5 text-amber-500" /> Upload New Photo
                   </label>
-                  <Input
-                    value={formData.image}
-                    onChange={e => {
-                      setFormData({ ...formData, image: e.target.value });
-                      setImagePreview(e.target.value);
-                    }}
-                    className="text-xs h-7"
-                  />
                 </div>
               </div>
             </div>
@@ -1210,7 +1193,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               Remove Material
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Are you sure you want to delete "{selectedItem?.name}"? This action cannot be undone.
+              Remove "{selectedItem?.name}" from this branch inventory? Available and in-use stock must both be 0. Purchase and usage history will be preserved.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">

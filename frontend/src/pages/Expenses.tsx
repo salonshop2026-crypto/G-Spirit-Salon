@@ -46,6 +46,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { fetchStaffExpenses, subscribeToStaffExpenses, type StaffDailyExpense } from '@/services/staffExpenseService';
+import { readAllRows } from '@/services/paginatedRead';
 import {
   getActiveShopIdSync,
   reportPersistenceError,
@@ -90,8 +92,9 @@ export default function Expenses() {
   const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1).padStart(2, '0'));
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
-  // 1. Salaries State (map of staffId -> monthly salary amount)
-  const [salaries, setSalaries] = useState<Record<string, number>>({});
+  const [staffExpenses, setStaffExpenses] = useState<StaffDailyExpense[]>([]);
+  const [materialLedger, setMaterialLedger] = useState<Array<{item_id:string;action:string;in_use_before:number|string;in_use_after:number|string}>>([]);
+  const [derivedScope, setDerivedScope] = useState('');
 
   // 2. Electricity & Rent Bills State
   const [electricityBill, setElectricityBill] = useState(0);
@@ -101,10 +104,6 @@ export default function Expenses() {
   const [shopRent, setShopRent] = useState(0);
 
   const [rentStatus, setRentStatus] = useState<PaymentStatus>('pending');
-
-  // 3. Material Purchased Quantities Override state { [itemId]: quantityPurchased }
-  const [materialAmounts,setMaterialAmounts]=useState<Record<string,number>>({});
-  const [materialQty, setMaterialQty] = useState<Record<string, number>>({});
 
   // 4. Miscellaneous Expenses State
   const [miscExpenses, setMiscExpenses] = useState<MiscExpense[]>([]);
@@ -150,9 +149,6 @@ export default function Expenses() {
 
     setLoadedExpenseScope(activeShopId+':'+expenseMonth);
     const rows = (data ?? []) as OperationalExpenseRow[];
-    const nextSalaries: Record<string, number> = {};
-    const nextMaterialQty: Record<string, number> = {};
-    const nextMaterialAmounts:Record<string,number>={};
     const nextMisc: MiscExpense[] = [];
     let nextElectricity = 0;
     let nextElectricityStatus: PaymentStatus = 'pending';
@@ -161,8 +157,6 @@ export default function Expenses() {
 
     rows.forEach((row) => {
       const amount = Number(row.amount) || 0;
-      if (row.expense_type === 'salary') nextSalaries[row.reference_id] = amount;
-      if (row.expense_type === 'material') {nextMaterialQty[row.reference_id] = Number(row.quantity) || 0;nextMaterialAmounts[row.reference_id]=amount;}
       if (row.expense_type === 'electricity') {
         nextElectricity = amount;
         nextElectricityStatus = row.payment_status;
@@ -183,8 +177,6 @@ export default function Expenses() {
       }
     });
 
-    setSalaries(nextSalaries);
-    setMaterialQty(nextMaterialQty);setMaterialAmounts(nextMaterialAmounts);
     setMiscExpenses(nextMisc);
     setElectricityBill(nextElectricity);
     setElectricityStatus(nextElectricityStatus);
@@ -196,6 +188,22 @@ export default function Expenses() {
   useEffect(() => {
     void loadExpenses();
   }, [loadExpenses]);
+
+  // Keep this dashboard in sync with writes from other admin/manager sessions.
+  // Re-read the selected shop/month after any change for this shop so updates,
+  // deletes, and inserts all use the same mapping as the initial load.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const channel = supabase
+      .channel(`operational-expenses-${activeShopId}-${selectedYear}-${selectedMonth}`)
+      .on('postgres_changes', {
+        // Keep the subscription unfiltered so DELETE events are delivered too;
+        // the follow-up SELECT remains scoped to the active shop and month.
+        event: '*', schema: 'public', table: 'operational_expenses',
+      }, () => { void loadExpenses(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [activeShopId, selectedYear, selectedMonth, loadExpenses]);
 
   const saveReferencedExpense = async (
     expenseType: Exclude<ExpenseType, 'misc'>,
@@ -232,38 +240,55 @@ export default function Expenses() {
       updated_at: new Date().toISOString(),
     };
     const result = existing.data?.id
-      ? await supabase.from('operational_expenses').update(payload).eq('id', existing.data.id).eq('shop_id',activeShopId)
-      : await supabase.from('operational_expenses').insert(payload);
+      ? await supabase.from('operational_expenses').update(payload).eq('id', existing.data.id).eq('shop_id',activeShopId).select('id').maybeSingle()
+      : await supabase.from('operational_expenses').insert(payload).select('id').single();
     if (result.error) {
       reportPersistenceError('public.operational_expenses:save', result.error);
       toast.error('Expense could not be saved.');
       return false;
     }
+    if (!result.data?.id) {
+      toast.error('No expense was saved. Check your access to this shop and try again.');
+      return false;
+    }
+    await loadExpenses();
     return true;
   };
 
-  // Handle salary updates
-  const handleSalaryChange = (staffId: string, value: string) => {
-    const num = Math.max(0, Number(value) || 0);
-    setSalaries(prev => ({ ...prev, [staffId]: num }));
-  };
-
-  const saveSalary = async (staffId: string, staffName: string) => {
-    const saved = await saveReferencedExpense('salary', staffId, `${staffName} salary`, salaries[staffId] || 0, 'pending');
-    if (saved) toast.success('Salary saved to live expenses.');
-  };
-
-  // Handle Material Purchased Qty change
-  const handleMaterialQtyChange = (itemId: string, value: string) => {
-    const qty = Math.max(0, Number(value) || 0);
-    setMaterialQty(prev => ({ ...prev, [itemId]: qty }));
-  };
-
-  const saveMaterial = async (itemId: string, itemName: string, unitPrice: number) => {
-    const quantity = materialQty[itemId] || 0;
-    const saved = await saveReferencedExpense('material', itemId, itemName, unitPrice * quantity, 'paid', quantity);
-    if (saved) {setMaterialAmounts(prev=>({...prev,[itemId]:Math.round(unitPrice*quantity*100)/100}));toast.success('Material expense saved.');}
-  };
+  const liveScope = React.useRef('');
+  liveScope.current = `${activeShopId}:${selectedYear}-${selectedMonth}`;
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const scope = liveScope.current;
+    setDerivedScope('');
+    const load = async () => {
+      try {
+        const monthStart = `${selectedYear}-${selectedMonth}-01`;
+        const monthEnd = new Date(Date.UTC(Number(selectedYear), Number(selectedMonth), 1)).toISOString().slice(0, 10);
+        const [expenseRows, ledgerResult] = await Promise.all([
+          fetchStaffExpenses(activeShopId, undefined, `${selectedYear}-${selectedMonth}`),
+          readAllRows<{item_id:string;action:string;in_use_before:number|string;in_use_after:number|string}>(
+            supabase.from('inventory_stock_ledger').select('item_id,action,in_use_before,in_use_after',{count:'exact'})
+              .eq('shop_id',activeShopId).in('action',['open','return'])
+              .gte('created_at',`${monthStart}T00:00:00+05:30`).lt('created_at',`${monthEnd}T00:00:00+05:30`)
+              .order('created_at',{ascending:true})
+          ),
+        ]);
+        if (ledgerResult.error) throw ledgerResult.error;
+        if (liveScope.current !== scope) return;
+        setStaffExpenses(expenseRows);
+        setMaterialLedger(ledgerResult.data || []);
+        setDerivedScope(scope);
+      } catch (error) {
+        if (liveScope.current === scope) toast.error(error instanceof Error ? error.message : 'Could not load live salary and material costs.');
+      }
+    };
+    void load();
+    const unsubscribe = subscribeToStaffExpenses(() => { void load(); });
+    const channel = supabase.channel(`expense-inventory-${activeShopId}-${Date.now()}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'inventory_stock_ledger',filter:`shop_id=eq.${activeShopId}`},() => { void load(); }).subscribe();
+    return () => { unsubscribe(); void supabase.removeChannel(channel); };
+  }, [activeShopId, selectedYear, selectedMonth]);
 
   // Add new Miscellaneous Expense
   const handleAddMiscExpense = async (e: React.FormEvent) => {
@@ -275,7 +300,7 @@ export default function Expenses() {
 
     const payload = {
       shop_id: activeShopId,
-      expense_month: expenseMonth,
+      expense_month: `${newMiscDate.slice(0, 7)}-01`,
       expense_date: newMiscDate,
       expense_type: 'misc' as const,
       reference_id: '',
@@ -286,6 +311,7 @@ export default function Expenses() {
       notes: newMiscNotes.trim() || null,
     };
 
+    if (!isSupabaseConfigured) { toast.error('Expense changes require a database connection.'); return; }
     const { data, error } = await supabase
       .from('operational_expenses')
       .insert(payload)
@@ -297,9 +323,10 @@ export default function Expenses() {
       return;
     }
 
-    const newItem: MiscExpense = { ...payload, id: String(data.id), date: payload.expense_date };
-
-    setMiscExpenses(prev => [newItem, ...prev]);
+    await loadExpenses();
+    if (payload.expense_month !== expenseMonth) {
+      toast.info('Saved for another month. Select that month to view this expense.');
+    }
     toast.success('Miscellaneous expense added successfully!');
     
     // Reset Form
@@ -312,13 +339,15 @@ export default function Expenses() {
 
   // Delete Miscellaneous Expense
   const handleDeleteMisc = async (id: string) => {
-    const { error } = await supabase.from('operational_expenses').delete().eq('id', id);
+    if (!isSupabaseConfigured) { toast.error('Expense changes require a database connection.'); return; }
+    const { data, error } = await supabase.from('operational_expenses').delete().eq('id', id).eq('shop_id', activeShopId).select('id').maybeSingle();
     if (error) {
       reportPersistenceError('public.operational_expenses:delete', error);
       toast.error('Expense could not be removed.');
       return;
     }
-    setMiscExpenses(prev => prev.filter(item => item.id !== id));
+    if (!data?.id) { toast.error('Expense was not removed. Check your access to this shop.'); return; }
+    await loadExpenses();
     toast.success('Expense item removed.');
   };
 
@@ -330,16 +359,42 @@ export default function Expenses() {
   const monthlyAppointmentRevenue=monthlyReceipts.filter(row=>row.kind==='appointment').reduce((sum,row)=>sum+row.totalCost,0);
   const monthlyStoreRevenue=monthlyReceipts.filter(row=>row.kind==='store').reduce((sum,row)=>sum+row.totalCost,0);
   const totalMonthlyRevenue=monthlyAppointmentRevenue+monthlyStoreRevenue;
-  // 3. Category Expenses Totals
-  // Salary Total
-  const totalSalaries=Object.values(salaries).reduce((sum,amount)=>sum+amount,0);
+  const currentDerivedScope = `${activeShopId}:${formattedPeriodKey}`;
+  const branchEmployees = employees.filter(emp => !emp.shopId || Number(emp.shopId) === activeShopId);
+  const salaryBreakdown = branchEmployees.map(emp => {
+    const dailyPaid = new Map<string, number>();
+    for (const apt of appointments) {
+      if (!apt.date.startsWith(formattedPeriodKey) || apt.status === 'cancelled' || apt.paymentReconciliationRequired || Number(apt.paidAmount || 0) <= 0) continue;
+      if (apt.shopId && Number(apt.shopId) !== activeShopId) continue;
+      const staffId = String(apt.employeeId || '').toLowerCase();
+      const staffName = String(apt.employeeName || '').toLowerCase();
+      if (staffId !== String(emp.id).toLowerCase() && staffId !== emp.name.toLowerCase() && staffName !== emp.name.toLowerCase() && staffId !== String(emp.userName || '').toLowerCase()) continue;
+      dailyPaid.set(apt.date, (dailyPaid.get(apt.date) || 0) + Number(apt.paidAmount));
+    }
+    const gross = [...dailyPaid.values()].reduce((sum, paid) => sum + (emp.staffType === 'ADMIN_STAFF' ? 0 : emp.staffType === 'MANAGER_STAFF' ? paid : paid - Math.round(paid * 0.55)), 0);
+    const deductions = (derivedScope === currentDerivedScope ? staffExpenses : [])
+      .filter(row => row.staffId === emp.id && (row.deferredToMonth ? row.deferredToMonth.startsWith(formattedPeriodKey) : row.date.startsWith(formattedPeriodKey)))
+      .reduce((sum, row) => sum + row.amount, 0);
+    const loan = Math.min(Math.max(0, gross - deductions), Number(emp.credits || 0));
+    return { emp, gross, deductions, loan, net: Math.max(0, gross - deductions - loan) };
+  });
+  const totalSalaries = derivedScope === currentDerivedScope ? salaryBreakdown.reduce((sum, row) => sum + row.net, 0) : 0;
 
   // Electricity & Rent
   const totalElectricity = electricityBill;
   const totalRent = shopRent;
 
   // Material Costs Total
-  const totalMaterialCost=Object.values(materialAmounts).reduce((sum,value)=>sum+value,0);
+  const materialQuantities = new Map<string, number>();
+  if (derivedScope === currentDerivedScope) {
+    for (const row of materialLedger) {
+      const delta = Number(row.in_use_after) - Number(row.in_use_before);
+      if (!Number.isFinite(delta)) continue;
+      materialQuantities.set(row.item_id, (materialQuantities.get(row.item_id) || 0) + delta);
+    }
+  }
+  const totalMaterialCost = inventoryItems.filter(item => !item.shopId || Number(item.shopId) === activeShopId)
+    .reduce((sum, item) => sum + Math.max(0, materialQuantities.get(item.id) || 0) * Number(item.cost || 0), 0);
 
   // Miscellaneous Total
   const totalMiscCost = miscExpenses
@@ -355,9 +410,9 @@ export default function Expenses() {
 
   // Filtered Inventory items for Material Cost tab
   const filteredInventory = inventoryItems.filter(item => 
-    item.name.toLowerCase().includes(inventorySearch.toLowerCase()) ||
+    (!item.shopId || Number(item.shopId) === activeShopId) && (item.name.toLowerCase().includes(inventorySearch.toLowerCase()) ||
     item.category.toLowerCase().includes(inventorySearch.toLowerCase()) ||
-    (item.brand && item.brand.toLowerCase().includes(inventorySearch.toLowerCase()))
+    (item.brand && item.brand.toLowerCase().includes(inventorySearch.toLowerCase())))
   );
 
   return (
@@ -421,9 +476,9 @@ export default function Expenses() {
       </div>
 
       {/* Main Net Revenue Financial Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 items-stretch gap-3.5 sm:gap-5">
         {/* Total Monthly Revenue Card */}
-        <Card className="bg-gradient-to-br from-emerald-950/40 via-background to-emerald-900/10 border-emerald-500/20 shadow-lg relative overflow-hidden">
+        <Card className="min-h-48 h-full flex flex-col bg-gradient-to-br from-emerald-950/40 via-background to-emerald-900/10 border-emerald-500/20 shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -433,7 +488,7 @@ export default function Expenses() {
               <TrendingUp className="h-4 w-4" />
             </span>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 truncate">
               ₹{totalMonthlyRevenue.toLocaleString('en-IN')}
             </div>
@@ -446,7 +501,7 @@ export default function Expenses() {
         </Card>
 
         {/* Total Monthly Expenses Card */}
-        <Card className="bg-gradient-to-br from-rose-950/40 via-background to-rose-900/10 border-rose-500/20 shadow-lg relative overflow-hidden">
+        <Card className="min-h-48 h-full flex flex-col bg-gradient-to-br from-rose-950/40 via-background to-rose-900/10 border-rose-500/20 shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -456,7 +511,7 @@ export default function Expenses() {
               <TrendingDown className="h-4 w-4" />
             </span>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 truncate">
               ₹{totalExpenses.toLocaleString('en-IN')}
             </div>
@@ -467,13 +522,13 @@ export default function Expenses() {
         </Card>
 
         {/* Net Revenue Formula Card */}
-        <Card className={`shadow-xl border relative overflow-hidden ${
+        <Card className={`min-h-48 h-full flex flex-col shadow-xl border relative overflow-hidden ${
           netRevenue >= 0 
             ? 'bg-gradient-to-br from-amber-950/40 via-background to-amber-900/10 border-amber-500/30' 
             : 'bg-gradient-to-br from-red-950/40 via-background to-red-900/10 border-red-500/30'
         }`}>
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
-          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+          <CardHeader className="pb-2 flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
             <div>
               <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 Net Revenue (Profit / Loss)
@@ -494,7 +549,7 @@ export default function Expenses() {
               )}
             </Badge>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <div className={`text-2xl sm:text-3xl font-black truncate ${netRevenue >= 0 ? 'text-amber-500' : 'text-red-500'}`}>
               ₹{netRevenue.toLocaleString('en-IN')}
             </div>
@@ -561,7 +616,7 @@ export default function Expenses() {
                   <UserCheck className="h-5 w-5 text-amber-500" /> Staff Monthly Salaries
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  All active salon staff members and their fixed monthly salary payouts.
+                  Net commission earned this month from paid appointments, after staff expenses and loan deductions.
                 </CardDescription>
               </div>
               <div className="text-left sm:text-right">
@@ -571,8 +626,7 @@ export default function Expenses() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {employees.map(emp => {
-                  const currentSalary = salaries[emp.id] ?? 0;
+                {salaryBreakdown.map(({emp, gross, deductions, loan, net}) => {
                   return (
                     <div key={emp.id} className="p-4 rounded-2xl bg-muted/30 border border-border/60 flex flex-col justify-between space-y-4 hover:border-amber-500/40 transition-all">
                       <div className="flex items-center space-x-3">
@@ -592,18 +646,9 @@ export default function Expenses() {
                       </div>
 
                       <div className="pt-2 border-t border-border/40 space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground">Monthly Salary Amount (₹)</Label>
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">₹</span>
-                          <Input
-                            type="number"
-                            value={currentSalary}
-                            onChange={(e) => handleSalaryChange(emp.id, e.target.value)}
-                            onBlur={() => void saveSalary(emp.id, emp.name)}
-                            className="pl-7 text-xs font-bold h-9 bg-background focus-visible:ring-amber-500"
-                            placeholder="Enter salary..."
-                          />
-                        </div>
+                        <p className="text-xs text-muted-foreground">Gross commission ₹{gross.toLocaleString('en-IN')}</p>
+                        <p className="text-xs text-muted-foreground">Staff expenses ₹{deductions.toLocaleString('en-IN')} · Loan ₹{loan.toLocaleString('en-IN')}</p>
+                        <p className="text-sm font-bold text-amber-600">Net salary ₹{(derivedScope === currentDerivedScope ? net : 0).toLocaleString('en-IN')}</p>
                       </div>
                     </div>
                   );
@@ -739,7 +784,7 @@ export default function Expenses() {
                   <Boxes className="h-5 w-5 text-purple-500" /> Autofetched Material & Inventory Costs
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Products, unit purchase prices, and quantities purchased till date of this month.
+                  Branch materials moved into use this month, including items marked empty. Returned items are excluded.
                 </CardDescription>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
@@ -766,16 +811,15 @@ export default function Expenses() {
                       <th className="py-3 px-4">Product Name</th>
                       <th className="py-3 px-4">Category</th>
                       <th className="py-3 px-4">Unit Price (₹)</th>
-                      <th className="py-3 px-4">Qty Purchased</th>
+                      <th className="py-3 px-4">Qty Used</th>
                       <th className="py-3 px-4 text-right">Total Cost (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
                     {filteredInventory.map(item => {
-                      const qty = materialQty[item.id] ?? 0;
+                      const qty = Math.max(0, materialQuantities.get(item.id) || 0);
                       const cost = (item.cost || 0) * qty;
-                      if(loadedExpenseScope!==activeShopId+':'+expenseMonth)return <div role="status" className="p-6">{expensesLoading?'Loading this branch’s expense records…':'Expense records are unavailable. Reload to retry.'}</div>;
-  return (
+                      return (
                         <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                           <td className="py-3 px-4 font-bold flex items-center space-x-3">
                             {item.image && (
@@ -792,16 +836,7 @@ export default function Expenses() {
                           <td className="py-3 px-4 font-semibold text-foreground">
                             ₹{(item.cost || 0).toLocaleString('en-IN')}
                           </td>
-                          <td className="py-3 px-4">
-                            <Input
-                              type="number"
-                              min="0"
-                              value={qty}
-                              onChange={(e) => handleMaterialQtyChange(item.id, e.target.value)}
-                              onBlur={() => void saveMaterial(item.id, item.name, item.cost || 0)}
-                              className="w-24 h-8 text-xs font-bold"
-                            />
-                          </td>
+                          <td className="py-3 px-4 font-semibold">{qty.toLocaleString('en-IN')} {item.unit || 'units'}</td>
                           <td className="py-3 px-4 text-right font-black text-purple-600 dark:text-purple-400">
                             ₹{cost.toLocaleString('en-IN')}
                           </td>

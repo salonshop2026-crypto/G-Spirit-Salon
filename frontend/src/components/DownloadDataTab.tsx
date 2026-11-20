@@ -89,9 +89,10 @@ interface ReportExpenseRow {
 
 interface DownloadDataTabProps {
   enableStoreReport?: boolean;
+  showSalonToggle?: boolean;
 }
 
-export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabProps = {}) {
+export function DownloadDataTab({ enableStoreReport = false, showSalonToggle = false }: DownloadDataTabProps = {}) {
   // Report Mode: daily, monthly, or yearly
   const [reportMode, setReportMode] = useState<'daily' | 'monthly' | 'yearly'>('daily');
 
@@ -1480,7 +1481,7 @@ export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabPr
 
   return (
     <div className="space-y-6">
-      {enableStoreReport && (
+      {(enableStoreReport || showSalonToggle) && (
         <div className="inline-flex w-full rounded-xl border border-border bg-muted/35 p-1 sm:w-auto" role="group" aria-label="Choose report download type">
           <Button
             type="button"
@@ -1496,7 +1497,7 @@ export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabPr
             <Scissors className="h-4 w-4" />
             Salon Report Download
           </Button>
-          <Button
+          {enableStoreReport && <Button
             type="button"
             variant="ghost"
             size="sm"
@@ -1509,7 +1510,7 @@ export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabPr
           >
             <StoreIcon className="h-4 w-4" />
             Store Report Download
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -1886,7 +1887,18 @@ export function DownloadDataTab({ enableStoreReport = false }: DownloadDataTabPr
 
           <div className="min-w-0 space-y-6">
             <CustomerRetentionWidget />
-            <BusinessSummaryWidget />
+            <BusinessSummaryWidget
+              reportMode={reportMode}
+              periodLabel={filteredData.periodLabel}
+              newCustomers={customers.filter(customer =>
+                sameBranch(customer, activeShopId) &&
+                customer.createdAt &&
+                businessDay(customer.createdAt).startsWith(filteredData.periodKey)
+              ).length}
+              appointments={filteredData.stats.totalAppointments}
+              revenue={filteredData.stats.totalRevenue}
+              receipts={filteredData.stats.totalTransactions}
+            />
             <Card className="border-2 border-slate-300 shadow-md dark:border-slate-700">
               <CardHeader className="flex flex-row items-center justify-between gap-3 border-b-2 border-slate-300 p-4 dark:border-slate-700">
                 <CardTitle className="flex items-center gap-2 text-sm font-bold">

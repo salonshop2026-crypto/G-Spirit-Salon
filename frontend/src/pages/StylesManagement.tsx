@@ -14,7 +14,8 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Youtube
+  Youtube,
+  AlertTriangle
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,12 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useStyles, StyleItem, StyleUploadFormat } from '@/contexts/StylesContext';
+import {
+  useStyles,
+  StyleItem,
+  StyleUploadFormat
+} from '@/contexts/StylesContext';
+import { STYLES_UPLOAD_LIMIT, STYLES_UPLOAD_LIMIT_MESSAGE } from '@/lib/stylesLimits';
 import { useServices } from '@/contexts/ServicesContext';
 import { uploadShowcaseImage } from '@/services/storageService';
 import { extractYouTubeVideoId, getYouTubeThumbnailUrl } from '@/lib/youtube';
@@ -33,7 +39,7 @@ import { toast } from 'sonner';
 const DEFAULT_CATEGORIES = ['Haircuts', 'Colour', 'Beard', 'Skin', 'Styling', 'Nail Care', 'Spa'];
 
 export default function StylesManagement() {
-  const { styles, addStyle, updateStyle, deleteStyle, togglePublishStyle } = useStyles();
+  const { styles, loading, publicShopId, addStyle, updateStyle, deleteStyle, togglePublishStyle } = useStyles();
   const { services } = useServices();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -67,7 +73,9 @@ export default function StylesManagement() {
     isPublished: true
   });
 
-  const allCategories = Array.from(new Set([...DEFAULT_CATEGORIES, ...customCategoryList, ...styles.map(s => s.category).filter(Boolean)]));
+  const publicStyles = styles.filter(style => Number(style.shop_id || 1) === publicShopId);
+  const hasReachedStyleLimit = publicStyles.length >= STYLES_UPLOAD_LIMIT;
+  const allCategories = Array.from(new Set([...DEFAULT_CATEGORIES, ...customCategoryList, ...publicStyles.map(s => s.category).filter(Boolean)]));
 
   const resetForm = () => {
     setEditingStyle(null);
@@ -88,6 +96,10 @@ export default function StylesManagement() {
   };
 
   const handleOpenAddModal = () => {
+    if (hasReachedStyleLimit) {
+      toast.error(STYLES_UPLOAD_LIMIT_MESSAGE);
+      return;
+    }
     resetForm();
     setIsModalOpen(true);
   };
@@ -139,6 +151,10 @@ export default function StylesManagement() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingStyle && hasReachedStyleLimit) {
+      toast.error(STYLES_UPLOAD_LIMIT_MESSAGE);
+      return;
+    }
     if (!formData.title.trim()) {
       toast.error('Please enter a style title.');
       return;
@@ -157,7 +173,7 @@ export default function StylesManagement() {
     if (imageMode === 'single') {
       const singleImg = formData.afterImage || formData.beforeImage;
       if (!singleImg) {
-        toast.error('Please upload or provide a photo for the style.');
+        toast.error('Please upload a photo for the style.');
         return;
       }
     } else if (imageMode === 'before_after') {
@@ -168,7 +184,7 @@ export default function StylesManagement() {
     } else if (imageMode === 'video') {
       const thumb = formData.afterImage || formData.beforeImage;
       if (!thumb) {
-        toast.error('Please upload or provide a thumbnail image for the video showcase.');
+        toast.error('Please upload a thumbnail image for the video showcase.');
         return;
       }
       const trimmedVideoUrl = formData.videoUrl.trim();
@@ -211,7 +227,7 @@ export default function StylesManagement() {
         await updateStyle(editingStyle.id, payload);
         toast.success('Style showcase item updated successfully!');
       } else {
-        await addStyle(payload);
+        await addStyle({ ...payload, shop_id: publicShopId });
         toast.success('New style showcase item published!');
       }
       setIsModalOpen(false);
@@ -239,7 +255,7 @@ export default function StylesManagement() {
     toast.success(newStatus ? `Published "${style.title}" to public showcase` : `Moved "${style.title}" to drafts`);
   };
 
-  const filteredStyles = styles.filter(s => {
+  const filteredStyles = publicStyles.filter(s => {
     const matchesSearch = s.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           s.category.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCat = selectedCategoryFilter === 'All' || s.category === selectedCategoryFilter;
@@ -262,12 +278,27 @@ export default function StylesManagement() {
 
         <Button 
           onClick={handleOpenAddModal}
+          disabled={loading || hasReachedStyleLimit}
+          aria-describedby={hasReachedStyleLimit ? 'styles-upload-limit-notice' : undefined}
+          title={hasReachedStyleLimit ? STYLES_UPLOAD_LIMIT_MESSAGE : undefined}
           className="bg-primary text-primary-foreground font-bold shadow-md hover:opacity-95"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add New Style
         </Button>
       </div>
+
+      {hasReachedStyleLimit && (
+        <div
+          id="styles-upload-limit-notice"
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-amber-950 dark:text-amber-100"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-sm font-semibold leading-5">{STYLES_UPLOAD_LIMIT_MESSAGE}</p>
+        </div>
+      )}
 
       {/* Filters Bar */}
       <Card className="bg-card/50 dark:bg-card border-2 border-slate-300 dark:border-slate-700 shadow-sm">
@@ -557,7 +588,7 @@ export default function StylesManagement() {
               <div className="space-y-2">
                 <Label className="font-bold flex items-center justify-between">
                   <span>Style Photo</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
+                  <span className="text-[11px] font-normal text-muted-foreground">Upload file</span>
                 </Label>
                 <ImageUploadHint kind="style" maxCount={1} />
 
@@ -593,13 +624,6 @@ export default function StylesManagement() {
                     </div>
                   )}
                 </div>
-
-                <Input
-                  placeholder="Or paste image URL..."
-                  value={formData.afterImage || formData.beforeImage}
-                  onChange={(e) => setFormData({ ...formData, beforeImage: e.target.value, afterImage: e.target.value })}
-                  className="text-xs h-9"
-                />
               </div>
             )}
 
@@ -610,7 +634,7 @@ export default function StylesManagement() {
                 <div className="space-y-2">
                   <Label className="font-bold flex items-center justify-between">
                     <span>1. Before Photo</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file</span>
                   </Label>
                   <ImageUploadHint kind="style" maxCount={2} />
                   
@@ -646,20 +670,13 @@ export default function StylesManagement() {
                       </div>
                     )}
                   </div>
-
-                  <Input
-                    placeholder="Or paste image URL..."
-                    value={formData.beforeImage}
-                    onChange={(e) => setFormData({ ...formData, beforeImage: e.target.value })}
-                    className="text-xs h-8"
-                  />
                 </div>
 
                 {/* AFTER Image Upload */}
                 <div className="space-y-2">
                   <Label className="font-bold flex items-center justify-between">
                     <span>2. After Photo</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or URL</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file</span>
                   </Label>
                   <ImageUploadHint kind="style" maxCount={2} />
 
@@ -695,13 +712,6 @@ export default function StylesManagement() {
                       </div>
                     )}
                   </div>
-
-                  <Input
-                    placeholder="Or paste image URL..."
-                    value={formData.afterImage}
-                    onChange={(e) => setFormData({ ...formData, afterImage: e.target.value })}
-                    className="text-xs h-8"
-                  />
                 </div>
               </div>
             )}
@@ -717,7 +727,7 @@ export default function StylesManagement() {
                       <span>Thumbnail Image</span>
                       <Badge className="bg-primary/20 text-primary text-[10px] font-bold py-0">Required</Badge>
                     </span>
-                    <span className="text-[11px] font-normal text-muted-foreground">Upload file or enter URL</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Upload file</span>
                   </Label>
                   <ImageUploadHint kind="style" maxCount={1} />
 
@@ -759,13 +769,6 @@ export default function StylesManagement() {
                       </div>
                     )}
                   </div>
-
-                  <Input
-                    placeholder="Or paste thumbnail image URL..."
-                    value={formData.afterImage || formData.beforeImage}
-                    onChange={(e) => setFormData({ ...formData, beforeImage: e.target.value, afterImage: e.target.value })}
-                    className="text-xs h-9"
-                  />
                 </div>
 
                 {/* 2. YouTube Video URL */}

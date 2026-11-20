@@ -9,7 +9,7 @@ import { validateIndianPhone } from "@/utils/validation";
 interface AvailabilitySlot {
   time: string;
   label: string;
-  status: "available" | "booked" | "past";
+  status: "available" | "booked" | "past" | "absent";
   available: boolean;
 }
 
@@ -18,6 +18,7 @@ interface AvailableStaffMember {
   name: string;
   role: string;
   photo: string;
+  isAbsent: boolean;
   workingStart: string;
   workingEnd: string;
   slots: AvailabilitySlot[];
@@ -96,6 +97,7 @@ const mapAvailability = (payload: unknown): AvailabilityResponse => {
         name: typeof staff.name === "string" ? staff.name : "Salon Professional",
         role: typeof staff.role === "string" ? staff.role : "Stylist",
         photo: typeof staff.photo === "string" ? staff.photo : "",
+        isAbsent: staff.is_absent === true,
         workingStart: typeof staff.working_start === "string" ? staff.working_start.slice(0, 5) : "09:00",
         workingEnd: typeof staff.working_end === "string" ? staff.working_end.slice(0, 5) : "20:00",
         slots: rawSlots.flatMap((slot): AvailabilitySlot[] => {
@@ -103,7 +105,7 @@ const mapAvailability = (payload: unknown): AvailabilityResponse => {
           const value = slot as Record<string, unknown>;
           const time = typeof value.time === "string" ? value.time.slice(0, 5) : "";
           const label = typeof value.label === "string" ? value.label : displayTime(time);
-          const status = value.status === "booked" || value.status === "past" ? value.status : "available";
+          const status = value.status === "booked" || value.status === "past" || value.status === "absent" ? value.status : "available";
           return time && isCanonicalHourlySlot(time)
             ? [{ time, label, status, available: value.available === true }]
             : [];
@@ -343,11 +345,12 @@ export function PublicAppointmentBookingForm({
                 <button
                   key={staff.id}
                   type="button"
+                  disabled={staff.isAbsent}
                   onClick={() => {
                     setSelectedStaffId(staff.id);
                     setSelectedTime("");
                   }}
-                  className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? "border-amber-500 bg-amber-100" : "border-stone-200 bg-white hover:border-amber-300"}`}
+                  className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${staff.isAbsent ? "cursor-not-allowed border-red-200 bg-red-50/60 opacity-70" : selected ? "border-amber-500 bg-amber-100" : "border-stone-200 bg-white hover:border-amber-300"}`}
                   aria-pressed={selected}
                 >
                   {staff.photo ? (
@@ -357,7 +360,7 @@ export function PublicAppointmentBookingForm({
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-black text-foreground">{staff.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{staff.role} · {availableCount} slots</span>
+                    <span className="block truncate text-xs text-muted-foreground">{staff.role} · {staff.isAbsent ? "Absent on this date" : `${availableCount} slots`}</span>
                   </span>
                   {selected && <Check className="h-4 w-4 shrink-0 text-amber-800" />}
                 </button>
@@ -378,10 +381,10 @@ export function PublicAppointmentBookingForm({
               <span className="grid h-5 w-5 place-items-center rounded-full bg-amber-500 text-[10px] font-black text-amber-950">3</span>
               Choose an available time
             </h3>
-            <p className="text-xs text-muted-foreground">Booked and elapsed slots cannot be selected.</p>
+            <p className="text-xs text-muted-foreground">Booked, elapsed, and absent slots cannot be selected.</p>
           </div>
           {availableSlotCount === 0 && selectedStaff.slots.length > 0 && (
-            <p className="rounded-xl border border-dashed border-stone-300 bg-white p-4 text-sm text-stone-700">All slots for {selectedStaff.name} are currently booked or elapsed. Choose another professional or date.</p>
+            <p className="rounded-xl border border-dashed border-stone-300 bg-white p-4 text-sm text-stone-700">{selectedStaff.isAbsent ? `${selectedStaff.name} is absent on this date.` : `All slots for ${selectedStaff.name} are currently booked or elapsed.`} Choose another professional or date.</p>
           )}
           {selectedStaff.slots.length === 0 ? (
             <p className="rounded-xl border border-dashed border-stone-300 bg-white p-4 text-sm text-stone-700">No slots are available for {selectedStaff.name} on this date. Choose another professional or date.</p>
@@ -399,7 +402,7 @@ export function PublicAppointmentBookingForm({
                     aria-label={`${slot.label} ${slot.available ? "available" : slot.status}`}
                   >
                     <span className="block">{slot.label}</span>
-                    {!slot.available && <span className="block text-[10px] no-underline">{slot.status === "booked" ? "Booked" : "Elapsed"}</span>}
+                    {!slot.available && <span className="block text-[10px] no-underline">{slot.status === "absent" ? "Absent" : slot.status === "booked" ? "Booked" : "Elapsed"}</span>}
                   </button>
                 );
               })}

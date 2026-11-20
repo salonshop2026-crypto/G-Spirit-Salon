@@ -700,7 +700,7 @@ export default function Schedule() {
                               {loanBalance > 0 ? (
                                 <div className="inline-flex flex-col items-end">
                                   <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
-                                    â‚¹{loanBalance.toLocaleString('en-IN')}
+                                    ₹{loanBalance.toLocaleString('en-IN')}
                                   </span>
                                   <span className="text-[10px] font-medium text-amber-700/80 dark:text-amber-400/80">
                                     Advance Due
@@ -709,7 +709,7 @@ export default function Schedule() {
                               ) : (
                                 <div className="inline-flex flex-col items-end">
                                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                                    â‚¹0
+                                    ₹0
                                   </span>
                                   <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80">
                                     Clear
@@ -721,7 +721,7 @@ export default function Schedule() {
                             {/* Repaid to date */}
                             <td className="py-3 px-4 text-right">
                               <span className="font-mono text-xs text-muted-foreground">
-                                {staffRepaid > 0 ? `â‚¹${staffRepaid.toLocaleString('en-IN')}` : 'â‚¹0'}
+                                {staffRepaid > 0 ? `₹${staffRepaid.toLocaleString('en-IN')}` : '₹0'}
                               </span>
                             </td>
 
@@ -1127,7 +1127,7 @@ export default function Schedule() {
                                     title="Manage Staff Credits & Loans"
                                   >
                                     <Coins className="h-2.5 w-2.5 text-amber-500" />
-                                    â‚¹{employee.credits.toLocaleString('en-IN')}
+                                    ₹{employee.credits.toLocaleString('en-IN')}
                                   </button>
                                 ) : (
                                   <button
@@ -1224,10 +1224,10 @@ export default function Schedule() {
         </Card>
 
         {/* Available Staff and Services */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
           {/* Available Staff Card */}
-          <Card className="bg-gradient-card border-border/50 shadow-card">
-            <CardHeader className="pb-3">
+          <Card className="bg-gradient-card border-border/50 shadow-card md:flex md:h-[calc(100dvh-10rem)] md:min-h-[32rem] md:max-h-[45rem] md:flex-col md:overflow-hidden">
+            <CardHeader className="pb-3 md:shrink-0">
               <div className="flex justify-between items-center">
                 <CardTitle className="text-lg">Available Staff</CardTitle>
                 <Button
@@ -1244,7 +1244,12 @@ export default function Schedule() {
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent
+              role="region"
+              aria-label="Available staff list"
+              tabIndex={0}
+              className="space-y-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pr-3 md:[scrollbar-gutter:stable] md:focus-visible:outline-none md:focus-visible:ring-2 md:focus-visible:ring-primary/50 md:focus-visible:ring-inset"
+            >
               {employees.map((employee) => (
                 <div
                   key={employee.id}
@@ -1715,8 +1720,8 @@ export default function Schedule() {
           </Dialog>
 
           {/* Services Card */}
-          <Card className="bg-gradient-card border-border/50 shadow-card">
-            <CardHeader className="pb-3">
+          <Card className="bg-gradient-card border-border/50 shadow-card md:flex md:h-[calc(100dvh-10rem)] md:min-h-[32rem] md:max-h-[45rem] md:flex-col md:overflow-hidden">
+            <CardHeader className="pb-3 md:shrink-0">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <CardTitle className="text-lg">Services</CardTitle>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1742,7 +1747,12 @@ export default function Schedule() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent
+              role="region"
+              aria-label="Services list"
+              tabIndex={0}
+              className="space-y-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pr-3 md:[scrollbar-gutter:stable] md:focus-visible:outline-none md:focus-visible:ring-2 md:focus-visible:ring-primary/50 md:focus-visible:ring-inset"
+            >
               {editServicesMode && (
                 <div className="space-y-4 p-4 bg-muted/30 rounded-lg mb-4">
                   <h4 className="font-medium">
@@ -1778,7 +1788,7 @@ export default function Schedule() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="price">Price (â‚¹)</Label>
+                        <Label htmlFor="price">Price (₹)</Label>
                         <Input
                           id="price"
                           type="number"
@@ -1848,7 +1858,7 @@ export default function Schedule() {
                         )}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {service.duration} min â€¢ {formatPrice(service.price)}
+                        {service.duration} min • {formatPrice(service.price)}
                       </p>
                     </div>
                     <div className="flex items-center space-x-2">

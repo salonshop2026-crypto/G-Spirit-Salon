@@ -356,7 +356,7 @@ const App = () => {
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/styles" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><StylesManagement /></Layout>
                               </ProtectedRoute>
                             } />
@@ -366,6 +366,11 @@ const App = () => {
                               </ProtectedRoute>
                             } />
                             <Route path="/manager/profile" element={
+                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                                <Layout><Profile /></Layout>
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/manager/settings" element={
                               <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                                 <Layout><Profile /></Layout>
                               </ProtectedRoute>
@@ -473,7 +478,7 @@ const App = () => {
                               </ProtectedRoute>
                             } />
                             <Route path="/admin/styles" element={
-                              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                              <ProtectedRoute allowedRoles={['ADMIN']}>
                                 <Layout><StylesManagement /></Layout>
                               </ProtectedRoute>
                             } />

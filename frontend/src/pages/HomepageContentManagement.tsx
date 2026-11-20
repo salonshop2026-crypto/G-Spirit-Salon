@@ -56,6 +56,14 @@ import { toast } from 'sonner';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { HomepageLocationsManagement } from '@/components/HomepageLocationsManagement';
+import {
+  HERO_CAROUSEL_LIMIT,
+  HERO_CAROUSEL_LIMIT_MESSAGE,
+  PROMOTIONAL_BANNER_LIMIT,
+  PROMOTIONAL_BANNER_LIMIT_MESSAGE,
+  SALON_SPACES_LIMIT,
+  SALON_SPACES_LIMIT_MESSAGE,
+} from '@/lib/homepageContentLimits';
 
 // Available icons for Salon Spaces
 const SPACE_ICONS = [
@@ -68,6 +76,20 @@ const SPACE_ICONS = [
   { name: 'MapPin', label: 'Location / Reception', icon: MapPin },
   { name: 'Heart', label: 'Care / Wellness', icon: Heart },
 ];
+
+function UploadLimitNotice({ id, message }: { id: string; message: string }) {
+  return (
+    <div
+      id={id}
+      role="status"
+      aria-live="polite"
+      className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-amber-950 dark:text-amber-100"
+    >
+      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+      <p className="text-sm font-semibold leading-5">{message}</p>
+    </div>
+  );
+}
 
 export default function HomepageContentManagement() {
   const [activeTab, setActiveTab] = useState<'hero' | 'director' | 'promotions' | 'spaces' | 'locations'>('hero');
@@ -109,6 +131,10 @@ export default function HomepageContentManagement() {
     isSaving,
   } = useHomepageContent();
 
+  const hasReachedHeroLimit = heroBanners.length >= HERO_CAROUSEL_LIMIT;
+  const hasReachedPromoLimit = promotionalBanners.length >= PROMOTIONAL_BANNER_LIMIT;
+  const hasReachedSpaceLimit = salonSpaces.length >= SALON_SPACES_LIMIT;
+
   // ============================================================================
   // TAB 1: HERO CAROUSEL STATE & HANDLERS
   // ============================================================================
@@ -131,6 +157,10 @@ export default function HomepageContentManagement() {
   };
 
   const handleOpenAddHero = () => {
+    if (hasReachedHeroLimit) {
+      toast.error(HERO_CAROUSEL_LIMIT_MESSAGE);
+      return;
+    }
     resetHeroForm();
     setIsHeroFormOpen(true);
   };
@@ -171,6 +201,10 @@ export default function HomepageContentManagement() {
 
   const handleSaveHero = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingHeroBanner && hasReachedHeroLimit) {
+      toast.error(HERO_CAROUSEL_LIMIT_MESSAGE);
+      return;
+    }
     if (!heroImageUrl.trim()) {
       toast.error('Please upload an image or provide an image URL');
       return;
@@ -307,6 +341,10 @@ export default function HomepageContentManagement() {
   };
 
   const handleOpenAddPromo = () => {
+    if (hasReachedPromoLimit) {
+      toast.error(PROMOTIONAL_BANNER_LIMIT_MESSAGE);
+      return;
+    }
     resetPromoForm();
     setIsPromoFormOpen(true);
   };
@@ -346,6 +384,10 @@ export default function HomepageContentManagement() {
 
   const handleSavePromo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingPromo && hasReachedPromoLimit) {
+      toast.error(PROMOTIONAL_BANNER_LIMIT_MESSAGE);
+      return;
+    }
     if (!promoImageUrl.trim()) {
       toast.error('Please upload an image or provide an image URL');
       return;
@@ -424,6 +466,10 @@ export default function HomepageContentManagement() {
   };
 
   const handleOpenAddSpace = () => {
+    if (hasReachedSpaceLimit) {
+      toast.error(SALON_SPACES_LIMIT_MESSAGE);
+      return;
+    }
     resetSpaceForm();
     setIsSpaceFormOpen(true);
   };
@@ -465,6 +511,10 @@ export default function HomepageContentManagement() {
 
   const handleSaveSpace = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingSpace && hasReachedSpaceLimit) {
+      toast.error(SALON_SPACES_LIMIT_MESSAGE);
+      return;
+    }
     if (!spaceTitle.trim()) {
       toast.error('Please enter a space title');
       return;
@@ -619,6 +669,9 @@ export default function HomepageContentManagement() {
               </Button>
               <Button
                 onClick={handleOpenAddHero}
+                disabled={hasReachedHeroLimit}
+                aria-describedby={hasReachedHeroLimit ? 'hero-carousel-limit-notice' : undefined}
+                title={hasReachedHeroLimit ? HERO_CAROUSEL_LIMIT_MESSAGE : undefined}
                 size="sm"
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold flex-1 sm:flex-initial h-9 sm:h-8"
               >
@@ -626,6 +679,10 @@ export default function HomepageContentManagement() {
               </Button>
             </div>
           </div>
+
+          {hasReachedHeroLimit && (
+            <UploadLimitNotice id="hero-carousel-limit-notice" message={HERO_CAROUSEL_LIMIT_MESSAGE} />
+          )}
 
           {/* Stats Summary: 2-col on mobile with Card 3 spanning, 3-col on desktop */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
@@ -1135,6 +1192,9 @@ export default function HomepageContentManagement() {
               </Button>
               <Button
                 onClick={handleOpenAddPromo}
+                disabled={isSaving || hasReachedPromoLimit}
+                aria-describedby={hasReachedPromoLimit ? 'promotional-banner-limit-notice' : undefined}
+                title={hasReachedPromoLimit ? PROMOTIONAL_BANNER_LIMIT_MESSAGE : undefined}
                 size="sm"
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold flex-1 sm:flex-initial h-9 sm:h-8"
               >
@@ -1142,6 +1202,10 @@ export default function HomepageContentManagement() {
               </Button>
             </div>
           </div>
+
+          {hasReachedPromoLimit && (
+            <UploadLimitNotice id="promotional-banner-limit-notice" message={PROMOTIONAL_BANNER_LIMIT_MESSAGE} />
+          )}
 
           {/* Promotional Banners List */}
           <div className="space-y-3">
@@ -1278,6 +1342,9 @@ export default function HomepageContentManagement() {
               </Button>
               <Button
                 onClick={handleOpenAddSpace}
+                disabled={isSaving || hasReachedSpaceLimit}
+                aria-describedby={hasReachedSpaceLimit ? 'salon-spaces-limit-notice' : undefined}
+                title={hasReachedSpaceLimit ? SALON_SPACES_LIMIT_MESSAGE : undefined}
                 size="sm"
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold flex-1 sm:flex-initial h-9 sm:h-8"
               >
@@ -1285,6 +1352,10 @@ export default function HomepageContentManagement() {
               </Button>
             </div>
           </div>
+
+          {hasReachedSpaceLimit && (
+            <UploadLimitNotice id="salon-spaces-limit-notice" message={SALON_SPACES_LIMIT_MESSAGE} />
+          )}
 
           {/* Salon Spaces List */}
           <div className="space-y-3">

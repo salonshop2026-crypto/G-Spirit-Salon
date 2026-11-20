@@ -1,9 +1,10 @@
-import { BarChart3, FileDown } from 'lucide-react';
-import { AnalyticsTab } from '@/components/AnalyticsTab';
+import { FileDown } from 'lucide-react';
 import { DownloadDataTab } from '@/components/DownloadDataTab';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
 export default function Reports() {
+  const { user } = useAuth();
+
   return (
     <div className="min-w-0 max-w-7xl mx-auto space-y-6">
       <div>
@@ -13,18 +14,12 @@ export default function Reports() {
         </p>
       </div>
 
-      <Tabs defaultValue="analytics" className="space-y-5">
-        <TabsList className="bg-slate-100 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 p-1 rounded-xl shadow-md">
-          <TabsTrigger value="analytics" className="gap-2">
-            <BarChart3 className="h-4 w-4" /> Analytics
-          </TabsTrigger>
-          <TabsTrigger value="download" className="gap-2">
-            <FileDown className="h-4 w-4" /> Export Center
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="analytics"><AnalyticsTab /></TabsContent>
-        <TabsContent value="download"><DownloadDataTab /></TabsContent>
-      </Tabs>
+      <section aria-label="Export Center" className="space-y-5">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+          <FileDown className="h-5 w-5" /> Export Center
+        </h2>
+        <DownloadDataTab enableStoreReport={user?.role === 'ADMIN'} showSalonToggle />
+      </section>
     </div>
   );
 }

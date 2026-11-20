@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { useAppointments } from "@/contexts/AppointmentsContext";
 import { useStaff } from "@/contexts/StaffContext";
+import { useAttendance } from "@/contexts/AttendanceContext";
+import { isStaffMarkedAbsent } from "@/utils/attendanceBooking";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { isStaffSlotBooked } from "@/utils/staffAvailability";
 import { getActiveShopIdSync } from "@/services/salonDataService";
@@ -61,6 +63,7 @@ export function StaffAndTimeSelector({
 }: StaffAndTimeSelectorProps) {
   const { appointments } = useAppointments();
   const { employees } = useStaff();
+  const { records: attendanceRecords } = useAttendance();
   const { user } = useAuth();
   const isStaff = user?.role === 'STAFF' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
   const isManager = !isStaff && (user?.role === 'MANAGER' || (typeof window !== 'undefined' && window.location.pathname.startsWith('/manager')));
@@ -114,16 +117,28 @@ export function StaffAndTimeSelector({
   });
 
   const selectedStaffObj = availableStaff.find(s => s.id === selectedStaff);
+  const bookingDate = format(selectedDate || new Date(), 'yyyy-MM-dd');
+  const isAbsent = (employeeId: string) => isStaffMarkedAbsent(attendanceRecords, employeeId, bookingDate, targetShopId);
+
+  useEffect(() => {
+    if (selectedStaff && isAbsent(selectedStaff)) {
+      setSelectedStaff(null);
+      setSelectedSlot(null);
+      onEmployeeSelect('');
+      onTimeSelect('');
+      setIsMobileModalOpen(false);
+    }
+  }, [attendanceRecords, bookingDate, selectedStaff]);
 
   // Ensure staff member's own staffId is automatically selected
   useEffect(() => {
-    if (isStaff && currentStaffId) {
+    if (isStaff && currentStaffId && !isAbsent(currentStaffId)) {
       if (selectedStaff !== currentStaffId) {
         setSelectedStaff(currentStaffId);
         onEmployeeSelect(currentStaffId);
       }
     }
-  }, [isStaff, currentStaffId]);
+  }, [isStaff, currentStaffId, attendanceRecords, bookingDate]);
 
   // Check if a time slot is booked for selectedDate using unified availability engine
   const isSlotBooked = (employeeId: string, timeSlot: string) => {
@@ -132,6 +147,7 @@ export function StaffAndTimeSelector({
   };
 
   const handleStaffCardClick = (employeeId: string) => {
+    if (isAbsent(employeeId)) return;
     const isDifferent = selectedStaff !== employeeId;
     setSelectedStaff(employeeId);
     onEmployeeSelect(employeeId);
@@ -156,12 +172,16 @@ export function StaffAndTimeSelector({
   };
 
   const handleNext = () => {
-    if (selectedStaff && selectedSlot) {
+    if (selectedStaff && selectedSlot && !isAbsent(selectedStaff)) {
       onNext();
     }
   };
 
   const handleMobileNext = () => {
+    if (selectedStaff && isAbsent(selectedStaff)) {
+      toast.error('This staff member is absent on the selected date.');
+      return;
+    }
     if (!selectedStaff) {
       toast.error('Please select a staff member');
       return;
@@ -193,12 +213,16 @@ export function StaffAndTimeSelector({
             {availableStaff.length > 0 ? (
               availableStaff.map((employee) => {
                 const isSelected = selectedStaff === employee.id;
+                const absent = isAbsent(employee.id);
                 return (
                   <div
                     key={employee.id}
                     onClick={() => handleStaffCardClick(employee.id)}
+                    aria-disabled={absent}
                     className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                      isSelected
+                      absent
+                        ? 'border-red-200 bg-red-50/60 opacity-70 cursor-not-allowed'
+                        : isSelected
                         ? 'border-amber-500 bg-amber-500/10 shadow-md ring-2 ring-amber-500/30 dark:ring-amber-500/40'
                         : 'border-border hover:border-amber-500/50 hover:shadow-soft bg-card'
                     }`}
@@ -225,10 +249,10 @@ export function StaffAndTimeSelector({
                           </div>
                           <div className="flex items-center gap-1.5 mt-1.5">
                             <Badge
-                              variant={employee.available ? "default" : "secondary"}
+                              variant={absent ? "destructive" : employee.available ? "default" : "secondary"}
                               className="text-[10px] px-1.5 py-0 h-4 font-semibold"
                             >
-                              {employee.available ? 'Available' : 'Busy'}
+                              {absent ? 'Absent' : employee.available ? 'Available' : 'Busy'}
                             </Badge>
                             {isSelected && (
                               <Badge
@@ -277,7 +301,8 @@ export function StaffAndTimeSelector({
                 {timeSlots.map((slot) => {
                   const isBooked = isSlotBooked(selectedStaff, slot.start);
                   const isSelected = selectedSlot === slot.start;
-                  const isAvailable = !isBooked;
+                  const absent = isAbsent(selectedStaff);
+                  const isAvailable = !isBooked && !absent;
                   
                   return (
                     <div
@@ -286,7 +311,7 @@ export function StaffAndTimeSelector({
                       className={`p-3 rounded-lg border cursor-pointer transition-all ${
                         isSelected
                           ? 'border-primary bg-primary/10 dark:bg-primary/20 shadow-soft'
-                          : isBooked
+                          : isBooked || absent
                             ? 'border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 cursor-not-allowed'
                             : 'border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 hover:border-green-300 dark:hover:border-green-600 hover:shadow-soft'
                       }`}
@@ -294,18 +319,18 @@ export function StaffAndTimeSelector({
                       <div className="flex items-center justify-between">
                         <div>
                           <div className={`font-medium ${
-                            isBooked 
+                            isBooked || absent
                               ? 'text-red-700 dark:text-red-300' 
                               : 'text-green-700 dark:text-green-300'
                           }`}>
                             {slot.display}
                           </div>
                           <div className={`text-sm ${
-                            isBooked 
+                            isBooked || absent
                               ? 'text-red-500 dark:text-red-400' 
                               : 'text-green-600 dark:text-green-400'
                           }`}>
-                            {isBooked ? 'Booked' : 'Available'}
+                            {absent ? 'Absent' : isBooked ? 'Booked' : 'Available'}
                           </div>
                         </div>
                         {isAvailable && (
@@ -383,7 +408,7 @@ export function StaffAndTimeSelector({
           <Button
             type="button"
             onClick={handleNext}
-            disabled={!selectedStaff || !selectedSlot}
+            disabled={!selectedStaff || !selectedSlot || isAbsent(selectedStaff)}
             className={cn(
               "min-w-36 h-11 px-5 text-xs sm:text-sm font-black rounded-xl transition-all shadow-md",
               selectedStaff && selectedSlot
@@ -411,7 +436,7 @@ export function StaffAndTimeSelector({
         >
           ← Back
         </Button>
-        {selectedStaff ? (
+        {selectedStaff && !isAbsent(selectedStaff) ? (
           <Button
             onClick={() => setIsMobileModalOpen(true)}
             className="min-w-28 md:min-w-32 h-10 px-4 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm"
@@ -464,10 +489,10 @@ export function StaffAndTimeSelector({
                         {selectedStaffMember.name}
                       </h4>
                       <Badge
-                        variant={selectedStaffMember.available ? "default" : "secondary"}
+                        variant={isAbsent(selectedStaffMember.id) ? "destructive" : selectedStaffMember.available ? "default" : "secondary"}
                         className="text-[10px] px-1.5 py-0 h-4 shrink-0 font-semibold"
                       >
-                        {selectedStaffMember.available ? 'Available' : 'Busy'}
+                        {isAbsent(selectedStaffMember.id) ? 'Absent' : selectedStaffMember.available ? 'Available' : 'Busy'}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
@@ -526,25 +551,26 @@ export function StaffAndTimeSelector({
               {timeSlots.map((slot) => {
                 const isBooked = selectedStaff ? isSlotBooked(selectedStaff, slot.start) : false;
                 const isSelected = selectedSlot === slot.start;
-                const isAvailable = !isBooked;
+                const absent = selectedStaff ? isAbsent(selectedStaff) : false;
+                const isAvailable = !isBooked && !absent;
 
                 return (
                   <button
                     type="button"
                     key={slot.start}
-                    disabled={isBooked}
+                    disabled={!isAvailable}
                     onClick={() => isAvailable && handleTimeSelect(slot.start)}
                     className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
                       isSelected
                         ? 'border-amber-500 bg-amber-500/15 dark:bg-amber-500/25 text-foreground ring-2 ring-amber-500/40 shadow-sm'
-                        : isBooked
+                        : isBooked || absent
                           ? 'border-red-200 dark:border-red-900/40 bg-red-50/60 dark:bg-red-950/20 opacity-60 cursor-not-allowed'
                           : 'border-border bg-card hover:border-amber-500/60 hover:bg-muted/40 cursor-pointer active:scale-[0.98]'
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className={`text-xs font-bold ${
-                        isSelected ? 'text-amber-600 dark:text-amber-400' : isBooked ? 'text-red-700 dark:text-red-400' : 'text-foreground'
+                        isSelected ? 'text-amber-600 dark:text-amber-400' : isBooked || absent ? 'text-red-700 dark:text-red-400' : 'text-foreground'
                       }`}>
                         {slot.display}
                       </span>
@@ -555,13 +581,13 @@ export function StaffAndTimeSelector({
                       )}
                     </div>
                     <span className={`text-[10px] font-medium mt-1 ${
-                      isBooked
+                      isBooked || absent
                         ? 'text-red-500 dark:text-red-400'
                         : isSelected
                           ? 'text-amber-600 dark:text-amber-400 font-bold'
                           : 'text-muted-foreground'
                     }`}>
-                      {isBooked ? 'Booked' : isSelected ? 'Selected ✓' : 'Available'}
+                      {absent ? 'Absent' : isBooked ? 'Booked' : isSelected ? 'Selected ✓' : 'Available'}
                     </span>
                   </button>
                 );
@@ -584,7 +610,7 @@ export function StaffAndTimeSelector({
               type="button"
               size="sm"
               onClick={handleMobileNext}
-              disabled={!selectedStaff || !selectedSlot}
+              disabled={!selectedStaff || !selectedSlot || isAbsent(selectedStaff)}
               className="h-10 min-w-28 md:min-w-32 px-5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm disabled:opacity-50"
             >
               Next →

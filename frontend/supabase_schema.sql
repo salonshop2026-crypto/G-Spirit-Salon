@@ -82,7 +82,7 @@ alter table public.appointments
 create table if not exists public.inventory_items (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint not null references public.shops(id) on delete cascade,
-  name text not null, category text, brand text,
+  name text not null, category text, brand text, supplier text,
   stock integer not null default 0 check (stock >= 0),
   in_use_stock integer not null default 0 check (in_use_stock >= 0),
   min_threshold integer not null default 5 check (min_threshold >= 0),
@@ -425,14 +425,35 @@ create table if not exists public.styles_showcase (
 create index if not exists idx_styles_showcase_shop_published 
   on public.styles_showcase(shop_id, is_published, created_at desc);
 
+create or replace function public.enforce_styles_showcase_upload_limit()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  perform pg_advisory_xact_lock(new.shop_id);
+  if (select count(*) from public.styles_showcase style where style.shop_id = new.shop_id) >= 130 then
+    raise exception using
+      errcode = 'P0001',
+      message = 'You have reached the maximum styles upload limit of 130 styles, so please delete some styles to upload new styles.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_styles_showcase_upload_limit on public.styles_showcase;
+create trigger enforce_styles_showcase_upload_limit
+before insert on public.styles_showcase
+for each row execute function public.enforce_styles_showcase_upload_limit();
+
 alter table public.styles_showcase enable row level security;
 
 do $$ begin
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='styles_showcase' and policyname='public_read_published_styles') then
-    create policy public_read_published_styles on public.styles_showcase for select to anon using (is_published = true);
+    create policy public_read_published_styles on public.styles_showcase for select to anon, authenticated using (shop_id = public.resolve_public_catalog_shop_id() and is_published is true);
   end if;
-  if not exists (select 1 from pg_policies where schemaname='public' and tablename='styles_showcase' and policyname='admin_manage_styles') then
-    create policy admin_manage_styles on public.styles_showcase for all to authenticated using (true) with check (true);
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='styles_showcase' and policyname='styles_admin_manage') then
+    create policy styles_admin_manage on public.styles_showcase for all to authenticated using (public.is_admin()) with check (public.is_admin());
   end if;
 end $$;
 

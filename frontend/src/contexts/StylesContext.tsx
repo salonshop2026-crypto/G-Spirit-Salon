@@ -4,6 +4,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useLocation } from 'react-router-dom';
 import { createId, isUuid, reportPersistenceError, getActiveShopIdSync } from '@/services/salonDataService';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
+import { STYLES_UPLOAD_LIMIT, STYLES_UPLOAD_LIMIT_MESSAGE } from '@/lib/stylesLimits';
 
 export type StyleUploadFormat = 'single' | 'before_after' | 'video';
 
@@ -217,6 +218,25 @@ export function StylesProvider({ children }: { children: ReactNode }) {
 
   // Add Style
   const addStyle = async (styleData: Omit<StyleItem, 'id' | 'is_published'> & { is_published?: boolean }) => {
+    const targetShopId = Number(styleData.shop_id || getActiveShopIdSync() || 1);
+
+    if (isSupabaseConfigured && supabase) {
+      const { count, error: countError } = await supabase
+        .from('styles_showcase')
+        .select('id', { count: 'exact', head: true })
+        .eq('shop_id', targetShopId);
+
+      if (countError) {
+        reportPersistenceError('addStyle.count', countError);
+        throw new Error('Unable to verify the styles upload limit. Please try again.');
+      }
+      if ((count || 0) >= STYLES_UPLOAD_LIMIT) {
+        throw new Error(STYLES_UPLOAD_LIMIT_MESSAGE);
+      }
+    } else if (styles.filter(style => Number(style.shop_id || 1) === targetShopId).length >= STYLES_UPLOAD_LIMIT) {
+      throw new Error(STYLES_UPLOAD_LIMIT_MESSAGE);
+    }
+
     const newId = createId();
     const resolvedFormat: StyleUploadFormat = styleData.imageMode || (styleData.videoUrl ? 'video' : 'single');
     const thumbOrBefore = styleData.beforeImage || styleData.afterImage || '';
@@ -227,6 +247,7 @@ export function StylesProvider({ children }: { children: ReactNode }) {
     const newStyle: StyleItem = {
       ...styleData,
       id: newId,
+      shop_id: targetShopId,
       imageMode: resolvedFormat,
       beforeImage: thumbOrBefore,
       afterImage: thumbOrAfter,
@@ -238,10 +259,9 @@ export function StylesProvider({ children }: { children: ReactNode }) {
     // until the database accepts it; otherwise it only exists in this browser's
     // localStorage and disappears on every other device.
     if (isSupabaseConfigured && supabase) {
-      const currentShop = getActiveShopIdSync();
       const insertPayload: Record<string, unknown> = {
         id: newId,
-        shop_id: newStyle.shop_id || currentShop || 1,
+        shop_id: targetShopId,
         title: newStyle.title,
         category: newStyle.category,
         description: newStyle.description,

@@ -22,6 +22,7 @@ import { useNotifications, NotificationItem } from '@/contexts/NotificationsCont
 import { usePublicNotifications } from '@/contexts/PublicNotificationsContext';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
+import { getNotificationCenterPath, getNotificationPath } from '@/lib/notificationNavigation';
 
 export interface NotificationPopoverProps {
   triggerClassName?: string;
@@ -88,19 +89,11 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
     return true;
   }).sort((a, b) => Number(a.read) - Number(b.read));
 
-  const notificationCenterPath = user?.role === 'MANAGER'
-    ? '/manager/notifications'
-    : user?.role === 'STAFF'
-      ? '/staff/notifications'
-      : '/admin/notifications';
-
   const handleNotificationClick = (item: DisplayNotification) => {
     if (item.source === 'broadcast' && item.sourceId) void markBroadcastRead(item.sourceId);
     else markOperationalRead(item.id);
     setIsOpen(false);
-    if (item.actionUrl) {
-      navigate(item.actionUrl);
-    }
+    navigate(getNotificationPath(user?.role, item));
   };
 
   const handleMarkAllRead = () => {
@@ -245,7 +238,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
           <button 
             onClick={() => {
               setIsOpen(false);
-              navigate(notificationCenterPath);
+              navigate(getNotificationCenterPath(user?.role));
             }}
             className={cn(
               "flex min-w-0 items-center gap-1 text-xs font-bold text-amber-600 hover:underline dark:text-amber-400 cursor-pointer",

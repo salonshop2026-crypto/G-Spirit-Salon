@@ -36,6 +36,8 @@ import { useAppointments, Appointment } from "@/contexts/AppointmentsContext";
 import { type Customer, useCustomers } from "@/contexts/CustomersContext";
 import { AddCustomerButton } from "@/components/AddCustomerButton";
 import { useStaff } from '@/contexts/StaffContext';
+import { useAttendance } from '@/contexts/AttendanceContext';
+import { isStaffMarkedAbsent } from '@/utils/attendanceBooking';
 import { useServices, SALON_CATEGORIES, SalonService } from '@/contexts/ServicesContext';
 import { useTally, PaymentMethod } from "@/contexts/TallyContext";
 import { isStaffSlotBooked, getAppointmentPaymentInfo } from "@/utils/staffAvailability";
@@ -48,6 +50,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { getActiveShopIdSync, subscribeToActiveShop } from "@/services/salonDataService";
+import { supabase } from '@/lib/supabase';
 import { stickyOnScrollUpClassName, useStickyOnScrollUp } from "@/hooks/useStickyOnScrollUp";
 
 const DEFAULT_SHOPS: Record<string, string> = {
@@ -174,6 +177,7 @@ export default function Booking() {
   const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
   const { customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
+  const { records: attendanceRecords } = useAttendance();
   const { tallyItems, collectAppointmentPayment } = useTally();
   const { 
     services, 
@@ -354,6 +358,18 @@ export default function Booking() {
     }
 
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    const { data: latestAbsence, error: absenceError } = await supabase
+      .from('staff_attendance')
+      .select('id')
+      .eq('staff_id', selectedEmployeeData.id)
+      .eq('shop_id', targetShopId)
+      .eq('date', dateStr)
+      .eq('status', 'ABSENT')
+      .limit(1);
+    if (absenceError || (latestAbsence?.length ?? 0) > 0 || isStaffMarkedAbsent(attendanceRecords, selectedEmployeeData.id, dateStr, targetShopId)) {
+      toast.error(absenceError ? 'Could not verify staff attendance. Please try again.' : `${selectedEmployeeData.name} is absent on the selected date.`);
+      return;
+    }
     if (isStaffSlotBooked(appointments, selectedEmployeeData.id, dateStr, selectedTime)) {
       toast.error(
         `${selectedEmployeeData.name} is already booked at ${selectedTime} on ${format(selectedDate, 'PPP')}. Please choose another time slot or stylist.`

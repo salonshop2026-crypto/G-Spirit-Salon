@@ -33,6 +33,7 @@ import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
 import { provisionAccount } from '@/services/accountProvisioning';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
+import { saveOwnProfileSettings, saveShopSettings } from '@/services/settingsPersistence';
 
 function splitShopDisplayName(value: string) {
   const separatorIndex = value.lastIndexOf(' - ');
@@ -57,7 +58,7 @@ export default function ProfilePage() {
   const [adminPhoto, setAdminPhoto] = useState('');
   const [uploadingAdminPhoto, setUploadingAdminPhoto] = useState(false);
 
-  // Tab State: 'shop' | 'admin' | 'password'
+  // All Admin and Manager settings persist to Supabase (passwords via Supabase Auth).
   const [activeTab, setActiveTab] = useState<'shop' | 'admin' | 'password'>('shop');
 
   // Shop Form State
@@ -116,7 +117,7 @@ export default function ProfilePage() {
               ...prev,
               name: data.full_name || user.fullName || user.userName || '',
               email: data.email || user.email || '',
-              phone: data.phone_number || '',
+              phone: formatIndianPhoneInput(data.phone_number || ''),
               gender: data.gender || '',
             }));
           }
@@ -143,7 +144,7 @@ export default function ProfilePage() {
             setShopData({
               shopName: names.salonName,
               branchName: names.branchName,
-              phone: data.phone_number || '',
+              phone: formatIndianPhoneInput(data.phone_number || ''),
               email: data.email || '',
               address: data.address || '',
             });
@@ -237,31 +238,28 @@ export default function ProfilePage() {
       if (!isSupabaseConfigured) throw new Error('Database connection is required.');
       if (!shopData.shopName.trim() || !shopData.branchName.trim()) throw new Error('Salon and branch names are required.');
       const persistedShopName = composeShopDisplayName(shopData.shopName, shopData.branchName);
-      {
-        const { data, error } = await supabase.from('shops').update({
-          shop_name: persistedShopName,
-          phone_number: shopData.phone.trim(),
-          email: shopData.email.trim().toLowerCase(),
-          address: shopData.address.trim(),
-          updated_at: new Date().toISOString(),
-        }).eq('id', shopId).select('id, shop_name, phone_number, email, address').single();
-        if (error || !data) throw error || new Error('Shop save was not confirmed.');
-        const names = splitShopDisplayName(data.shop_name);
-        setShopData({
-          shopName: names.salonName,
-          branchName: names.branchName,
-          phone: data.phone_number || '',
-          email: data.email || '',
-          address: data.address || '',
-        });
-        window.dispatchEvent(new CustomEvent('saloniq_shop_updated', {
-          detail: { id: Number(data.id), name: data.shop_name },
-        }));
-      }
-      toast.success('Shop details saved successfully!');
+      const data = await saveShopSettings({
+        shopId,
+        shopName: persistedShopName,
+        phoneNumber: shopData.phone,
+        email: shopData.email,
+        address: shopData.address,
+      });
+      const names = splitShopDisplayName(data.shop_name);
+      setShopData({
+        shopName: names.salonName,
+        branchName: names.branchName,
+        phone: formatIndianPhoneInput(data.phone_number || ''),
+        email: data.email || '',
+        address: data.address || '',
+      });
+      window.dispatchEvent(new CustomEvent('saloniq_shop_updated', {
+        detail: { id: Number(data.shop_id), name: data.shop_name },
+      }));
+      toast.success('Shop details saved to Supabase.');
     } catch (error) {
       reportPersistenceError('settings.shop.save', error);
-      toast.error('Shop details could not be saved.');
+      toast.error(error instanceof Error ? error.message : 'Shop details could not be saved.');
     } finally {
       setSavingShop(false);
     }
@@ -283,30 +281,26 @@ export default function ProfilePage() {
     setSavingAdmin(true);
     try {
       if (!isSupabaseConfigured) throw new Error('Database connection is required.');
-      if (!user?.authUserId || user.role !== 'ADMIN') throw new Error('An active admin account is required.');
-      if (!adminData.name.trim()) throw new Error('Admin name is required.');
-      {
-        const { data, error } = await supabase.from('profiles').update({
-          full_name: adminData.name.trim(),
-          phone_number: adminData.phone.trim(),
-          gender: adminData.gender || null,
-          updated_at: new Date().toISOString(),
-        }).eq('id', user.authUserId).eq('role', 'ADMIN').select('id, full_name, phone_number, gender').single();
-        if (error || !data) throw error || new Error('Admin save was not confirmed.');
-        setAdminData(prev => ({
-          ...prev,
-          name: data.full_name || prev.name,
-          phone: data.phone_number || '',
-          gender: data.gender || '',
-        }));
-      }
+      if (!user?.authUserId || !['ADMIN', 'MANAGER'].includes(user.role)) throw new Error('An active Admin or Manager account is required.');
+      if (!adminData.name.trim()) throw new Error('Account name is required.');
+      const data = await saveOwnProfileSettings({
+        fullName: adminData.name,
+        phoneNumber: adminData.phone,
+        gender: adminData.gender,
+      });
+      setAdminData(prev => ({
+        ...prev,
+        name: data.full_name || prev.name,
+        phone: formatIndianPhoneInput(data.phone_number || ''),
+        gender: data.gender || '',
+      }));
       const refreshed = await refreshUserProfile();
-      if (!refreshed) throw new Error('Admin profile was saved, but the active session could not be refreshed.');
-      await loadAdminAccounts();
-      toast.success('Admin profile details updated!');
+      if (!refreshed) throw new Error('Account was saved, but the active session could not be refreshed.');
+      if (user.role === 'ADMIN') await loadAdminAccounts();
+      toast.success('Account details saved to Supabase.');
     } catch (error) {
       reportPersistenceError('settings.admin.save', error);
-      toast.error('Admin profile details could not be saved.');
+      toast.error(error instanceof Error ? error.message : 'Account details could not be saved.');
     } finally {
       setSavingAdmin(false);
     }
@@ -369,15 +363,15 @@ export default function ProfilePage() {
 
       {/* Settings Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full space-y-6">
-        <TabsList className={`grid ${user?.role === 'ADMIN' ? 'grid-cols-3' : 'grid-cols-2'} w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50`}>
+        <TabsList className="grid grid-cols-3 w-full h-12 bg-muted/40 p-1 rounded-2xl border border-border/50">
           <TabsTrigger value="shop" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-500" />
             Shop Details
           </TabsTrigger>
-          {user?.role === 'ADMIN' && <TabsTrigger value="admin" className="rounded-xl text-xs font-bold flex items-center gap-2">
+          <TabsTrigger value="admin" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <UserIcon className="h-4 w-4 text-emerald-500" />
-            Admin Details
-          </TabsTrigger>}
+            Account Details
+          </TabsTrigger>
           <TabsTrigger value="password" className="rounded-xl text-xs font-bold flex items-center gap-2">
             <Lock className="h-4 w-4 text-rose-500" />
             Change Password
@@ -513,10 +507,10 @@ export default function ProfilePage() {
             <CardHeader>
               <CardTitle className="text-xl font-bold flex items-center gap-2">
                 <UserIcon className="h-5 w-5 text-emerald-500" />
-                Admin Profile & Credentials
+                Account Profile & Credentials
               </CardTitle>
               <CardDescription className="text-xs">
-                Manage owner and account administrator personal information.
+                Manage the signed-in Admin or Manager account information.
               </CardDescription>
             </CardHeader>
 
@@ -534,7 +528,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="adminName">Admin Full Name</Label>
+                    <Label htmlFor="adminName">Full Name</Label>
                     <Input
                       id="adminName"
                       value={adminData.name}
@@ -607,12 +601,12 @@ export default function ProfilePage() {
               <CardFooter className="flex justify-end pt-4 border-t">
                 <Button type="submit" disabled={savingAdmin} className="font-bold text-xs">
                   {savingAdmin ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Save Admin Details
+                  Save Account Details
                 </Button>
               </CardFooter>
             </form>
           </Card>
-          <Card className="mt-5 border-2 border-slate-300 dark:border-slate-700">
+          {user?.role === 'ADMIN' && <Card className="mt-5 border-2 border-slate-300 dark:border-slate-700">
             <CardHeader>
               <CardTitle>Admin Accounts ({adminAccounts.length}/3)</CardTitle>
               <CardDescription>Each active admin can manage the main shop and the other branches.</CardDescription>
@@ -638,7 +632,7 @@ export default function ProfilePage() {
                 <Button type="submit" disabled={addingAdmin}>{addingAdmin ? 'Creating…' : 'Add Admin'}</Button>
               </form>}
             </CardContent>
-          </Card>
+          </Card>}
         </TabsContent>
 
         {/* TAB 4: CHANGE PASSWORD */}
@@ -650,7 +644,7 @@ export default function ProfilePage() {
                 Change Account Password
               </CardTitle>
               <CardDescription className="text-xs">
-                Ensure your account security by updating your admin access password regularly.
+                Update the signed-in account password securely in Supabase Auth.
               </CardDescription>
             </CardHeader>
 
@@ -663,7 +657,7 @@ export default function ProfilePage() {
                     <Input
                       id="oldPassword"
                       type="password"
-                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                      placeholder="••••••••"
                       value={passwordData.oldPassword}
                       onChange={(e) => setPasswordData({ ...passwordData, oldPassword: e.target.value })}
                       className="pl-9"
