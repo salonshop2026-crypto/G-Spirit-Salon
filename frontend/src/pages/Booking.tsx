@@ -175,7 +175,7 @@ export default function Booking() {
   const currentStaffName = isStaff ? user?.staffName || null : null;
 
   const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
-  const { customers, addCustomer, checkDuplicateCustomer, addPendingAmount } = useCustomers();
+  const { customers, addCustomer, checkDuplicateCustomer, addPendingAmount, refreshCustomers } = useCustomers();
   const { employees } = useStaff();
   const { records: attendanceRecords } = useAttendance();
   const { tallyItems, collectAppointmentPayment } = useTally();
@@ -234,14 +234,14 @@ export default function Booking() {
     ? currentStaffShopId
     : isManager
       ? String(user?.shopId || activeShopNum || '2')
-      : String(activeShopNum || '1');
+      : String(user?.shopId || '1');
 
   // Update selectedCustomer when selectedCustomerId changes
   useEffect(() => {
     if (selectedCustomerId) {
       const customer = customers.find(c => c.id === selectedCustomerId);
       if (customer) {
-        if ((isStaff || isManager) && customer.shopId && String(customer.shopId) !== targetShopId) {
+        if (String(customer.shopId) !== targetShopId) {
           setSelectedCustomerId(null);
           setSelectedCustomer(null);
           return;
@@ -268,12 +268,9 @@ export default function Booking() {
     }
   }, [dateQueryParam]);
   
-  const availableCustomers = useMemo(() => {
-    if (isStaff || isManager) {
-      return customers.filter(c => String(c.shopId || '1') === targetShopId);
-    }
-    return customers;
-  }, [customers, isStaff, isManager, targetShopId]);
+  const availableCustomers = useMemo(() => customers.filter(
+    customer => String(customer.shopId) === targetShopId,
+  ), [customers, targetShopId]);
 
   const filteredCustomers = availableCustomers.filter(customer => 
     customer.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
@@ -301,6 +298,7 @@ export default function Booking() {
   const [isServicesDialogOpen, setIsServicesDialogOpen] = useState(false);
   const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
   const [isWalkInDialogOpen, setIsWalkInDialogOpen] = useState(false);
+  const [isSavingWalkIn, setIsSavingWalkIn] = useState(false);
   const [step, setStep] = useState(1);
   const [isBooking, setIsBooking] = useState(false);
 
@@ -326,20 +324,31 @@ export default function Booking() {
     );
   };
 
-  const selectWalkInCustomer = () => {
+  const selectWalkInCustomer = async () => {
     const name = walkInName.trim();
     const phone = walkInPhone.replace(/\D/g, '');
     if (name.length < 2 || phone.length !== 10) {
       toast.error('Enter the walk-in customer name and a 10-digit mobile number.');
       return;
     }
-    setSelectedCustomer({
-      id: 'walk-in', name, phone, email: '', gender: 'male', visitCount: 0,
-      totalSpent: 0, lastVisit: '', preferredServices: [], photo: '', shopId: targetShopId,
-    });
-    setSelectedCustomerId(null);
-    setIsWalkInDialogOpen(false);
-    setIsCustomerDialogOpen(false);
+    if (isSavingWalkIn) return;
+    setIsSavingWalkIn(true);
+    try {
+      const customer = await checkDuplicateCustomer(phone, null, targetShopId) || await addCustomer({
+        name, phone, email: '', gender: 'male', preferredServices: [], photo: '',
+        shopId: targetShopId, visitCount: 0,
+      });
+      setSelectedCustomer(customer);
+      setSelectedCustomerId(customer.id);
+      setIsWalkInDialogOpen(false);
+      setIsCustomerDialogOpen(false);
+      setWalkInName('');
+      setWalkInPhone('');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Customer could not be saved.');
+    } finally {
+      setIsSavingWalkIn(false);
+    }
   };
 
   const formatPrice = (price: number | undefined | null) => {
@@ -1210,7 +1219,10 @@ export default function Booking() {
                       </p>
                     </div>
                   )}
-                  <Dialog open={isCustomerDialogOpen} onOpenChange={setIsCustomerDialogOpen}>
+                  <Dialog open={isCustomerDialogOpen} onOpenChange={open => {
+                    setIsCustomerDialogOpen(open);
+                    if (open) void refreshCustomers();
+                  }}>
                     <DialogTrigger asChild>
                       <Button variant="outline" className="border-2 border-slate-300 dark:border-slate-700 font-bold text-xs">
                         <User className="h-4 w-4 mr-2 text-amber-500" />
@@ -1311,7 +1323,9 @@ export default function Booking() {
                         </div>
                       </div>
                       <DialogFooter>
-                        <Button type="button" onClick={selectWalkInCustomer}>Use for Booking</Button>
+                        <Button type="button" disabled={isSavingWalkIn} onClick={() => void selectWalkInCustomer()}>
+                          {isSavingWalkIn ? 'Saving customer...' : 'Use for Booking'}
+                        </Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>

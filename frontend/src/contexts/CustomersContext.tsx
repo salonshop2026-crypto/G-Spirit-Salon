@@ -4,6 +4,7 @@ import { createContext, useContext, useState, ReactNode, useEffect, useCallback,
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
 export interface Customer {
   id: string;
@@ -62,6 +63,7 @@ export const DUPLICATE_CUSTOMER_EMAIL_MESSAGE = 'A customer with this email addr
 const normalizeCustomerEmail = (email?: string | null) => (email || '').trim().toLowerCase();
 
 export function CustomersProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
@@ -164,6 +166,12 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
       }
     };
   }, [loadCustomers]);
+
+  // This provider also mounts on the sign-in route. Its first read can run
+  // before Supabase has a CRM session; reload once that session is resolved.
+  useEffect(() => {
+    if (user?.authUserId) void loadCustomers();
+  }, [user?.authUserId, loadCustomers]);
 
   const addCustomer = async (customerData: Omit<Customer, 'id' | 'visitCount' | 'totalSpent' | 'lastVisit'> & { visitCount?: number; totalSpent?: number; shopId?: string }): Promise<Customer> => {
     requireSalonCloudinaryUrl(customerData.photo || '', 'Customer photo');
