@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useStaff } from '@/contexts/StaffContext';
 import { getShopNameById } from '@/contexts/AttendanceContext';
@@ -19,7 +19,9 @@ import {
   BadgeCheck,
   Store,
   Eye,
-  EyeOff
+  EyeOff,
+  Camera,
+  Loader2
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,10 +30,16 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
+import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
+import { isSalonCloudinaryUrl, optimizedSalonImageUrl } from '@/services/cloudinaryUrl';
+import { supabase } from '@/lib/supabase';
 
 export default function StaffProfile() {
-  const { user, changePassword, logout } = useAuth();
+  const { user, changePassword, logout, refreshUserProfile } = useAuth();
   const { employees } = useStaff();
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [savedPhoto, setSavedPhoto] = useState('');
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -72,6 +80,26 @@ export default function StaffProfile() {
     ? `${matchedEmployee.workingHours.start} - ${matchedEmployee.workingHours.end}`
     : '09:00 AM - 08:00 PM';
   const credits = matchedEmployee?.credits ?? 0;
+  const profilePhoto = savedPhoto || user?.photoUrl || matchedEmployee?.photo || '';
+
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !user?.authUserId || isUploadingPhoto) return;
+    setIsUploadingPhoto(true);
+    try {
+      const photoUrl = await uploadImageToCloudinary(file, 'saloniq/profiles', 'profile', 'profile');
+      const { data, error } = await supabase.rpc('save_own_profile_photo', { p_photo_url: photoUrl });
+      if (error || data !== photoUrl) throw error || new Error('Profile photo save was not confirmed.');
+      setSavedPhoto(photoUrl);
+      await refreshUserProfile();
+      toast.success('Profile photo saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Profile photo could not be saved.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,10 +150,16 @@ export default function StaffProfile() {
       {/* Header Banner - Matches StaffExpenses and StaffAttendance theme */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
         <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
-          <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 p-0.5 shadow-md shadow-amber-500/20 shrink-0">
-            <div className="h-full w-full rounded-[14px] bg-background flex items-center justify-center text-amber-600 dark:text-amber-400 font-bold text-xl sm:text-2xl">
-              {staffName.charAt(0).toUpperCase()}
+          <div className="relative shrink-0">
+            <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 p-0.5 shadow-md shadow-amber-500/20">
+              <div className="h-full w-full rounded-[14px] bg-background flex items-center justify-center overflow-hidden text-amber-600 dark:text-amber-400 font-bold text-xl sm:text-2xl">
+                {isSalonCloudinaryUrl(profilePhoto) ? <img src={optimizedSalonImageUrl(profilePhoto, 160)} alt={`${staffName} profile`} className="h-full w-full object-cover" /> : staffName.charAt(0).toUpperCase()}
+              </div>
             </div>
+            <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose profile photo" onChange={handlePhotoUpload} />
+            <button type="button" aria-label="Change profile photo" title="Change profile photo" disabled={isUploadingPhoto} onClick={() => photoInputRef.current?.click()} className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-amber-500 bg-background text-amber-600 shadow-sm disabled:opacity-60">
+              {isUploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            </button>
           </div>
           <div className="min-w-0 space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-[11px] font-semibold">

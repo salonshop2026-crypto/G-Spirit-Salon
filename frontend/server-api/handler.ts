@@ -68,8 +68,9 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
     authUserId=staff?.profile_user_id||undefined;
   }
   if(!authUserId){
-    const {data:profile,error}=await client.from('profiles').select('id').eq('email',body.email).maybeSingle();
+    const {data:profile,error}=await client.from('profiles').select('id,role').eq('email',body.email).maybeSingle();
     if(error)throw new ApiError(502,'Could not check the existing login account.');
+    if(profile&&profile.role!==body.role)throw new ApiError(409,'This email belongs to a different account role. Use a unique email for this staff or manager.');
     authUserId=profile?.id;
   }
   // Older UI versions could create an Auth user without successfully saving its
@@ -78,11 +79,19 @@ async function upsertCrmAccount(request:Request,user:{role:string}){
     for(let page=1;page<=10&&!authUserId;page+=1){
       const {data,error}=await client.auth.admin.listUsers({page,perPage:100});
       if(error)throw new ApiError(502,'Could not check existing authentication accounts.');
-      authUserId=data.users.find(candidate=>candidate.email?.trim().toLowerCase()===body.email)?.id;
+      const candidate=data.users.find(candidate=>candidate.email?.trim().toLowerCase()===body.email);
+      if(candidate?.user_metadata?.role&&candidate.user_metadata.role!==body.role)throw new ApiError(409,'This email belongs to a different account role. Use a unique email.');
+      authUserId=candidate?.id;
       if(data.users.length<100)break;
     }
   }
   if(authUserId){
+    const {data:existingProfile,error:existingProfileError}=await client.from('profiles').select('role,email').eq('id',authUserId).maybeSingle();
+    if(existingProfileError)throw new ApiError(502,'Could not verify the existing account role.');
+    if(existingProfile&&existingProfile.role!==body.role)throw new ApiError(409,'This login belongs to a different account role and cannot be reassigned.');
+    const {data:emailOwner,error:emailOwnerError}=await client.from('profiles').select('id').eq('email',body.email).maybeSingle();
+    if(emailOwnerError)throw new ApiError(502,'Could not verify the login email owner.');
+    if(emailOwner&&emailOwner.id!==authUserId)throw new ApiError(409,'This email is already assigned to another account.');
     const {data,error}=await client.auth.admin.updateUserById(authUserId,{email:body.email,phone:`+91${body.phone}`,...(body.password?{password:body.password}:{}),email_confirm:true,phone_confirm:true,user_metadata:{full_name:body.fullName,role:body.role,shop_id:body.shopId,phone_number:body.phone}});
     if(error||!data.user)throw new ApiError(400,error?.message||'Could not update the login account.');
   }else{
@@ -155,8 +164,8 @@ export async function handleApi(request:Request):Promise<Response>{
     const raw=await request.arrayBuffer();if(raw.byteLength>limit)throw new ApiError(413,'Upload must be smaller than 4 MB.');
     const form=await new Response(raw,{headers:{'Content-Type':request.headers.get('content-type')!}}).formData();
     const uploadScope=String(form.get('scope')||'staff');
-    if(!['staff','customer','private-document'].includes(uploadScope))throw new ApiError(400,'Invalid upload scope.');
-    if(uploadScope==='customer' ? user.role!=='CUSTOMER' : !['ADMIN','MANAGER'].includes(user.role))throw new ApiError(403,'This account cannot upload to the requested area.');
+    if(!['staff','profile','customer','private-document'].includes(uploadScope))throw new ApiError(400,'Invalid upload scope.');
+    if(uploadScope==='customer' ? user.role!=='CUSTOMER' : uploadScope==='profile' ? !['ADMIN','MANAGER','STAFF'].includes(user.role) : !['ADMIN','MANAGER'].includes(user.role))throw new ApiError(403,'This account cannot upload to the requested area.');
     const file=form.get('file');if(!file||typeof file==='string'||file.size===0)throw new ApiError(400,'Choose an image file.');
     if(file.size>4*1024*1024)throw new ApiError(413,'Image must be no larger than 4 MB.');
     const bytes=new Uint8Array(await file.arrayBuffer());
@@ -165,6 +174,7 @@ export async function handleApi(request:Request):Promise<Response>{
     const requested=String(form.get('folder')||'saloniq/uploads');
     const structuredFields={tableName:String(form.get('table_name')||''),recordId:String(form.get('record_id')||''),assetRole:String(form.get('asset_role')||'')};
     const structuredRequested=Object.values(structuredFields).some(Boolean);
+    if(uploadScope==='profile'&&structuredRequested)throw new ApiError(400,'Profile photos cannot target other records.');
     if(structuredRequested&&!Object.values(structuredFields).every(Boolean))throw new ApiError(400,'Structured image uploads require table_name, record_id, and asset_role.');
     if(structuredRequested&&process.env.CLOUDINARY_STRUCTURED_UPLOADS_ENABLED!=='true')throw new ApiError(409,'Structured image uploads are not enabled for this deployment yet.');
     if(structuredRequested&&user.role!=='ADMIN')throw new ApiError(403,'Structured media migration uploads are currently limited to administrators.');
@@ -176,7 +186,7 @@ export async function handleApi(request:Request):Promise<Response>{
     if(structuredTarget?.tableName==='private_documents'&&uploadScope!=='private-document')throw new ApiError(400,'Private documents require the private-document upload scope.');
     if(structuredTarget?.tableName!=='private_documents'&&structuredTarget&&uploadScope==='private-document')throw new ApiError(400,'The private-document scope may only target private_documents.');
     if(structuredTarget&&mime==='application/pdf')throw new ApiError(415,'The structured Cloudinary schema accepts document images, not PDF files.');
-    const folder=structuredTarget?.folder||(uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`);
+    const folder=structuredTarget?.folder||(uploadScope==='profile'?`saloniq/profiles/${user.id}`:uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`);
     const publicId=structuredTarget?.publicId||randomUUID();
     const body=new FormData();body.set('file',new Blob([bytes],{type:mime}),mime==='application/pdf'?'document.pdf':'image');body.set('folder',folder);body.set('public_id',publicId);body.set('overwrite','false');if(uploadScope==='private-document')body.set('type','authenticated');
     if(mime!=='application/pdf')body.set('transformation',uploadScope==='private-document'?'c_limit,w_2400,h_2400,q_90':'c_limit,w_2000,h_2000,q_auto');

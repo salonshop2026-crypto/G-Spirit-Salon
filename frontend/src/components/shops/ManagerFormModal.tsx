@@ -66,6 +66,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
   const [aadhaarDoc, setAadhaarDoc] = useState<DocumentMetadata | undefined>(undefined);
   const [panDoc, setPanDoc] = useState<DocumentMetadata | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,8 +101,10 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
   }, [isOpen, mode, currentManager]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isUploadingPhoto) return;
     setPhotoError(null);
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
@@ -114,12 +117,15 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
       return;
     }
 
+    setIsUploadingPhoto(true);
     try { setPhotoUrl(await uploadImageToCloudinary(file, 'saloniq/admin/managers', 'manager')); }
     catch (error) { setPhotoError(error instanceof Error ? error.message : 'Photo upload failed.'); }
+    finally { setIsUploadingPhoto(false); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploadingPhoto) { toast.error('Wait for the photo upload to finish.'); return; }
 
     const nameVal = validateName(fullName, 'Full name');
     if (!nameVal.isValid) {
@@ -225,7 +231,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && onClose()}>
+    <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && !isUploadingPhoto && onClose()}>
       <DialogContent className="sm:max-w-xl bg-background text-foreground border border-border shadow-2xl max-h-[90vh] overflow-y-auto p-6">
         <DialogHeader className="space-y-1.5 pb-3 border-b border-border">
           <div className="flex items-center space-x-2 text-amber-500 dark:text-amber-400">
@@ -266,12 +272,13 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handlePhotoUpload}
                 className="hidden"
               />
               <button
                 type="button"
+                disabled={isUploadingPhoto}
                 onClick={() => photoInputRef.current?.click()}
                 className="absolute inset-0 bg-slate-950/70 rounded-full flex items-center justify-center text-[10px] text-white font-bold opacity-0 group-hover:opacity-100 transition-opacity"
               >
@@ -284,11 +291,12 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isUploadingPhoto}
                   onClick={() => photoInputRef.current?.click()}
                   className="h-7 text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
                 >
                   <Upload className="h-3 w-3 mr-1" />
-                  Upload Photo
+                  {isUploadingPhoto ? 'Uploading...' : 'Upload Photo'}
                 </Button>
                 {photoUrl && (
                   <Button
@@ -457,7 +465,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               docType="aadhaar"
               value={aadhaarDoc}
               onChange={setAadhaarDoc}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingPhoto}
             />
 
             <DocumentUploadField
@@ -465,7 +473,7 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               docType="pan"
               value={panDoc}
               onChange={setPanDoc}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingPhoto}
             />
           </div>
 
@@ -475,14 +483,14 @@ export const ManagerFormModal: React.FC<ManagerFormModalProps> = ({
               variant="outline"
               size="sm"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingPhoto}
             >
               Cancel
             </Button>
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingPhoto}
               className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4"
             >
               {isSubmitting ? (

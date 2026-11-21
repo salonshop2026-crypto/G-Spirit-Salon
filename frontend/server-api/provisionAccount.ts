@@ -157,6 +157,10 @@ export async function resetStaffPassword(request: Request, actor: { role: string
     }
   }
   if (!authUserId) return respond(502, 'Staff login account could not be resolved.');
+  const { data: linkedProfile, error: linkedProfileError } = await admin.from('profiles')
+    .select('role').eq('id', authUserId).maybeSingle();
+  if (linkedProfileError || linkedProfile?.role !== 'STAFF')
+    return respond(409, 'This staff member is linked to a different account role. Repair the account link before resetting its password.');
   const { error: updateError } = await admin.auth.admin.updateUserById(authUserId, { password: body.password });
   if (updateError) return respond(502, 'Staff password could not be updated.');
   return new Response(JSON.stringify({ success: true }), { status: 200 });

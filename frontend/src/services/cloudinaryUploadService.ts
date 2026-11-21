@@ -35,7 +35,7 @@ export async function uploadStructuredImageToCloudinary(
   file: File,
   target: StructuredMediaTarget,
   prefix: string,
-  scope: 'staff' | 'customer' | 'private-document' = 'staff',
+  scope: 'staff' | 'profile' | 'customer' | 'private-document' = 'staff',
 ): Promise<UploadedMedia> {
   return upload(file, '', prefix, scope, target);
 }
@@ -44,7 +44,7 @@ export async function uploadImageToCloudinary(
   file: File,
   folder: string,
   prefix: string,
-  scope: 'staff' | 'customer' | 'private-document' = 'staff',
+  scope: 'staff' | 'profile' | 'customer' | 'private-document' = 'staff',
 ): Promise<string> {
   return (await upload(file, folder, prefix, scope)).secureUrl;
 }
@@ -53,12 +53,12 @@ async function upload(
   file: File,
   folder: string,
   prefix: string,
-  scope: 'staff' | 'customer' | 'private-document',
+  scope: 'staff' | 'profile' | 'customer' | 'private-document',
   target?: StructuredMediaTarget,
 ): Promise<UploadedMedia> {
   if (!file) throw new Error('No file provided for upload.');
   if (!['image/jpeg','image/png','image/webp',...(scope === 'private-document' ? ['application/pdf'] : [])].includes(file.type)) throw new Error('Please select a JPEG, PNG, WebP or PDF document.');
-  // Validate authenticated Admin/Manager session
+  // Validate the signed-in CRM session before sending a file.
   const auth = scope === 'customer' ? await supabase.auth.getSession().then(({data}) => data.session?.access_token || null) : (await resolveCrmSession())?.token || null;
   if (!auth) throw new Error('A valid signed-in session is required to upload images.');
   const policyPath = target ? `${target.tableName}/${target.assetRole}` : folder;
@@ -84,7 +84,11 @@ async function upload(
         body,
       });
 
-      if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null) as CloudinaryUploadResponse | null;
+        throw new Error(failure?.error || `Image upload failed (HTTP ${response.status}).`);
+      }
+      if (response.headers.get('content-type')?.includes('application/json')) {
         const payload = (await response.json()) as CloudinaryUploadResponse;
         const secureUrl = payload.data?.secure_url;
 
@@ -100,6 +104,7 @@ async function upload(
           };
         }
       }
+      throw new Error('Image upload failed: service returned an invalid confirmation.');
     } catch (err) { throw err instanceof Error ? err : new Error('Cloudinary image upload failed.'); }
 
   throw new Error('Image upload failed: backend upload service is unavailable.');

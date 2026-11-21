@@ -203,10 +203,9 @@ export default function ProfilePage() {
     if (!file || !user?.authUserId) return;
     setUploadingAdminPhoto(true);
     try {
-      const photoUrl = await uploadImageToCloudinary(file, 'saloniq/admin/profiles', 'profile');
-      const { data, error } = await supabase.from('profiles').update({ photo_url: photoUrl })
-        .eq('id', user.authUserId).select('photo_url').single();
-      if (error || data?.photo_url !== photoUrl) throw error || new Error('Profile photo save was not confirmed.');
+      const photoUrl = await uploadImageToCloudinary(file, 'saloniq/profiles', 'profile', 'profile');
+      const { data, error } = await supabase.rpc('save_own_profile_photo', { p_photo_url: photoUrl });
+      if (error || data !== photoUrl) throw error || new Error('Profile photo save was not confirmed.');
       setAdminPhoto(photoUrl);
       await refreshUserProfile();
       toast.success('Profile photo saved.');

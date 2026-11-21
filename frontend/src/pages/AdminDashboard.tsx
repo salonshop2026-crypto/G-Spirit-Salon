@@ -43,7 +43,7 @@ export default function AdminDashboard() {
       if (res.success) {
         toast.success(res.message || "Welcome back, Admin!");
       } else {
-        toast.error(res.error || res.message || "Invalid admin credentials");
+        toast.error(res.message || "Invalid admin credentials");
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "An unexpected error occurred during login");
@@ -62,7 +62,7 @@ export default function AdminDashboard() {
         if (res.success) {
           toast.success(res.message || "Welcome back, Admin!");
         } else {
-          toast.error(res.error || res.message || "Invalid credentials");
+          toast.error(res.message || "Invalid credentials");
         }
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Login failed");
