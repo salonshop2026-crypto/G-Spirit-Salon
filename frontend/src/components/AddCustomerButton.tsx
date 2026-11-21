@@ -15,6 +15,7 @@ interface AddCustomerButtonProps {
   variant?: "default" | "outline" | "secondary" | "ghost" | "link" | "salon" | "destructive" | "elegant";
   className?: string;
   onCustomerAdded?: () => void;
+  shopId?: string;
 }
 
 interface FormData {
@@ -31,6 +32,7 @@ export function AddCustomerButton({
   variant = "default", 
   className = "", 
   onCustomerAdded, 
+  shopId,
   children 
 }: React.PropsWithChildren<AddCustomerButtonProps>) {
   const [isOpen, setIsOpen] = useState(false);
@@ -130,7 +132,8 @@ export function AddCustomerButton({
         gender: formData.gender,
         preferredServices: formData.preferredServices.split(',').map(s => s.trim()).filter(Boolean),
         notes: formData.notes.trim(),
-        photo: formData.photo || ""
+        photo: formData.photo || "",
+        shopId,
       };
       
       await addCustomer(newCustomer);

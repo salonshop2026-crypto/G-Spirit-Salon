@@ -175,7 +175,7 @@ export default function Booking() {
   const currentStaffName = isStaff ? user?.staffName || null : null;
 
   const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
-  const { customers, addPendingAmount } = useCustomers();
+  const { customers, addCustomer, checkDuplicateCustomer, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
   const { records: attendanceRecords } = useAttendance();
   const { tallyItems, collectAppointmentPayment } = useTally();
@@ -407,11 +407,25 @@ export default function Booking() {
     setIsBooking(true);
     
     try {
+      // A walk-in starts as a temporary selection. Persist it to this branch
+      // before booking so it remains available in the customer picker later.
+      const bookingCustomer = selectedCustomer.id === 'walk-in'
+        ? (await checkDuplicateCustomer(selectedCustomer.phone, null, targetShopId)) || await addCustomer({
+            name: selectedCustomer.name,
+            phone: selectedCustomer.phone,
+            email: '',
+            gender: selectedCustomer.gender,
+            preferredServices: [],
+            photo: '',
+            shopId: targetShopId,
+            visitCount: 0,
+          })
+        : selectedCustomer;
       const newAppointment = {
         id: uuidv4(),
-        customerId: selectedCustomer.id,
-        customerName: selectedCustomer.name,
-        phone: selectedCustomer.phone,
+        customerId: bookingCustomer.id,
+        customerName: bookingCustomer.name,
+        phone: bookingCustomer.phone,
         employeeId: selectedEmployeeData.id,
         employeeName: selectedEmployeeData.name,
         serviceIds: selectedServices,
@@ -1268,6 +1282,7 @@ export default function Booking() {
                         {!isStaff && <AddCustomerButton
                           variant="outline"
                           className="w-full border-2 border-slate-300 dark:border-slate-700 font-bold text-xs"
+                          shopId={targetShopId}
                           onCustomerAdded={() => setCustomerSearch('')}
                         >
                           <Plus className="h-4 w-4 mr-2" />
