@@ -3,9 +3,9 @@ export type PortalAuthScope = 'public' | 'admin' | 'manager' | 'staff';
 export const getPortalAuthScope = (pathname?: string): PortalAuthScope => {
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname.toLowerCase();
-    if (hostname === 'admin.gspiritsalon.com') return 'admin';
-    if (hostname === 'manager.gspiritsalon.com') return 'manager';
-    if (hostname === 'staff.gspiritsalon.com') return 'staff';
+    if (hostname === 'admin.gspiritsalon.com' || hostname === 'www.admin.gspiritsalon.com') return 'admin';
+    if (hostname === 'manager.gspiritsalon.com' || hostname === 'www.manager.gspiritsalon.com') return 'manager';
+    if (hostname === 'staff.gspiritsalon.com' || hostname === 'www.staff.gspiritsalon.com') return 'staff';
   }
 
   const path = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');

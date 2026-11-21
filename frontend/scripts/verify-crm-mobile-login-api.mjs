@@ -41,6 +41,14 @@ const signIn = (url = 'https://fixture.test/api/auth/mobile-login') => exports.h
   method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://manager.gspiritsalon.com' },
   body: JSON.stringify({ phone: '+918845451212', password: 'sample-password' }),
 }));
+for (const role of ['manager', 'staff']) {
+  const roleResponse = await exports.handleApi(new Request('https://fixture.test/api/health?crm-mobile-login=1', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: `https://www.${role}.gspiritsalon.com` },
+    body: JSON.stringify({ phone: '+918845451212', password: 'sample-password' }),
+  }));
+  assert.equal(roleResponse.status, 200, `${role} PWA origin can reach mobile login`);
+}
 let response = await signIn();
 assert.equal(response.status, 200);
 assert.deepEqual(lastCredentials, { email: 'manager@example.test', password: 'sample-password' });
@@ -79,6 +87,13 @@ response = await exports.handleApi(new Request('https://fixture.test/api/health?
   body: '{}',
 }));
 assert.equal(response.status, 401, 'The staff password reset fallback reaches the authenticated handler');
+for (const [role, route] of [['admin', 'crm-account'], ['admin', 'staff-password']]) {
+  response = await exports.handleApi(new Request(`https://fixture.test/api/health?${route}=1`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `https://www.${role}.gspiritsalon.com` },
+    body: '{}',
+  }));
+  assert.equal(response.status, 401, `Admin PWA origin reaches ${route} authentication`);
+}
 passwordAccepted = false;
 response = await signIn();
 assert.equal(response.status, 401);

@@ -83,6 +83,17 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/admin/:path*", "has": [{ "type": "host", "value": "gspiritsalon.com" }], "destination": "https://www.admin.gspiritsalon.com/admin/:path*", "permanent": false },
+    { "source": "/manager/:path*", "has": [{ "type": "host", "value": "gspiritsalon.com" }], "destination": "https://www.manager.gspiritsalon.com/manager/:path*", "permanent": false },
+    { "source": "/staff/:path*", "has": [{ "type": "host", "value": "gspiritsalon.com" }], "destination": "https://www.staff.gspiritsalon.com/staff/:path*", "permanent": false },
+    { "source": "/admin/:path*", "has": [{ "type": "host", "value": "www.gspiritsalon.com" }], "destination": "https://www.admin.gspiritsalon.com/admin/:path*", "permanent": false },
+    { "source": "/manager/:path*", "has": [{ "type": "host", "value": "www.gspiritsalon.com" }], "destination": "https://www.manager.gspiritsalon.com/manager/:path*", "permanent": false },
+    { "source": "/staff/:path*", "has": [{ "type": "host", "value": "www.gspiritsalon.com" }], "destination": "https://www.staff.gspiritsalon.com/staff/:path*", "permanent": false },
+    { "source": "/admin/:path*", "has": [{ "type": "host", "value": "admin.gspiritsalon.com" }], "destination": "https://www.admin.gspiritsalon.com/admin/:path*", "permanent": false },
+    { "source": "/manager/:path*", "has": [{ "type": "host", "value": "manager.gspiritsalon.com" }], "destination": "https://www.manager.gspiritsalon.com/manager/:path*", "permanent": false },
+    { "source": "/staff/:path*", "has": [{ "type": "host", "value": "staff.gspiritsalon.com" }], "destination": "https://www.staff.gspiritsalon.com/staff/:path*", "permanent": false }
+  ],
   "rewrites": [
     {
       "source": "/install(.*)",
@@ -104,6 +115,7 @@
       ],
       "destination": "/index-pwa-admin.html"
     },
+    { "source": "/admin(.*)", "has": [{ "type": "host", "value": "www.admin.gspiritsalon.com" }], "destination": "/index-pwa-admin.html" },
     {
       "source": "/manager(.*)",
       "has": [
@@ -114,6 +126,7 @@
       ],
       "destination": "/index-pwa-manager.html"
     },
+    { "source": "/manager(.*)", "has": [{ "type": "host", "value": "www.manager.gspiritsalon.com" }], "destination": "/index-pwa-manager.html" },
     {
       "source": "/staff(.*)",
       "has": [
@@ -124,6 +137,7 @@
       ],
       "destination": "/index-pwa-staff.html"
     },
+    { "source": "/staff(.*)", "has": [{ "type": "host", "value": "www.staff.gspiritsalon.com" }], "destination": "/index-pwa-staff.html" },
     {
       "source": "/admin(.*)",
       "destination": "/index-admin.html"

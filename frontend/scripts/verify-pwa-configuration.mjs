@@ -148,7 +148,32 @@ function checkVercelConfig(config, label) {
     );
     assert(hostRewrite?.destination === `/${entry}`, `${label} isolates ${hostname} on /${entry}`);
   }
-  assert(!config.redirects?.length, `${label} does not redirect same-domain role paths`);
+  for (const sourceHost of ['gspiritsalon.com', 'www.gspiritsalon.com']) {
+    for (const role of ['admin', 'manager', 'staff']) {
+      const redirect = config.redirects?.find(rule =>
+        rule.source === `/${role}/:path*` &&
+        rule.has?.some(condition => condition.type === 'host' && condition.value === sourceHost)
+      );
+      assert(redirect?.destination === `https://www.${role}.gspiritsalon.com/${role}/:path*`,
+        `${label} redirects ${sourceHost}/${role} to its isolated PWA host`);
+    }
+  }
+  for (const role of ['admin', 'manager', 'staff']) {
+    const redirect = config.redirects?.find(rule =>
+      rule.source === `/${role}/:path*` &&
+      rule.has?.some(condition => condition.type === 'host' && condition.value === `${role}.gspiritsalon.com`)
+    );
+    assert(redirect?.destination === `https://www.${role}.gspiritsalon.com/${role}/:path*`,
+      `${label} moves the old ${role} PWA host to the canonical host`);
+  }
+  for (const role of ['admin', 'manager', 'staff']) {
+    const hostname = `www.${role}.gspiritsalon.com`;
+    const hostRewrite = rewrites.find(rule =>
+      rule.source === `/${role}(.*)` &&
+      rule.has?.some(condition => condition.type === 'host' && condition.value === hostname)
+    );
+    assert(hostRewrite?.destination === `/index-pwa-${role}.html`, `${label} serves ${hostname} with its role manifest`);
+  }
 
   for (const [role, entry] of Object.entries(roleEntries)) {
     const roleRewrite = rewrites.find(r =>
@@ -176,6 +201,9 @@ assert(indexContent.includes('window.__saloniq_role_prompts'), 'index.html initi
 assert(indexContent.includes("hostname === 'admin.gspiritsalon.com'"), 'index.html identifies the isolated Admin PWA origin');
 assert(indexContent.includes("hostname === 'manager.gspiritsalon.com'"), 'index.html identifies the isolated Manager PWA origin');
 assert(indexContent.includes("hostname === 'staff.gspiritsalon.com'"), 'index.html identifies the isolated Staff PWA origin');
+for (const role of ['admin', 'manager', 'staff']) {
+  assert(indexContent.includes(`hostname === 'www.${role}.gspiritsalon.com'`), `index.html identifies the requested ${role} PWA host`);
+}
 assert(indexContent.includes("window.addEventListener('appinstalled'"), 'index.html owns one global appinstalled listener');
 assert(!indexContent.includes("localStorage.removeItem('saloniq_pwa_installed_'"), 'index.html preserves role-specific installed records across reloads');
 assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');

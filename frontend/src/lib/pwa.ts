@@ -6,9 +6,9 @@ export const getPwaAppKind = (pathname: string): PwaAppKind => {
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname.toLowerCase();
     if (hostname === 'app.gspiritsalon.com') return 'public';
-    if (hostname === 'admin.gspiritsalon.com') return 'admin';
-    if (hostname === 'manager.gspiritsalon.com') return 'manager';
-    if (hostname === 'staff.gspiritsalon.com') return 'staff';
+    if (hostname === 'admin.gspiritsalon.com' || hostname === 'www.admin.gspiritsalon.com') return 'admin';
+    if (hostname === 'manager.gspiritsalon.com' || hostname === 'www.manager.gspiritsalon.com') return 'manager';
+    if (hostname === 'staff.gspiritsalon.com' || hostname === 'www.staff.gspiritsalon.com') return 'staff';
   }
 
   if (pathname === '/manager' || pathname.startsWith('/manager/')) {

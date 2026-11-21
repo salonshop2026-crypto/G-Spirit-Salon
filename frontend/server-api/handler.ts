@@ -139,7 +139,7 @@ export async function handleApi(request:Request):Promise<Response>{
     if(!['/api/health','/api/auth/me','/api/auth/mobile-login','/api/cloudinary/upload','/api/accounts/provision','/api/accounts/staff-password','/api/admin/crm-account'].includes(path))return json(404,{success:false,error:'API route not found.'});
     if(request.method!==(['/api/health','/api/auth/me'].includes(path)?'GET':'POST'))return json(405,{success:false,error:'Method not allowed.'});
     const origin=request.headers.get('origin');
-    const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
+    const allowed=new Set(['https://gspiritsalon.com','https://www.gspiritsalon.com','https://app.gspiritsalon.com','https://admin.gspiritsalon.com','https://manager.gspiritsalon.com','https://staff.gspiritsalon.com','https://www.admin.gspiritsalon.com','https://www.manager.gspiritsalon.com','https://www.staff.gspiritsalon.com',...(process.env.API_ALLOWED_ORIGINS||'').split(',').map(v=>v.trim()).filter(Boolean)]);
     if(origin&&!allowed.has(origin)&&!(process.env.NODE_ENV!=='production'&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))throw new ApiError(403,'Origin is not permitted.');
     if(path==='/api/health')return json(200,{success:true,data:{status:'ok'}});
     if(path==='/api/auth/mobile-login')return await signInCrmWithMobile(request);
