@@ -738,7 +738,7 @@ export default function Layout({ children }: LayoutProps) {
             )}>
               {!isStaff && (
                 <div className="hidden items-center gap-1.5 md:flex xl:gap-2" aria-label="Today's salon status">
-                  <DropdownMenu>
+                  {isAdmin && <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -777,7 +777,7 @@ export default function Layout({ children }: LayoutProps) {
                         );
                       })}
                     </DropdownMenuContent>
-                  </DropdownMenu>
+                  </DropdownMenu>}
                   <button
                     type="button"
                     onClick={() => navigate(`${isManager ? '/manager/booking' : '/admin/booking'}?tab=today`)}
