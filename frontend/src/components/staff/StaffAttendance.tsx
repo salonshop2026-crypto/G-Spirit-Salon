@@ -145,7 +145,7 @@ export default function StaffAttendance() {
   }, [loggedInStaff, activeShopId]);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200">
+    <div className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200">
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
         <div className="space-y-1">
@@ -153,7 +153,7 @@ export default function StaffAttendance() {
             <CalendarCheck className="w-3.5 h-3.5" />
             Stylist & Staff Attendance
           </div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground break-words">
             Welcome, {loggedInStaff?.name}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
@@ -163,9 +163,9 @@ export default function StaffAttendance() {
 
         {/* Branch Pill & Live Clock */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
-            <Store className="h-3.5 w-3.5 text-amber-500" />
-            <span>{branchName}</span>
+          <div className="inline-flex max-w-full items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+            <Store className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <span className="min-w-0 break-words">{branchName}</span>
           </div>
 
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background border border-border shadow-xs text-xs font-mono font-bold text-foreground">
@@ -186,12 +186,12 @@ export default function StaffAttendance() {
       )}
 
       {/* Main Punch-In Card & Overview Metrics */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Punch-In Card (2 Columns on Desktop) */}
-        <Card className="lg:col-span-2 bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5">
+        {/* Punch-In Card */}
+        <Card className="min-w-0 bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
           <CardHeader className="pb-3 border-b border-border/70">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
                   <Fingerprint className="w-5 h-5 text-amber-500" />
                   Daily Punch-In Status
@@ -219,18 +219,18 @@ export default function StaffAttendance() {
             {todayRecord?.status === 'PRESENT' ? (
               /* Already Punched In View */
               <div className="space-y-4">
-                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-                  <div className="flex items-center gap-3">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="h-12 w-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold uppercase tracking-wider">Attendance Confirmed</p>
-                      <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-300">
+                      <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-300 break-words">
                         Present at {todayRecord.punchInTime || 'Morning Shift'}
                       </h3>
                       {todayRecord.notes && (
-                        <p className="text-xs text-muted-foreground mt-1 italic">
+                        <p className="text-xs text-muted-foreground mt-1 italic break-words">
                           "{todayRecord.notes}"
                         </p>
                       )}
@@ -238,15 +238,15 @@ export default function StaffAttendance() {
                   </div>
 
                   {/* Approval State Badge */}
-                  <div className="sm:text-right">
+                  <div className="max-w-full lg:text-right">
                     {todayRecord.isApproved ? (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <div className="inline-flex max-w-full items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold break-words">
+                        <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         Approved by {todayRecord.approvedBy || 'Manager'}
                       </div>
                     ) : (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold">
-                        <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <div className="inline-flex max-w-full items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold break-words">
+                        <Clock className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         Pending Approval (Manager / Admin)
                       </div>
                     )}
@@ -255,7 +255,7 @@ export default function StaffAttendance() {
 
                 <Button
                   disabled
-                  className="w-full h-11 bg-muted border border-border text-muted-foreground cursor-not-allowed font-semibold text-xs"
+                  className="w-full min-h-11 h-auto py-2 whitespace-normal text-center bg-muted border border-border text-muted-foreground cursor-not-allowed font-semibold text-xs"
                 >
                   <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600 dark:text-emerald-400" />
                   Attendance Already Marked for Today
@@ -294,9 +294,9 @@ export default function StaffAttendance() {
           </CardContent>
         </Card>
 
-        {/* 30-Day Metrics Cards (1 Column on Desktop) */}
-        <div className="space-y-4">
-          <Card className="bg-card border border-border/80 shadow-md rounded-2xl p-4">
+        {/* 30-Day Metrics Cards */}
+        <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          <Card className="min-w-0 sm:col-span-2 xl:col-span-1 bg-card border border-border/80 shadow-md rounded-2xl p-4">
             <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
               30-Day Attendance Rate
@@ -315,8 +315,7 @@ export default function StaffAttendance() {
             </p>
           </Card>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Card className="bg-card border border-border/80 shadow-xs p-4 rounded-xl">
+            <Card className="min-w-0 bg-card border border-border/80 shadow-xs p-4 rounded-xl">
               <p className="text-[11px] text-muted-foreground font-semibold uppercase">Days Present</p>
               <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{summaryMetrics.presentCount}</p>
               <p className="text-[10px] text-muted-foreground">Approved shifts</p>
@@ -327,12 +326,11 @@ export default function StaffAttendance() {
               )}
             </Card>
 
-            <Card className="bg-card border border-border/80 shadow-xs p-4 rounded-xl">
+            <Card className="min-w-0 bg-card border border-border/80 shadow-xs p-4 rounded-xl">
               <p className="text-[11px] text-muted-foreground font-semibold uppercase">Days Absent</p>
               <p className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">{summaryMetrics.absentCount}</p>
               <p className="text-[10px] text-muted-foreground">Unpunched / off</p>
             </Card>
-          </div>
         </div>
       </div>
 
@@ -353,10 +351,10 @@ export default function StaffAttendance() {
         </CardHeader>
 
         <CardContent className="p-0">
-          {/* Mobile Attendance Timeline Cards (<md:) */}
-          <div className="block md:hidden divide-y divide-border/60">
+          {/* Touch-friendly attendance records while the sidebar limits table width. */}
+          <div className="grid grid-cols-1 gap-3 p-3 lg:grid-cols-2 min-[1800px]:hidden">
             {staffHistory.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
+              <div className="py-8 text-center text-xs text-muted-foreground lg:col-span-2">
                 No attendance records found for this period.
               </div>
             ) : (
@@ -370,10 +368,10 @@ export default function StaffAttendance() {
                 });
 
                 return (
-                  <div key={item.id} className="p-3.5 space-y-2 hover:bg-muted/20 transition-colors">
+                  <div key={item.id} className="min-w-0 rounded-xl border border-border/70 p-3.5 space-y-3 hover:bg-muted/20 transition-colors">
                     {/* Top Row: Date, Day & Status Badge */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-bold text-foreground">
                         <span>{formattedDate}</span>
                         <span className="text-[11px] font-normal text-muted-foreground">({dayName})</span>
                         {item.date === todayKey && (
@@ -406,9 +404,9 @@ export default function StaffAttendance() {
                     </div>
 
                     {/* Middle Row: Punch In Time & Supervisor Approval */}
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1 font-mono text-muted-foreground text-[11px]">
-                        <Clock className="w-3 h-3 text-amber-500" />
+                    <div className="grid min-w-0 gap-2 text-xs">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-muted-foreground text-[11px]">
+                        <Clock className="w-3 h-3 shrink-0 text-amber-500" />
                         <span>Punch: </span>
                         {item.punchInTime ? (
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{item.punchInTime}</span>
@@ -417,16 +415,16 @@ export default function StaffAttendance() {
                         )}
                       </div>
 
-                      <div>
+                      <div className="min-w-0 break-words">
                         {item.status === 'PRESENT' ? (
                           item.isApproved ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
-                              <ShieldCheck className="w-3 h-3" />
+                            <span className="inline-flex max-w-full items-start gap-1 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold break-words">
+                              <ShieldCheck className="w-3 h-3 shrink-0" />
                               Approved {item.approvedBy ? `(${item.approvedBy})` : ''}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
-                              <Clock className="w-3 h-3" />
+                            <span className="inline-flex max-w-full items-center gap-1 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+                              <Clock className="w-3 h-3 shrink-0" />
                               Pending Approval
                             </span>
                           )
@@ -438,7 +436,7 @@ export default function StaffAttendance() {
 
                     {/* Notes row if present */}
                     {item.notes && (
-                      <div className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg italic">
+                      <div className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded-lg italic break-words">
                         "{item.notes}"
                       </div>
                     )}
@@ -448,8 +446,8 @@ export default function StaffAttendance() {
             )}
           </div>
 
-          {/* Desktop & Tablet Table (Preserved 100%) */}
-          <div className="hidden md:block overflow-x-auto">
+          {/* Wide desktop table */}
+          <div className="hidden min-[1800px]:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 text-muted-foreground border-b border-border/80 text-[11px] uppercase tracking-wider font-bold">
                 <tr>
@@ -536,7 +534,7 @@ export default function StaffAttendance() {
                             <span className="text-muted-foreground/50 text-[11px]">N/A</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs truncate">
+                        <td className="py-3.5 px-4 text-muted-foreground text-xs max-w-xs break-words">
                           {item.notes || '—'}
                         </td>
                       </tr>

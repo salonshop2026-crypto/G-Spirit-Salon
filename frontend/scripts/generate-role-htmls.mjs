@@ -73,6 +73,12 @@ for (const config of roles) {
   // Set title
   content = content.replace(/<title>.*?<\/title>/i, `<title>${config.title}</title>`);
 
+  // iOS uses this name when adding a standalone Home Screen web app.
+  content = content.replace(
+    /<meta\s+id="apple-mobile-web-app-title"[^>]*>/i,
+    `<meta id="apple-mobile-web-app-title" name="apple-mobile-web-app-title" content="${config.title}">`
+  );
+
   // Replace manifest link
   content = content.replace(
     /<link\s+id="app-manifest"[^>]*>/i,
@@ -88,7 +94,7 @@ for (const config of roles) {
   // Replace apple touch icon
   content = content.replace(
     /<link\s+id="apple-touch-icon"[^>]*>/i,
-    `<link id="apple-touch-icon" rel="apple-touch-icon" href="${config.appleIcon}">`
+    `<link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="${config.appleIcon}">`
   );
 
   // Replace theme color

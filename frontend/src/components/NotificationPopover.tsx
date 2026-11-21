@@ -84,7 +84,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({ trigge
 
   const filteredNotifications = notifications.filter(n => {
     if (filter === 'unread') return !n.read;
-    if (filter === 'alerts') return n.type === 'stock' || n.type === 'payment';
+    if (filter === 'alerts') return n.type === 'stock' || n.type === 'payment' || n.id.startsWith('financial-year-backup-');
     if (filter === 'appointments') return n.type === 'appointment' || n.type === 'cancelled';
     return true;
   }).sort((a, b) => Number(a.read) - Number(b.read));

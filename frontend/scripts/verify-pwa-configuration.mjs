@@ -208,6 +208,9 @@ assert(indexContent.includes("window.addEventListener('appinstalled'"), 'index.h
 assert(!indexContent.includes("localStorage.removeItem('saloniq_pwa_installed_'"), 'index.html preserves role-specific installed records across reloads');
 assert(!indexContent.includes('document.write'), 'index.html does NOT use document.write');
 assert(indexContent.includes('id="app-manifest"'), 'index.html declares static manifest link element');
+assert(indexContent.includes('name="apple-mobile-web-app-capable" content="yes"'), 'iOS standalone mode is enabled');
+assert(indexContent.includes('id="apple-mobile-web-app-title"'), 'iOS Home Screen title is declared');
+assert(indexContent.includes('rel="apple-touch-icon" sizes="180x180"'), 'iOS touch icon has an explicit size');
 
 // 5. Audit usePwaInstall hook
 const hookPath = path.join(frontendDir, 'src', 'hooks', 'usePwaInstall.ts');
@@ -261,6 +264,8 @@ if (fs.existsSync(distDir)) {
       const content = fs.readFileSync(filePath, 'utf-8');
       assert(content.includes(`href="${item.manifest}"`), `dist/${item.file} includes static manifest ${item.manifest}`);
       assert(content.includes(`<title>${item.title}</title>`), `dist/${item.file} has title ${item.title}`);
+      assert(content.includes(`name="apple-mobile-web-app-title" content="${item.title}"`), `dist/${item.file} has the ${item.role} iOS Home Screen title`);
+      assert(content.includes(`rel="apple-touch-icon" sizes="180x180" href="/pwa-${item.role}-180.png"`), `dist/${item.file} has the ${item.role} iOS touch icon`);
       assert(content.includes(`data-pwa-kind="${item.role}"`), `dist/${item.file} has data-pwa-kind="${item.role}"`);
       const browserContent = fs.readFileSync(path.join(distDir, item.browserFile), 'utf-8');
       assert(browserContent.includes(`href="${item.manifest}"`), `dist/${item.browserFile} exposes the ${item.role} manifest on the main domain`);
@@ -272,6 +277,7 @@ if (fs.existsSync(distDir)) {
 }
 
 const installButtonContent = fs.readFileSync(path.join(frontendDir, 'src', 'components', 'PwaInstallButton.tsx'), 'utf-8');
+assert(installButtonContent.includes('Add to Home Screen'), 'iOS install guide explains the Safari Share action');
 for (const role of ['public', 'admin', 'manager', 'staff']) {
   const rolePath = role === 'public' ? '/' : `/${role}`;
   assert(installButtonContent.includes(`${role}: '${rolePath}'`), `${role} install uses ${rolePath} on the current domain`);

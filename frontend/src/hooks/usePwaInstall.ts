@@ -94,7 +94,10 @@ export function usePwaInstall(explicitKind?: PwaAppKind) {
   }, []);
 
   const [installed, setInstalled] = useState<boolean>(() => checkIsRoleInstalled(getInitialKind()));
-  const isIos = typeof window !== 'undefined' && /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  const isIos = typeof window !== 'undefined' && (
+    /iphone|ipad|ipod/i.test(window.navigator.userAgent) ||
+    (/macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1)
+  );
 
   useEffect(() => {
     const targetKind = normalizeKind(explicitKind || getPwaAppKind(window.location.pathname));

@@ -59,6 +59,7 @@ import { useCustomers } from '@/contexts/CustomersContext';
 import { useInventory } from '@/contexts/InventoryContext';
 import { useStore } from '@/contexts/StoreContext';
 import { usePurchases } from '@/contexts/PurchasesContext';
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
@@ -93,6 +94,63 @@ interface DownloadDataTabProps {
 }
 
 export function DownloadDataTab({ enableStoreReport = false, showSalonToggle = false }: DownloadDataTabProps = {}) {
+  const { user } = useAuth();
+  const [backupBusy, setBackupBusy] = useState(false);
+  const fiscalYearStart = (() => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+    const year = Number(parts.find(part => part.type === 'year')?.value);
+    const month = Number(parts.find(part => part.type === 'month')?.value);
+    return month < 4 ? year - 1 : year;
+  })();
+  const [backupFiscalYearStart, setBackupFiscalYearStart] = useState(fiscalYearStart);
+
+  const downloadFinancialYearBackup = async () => {
+    if (!isSupabaseConfigured || backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const isAdmin = user?.role === 'ADMIN';
+      const branchId = user?.shopId || activeShopId;
+      if (!isAdmin && (!branchId || user?.role !== 'MANAGER')) throw new Error('A verified branch is required for this backup.');
+      const { data, error } = isAdmin
+        ? await supabase.rpc('export_financial_year_backup', { p_fiscal_year_start: backupFiscalYearStart })
+        : await supabase.rpc('export_branch_financial_year_backup', { p_fiscal_year_start: backupFiscalYearStart, p_shop_id: branchId });
+      if (error) throw error;
+      if (!data || typeof data !== 'object' || !('tables' in data)) throw new Error('The backup response is incomplete.');
+      const contents = JSON.stringify(data, null, 2);
+      const checksum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(contents));
+      const sha256 = Array.from(new Uint8Array(checksum), byte => byte.toString(16).padStart(2, '0')).join('');
+      const fileName = `gspirit-${isAdmin ? 'all-branches' : `branch-${branchId}`}-financial-year-${backupFiscalYearStart}-${backupFiscalYearStart + 1}-backup.json`;
+      const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (!isAdmin) {
+        toast.success(`Branch financial-year backup downloaded: ${fileName}`);
+        return;
+      }
+      const saved = window.confirm(`Check that ${fileName} was saved safely. Confirming registers this backup for the scheduled financial-year cleanup. Continue only after checking the file.`);
+      if (!saved) {
+        toast.warning('Backup was not confirmed. Annual cleanup remains blocked.');
+        return;
+      }
+      const acknowledgement = await supabase.rpc('acknowledge_financial_year_backup', {
+        p_fiscal_year_start: backupFiscalYearStart,
+        p_sha256_hex: sha256,
+        p_snapshot_at: data.generatedAt,
+      });
+      if (acknowledgement.error) throw acknowledgement.error;
+      toast.success('Financial-year backup saved and registered for annual cleanup.');
+    } catch (error) {
+      reportPersistenceError('financial_year_backup', error);
+      toast.error('Could not complete the financial-year backup. No cleanup was authorized.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
   // Report Mode: daily, monthly, or yearly
   const [reportMode, setReportMode] = useState<'daily' | 'monthly' | 'yearly'>('daily');
 
@@ -1481,6 +1539,18 @@ export function DownloadDataTab({ enableStoreReport = false, showSalonToggle = f
 
   return (
     <div className="space-y-6">
+      {(user?.role === 'ADMIN' || user?.role === 'MANAGER') && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
+        <p className="font-bold">Financial year backup: 1 Apr {backupFiscalYearStart} – 31 Mar {backupFiscalYearStart + 1}</p>
+        <p className="mt-1">Download and check this raw {user?.role === 'ADMIN' ? 'all-branch' : 'branch'} backup before 31 March, 11:40 PM IST. Cleanup starts only after an admin confirms the saved all-branch backup, and removes only records included before that backup. Download a fresh backup after year-end to cover any later records. Pending balances and current stock stay in the database.</p>
+        <label className="mt-3 flex max-w-xs flex-col gap-1 font-medium">Financial year
+          <select className="rounded-md border border-amber-300 bg-white px-3 py-2 text-foreground" value={backupFiscalYearStart} onChange={event => setBackupFiscalYearStart(Number(event.target.value))}>
+            {Array.from({ length: 4 }, (_, index) => fiscalYearStart - index).map(year => <option key={year} value={year}>{year}–{year + 1}</option>)}
+          </select>
+        </label>
+        <Button type="button" variant="outline" className="mt-3" disabled={backupBusy} onClick={() => void downloadFinancialYearBackup()}>
+          <Download className="mr-2 h-4 w-4" />{backupBusy ? 'Preparing backup…' : 'Download full financial-year backup'}
+        </Button>
+      </div>}
       {(enableStoreReport || showSalonToggle) && (
         <div className="inline-flex w-full rounded-xl border border-border bg-muted/35 p-1 sm:w-auto" role="group" aria-label="Choose report download type">
           <Button

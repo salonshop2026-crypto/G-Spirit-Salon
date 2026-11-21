@@ -1,10 +1,12 @@
-import { CheckCircle2, Download } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Download, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { getPwaAppKind, type PwaAppKind } from '@/lib/pwa';
 import { useLocation } from 'react-router-dom';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface PwaInstallButtonProps {
   compact?: boolean;
@@ -13,6 +15,7 @@ interface PwaInstallButtonProps {
 }
 
 export function PwaInstallButton({ compact = false, className, kind }: PwaInstallButtonProps) {
+  const [showIosGuide, setShowIosGuide] = useState(false);
   let locationPath = '';
   try {
     const loc = useLocation();
@@ -63,7 +66,7 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
     } else if (result === 'installed') {
       toast.success(`${appName} is already open as an installed app.`);
     } else if (result === 'ios' || isIos) {
-      toast.info('In Safari, tap Share (square with arrow) and choose "Add to Home Screen".', { duration: 5000 });
+      setShowIosGuide(true);
     } else if (result === 'unavailable') {
       const isMobile = typeof navigator !== 'undefined' && (
         /android|iphone|ipad|ipod/i.test(navigator.userAgent) ||
@@ -84,6 +87,7 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
   };
 
   return (
+    <>
     <Button
       type="button"
       onClick={handleInstall}
@@ -100,5 +104,19 @@ export function PwaInstallButton({ compact = false, className, kind }: PwaInstal
       {displayInstalled ? <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> : <Download className="mr-2 h-4 w-4" />}
       {displayInstalled ? 'App Installed' : `Install ${appName}`}
     </Button>
+    <Dialog open={showIosGuide} onOpenChange={setShowIosGuide}>
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-5 sm:p-6">
+        <DialogHeader className="text-left">
+          <DialogTitle>Install {appName} on iPhone</DialogTitle>
+          <DialogDescription>Use Safari to add this app to your Home Screen.</DialogDescription>
+        </DialogHeader>
+        <ol className="space-y-3 text-sm text-foreground">
+          <li>1. Open this page in Safari if you are using another browser.</li>
+          <li className="flex items-start gap-2"><span>2.</span><Share2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Tap Share, then choose <strong>Add to Home Screen</strong>.</span></li>
+          <li>3. Check the name, then tap <strong>Add</strong>.</li>
+        </ol>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

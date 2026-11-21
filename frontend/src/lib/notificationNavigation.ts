@@ -17,6 +17,8 @@ export function getNotificationPath(
 
   if (item.source === 'broadcast') return notificationsPath;
 
+  if (item.id.startsWith('financial-year-backup-')) return `${base}/reports`;
+
   if (item.id.startsWith('payment-cust-')) {
     if (role === 'STAFF') return `${base}/booking`;
     return `${base}/customers?payment=pending`;

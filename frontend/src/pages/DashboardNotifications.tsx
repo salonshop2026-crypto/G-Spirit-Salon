@@ -89,7 +89,7 @@ export default function DashboardNotifications() {
 
   const filtered = feed.filter(item => {
     if (filter === 'unread') return !item.read;
-    if (filter === 'alerts') return item.type === 'stock' || item.type === 'payment';
+    if (filter === 'alerts') return item.type === 'stock' || item.type === 'payment' || item.id.startsWith('financial-year-backup-');
     if (filter === 'appointments') return item.type === 'appointment' || item.type === 'cancelled';
     if (filter === 'broadcasts') return item.source === 'broadcast';
     return true;

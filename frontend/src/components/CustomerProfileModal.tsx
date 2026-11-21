@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { formatDateOfBirth } from '@/lib/dateUtils';
 
 const DEFAULT_SHOPS: Record<string, string> = {};
+const customerTabClass = 'mx-0 min-w-0 min-h-12 px-1 py-2 text-[11px] font-bold leading-tight whitespace-normal [&>span]:min-w-0 [&>span]:w-full [&>span]:flex-col [&>span]:gap-1 [&>span]:space-x-0 sm:px-3 sm:text-xs sm:[&>span]:flex-row';
 
 interface CustomerProfileModalProps {
   customer: Customer | null;
@@ -172,19 +173,19 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
         </div>
 
         {/* Modal Tabs */}
-        <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="w-full">
-          <TabsList className="grid grid-cols-3 w-full">
-            <TabsTrigger value="pending" className="text-xs font-bold flex items-center justify-center gap-1.5">
-              <AlertCircle className="h-3.5 w-3.5 text-rose-500" />
-              <span>Pending Details ({(totalPending || 0) > 0 ? `₹${totalPending}` : '₹0'})</span>
+        <Tabs value={activeTab} onValueChange={(val: typeof activeTab) => setActiveTab(val)} className="min-w-0 w-full">
+          <TabsList className="grid w-full grid-cols-3 gap-1 space-x-0 overflow-visible px-0 pb-2">
+            <TabsTrigger value="pending" className={customerTabClass}>
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+              <span className="min-w-0 break-words text-center">Pending Details ({(totalPending || 0) > 0 ? `₹${totalPending}` : '₹0'})</span>
             </TabsTrigger>
-            <TabsTrigger value="history" className="text-xs font-bold flex items-center justify-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-amber-500" />
-              <span>Visit History</span>
+            <TabsTrigger value="history" className={customerTabClass}>
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <span className="min-w-0 break-words text-center">Visit History</span>
             </TabsTrigger>
-            <TabsTrigger value="info" className="text-xs font-bold flex items-center justify-center gap-1.5">
-              <User className="h-3.5 w-3.5 text-blue-500" />
-              <span>Customer Notes</span>
+            <TabsTrigger value="info" className={customerTabClass}>
+              <User className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+              <span className="min-w-0 break-words text-center">Customer Details</span>
             </TabsTrigger>
           </TabsList>
 

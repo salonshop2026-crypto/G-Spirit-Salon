@@ -118,23 +118,23 @@ export default function StaffProfile() {
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200 pb-20 md:pb-8">
+    <div className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200 pb-20 md:pb-8">
       {/* Header Banner - Matches StaffExpenses and StaffAttendance theme */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
-        <div className="flex items-center gap-3.5 sm:gap-4">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
+        <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
           <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 p-0.5 shadow-md shadow-amber-500/20 shrink-0">
             <div className="h-full w-full rounded-[14px] bg-background flex items-center justify-center text-amber-600 dark:text-amber-400 font-bold text-xl sm:text-2xl">
               {staffName.charAt(0).toUpperCase()}
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-[11px] font-semibold">
               <User className="w-3 h-3 text-amber-500" />
               Stylist & Staff Profile
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
-              {staffName}
-              <BadgeCheck className="h-5 w-5 text-amber-500" />
+              <span className="min-w-0 break-words">{staffName}</span>
+              <BadgeCheck className="h-5 w-5 shrink-0 text-amber-500" />
             </h1>
             <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
               <span>{staffRole}</span>
@@ -144,10 +144,10 @@ export default function StaffProfile() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-stretch sm:self-auto justify-between sm:justify-end">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
-            <Store className="h-3.5 w-3.5 text-amber-500" />
-            <span>{staffShopName}</span>
+        <div className="flex flex-wrap items-center gap-2.5 self-stretch xl:self-auto">
+          <div className="inline-flex max-w-full items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+            <Store className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <span className="min-w-0 break-words">{staffShopName}</span>
           </div>
 
           <Badge variant="outline" className="bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs gap-1 py-1 px-2.5">
@@ -169,13 +169,13 @@ export default function StaffProfile() {
 
       {/* PWA Installation Card for Stylist & Staff App */}
       <Card className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500/40 shadow-lg rounded-2xl overflow-hidden p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
               <Scissors className="h-6 w-6" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-white flex flex-wrap items-center gap-1.5">
                 SALONIQ Staff App
                 <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">
                   PWA
@@ -186,18 +186,18 @@ export default function StaffProfile() {
               </p>
             </div>
           </div>
-          <div className="w-full sm:w-auto shrink-0">
+          <div className="w-full lg:w-auto shrink-0">
             <PwaInstallButton
               kind="staff"
-              className="w-full sm:w-auto h-10 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/25 cursor-pointer"
+              className="w-full lg:w-auto h-10 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/25 cursor-pointer"
             />
           </div>
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Stylist Info Card */}
-        <Card className="lg:col-span-2 bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
+      <div className="grid min-w-0 grid-cols-1 gap-5">
+        {/* Stylist Info Card */}
+        <Card className="min-w-0 bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
           <CardHeader className="pb-3 border-b border-border/70">
             <div className="flex items-center justify-between">
               <div>
@@ -215,48 +215,48 @@ export default function StaffProfile() {
             </div>
           </CardHeader>
           <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Username</span>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-start gap-2">
                   <ShieldCheck className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-sm font-semibold text-foreground truncate">
+                  <span className="min-w-0 text-sm font-semibold text-foreground break-all">
                     {user?.userName || 'stylist'}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Assigned Branch</span>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-start gap-2">
                   <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-sm font-semibold text-foreground truncate">
+                  <span className="min-w-0 text-sm font-semibold text-foreground break-words">
                     {staffShopName}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Contact Phone</span>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-start gap-2">
                   <Phone className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-sm font-semibold text-foreground">
+                  <span className="min-w-0 text-sm font-semibold text-foreground break-all">
                     {staffPhone}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Email Address</span>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-start gap-2">
                   <Mail className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-sm font-semibold text-foreground truncate">
+                  <span className="min-w-0 text-sm font-semibold text-foreground break-all">
                     {staffEmail}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Working Hours</span>
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-amber-500 shrink-0" />
@@ -266,7 +266,7 @@ export default function StaffProfile() {
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
+              <div className="min-w-0 p-3.5 rounded-xl bg-muted/40 hover:bg-muted/60 border border-border/60 transition-colors space-y-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">Stylist Credits / Balance</span>
                 <div className="flex items-center gap-2">
                   <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -298,8 +298,8 @@ export default function StaffProfile() {
           </CardContent>
         </Card>
 
-        {/* Right Column: Change Password Card */}
-        <Card className="bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
+        {/* Change Password Card */}
+        <Card className="min-w-0 bg-card border border-border/80 shadow-md rounded-2xl overflow-hidden">
           <CardHeader className="pb-3 border-b border-border/70">
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
@@ -316,7 +316,7 @@ export default function StaffProfile() {
             </div>
           </CardHeader>
           <CardContent className="p-4 sm:p-6">
-            <form onSubmit={handleChangePassword} className="space-y-4">
+            <form onSubmit={handleChangePassword} className="grid max-w-3xl grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-foreground">
                   Current Password
@@ -332,7 +332,7 @@ export default function StaffProfile() {
                   <button
                     type="button"
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -354,7 +354,7 @@ export default function StaffProfile() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -376,7 +376,7 @@ export default function StaffProfile() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -386,7 +386,7 @@ export default function StaffProfile() {
               <Button
                 type="submit"
                 disabled={isChangingPassword}
-                className="w-full h-10 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-xs cursor-pointer text-xs sm:text-sm mt-2"
+                className="w-full h-10 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold shadow-xs cursor-pointer text-xs sm:text-sm mt-2 md:mt-0 md:self-end"
               >
                 <Lock className="h-4 w-4 mr-1.5" />
                 {isChangingPassword ? 'Updating...' : 'Update Password'}

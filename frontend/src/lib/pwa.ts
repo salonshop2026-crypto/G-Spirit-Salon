@@ -120,6 +120,7 @@ export function configurePwaIdentity(kind: PwaAppKind) {
   const manifest = document.querySelector<HTMLLinkElement>('#app-manifest');
   const favicon = document.querySelector<HTMLLinkElement>('#app-favicon');
   const appleIcon = document.querySelector<HTMLLinkElement>('#apple-touch-icon');
+  const appleTitle = document.querySelector<HTMLMetaElement>('#apple-mobile-web-app-title');
   const themeColor = document.querySelector<HTMLMetaElement>('#app-theme-color');
 
   if (manifest) {
@@ -143,6 +144,9 @@ export function configurePwaIdentity(kind: PwaAppKind) {
   }
   if (appleIcon && appleIcon.getAttribute('href') !== selected.appleIcon) {
     appleIcon.setAttribute('href', selected.appleIcon);
+  }
+  if (appleTitle && appleTitle.getAttribute('content') !== selected.name) {
+    appleTitle.setAttribute('content', selected.name);
   }
   if (themeColor && themeColor.getAttribute('content') !== selected.themeColor) {
     themeColor.setAttribute('content', selected.themeColor);

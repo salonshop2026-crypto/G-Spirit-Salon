@@ -4,6 +4,7 @@ import { useTally } from './TallyContext';
 import { useCustomers } from './CustomersContext';
 import { useInventory } from './InventoryContext';
 import { useStaff } from './StaffContext';
+import { useAuth } from './AuthContext-Loginpage';
 
 export interface NotificationItem {
   id: string;
@@ -38,6 +39,15 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   const { customers } = useCustomers();
   const { items: inventoryItems } = useInventory();
   const { employees } = useStaff();
+  const { user } = useAuth();
+  const [calendarTick, setCalendarTick] = useState(() => Date.now());
+
+  // A fresh reminder is generated for every day of the final week in India.
+  // This also advances while a dashboard is left open across midnight.
+  useEffect(() => {
+    const timer = window.setInterval(() => setCalendarTick(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [readIds, setReadIds] = useState<Set<string>>(() => {
     const saved = localStorage.getItem('salon_read_notifications');
@@ -77,6 +87,31 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   // Dynamically compile real-time notifications from all app modules
   const notifications = useMemo(() => {
     const list: NotificationItem[] = [];
+
+    if (user?.role === 'ADMIN' || user?.role === 'MANAGER') {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(calendarTick);
+      const part = (name: string) => parts.find(value => value.type === name)?.value || '';
+      const month = Number(part('month'));
+      const day = Number(part('day'));
+      const hour = Number(part('hour'));
+      const minute = Number(part('minute'));
+      if (month === 3 && day >= 24 && day <= 31 && (day < 31 || hour < 23 || (hour === 23 && minute < 40))) {
+        const id = `financial-year-backup-${user.authUserId || user.userName}-${part('year')}-${part('month')}-${part('day')}`;
+        list.push({
+          id,
+          type: 'staff',
+          title: 'Financial year backup required',
+          message: `Data for 1 Apr ${Number(part('year')) - 1}–31 Mar ${part('year')} is scheduled for cleanup on 31 Mar at 11:40 PM. Download and safely store ${user.role === 'ADMIN' ? 'the all-branch financial-year backup and reports' : 'your branch financial-year backup and reports'} before then.`,
+          time: 'Today',
+          read: readIds.has(id),
+          actionUrl: '/reports',
+          priority: 'high',
+        });
+      }
+    }
 
     // 1. Low Stock Inventory Notifications
     inventoryItems.forEach(item => {
@@ -169,7 +204,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
 
     // Filter out cleared notifications
     return list.filter(item => !clearedIds.has(item.id));
-  }, [inventoryItems, tallyItems, customers, appointments, employees, readIds, clearedIds]);
+  }, [inventoryItems, tallyItems, customers, appointments, employees, readIds, clearedIds, user, calendarTick]);
 
   const unreadCount = useMemo(() => {
     return notifications.filter(n => !n.read).length;
