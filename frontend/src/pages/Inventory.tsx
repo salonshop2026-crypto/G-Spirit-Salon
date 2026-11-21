@@ -1073,7 +1073,13 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
 
       {/* Modal 3: Move Product to (In Used) */}
       <Dialog open={isInUseModalOpen} onOpenChange={setIsInUseModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-sm max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
+        <DialogContent
+          className={cn(
+            "w-[calc(100vw-2rem)] sm:max-w-sm max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl",
+            inUseOnly && "md:max-w-5xl"
+          )}
+          onPointerDownOutside={inUseOnly ? event => event.preventDefault() : undefined}
+        >
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-amber-600 dark:text-amber-400">
               <Flame className="h-5 w-5" />
