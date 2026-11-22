@@ -97,16 +97,20 @@ let validation = async () => manager.result;
 const loginCalls = [];
 const mobileLoginCalls = [];
 const passwordUpdateCalls = [];
+const loadingTransitions = [];
+let removedCachedCredentials = 0;
+let stateSlot = 0;
 const react = {
   createContext: () => ({ Provider: 'provider' }), createElement: (_, props) => { exposed = props.value; },
-  useState: initial => [initial, () => {}], useCallback: fn => fn, useRef: value => ({ current: value }), useEffect: () => {},
+  useState: initial => { const slot = stateSlot++; return [initial, value => { if (slot === 1) loadingTransitions.push(value); }]; },
+  useCallback: fn => fn, useRef: value => ({ current: value }), useEffect: () => {},
 };
 const providerExports = {};
 vm.runInNewContext(ts.transpileModule(auth, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true,
 } }).outputText, {
   exports: providerExports, console, React: react,
-  localStorage: { setItem: () => {}, removeItem: () => {}, getItem: () => { throw new Error('Cached identity must not be read'); } },
+  localStorage: { setItem: () => {}, removeItem: () => { removedCachedCredentials++; }, getItem: () => { throw new Error('Cached identity must not be read'); } },
   require: name => name === 'react' ? react : name === '@/lib/supabase' ? {
     isSupabaseConfigured: true, supabase: { auth: {
       signInWithPassword: async credentials => { loginCalls.push(credentials); return { error: null }; },
@@ -138,6 +142,11 @@ const changed = await exposed.changePassword({ userId: 1, oldPassword: 'old-pass
 assert.equal(changed.success, true, 'A verified current password can be replaced');
 assert.equal(loginCalls[1].password, 'old-password', 'The current password is re-authenticated without modification');
 assert.equal(passwordUpdateCalls[0].password, 'new-password', 'Supabase receives the new password');
+assert.equal(loadingTransitions.includes(true), false, 'Sign-in and password changes keep their forms visible instead of switching to a full-screen loader');
+validation = async () => { throw new Error('Temporary network failure'); };
+const removedBeforeNetworkError = removedCachedCredentials;
+assert.equal(await exposed.checkAndRefreshToken(), false);
+assert.equal(removedCachedCredentials, removedBeforeNetworkError, 'A transient tab session-check failure must not clear the current login');
 validation = () => new Promise(resolve => { releaseValidation = resolve; });
 const pending = exposed.login('real@example.com', 'real-password');
 for (let i = 0; i < 8 && !releaseValidation; i++) await Promise.resolve();

@@ -76,8 +76,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (request !== revision.current) return false;
       updateAuthState(resolved);
       return Boolean(resolved);
-    } catch {
-      if (request === revision.current) updateAuthState(null);
+    } catch (error) {
+      // A temporary network failure must not replace a verified dashboard with
+      // the sign-in screen. SIGNED_OUT and a confirmed missing session still
+      // clear the account through their normal paths.
+      console.warn('[CRM auth] Session check could not complete:', error);
       return false;
     }
   }, [updateAuthState]);
@@ -85,6 +88,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let active = true;
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    // An unreachable auth service must not hold the entire PWA on a spinner.
+    const startupDeadline = setTimeout(() => { if (active) setIsLoading(false); }, 12000);
     const sync = async () => {
       if (loginInProgress.current) return;
       await checkAndRefreshToken();
@@ -107,6 +112,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const interval = setInterval(() => { if (document.visibilityState === 'visible') void sync(); }, 60_000);
     return () => {
       active = false;
+      clearTimeout(startupDeadline);
       ++revision.current;
       subscription?.unsubscribe();
       timers.forEach(clearTimeout);
@@ -120,7 +126,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       timestamp: new Date().toISOString(), error: 'Sign-in Pending' };
     loginInProgress.current = true;
     const loginRequest = ++revision.current;
-    setIsLoading(true);
     try {
       if (!isSupabaseConfigured) throw new Error('Database connection is not configured.');
       const loginId = userName.trim();
@@ -153,11 +158,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error) {
       return { success: false, message: error instanceof Error ? error.message : 'Unable to sign in.', statusCode: 401,
         timestamp: new Date().toISOString(), error: 'Authentication Error' };
-    } finally { loginInProgress.current = false; setIsLoading(false); }
+    } finally { loginInProgress.current = false; }
   };
 
   const changePassword = async (data: { userId: number; oldPassword: string; newPassword: string; confirmPassword: string }) => {
-    setIsLoading(true);
     try {
       if (!data.oldPassword) throw new Error('Enter your current password.');
       if (data.newPassword.length < 6) throw new Error('New password must be at least 6 characters long.');
@@ -177,7 +181,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error) {
       return { success: false, message: error instanceof Error ? error.message : 'Unable to update password.',
         statusCode: 400, timestamp: new Date().toISOString(), error: 'Password Change Error' };
-    } finally { setIsLoading(false); }
+    }
   };
 
   const logout = useCallback(() => {

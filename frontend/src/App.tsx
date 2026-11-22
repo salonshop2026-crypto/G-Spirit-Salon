@@ -123,12 +123,19 @@ const PwaIdentitySync = () => {
     const normalizedInitial = initialKind === 'customer' ? 'public' : initialKind;
 
     // Crossing from one SPA to the other needs a fresh document so Chromium
-    // creates the install prompt from the newly selected manifest.
+    // creates the install prompt from the newly selected manifest. If a host
+    // serves the wrong entry HTML twice, avoid a same-URL reload loop.
+    const reloadKey = 'saloniq:pwa-identity-reload';
     if (normalizedInitial && normalizedInitial !== normalizedKind) {
-      window.location.replace(`${location.pathname}${location.search}${location.hash}`);
-      return;
+      const requestedUrl = window.location.href;
+      if (sessionStorage.getItem(reloadKey) !== requestedUrl) {
+        sessionStorage.setItem(reloadKey, requestedUrl);
+        window.location.replace(`${location.pathname}${location.search}${location.hash}`);
+        return;
+      }
     }
 
+    sessionStorage.removeItem(reloadKey);
     configurePwaIdentity(normalizedKind);
   }, [location.pathname, location.search, location.hash]);
 
