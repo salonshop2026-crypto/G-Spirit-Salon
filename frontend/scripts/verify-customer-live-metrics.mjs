@@ -13,9 +13,11 @@ const migration = read('../supabase/migrations/20261211_customer_live_business_m
 const reusableSchema = read('supabase_schema.sql');
 
 assertIncludes(context, "supabase.rpc('get_customer_live_metrics'", 'live metrics RPC call');
-for (const table of ['appointments', 'tally_items', 'store_orders']) {
-  assertIncludes(context, `table: '${table}'`, `${table} realtime invalidation`);
-}
+assertIncludes(context,
+  "['customers', 'appointments', 'tally_items', 'store_orders']",
+  'customer and business record realtime invalidation',
+);
+assertIncludes(context, 'pollIntervalMs: 60_000', 'missed-event resync');
 assertIncludes(page, 'completedOrdersCount', 'admin completed order metric');
 assertIncludes(page, 'cancelledOrdersCount', 'admin cancelled order metric');
 assertIncludes(page, 'isAdmin &&', 'admin-only order metrics guard');

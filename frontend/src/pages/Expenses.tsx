@@ -1,6 +1,7 @@
 import {collectedReceipts,businessCalendarDate} from '@/utils/reporting';
 import {useTally} from '@/contexts/TallyContext';
 import {useActiveBranch} from '@/hooks/useActiveBranch';
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import React, { useState, useEffect } from 'react';
 import { useStaff } from '@/contexts/StaffContext';
 import { useInventory } from '@/contexts/InventoryContext';
@@ -122,7 +123,7 @@ export default function Expenses() {
   useEffect(() => subscribeToActiveShop(setActiveShopId), []);
 
   const expenseVersion=React.useRef(0);
-  const [loadedExpenseScope,setLoadedExpenseScope]=useState('');
+  const loadedExpenseScopeRef=React.useRef('');
   const expenseMonth = `${selectedYear}-${selectedMonth}-01`;
 
   const loadExpenses = React.useCallback(async () => {
@@ -130,8 +131,9 @@ export default function Expenses() {
       setExpensesLoading(false);
       return;
     }
-    const request=++expenseVersion.current;setLoadedExpenseScope('');
-    setExpensesLoading(true);
+    const request=++expenseVersion.current;
+    // Keep the current cards visible during a background refresh.
+    if (loadedExpenseScopeRef.current !== activeShopId+':'+expenseMonth) setExpensesLoading(true);
     const { data, error } = await supabase
       .from('operational_expenses')
       .select('id, expense_type, reference_id, title, category, amount, quantity, payment_status, expense_date, notes')
@@ -142,12 +144,14 @@ export default function Expenses() {
     if(request!==expenseVersion.current||getActiveShopIdSync()!==activeShopId)return;
     if (error) {
       reportPersistenceError('public.operational_expenses:select', error);
-      toast.error('Could not load live expenses for this shop.');
+      if (loadedExpenseScopeRef.current !== activeShopId+':'+expenseMonth) {
+        toast.error('Could not load live expenses for this shop.');
+      }
       setExpensesLoading(false);
       return;
     }
 
-    setLoadedExpenseScope(activeShopId+':'+expenseMonth);
+    loadedExpenseScopeRef.current=activeShopId+':'+expenseMonth;
     const rows = (data ?? []) as OperationalExpenseRow[];
     const nextMisc: MiscExpense[] = [];
     let nextElectricity = 0;
@@ -193,16 +197,8 @@ export default function Expenses() {
   // Re-read the selected shop/month after any change for this shop so updates,
   // deletes, and inserts all use the same mapping as the initial load.
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    const channel = supabase
-      .channel(`operational-expenses-${activeShopId}-${selectedYear}-${selectedMonth}`)
-      .on('postgres_changes', {
-        // Keep the subscription unfiltered so DELETE events are delivered too;
-        // the follow-up SELECT remains scoped to the active shop and month.
-        event: '*', schema: 'public', table: 'operational_expenses',
-      }, () => { void loadExpenses(); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    // Unfiltered events include DELETE; the read stays scoped to shop/month.
+    return subscribeTableRefresh(['operational_expenses'], loadExpenses, { pollIntervalMs: 60_000 });
   }, [activeShopId, selectedYear, selectedMonth, loadExpenses]);
 
   const saveReferencedExpense = async (
@@ -285,9 +281,10 @@ export default function Expenses() {
     };
     void load();
     const unsubscribe = subscribeToStaffExpenses(() => { void load(); });
-    const channel = supabase.channel(`expense-inventory-${activeShopId}-${Date.now()}`)
-      .on('postgres_changes',{event:'*',schema:'public',table:'inventory_stock_ledger',filter:`shop_id=eq.${activeShopId}`},() => { void load(); }).subscribe();
-    return () => { unsubscribe(); void supabase.removeChannel(channel); };
+    const unsubscribeInventory = subscribeTableRefresh(
+      ['inventory_stock_ledger'], load, { pollIntervalMs: 60_000 },
+    );
+    return () => { unsubscribe(); unsubscribeInventory(); };
   }, [activeShopId, selectedYear, selectedMonth]);
 
   // Add new Miscellaneous Expense

@@ -26,6 +26,7 @@ const servicesCode = readFileSync(servicesPagePath, 'utf8');
 const accountCode = readFileSync(accountPagePath, 'utf8');
 const bookingFormCode = readFileSync(bookingFormPath, 'utf8');
 const appointmentsContextCode = readFileSync(appointmentsContextPath, 'utf8');
+const realtimeRefreshCode = readFileSync(new URL('../src/services/realtimeRefresh.ts', import.meta.url), 'utf8');
 const migrationCode = readFileSync(migrationPath, 'utf8');
 const authenticatedTransactionsMigrationCode = readFileSync(authenticatedTransactionsMigrationPath, 'utf8');
 
@@ -149,10 +150,8 @@ assert(
 console.log('\n--- 4. Admin Dashboard Real-Time Synchronization ---');
 
 assert(
-  appointmentsContextCode.includes('supabase\n      .channel(`public:appointments:${activeShopId}`)') ||
-  (appointmentsContextCode.includes('channel(`public:appointments:') &&
-   appointmentsContextCode.includes('postgres_changes') &&
-   appointmentsContextCode.includes('void loadAppointments()')),
+  /subscribeTableRefresh\(\s*\['appointments'\],\s*loadAppointments/.test(appointmentsContextCode) &&
+  appointmentsContextCode.includes('pollIntervalMs: 60_000'),
   'AppointmentsContext subscribes to Supabase Realtime channel for live appointment changes'
 );
 
@@ -162,8 +161,9 @@ assert(
 );
 
 assert(
-  appointmentsContextCode.includes('window.addEventListener(\'visibilitychange\', handleVisibilityChange)') &&
-  appointmentsContextCode.includes('window.addEventListener(\'focus\', handleVisibilityChange)'),
+  appointmentsContextCode.includes("import { subscribeTableRefresh }") &&
+  realtimeRefreshCode.includes("document.addEventListener('visibilitychange', onVisible)") &&
+  realtimeRefreshCode.includes("window.addEventListener('focus', schedule)"),
   'AppointmentsContext refreshes appointments automatically on window focus and visibility change'
 );
 

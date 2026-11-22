@@ -452,8 +452,24 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener('saloniq_order_status_updated', handleOrderStatusUpdated);
     window.addEventListener('saloniq_order_cancelled', handleOrderCancelled);
 
+    // A suspended PWA can miss socket events; resync without remounting the UI.
+    const resync = () => {
+      if (!active || document.visibilityState === 'hidden' || !scopedShopId) return;
+      void fetchProductsFromSupabase(scopedShopId);
+      void fetchTaxFeeConfigs(scopedShopId);
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') resync(); };
+    window.addEventListener('focus', resync);
+    window.addEventListener('online', resync);
+    document.addEventListener('visibilitychange', onVisible);
+    const poll = window.setInterval(resync, 60_000);
+
     return () => {
       active = false;
+      window.clearInterval(poll);
+      window.removeEventListener('focus', resync);
+      window.removeEventListener('online', resync);
+      document.removeEventListener('visibilitychange', onVisible);
       unsubscribe();
       void supabase.removeChannel(productsChannel);
       if (ordersChannel) void supabase.removeChannel(ordersChannel);

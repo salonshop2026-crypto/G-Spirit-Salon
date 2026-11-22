@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, isUuid, getActiveShopIdSync } from '@/services/salonDataService';
 import { readAllRows } from '@/services/paginatedRead';
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 export interface StaffDailyExpense {
   id: string;
   shopId: number | string;
@@ -57,6 +58,6 @@ export async function deleteStaffExpense(id:string,shopId:number|string=getActiv
 export function subscribeToStaffExpenses(callback:()=>void):()=>void {
   if(typeof window==='undefined')return()=>{};
   const handler=()=>callback();window.addEventListener('saloniq_staff_expenses_updated',handler);
-  const channel=isSupabaseConfigured?supabase.channel('staff-expenses-'+createId()).on('postgres_changes',{event:'*',schema:'public',table:'staff_expenses'},handler).subscribe():null;
-  return()=>{window.removeEventListener('saloniq_staff_expenses_updated',handler);if(channel)void supabase.removeChannel(channel);};
+  const unsubscribe=subscribeTableRefresh(['staff_expenses'],handler,{ pollIntervalMs: 60_000 });
+  return()=>{window.removeEventListener('saloniq_staff_expenses_updated',handler);unsubscribe();};
 }

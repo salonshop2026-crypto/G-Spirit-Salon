@@ -88,13 +88,13 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     return subscribeToActiveShop((newId) => {
       setRecords([]);
+      setLoading(true);
       setActiveShopId(newId);
     });
   }, []);
 
   // Fetch from Supabase if configured
   const refreshAttendance = useCallback(async () => {
-    setLoading(true);
     if (!isSupabaseConfigured) {
       setLoading(false);
       return;
@@ -139,7 +139,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshAttendance();
-    return subscribeTableRefresh(['staff_attendance'],refreshAttendance);
+    return subscribeTableRefresh(['staff_attendance'],refreshAttendance,{ pollIntervalMs: 60_000 });
   }, [refreshAttendance]);
 
   // Mark Present (Staff punch in for today)

@@ -1,15 +1,80 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import {createRequire} from 'node:module';
-const require=createRequire(import.meta.url),ts=require('typescript');
-let tick=0,removed=0,calls=0,release;const pending=new Map(),events=new Map(),rows=[];let status;
-const channel={on:(_,filter,fn)=>{rows.push([filter.table,fn]);return channel;},subscribe:fn=>{status=fn;return channel;}};
-const exports={};new Function('exports','require','window','setTimeout','clearTimeout',ts.transpileModule(fs.readFileSync(new URL('../src/services/realtimeRefresh.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(exports,()=>({isSupabaseConfigured:true,supabase:{channel:()=>channel,removeChannel:()=>{removed++;}}}),{addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)},fn=>{pending.set(++tick,fn);return tick;},id=>pending.delete(id));
-const flush=async()=>{const tasks=[...pending.values()];pending.clear();tasks.forEach(fn=>fn());await Promise.resolve();await Promise.resolve();};
-const cleanup=exports.subscribeTableRefresh(['appointments','purchases'],()=>{calls++;return new Promise(resolve=>{release=resolve;});});
-assert.deepEqual(rows.map(row=>row[0]),['appointments','purchases']);
-status('SUBSCRIBED');rows[0][1]();rows[1][1]();assert.equal(pending.size,1);await flush();assert.equal(calls,1);
-rows[0][1]();await flush();assert.equal(calls,1);release();await Promise.resolve();await flush();assert.equal(calls,2);
-release();await Promise.resolve();events.get('focus')();await flush();assert.equal(calls,3);release();await Promise.resolve();
-events.get('online')();cleanup();await flush();assert.equal(calls,3);assert.equal(events.size,0);assert.equal(removed,1);
-console.log('Realtime refresh checks passed: subscriptions, burst coalescing, serialized refresh, resync and cleanup.');
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const source = readFileSync(new URL('../src/services/realtimeRefresh.ts', import.meta.url), 'utf8');
+const code = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText;
+const listeners = new Map();
+const surface = () => ({
+  addEventListener(name, callback) { listeners.set(name, callback); },
+  removeEventListener(name, callback) {
+    if (listeners.get(name) === callback) listeners.delete(name);
+  },
+});
+const document = { ...surface(), visibilityState: 'visible' };
+const window = { ...surface(), setInterval, clearInterval };
+let channel;
+let removed = false;
+const supabase = {
+  channel() {
+    channel = {
+      handlers: [],
+      on(_kind, _filter, callback) { this.handlers.push(callback); return this; },
+      subscribe(callback) { this.connected = callback; return this; },
+    };
+    return channel;
+  },
+  removeChannel() { removed = true; },
+};
+const exports = {};
+vm.runInNewContext(code, {
+  exports,
+  require: () => ({ supabase, isSupabaseConfigured: true }),
+  document,
+  window,
+  setTimeout,
+  clearTimeout,
+  clearInterval,
+  console,
+});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let refreshes = 0;
+const unsubscribe = exports.subscribeTableRefresh(['appointments'], () => { refreshes++; }, { pollIntervalMs: 300 });
+channel.connected('SUBSCRIBED');
+channel.handlers[0]();
+await wait(200);
+assert.equal(refreshes, 1, 'connect and row event are coalesced');
+document.visibilityState = 'hidden';
+channel.handlers[0]();
+await wait(350);
+assert.equal(refreshes, 1, 'hidden PWA does not poll or redraw');
+document.visibilityState = 'visible';
+listeners.get('visibilitychange')();
+await wait(350);
+assert.ok(refreshes >= 2, 'resumes in the background when visible');
+unsubscribe();
+const before = refreshes;
+await wait(350);
+assert.equal(refreshes, before, 'cleanup stops refreshes');
+assert.equal(removed, true, 'cleanup removes Supabase channel');
+let serialCalls = 0;
+let releaseFirst;
+const unsubscribeSerial = exports.subscribeTableRefresh(['appointments'], () => {
+  serialCalls++;
+  if (serialCalls === 1) return new Promise(resolve => { releaseFirst = resolve; });
+});
+channel.connected('SUBSCRIBED');
+await wait(200);
+channel.handlers[0]();
+await wait(200);
+assert.equal(serialCalls, 1, 'refreshes do not overlap');
+releaseFirst();
+await wait(200);
+assert.equal(serialCalls, 2, 'missed event refreshes after the current request');
+unsubscribeSerial();
+console.log('Realtime refresh checks passed.');

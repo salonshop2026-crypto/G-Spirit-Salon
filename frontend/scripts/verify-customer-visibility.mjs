@@ -210,10 +210,9 @@ assert(fs.existsSync(customersContextPath), 'CustomersContext.tsx exists');
 const customersContextCode = fs.readFileSync(customersContextPath, 'utf8');
 
 assert(
-  customersContextCode.includes('saloniq_customers_realtime') &&
-  customersContextCode.includes('postgres_changes') &&
-  customersContextCode.includes('table: \'customers\''),
-  'Subscribes to Supabase Realtime channel on public.customers'
+  customersContextCode.includes('subscribeTableRefresh(') &&
+  customersContextCode.includes("['customers', 'appointments', 'tally_items', 'store_orders']"),
+  'Subscribes to customer and business-record changes'
 );
 
 assert(

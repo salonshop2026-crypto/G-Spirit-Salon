@@ -1,4 +1,5 @@
 import {writeBrowserCache} from '@/services/browserCache';
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -134,25 +135,13 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void loadCustomers();
 
-    if (!isSupabaseConfigured || !supabase) return;
-
     // Customer profile rows and the business records that feed their live
     // metrics all invalidate the same read model.
-    const channel = supabase
-      .channel('saloniq_customers_realtime')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'customers',
-        },
-        () => { void loadCustomers(); }
-      )
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => { void loadCustomers(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tally_items' }, () => { void loadCustomers(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_orders' }, () => { void loadCustomers(); })
-      .subscribe();
+    const unsubscribe = subscribeTableRefresh(
+      ['customers', 'appointments', 'tally_items', 'store_orders'],
+      loadCustomers,
+      { pollIntervalMs: 60_000 },
+    );
 
     const handleCustomerRegistered = () => {
       void loadCustomers();
@@ -161,9 +150,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
 
     return () => {
       window.removeEventListener('saloniq_customer_registered', handleCustomerRegistered);
-      if (channel) {
-        void supabase.removeChannel(channel);
-      }
+      unsubscribe();
     };
   }, [loadCustomers]);
 

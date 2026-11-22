@@ -1,4 +1,5 @@
 import {writeBrowserCache} from '@/services/browserCache';
+import { subscribeTableRefresh } from '@/services/realtimeRefresh';
 import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -179,17 +180,10 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
     };
     void loadAppointments();
 
-    // 1. Supabase Realtime channel subscription for live appointment synchronization
-    const channel = supabase
-      .channel(`public:appointments:${activeShopId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'appointments' },
-        () => {
-          void loadAppointments();
-        }
-      )
-      .subscribe();
+    // Quiet background resync also catches changes missed while the PWA slept.
+    const unsubscribe = subscribeTableRefresh(
+      ['appointments'], loadAppointments, { pollIntervalMs: 60_000 },
+    );
 
     // 2. Local window event listener for instant same-browser appointment creation and cancellation
     const handleAppointmentCreated = () => {
@@ -202,23 +196,12 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
     window.addEventListener('saloniq_appointment_cancelled', handleAppointmentCancelled);
     window.addEventListener('saloniq_appointment_updated', handleAppointmentCreated);
 
-    // 3. Auto-refresh on window focus and visibility change
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void loadAppointments();
-      }
-    };
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleVisibilityChange);
-
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      unsubscribe();
       window.removeEventListener('saloniq_appointment_created', handleAppointmentCreated);
       window.removeEventListener('saloniq_appointment_cancelled', handleAppointmentCancelled);
       window.removeEventListener('saloniq_appointment_updated', handleAppointmentCreated);
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleVisibilityChange);
     };
   }, [activeShopId]);
 

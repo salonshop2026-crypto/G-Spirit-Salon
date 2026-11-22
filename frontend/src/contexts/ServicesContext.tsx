@@ -134,11 +134,12 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   const [services,setServices]=useState<SalonService[]>([]);
   const serviceLoadVersion=useRef(0);
+  const loadedShopRef=useRef<number | null>(null);
   // Re-load services for a specific shop
   const loadServicesForShop = useCallback(async (shopId: number, failClosed = false, clearExisting = false) => {
     const request=++serviceLoadVersion.current;
     if (clearExisting) setServices([]);
-    setIsLoading(true);
+    if (clearExisting || loadedShopRef.current !== shopId) setIsLoading(true);
     try {
       const cacheKey=getStorageKey(shopId);
       // Fetch fresh services from Supabase if online
@@ -192,6 +193,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
           if(request!==serviceLoadVersion.current||activeShopIdRef.current!==shopId)return;
           setServices(fetched);
+          loadedShopRef.current=shopId;
           localStorage.setItem(cacheKey,JSON.stringify(fetched));
         }
       }
@@ -263,7 +265,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     };
   }, [isPublicCatalog, loadServicesForShop, resolvePublicShopId]);
 
-  useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop);}});return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
+  useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop);}},{ pollIntervalMs: 60_000 });return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
     requireSalonCloudinaryUrl(service.imageUrl || '', 'Service image');
