@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { isStandaloneDisplayMode } from "@/hooks/usePwaInstall";
 import { shopService, ShopRecord } from "@/services/shopService";
 
 export default function ManagerDashboard() {
@@ -216,8 +217,8 @@ export default function ManagerDashboard() {
               />
             </div>
 
-            {/* Links */}
-            <div className="pt-2 text-center text-xs text-muted-foreground flex items-center justify-between font-semibold">
+            {/* Portal switching belongs in the browser, not the installed Manager PWA. */}
+            {!isStandaloneDisplayMode() && <div className="pt-2 text-center text-xs text-muted-foreground flex items-center justify-between font-semibold">
               <button
                 type="button"
                 onClick={() => navigate("/")}
@@ -232,7 +233,7 @@ export default function ManagerDashboard() {
               >
                 Admin Portal â†’
               </button>
-            </div>
+            </div>}
           </CardContent>
         </Card>
       </div>

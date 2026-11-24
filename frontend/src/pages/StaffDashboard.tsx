@@ -22,6 +22,7 @@ import StaffAttendance from "@/components/staff/StaffAttendance";
 import StaffProfile from "@/components/staff/StaffProfile";
 import Inventory from "@/pages/Inventory";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
+import { isStandaloneDisplayMode } from "@/hooks/usePwaInstall";
 
 export default function StaffDashboard() {
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();
@@ -205,8 +206,8 @@ export default function StaffDashboard() {
               />
             </div>
 
-            {/* Links */}
-            <div className="pt-2 text-center text-xs text-muted-foreground flex items-center justify-between font-semibold">
+            {/* Portal switching belongs in the browser, not the installed Staff PWA. */}
+            {!isStandaloneDisplayMode() && <div className="pt-2 text-center text-xs text-muted-foreground flex items-center justify-between font-semibold">
               <button
                 type="button"
                 onClick={() => navigate("/admin")}
@@ -221,7 +222,7 @@ export default function StaffDashboard() {
               >
                 Manager Portal &rarr;
               </button>
-            </div>
+            </div>}
           </CardContent>
         </Card>
       </div>

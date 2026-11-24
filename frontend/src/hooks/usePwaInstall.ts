@@ -16,7 +16,7 @@ declare global {
 
 export type PwaInstallResult = 'accepted' | 'dismissed' | 'ios' | 'unavailable' | 'installed';
 
-const isStandaloneDisplayMode = () => {
+export const isStandaloneDisplayMode = () => {
   if (typeof window === 'undefined') return false;
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
