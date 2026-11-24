@@ -30,6 +30,8 @@ export interface SalonService {
   description: string;
   isActive?: boolean;
   imageUrl?: string;
+  imageUrlMen?: string;
+  imageUrlWomen?: string;
   genderApplicable?: 'Women' | 'Men' | 'Unisex';
   isFeatured?: boolean;
   displayOrder?: number;
@@ -49,10 +51,21 @@ interface ServiceRow {
   description?: string;
   is_active?: boolean;
   photo_url?: string;
+  photo_url_men?: string;
+  photo_url_women?: string;
   gender_applicable?: string;
   is_featured?: boolean;
   display_order?: number;
   badge?: string;
+}
+
+export function serviceImageForGender(service: SalonService, gender: 'Men' | 'Women'): string {
+  if (service.genderApplicable === 'Unisex') {
+    return gender === 'Men'
+      ? service.imageUrlMen || service.imageUrl || ''
+      : service.imageUrlWomen || '';
+  }
+  return service.imageUrl || '';
 }
 
 export const SALON_CATEGORIES = [
@@ -179,6 +192,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
                 description: row.description || '',
                 isActive: row.is_active ?? true,
                 imageUrl: row.photo_url || '',
+                imageUrlMen: row.photo_url_men || '',
+                imageUrlWomen: row.photo_url_women || '',
                 genderApplicable: ((row.gender_applicable === 'FEMALE' || row.gender_applicable === 'Women')
                   ? 'Women'
                   : (row.gender_applicable === 'MALE' || row.gender_applicable === 'Men')
@@ -269,6 +284,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
     requireSalonCloudinaryUrl(service.imageUrl || '', 'Service image');
+    requireSalonCloudinaryUrl(service.imageUrlMen || '', 'Men service image');
+    requireSalonCloudinaryUrl(service.imageUrlWomen || '', 'Women service image');
     if (isPublicCatalog) throw new Error('Catalog mutations are not allowed from public routes.');
     const currentShopId = activeShopIdRef.current;
     const newId = `srv-${Date.now()}`;
@@ -287,6 +304,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       isFeatured: service.isFeatured ?? false,
       displayOrder: Number(service.displayOrder) || 0,
       imageUrl: service.imageUrl || '',
+      imageUrlMen: service.imageUrlMen || '',
+      imageUrlWomen: service.imageUrlWomen || '',
       badge: service.badge,
     };
 
@@ -307,6 +326,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
           gender_applicable: genderDB,
           is_active: newService.isActive ?? true,
           photo_url: newService.imageUrl || null,
+          photo_url_men: newService.imageUrlMen || null,
+          photo_url_women: newService.imageUrlWomen || null,
           is_featured: newService.isFeatured ?? false,
           display_order: newService.displayOrder ?? 0,
           badge: newService.badge || null,
@@ -339,6 +360,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   const updateService = async (id: string, updates: Partial<SalonService>) => {
     if (updates.imageUrl !== undefined) requireSalonCloudinaryUrl(updates.imageUrl, 'Service image');
+    if (updates.imageUrlMen !== undefined) requireSalonCloudinaryUrl(updates.imageUrlMen, 'Men service image');
+    if (updates.imageUrlWomen !== undefined) requireSalonCloudinaryUrl(updates.imageUrlWomen, 'Women service image');
     if (isPublicCatalog) throw new Error('Catalog mutations are not allowed from public routes.');
     const currentShopId = activeShopIdRef.current;
 
@@ -363,6 +386,8 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         if (updates.description !== undefined) payload.description = updates.description;
         if (updates.isActive !== undefined) payload.is_active = updates.isActive;
         if (updates.imageUrl !== undefined) payload.photo_url = updates.imageUrl;
+        if (updates.imageUrlMen !== undefined) payload.photo_url_men = updates.imageUrlMen || null;
+        if (updates.imageUrlWomen !== undefined) payload.photo_url_women = updates.imageUrlWomen || null;
         if (updates.isFeatured !== undefined) payload.is_featured = updates.isFeatured;
         if (updates.displayOrder !== undefined) payload.display_order = updates.displayOrder;
         if (updates.badge !== undefined) payload.badge = updates.badge;

@@ -12,7 +12,12 @@ function load(file){
     'react-router-dom':{Link:({to,children,...props})=>React.createElement('a',{...props,href:to},children),useNavigate:()=>()=>{},useParams:()=>({id:'RFG26QYTYM'})},
     '@/contexts/HeroBannersContext':{useHeroBanners:()=>({activeBanners:[{id:'test',src:'test.jpg'}]})},
     '@/contexts/HomepageContentContext':{useHomepageContent:()=>({director:{},activePromotionalBanners:[],activeSalonSpaces:[],activeShopsCount:0})},
-    '@/contexts/ServicesContext':{useServices:()=>({services,catalogError})},
+    '@/contexts/ServicesContext':{
+      useServices:()=>({services,catalogError}),
+      serviceImageForGender:(service,gender)=>service.genderApplicable==='Unisex'
+        ? (gender==='Men'?(service.imageUrlMen||service.imageUrl||''):(service.imageUrlWomen||''))
+        : (service.imageUrl||''),
+    },
     '@/contexts/StoreContext':{useStore:()=>({products,orders:[]})},
     '@/contexts/CartContext':{useCart:()=>({addToCart:()=>{throw Error('Unexpected cart write');},setIsCartOpen:()=>{}})},
     '@/services/cloudinaryUrl':{optimizedSalonImageUrl:value=>value},

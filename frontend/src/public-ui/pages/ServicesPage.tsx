@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useServices, SalonService } from "@/contexts/ServicesContext";
+import { useServices, SalonService, serviceImageForGender } from "@/contexts/ServicesContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
@@ -97,7 +97,7 @@ export function ServicesPage() {
     priceType: s.priceType,
     priceNotes: s.priceNotes,
     duration: `${s.duration} min`,
-    img: s.imageUrl || '',
+    img: serviceImageForGender(s, gender),
     badge: s.badge as ServiceCardItem["badge"],
     description: s.description,
     category: s.category,
@@ -351,7 +351,7 @@ export function ServicesPage() {
           priceType: s.priceType,
           priceNotes: s.priceNotes,
           duration: `${s.duration} min`,
-          img: s.imageUrl || '',
+          img: serviceImageForGender(s, gender),
           badge: s.badge as ServiceCardItem["badge"],
           description: s.description,
           category: s.category,

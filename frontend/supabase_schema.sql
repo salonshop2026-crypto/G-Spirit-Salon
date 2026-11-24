@@ -28,6 +28,8 @@ create table if not exists public.services (
   total_price numeric(12,2) not null default 0 check (total_price >= 0),
   duration_minutes integer not null default 30 check (duration_minutes > 0),
   gender_applicable text not null default 'UNISEX' check (gender_applicable in ('MALE','FEMALE','UNISEX')),
+  photo_url_men text,
+  photo_url_women text,
   photo_url text, is_active boolean not null default true,
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );

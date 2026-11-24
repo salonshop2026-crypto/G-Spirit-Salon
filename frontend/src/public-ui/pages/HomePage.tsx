@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners, type HeroBanner } from "@/contexts/HeroBannersContext";
 import { useHomepageContent } from "@/contexts/HomepageContentContext";
-import { useServices } from "@/contexts/ServicesContext";
+import { useServices, serviceImageForGender } from "@/contexts/ServicesContext";
 import {
   ChevronRight,
   ChevronLeft,
@@ -230,7 +230,7 @@ export function HomePage() {
         duration: `${s.duration} min`,
         tag: s.badge || (s.isFeatured ? 'Featured' : s.category),
         tagType,
-        img: s.imageUrl || '',
+        img: serviceImageForGender(s, g),
         to: `/services?selected=${encodeURIComponent(s.id)}&serviceName=${encodeURIComponent(s.name)}&gender=${encodeURIComponent(g)}`,
       };
     });

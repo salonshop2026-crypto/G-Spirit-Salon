@@ -42,7 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useServices, SalonService, SALON_CATEGORIES } from '@/contexts/ServicesContext';
+import { useServices, SalonService, SALON_CATEGORIES, serviceImageForGender } from '@/contexts/ServicesContext';
 import { toast } from 'sonner';
 
 export default function ServicesManagement() {
@@ -80,11 +80,13 @@ export default function ServicesManagement() {
   const [formPriceType, setFormPriceType] = useState<'fixed' | 'range' | 'starting' | 'tiered'>('fixed');
   const [formPriceNotes, setFormPriceNotes] = useState('');
   const [formDuration, setFormDuration] = useState<number | string>(30);
-  const [formGender, setFormGender] = useState<'Women' | 'Men' | 'Unisex'>('Unisex');
+  const [formGender, setFormGender] = useState<'Women' | 'Men' | 'Unisex' | ''>('');
   const [formIsFeatured, setFormIsFeatured] = useState(false);
   const [formDisplayOrder, setFormDisplayOrder] = useState<number | string>(0);
   const [formBadge, setFormBadge] = useState<string>('none');
   const [formImageUrl, setFormImageUrl] = useState('');
+  const [formImageUrlMen, setFormImageUrlMen] = useState('');
+  const [formImageUrlWomen, setFormImageUrlWomen] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formIsActive, setFormIsActive] = useState(true);
 
@@ -167,11 +169,13 @@ export default function ServicesManagement() {
     setFormPriceType('fixed');
     setFormPriceNotes('');
     setFormDuration(30);
-    setFormGender('Unisex');
+    setFormGender('');
     setFormIsFeatured(false);
     setFormDisplayOrder(services.length + 1);
     setFormBadge('none');
     setFormImageUrl('');
+    setFormImageUrlMen('');
+    setFormImageUrlWomen('');
     setFormDescription('');
     setFormIsActive(true);
     setIsModalOpen(true);
@@ -202,13 +206,15 @@ export default function ServicesManagement() {
     setFormDisplayOrder(service.displayOrder ?? 0);
     setFormBadge(service.badge || 'none');
     setFormImageUrl(service.imageUrl || '');
+    setFormImageUrlMen(service.imageUrlMen || (service.genderApplicable === 'Unisex' ? service.imageUrl || '' : ''));
+    setFormImageUrlWomen(service.imageUrlWomen || '');
     setFormDescription(service.description || '');
     setFormIsActive(service.isActive !== false);
     setIsModalOpen(true);
   };
 
   // Handle Image File Selection
-  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>, target: 'single' | 'Men' | 'Women') => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -220,7 +226,9 @@ export default function ServicesManagement() {
     try {
       setIsUploadingImage(true);
       const uploadedUrl = await uploadServiceImage(file);
-      setFormImageUrl(uploadedUrl);
+      if (target === 'Men') setFormImageUrlMen(uploadedUrl);
+      else if (target === 'Women') setFormImageUrlWomen(uploadedUrl);
+      else setFormImageUrl(uploadedUrl);
       toast.success('Service photo uploaded!');
     } catch (err) {
       console.error('Image upload failed:', err);
@@ -258,6 +266,15 @@ export default function ServicesManagement() {
       return;
     }
 
+    if (!formGender) {
+      toast.error('Choose Men, Women, or Unisex for this service.');
+      return;
+    }
+
+    const imageUrl = formGender === 'Unisex' ? '' : formImageUrl.trim();
+    const imageUrlMen = formGender === 'Unisex' ? formImageUrlMen.trim() : '';
+    const imageUrlWomen = formGender === 'Unisex' ? formImageUrlWomen.trim() : '';
+
     const finalBadge = formBadge === 'none' ? undefined : formBadge;
     const finalDisplayOrder = Number(formDisplayOrder) || 0;
     const priceMaxNum = formPriceMax !== '' ? Number(formPriceMax) : undefined;
@@ -277,7 +294,7 @@ export default function ServicesManagement() {
           isFeatured: formIsFeatured,
           displayOrder: finalDisplayOrder,
           badge: finalBadge,
-          imageUrl: formImageUrl.trim(),
+          imageUrl, imageUrlMen, imageUrlWomen,
           description: formDescription.trim(),
           isActive: formIsActive,
         });
@@ -295,7 +312,7 @@ export default function ServicesManagement() {
           isFeatured: formIsFeatured,
           displayOrder: finalDisplayOrder,
           badge: finalBadge,
-          imageUrl: formImageUrl.trim(),
+          imageUrl, imageUrlMen, imageUrlWomen,
           description: formDescription.trim(),
           isActive: formIsActive,
         });
@@ -590,9 +607,9 @@ export default function ServicesManagement() {
                   className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted rounded-t-xl select-none cursor-pointer"
                   title="Click to view full service details"
                 >
-                  {service.imageUrl ? (
+                  {serviceImageForGender(service, genderFilter === 'Women' ? 'Women' : 'Men') ? (
                     <img
-                      src={service.imageUrl}
+                      src={serviceImageForGender(service, genderFilter === 'Women' ? 'Women' : 'Men')}
                       alt={service.name}
                       loading="lazy"
                       className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
@@ -606,7 +623,7 @@ export default function ServicesManagement() {
                       }}
                     />
                   ) : null}
-                  <div className={`img-fallback absolute inset-0 h-full w-full flex flex-col items-center justify-center text-muted-foreground/50 bg-muted/70 ${service.imageUrl ? 'hidden' : ''}`}>
+                  <div className={`img-fallback absolute inset-0 h-full w-full flex flex-col items-center justify-center text-muted-foreground/50 bg-muted/70 ${serviceImageForGender(service, genderFilter === 'Women' ? 'Women' : 'Men') ? 'hidden' : ''}`}>
                     <Scissors className="h-6 w-6 sm:h-8 sm:w-8 stroke-1 text-muted-foreground/60" />
                     <span className="text-[9px] sm:text-[10px] mt-1 font-medium">No Image</span>
                   </div>
@@ -834,14 +851,21 @@ export default function ServicesManagement() {
               {/* Gender Applicability */}
               <div className="space-y-1">
                 <Label htmlFor="srv-gender" className="text-xs font-semibold">
-                  Gender Applicability
+                  Gender Applicability <span className="text-destructive">*</span>
                 </Label>
                 <Select
                   value={formGender}
-                  onValueChange={(val: 'Women' | 'Men' | 'Unisex') => setFormGender(val)}
+                  onValueChange={(val: 'Women' | 'Men' | 'Unisex') => {
+                    if (val === 'Unisex' && formGender === 'Men') setFormImageUrlMen(formImageUrl);
+                    if (val === 'Unisex' && formGender === 'Women') setFormImageUrlWomen(formImageUrl);
+                    if (formGender === 'Unisex' && val === 'Men') setFormImageUrl(formImageUrlMen);
+                    if (formGender === 'Unisex' && val === 'Women') setFormImageUrl(formImageUrlWomen);
+                    if (formGender !== 'Unisex' && val !== 'Unisex' && formGender !== val) setFormImageUrl('');
+                    setFormGender(val);
+                  }}
                 >
                   <SelectTrigger id="srv-gender" className="text-xs h-9 rounded-lg">
-                    <SelectValue placeholder="Gender" />
+                    <SelectValue placeholder="Select Men, Women, or Unisex" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Unisex">Unisex (Both Women & Men)</SelectItem>
@@ -995,8 +1019,10 @@ export default function ServicesManagement() {
             {/* Service Image Section */}
             <div className="space-y-2 pt-1 border-t border-border/40">
               <Label htmlFor="srv-image-file" className="text-xs font-semibold">
-                Service Image (Recommended 4:3 or 16:9)
+                {formGender === 'Unisex' ? 'Men Service Image' : 'Service Image'} (Recommended 4:3 or 16:9)
               </Label>
+
+              {formGender === 'Unisex' && <p className="text-xs text-muted-foreground">This service appears in both catalogs. Upload a separate image for each; the Men image will never be shown in Women.</p>}
 
               <div className="space-y-1 max-w-xl">
                 <span className="text-[11px] text-muted-foreground">
@@ -1008,7 +1034,7 @@ export default function ServicesManagement() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={isUploadingImage}
-                    onChange={handleImageFileChange}
+                    onChange={(event) => handleImageFileChange(event, formGender === 'Unisex' ? 'Men' : 'single')}
                     aria-describedby="srv-image-hint"
                     className="text-xs file:text-xs file:font-semibold file:border-0 file:bg-primary/10 file:text-primary file:rounded-md h-9"
                   />
@@ -1024,11 +1050,11 @@ export default function ServicesManagement() {
               </div>
 
               {/* Image Preview */}
-              {formImageUrl && (
+              {(formGender === 'Unisex' ? formImageUrlMen : formImageUrl) && (
                 <div className="relative mt-2 rounded-xl overflow-hidden border border-border aspect-16/9 max-w-xs bg-muted">
                   <img
-                    src={formImageUrl}
-                    alt="Service Preview"
+                    src={formGender === 'Unisex' ? formImageUrlMen : formImageUrl}
+                    alt={formGender === 'Unisex' ? 'Men service preview' : 'Service preview'}
                     className="h-full w-full object-cover"
                   />
                   <Button
@@ -1036,13 +1062,31 @@ export default function ServicesManagement() {
                     variant="destructive"
                     size="icon"
                     className="h-6 w-6 absolute top-1.5 right-1.5 rounded-full shadow-xs"
-                    onClick={() => setFormImageUrl('')}
+                    onClick={() => formGender === 'Unisex' ? setFormImageUrlMen('') : setFormImageUrl('')}
                   >
                     <XCircle className="h-4 w-4" />
                   </Button>
                 </div>
               )}
             </div>
+
+            {formGender === 'Unisex' && <div className="space-y-2 border-t border-border/40 pt-3">
+              <Label htmlFor="srv-image-women" className="text-xs font-semibold">Women Service Image (Recommended 4:3 or 16:9)</Label>
+              <Input
+                id="srv-image-women"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={isUploadingImage}
+                onChange={(event) => handleImageFileChange(event, 'Women')}
+                className="max-w-xl text-xs file:text-xs file:font-semibold file:border-0 file:bg-primary/10 file:text-primary file:rounded-md h-9"
+              />
+              {formImageUrlWomen && <div className="relative aspect-16/9 max-w-xs overflow-hidden rounded-xl border border-border bg-muted">
+                <img src={formImageUrlWomen} alt="Women service preview" className="h-full w-full object-cover" />
+                <Button type="button" variant="destructive" size="icon" className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full" onClick={() => setFormImageUrlWomen('')}>
+                  <XCircle className="h-4 w-4" />
+                </Button>
+              </div>}
+            </div>}
 
             {/* Description */}
             <div className="space-y-1">
