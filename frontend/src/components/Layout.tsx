@@ -217,7 +217,7 @@ export default function Layout({ children }: LayoutProps) {
     });
   };
 
-  const [branches, setBranches] = useState<Array<{ id: number; name: string }>>([]);
+  const [branches, setBranches] = useState<Array<{ id: number; name: string; isAvailable: boolean }>>([]);
   const [selectedBranch, setSelectedBranch] = useState('Your Salon');
   const location = useLocation();
   const navigate = useNavigate();
@@ -305,10 +305,11 @@ export default function Layout({ children }: LayoutProps) {
     let active = true;
     void (async () => {
       try {
-        const { data, error } = await supabase.from('shops').select('id, shop_name').eq('is_available', true).order('id');
+        // Admins must be able to manage a closed shop, including the main branch.
+        const { data, error } = await supabase.from('shops').select('id, shop_name, is_available').order('id');
         if (error) throw error;
         if (!active) return;
-        const available = (data || []).map(shop => ({ id: Number(shop.id), name: shop.shop_name }));
+        const available = (data || []).map(shop => ({ id: Number(shop.id), name: shop.shop_name, isAvailable: shop.is_available !== false }));
         setBranches(available);
         const current = available.find(branch => branch.id === getActiveShopIdSync()) || available[0];
         if (current) {
@@ -683,7 +684,7 @@ export default function Layout({ children }: LayoutProps) {
                       <DropdownMenuLabel className="text-[11px] font-bold uppercase tracking-wider text-amber-400 p-0">
                         Select Salon Branch
                       </DropdownMenuLabel>
-                      <span className="text-[10px] text-gray-400 font-medium">({branches.length} available)</span>
+                      <span className="text-[10px] text-gray-400 font-medium">({branches.length} branches)</span>
                     </div>
                     <DropdownMenuSeparator className="bg-gray-800 md:bg-border my-1" />
                     <div className="max-h-64 overflow-y-auto space-y-0.5">
@@ -716,6 +717,7 @@ export default function Layout({ children }: LayoutProps) {
                                 {branch.name}
                               </span>
                             </span>
+                            {!branch.isAvailable && <span className="text-[10px] text-amber-500 shrink-0">Closed</span>}
                             {isSelected && (
                               <Check className="h-3.5 w-3.5 text-[#22c55e] shrink-0" />
                             )}

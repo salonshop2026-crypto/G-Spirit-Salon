@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useStaff } from '@/contexts/StaffContext';
 import { getActiveShopIdSync, subscribeToActiveShop } from '@/services/salonDataService';
+import { shopService } from '@/services/shopService';
 import {
   StaffDailyExpense,
   fetchStaffExpenses,
@@ -134,6 +135,16 @@ export default function StaffExpenses() {
   // Expenses State for the current branch
   const [branchExpenses, setBranchExpenses] = useState<StaffDailyExpense[]>([]);
   const [isLoadingList, setIsLoadingList] = useState<boolean>(false);
+  const [branchName, setBranchName] = useState<string>(() => `Branch #${activeShopId}`);
+
+  useEffect(() => {
+    let active = true;
+    setBranchName(`Branch #${activeShopId}`);
+    void shopService.getShopById(String(activeShopId))
+      .then((shop) => { if (active && shop?.name) setBranchName(shop.name); })
+      .catch((error) => console.error('Could not load branch name for expenses:', error));
+    return () => { active = false; };
+  }, [activeShopId]);
 
   // Month-Year for filter
   const currentMonthPrefix = useMemo(() => {
@@ -219,11 +230,6 @@ export default function StaffExpenses() {
       toast.error('Failed to delete expense: ' + (err instanceof Error ? err.message : 'Unknown error'));
     }
   };
-
-  // Get Shop Name
-  const branchName = useMemo(() => {
-    return 'Glow & Style Salon (Shop 1)';
-  }, [activeShopId]);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground">
@@ -411,18 +417,18 @@ export default function StaffExpenses() {
         {/* Right Column: Recent Branch Expenses List */}
         <div className="lg:col-span-7 space-y-4">
           <Card className="border border-border/80 shadow-md">
-            <CardHeader className="pb-3 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Coins className="h-4 w-4 text-amber-500" />
+            <CardHeader className="pb-3 flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <CardTitle className="text-base font-bold flex items-start gap-2">
+                  <Coins className="h-4 w-4 shrink-0 text-amber-500" />
                   Recent Branch Expenses
                 </CardTitle>
-                <CardDescription className="text-xs">
+                <CardDescription className="text-xs break-words">
                   Expenses recorded for {branchName}
                 </CardDescription>
               </div>
 
-              <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/30">
+              <Badge variant="outline" className="shrink-0 text-xs bg-amber-500/10 text-amber-500 border-amber-500/30">
                 {branchExpenses.length} Records
               </Badge>
             </CardHeader>
@@ -442,33 +448,33 @@ export default function StaffExpenses() {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-[500px] overflow-y-auto">
                   {branchExpenses.map((exp) => (
                     <div
                       key={exp.id}
-                      className="p-3 rounded-xl border border-border/70 bg-card hover:border-amber-500/30 transition-colors flex items-center justify-between gap-3"
+                      className="min-w-0 p-3 rounded-xl border border-border/70 bg-card hover:border-amber-500/30 transition-colors flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-foreground font-mono">
+                      <div className="min-w-0 space-y-2 sm:space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="shrink-0 text-xs font-bold text-foreground font-mono">
                             {exp.date}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                          <span className="max-w-full break-words text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
                             {exp.category}
                           </span>
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5">
-                            <CheckCircle2 className="h-3 w-3" /> Synced
+                          <span className="shrink-0 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5">
+                            <CheckCircle2 className="h-3 w-3 shrink-0" /> Synced
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span className="min-w-0 break-words font-medium text-foreground">
                             {exp.staffName || 'Staff Member'}
                           </span>
                           {exp.note && (
                             <>
-                              <span>•</span>
-                              <span className="truncate max-w-[220px] text-muted-foreground italic">
+                              <span className="hidden sm:inline">•</span>
+                              <span className="min-w-0 basis-full break-words text-muted-foreground italic sm:basis-auto">
                                 "{exp.note}"
                               </span>
                             </>
@@ -476,7 +482,7 @@ export default function StaffExpenses() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex w-full items-center justify-between gap-3 border-t border-border/60 pt-2 sm:w-auto sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
                         <span className="text-sm font-black text-rose-500 font-mono">
                           -₹{exp.amount.toLocaleString('en-IN')}
                         </span>
@@ -487,8 +493,9 @@ export default function StaffExpenses() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(exp.id, exp.amount)}
-                            className="h-8 w-8 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                            className="h-10 w-10 shrink-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer sm:h-8 sm:w-8"
                             title="Delete expense"
+                            aria-label={`Delete ${exp.category} expense of ₹${exp.amount.toLocaleString('en-IN')}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
