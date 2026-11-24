@@ -1,10 +1,7 @@
-const configuredApiUrl = (import.meta.env.VITE_API_URL || '/api').trim();
-
-export const apiBaseUrl = configuredApiUrl.replace(/\/$/, '');
+// The CRM API is hosted alongside each dashboard, including the local Vite server.
+// An old localhost:8080 setting sent uploads to a server that is not running.
+export const apiBaseUrl = '/api';
 export const demoModeEnabled = false;
-if (import.meta.env.PROD && /localhost|127\.0\.0\.1/i.test(apiBaseUrl)) {
-  console.warn('VITE_API_URL targets localhost in a production build');
-}
 
 export function requireDemoMode(): void {
   if (!demoModeEnabled) throw new Error('Demo authentication is disabled');

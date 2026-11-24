@@ -21,8 +21,9 @@ export default defineConfig({
     name: 'salon-local-api',
     configureServer(server) {
       const env=loadEnv(server.config.mode,server.config.root,'');
+      const backendEnv=loadEnv(server.config.mode,path.resolve(server.config.root,'../backend'),'');
       for(const key of ['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_SECRET_KEY','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY','CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET','API_ALLOWED_ORIGINS']) {
-        if(process.env[key]===undefined&&env[key])process.env[key]=env[key];
+        if(process.env[key]===undefined&&(env[key]||backendEnv[key]))process.env[key]=env[key]||backendEnv[key];
       }
       server.middlewares.use((req,res,next)=>{
         const path=(req.url||'').split('?')[0];

@@ -283,6 +283,9 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   useEffect(()=>{let active=true;const unsubscribe=subscribeTableRefresh(['services'],async()=>{const shop=isPublicCatalog?await resolvePublicShopId():activeShopIdRef.current;if(active){activeShopIdRef.current=shop;await loadServicesForShop(shop);}},{ pollIntervalMs: 60_000 });return()=>{active=false;unsubscribe();};},[isPublicCatalog,loadServicesForShop,resolvePublicShopId]);
 
   const addService = async (service: Omit<SalonService, 'id'>): Promise<SalonService> => {
+    if (service.genderApplicable !== 'Men' && service.genderApplicable !== 'Women') {
+      throw new Error('Choose Men or Women before adding a service.');
+    }
     requireSalonCloudinaryUrl(service.imageUrl || '', 'Service image');
     requireSalonCloudinaryUrl(service.imageUrlMen || '', 'Men service image');
     requireSalonCloudinaryUrl(service.imageUrlWomen || '', 'Women service image');
@@ -300,7 +303,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       variants: service.variants,
       duration: Number(service.duration) || 30,
       category: service.category || 'Hair Cut',
-      genderApplicable: service.genderApplicable || 'Unisex',
+      genderApplicable: service.genderApplicable,
       isFeatured: service.isFeatured ?? false,
       displayOrder: Number(service.displayOrder) || 0,
       imageUrl: service.imageUrl || '',

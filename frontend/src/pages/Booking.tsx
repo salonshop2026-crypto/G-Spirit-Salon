@@ -215,6 +215,7 @@ export default function Booking() {
   const [editingService, setEditingService] = useState<SalonService | null>(null);
   const [newServiceForm, setNewServiceForm] = useState({
     name: '',
+    genderApplicable: '' as 'Men' | 'Women' | '',
     category: 'Hair Services',
     price: 300,
     duration: 30,
@@ -478,8 +479,13 @@ export default function Booking() {
       toast.error('Please enter a service name');
       return;
     }
+    if (!newServiceForm.genderApplicable) {
+      toast.error('Choose Men or Women for this service.');
+      return;
+    }
     await addService({
       name: newServiceForm.name.trim(),
+      genderApplicable: newServiceForm.genderApplicable,
       category: newServiceForm.category,
       price: Number(newServiceForm.price) || 200,
       duration: Number(newServiceForm.duration) || 30,
@@ -488,6 +494,7 @@ export default function Booking() {
     });
     setNewServiceForm({
       name: '',
+      genderApplicable: '',
       category: 'Hair Services',
       price: 300,
       duration: 30,
@@ -1690,6 +1697,20 @@ export default function Booking() {
                 {SALON_CATEGORIES.filter(c => c !== 'All').map(c => (
                   <option key={c} value={c}>{c}</option>
                 ))}
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs font-semibold" htmlFor="booking-service-gender">Service For</Label>
+              <select
+                id="booking-service-gender"
+                required
+                value={newServiceForm.genderApplicable}
+                onChange={(e) => setNewServiceForm({ ...newServiceForm, genderApplicable: e.target.value as 'Men' | 'Women' | '' })}
+                className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 mt-1"
+              >
+                <option value="">Select Men or Women</option>
+                <option value="Men">Men</option>
+                <option value="Women">Women</option>
               </select>
             </div>
             <div>

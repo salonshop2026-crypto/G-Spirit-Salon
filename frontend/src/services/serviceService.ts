@@ -8,7 +8,7 @@ export interface RegisterServiceRequest {
   totalPrice?: number;
   durationMinutes?: number;
   category?: string;
-  genderApplicable?: 'MALE' | 'FEMALE' | 'UNISEX';
+  genderApplicable?: 'MALE' | 'FEMALE';
 }
 
 export interface ApiResponse<T = unknown> {
@@ -23,6 +23,9 @@ export interface ApiResponse<T = unknown> {
 export const serviceService = {
   registerService: async (serviceData: RegisterServiceRequest, photoFile: File | null, token?: string) => {
     try {
+      if (serviceData.genderApplicable !== 'MALE' && serviceData.genderApplicable !== 'FEMALE') {
+        throw new Error('Choose Men or Women before adding a service.');
+      }
       if (isSupabaseConfigured) {
         let photoUrl = '';
         if (photoFile) {
@@ -37,7 +40,7 @@ export const serviceService = {
             description: serviceData.description || '',
             total_price: serviceData.totalPrice || 0,
             duration_minutes: serviceData.durationMinutes || 30,
-            gender_applicable: serviceData.genderApplicable || 'UNISEX',
+            gender_applicable: serviceData.genderApplicable,
             photo_url: photoUrl,
           },
         ]).select().single();

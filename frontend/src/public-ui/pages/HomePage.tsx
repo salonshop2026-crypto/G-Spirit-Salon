@@ -194,10 +194,7 @@ export function HomePage() {
 
   const dynamicGenderCatalog = useMemo<FeaturedServiceItem[]>(() => {
     const active = liveServices.filter(s => s.isActive !== false);
-    const forGender = active.filter(s => {
-      const gen = s.genderApplicable || 'Unisex';
-      return gen === g || gen === 'Unisex';
-    });
+    const forGender = active.filter(s => s.genderApplicable === g);
 
     const sorted = [...forGender].sort((a, b) => {
       const orderA = a.displayOrder ?? 0;

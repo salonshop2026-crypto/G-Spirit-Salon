@@ -149,7 +149,7 @@ export function ServicesPage() {
       const paramLower = selectedParam.toLowerCase();
       if (paramLower === 'm-cut') {
         found = services.find(
-          (s) => s.isActive !== false && (s.name.includes('Dry hair Cut') || s.name.includes('Hair Cut')) && (s.genderApplicable === 'Men' || s.genderApplicable === 'Unisex')
+          (s) => s.isActive !== false && (s.name.includes('Dry hair Cut') || s.name.includes('Hair Cut')) && s.genderApplicable === 'Men'
         );
       } else if (paramLower === 'm-beard') {
         found = services.find((s) => s.isActive !== false && s.category === 'Beard & Shave');
@@ -163,7 +163,7 @@ export function ServicesPage() {
         found = services.find((s) => s.isActive !== false && s.category === 'Colour');
       } else if (paramLower === 'w-cut') {
         found = services.find(
-          (s) => s.isActive !== false && (s.name.includes('Female') || s.category === 'Hair Cut') && (s.genderApplicable === 'Women' || s.genderApplicable === 'Unisex')
+          (s) => s.isActive !== false && (s.name.includes('Female') || s.category === 'Hair Cut') && s.genderApplicable === 'Women'
         );
       } else if (paramLower === 'w-facial') {
         found = services.find((s) => s.isActive !== false && (s.category === 'Skin & Facial' || s.name.includes('Facial')));
@@ -200,10 +200,7 @@ export function ServicesPage() {
     const activeServices = sourceServices.filter((s) => s.isActive !== false);
 
     // 2. Filter by gender applicability
-    const genderServices = activeServices.filter((s) => {
-      const g = s.genderApplicable || "Unisex";
-      return g === gender || g === "Unisex";
-    });
+    const genderServices = activeServices.filter((s) => s.genderApplicable === gender);
 
     // 3. Sort by display order
     const sortedServices = [...genderServices].sort((a, b) => {

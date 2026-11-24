@@ -102,6 +102,7 @@ export default function Schedule() {
   const { customers } = useCustomers();
   const [newService, setNewService] = useState<Omit<Service, 'id'>>({
     name: '',
+    genderApplicable: undefined,
     duration: 30,
     price: 0,
     category: 'hair',
@@ -1802,9 +1803,32 @@ export default function Schedule() {
                         />
                       </div>
                     </div>
+                    <div>
+                      <Label htmlFor="schedule-service-gender">Service For</Label>
+                      <select
+                        id="schedule-service-gender"
+                        value={(editingService?.genderApplicable || newService.genderApplicable) ?? ''}
+                        onChange={(event) => {
+                          const gender = event.target.value as 'Men' | 'Women';
+                          editingService
+                            ? setEditingService({ ...editingService, genderApplicable: gender })
+                            : setNewService({ ...newService, genderApplicable: gender });
+                        }}
+                        className="w-full h-10 rounded-md border border-input bg-background px-3"
+                      >
+                        <option value="">Select Men or Women</option>
+                        <option value="Men">Men</option>
+                        <option value="Women">Women</option>
+                      </select>
+                    </div>
                     <div className="flex space-x-2 pt-2">
                       <Button
                         onClick={() => {
+                          if ((editingService?.genderApplicable || newService.genderApplicable) !== 'Men'
+                            && (editingService?.genderApplicable || newService.genderApplicable) !== 'Women') {
+                            toast.error('Choose Men or Women for this service.');
+                            return;
+                          }
                           if (editingService) {
                             updateService(editingService.id, editingService);
                             setEditingService(null);
@@ -1817,6 +1841,7 @@ export default function Schedule() {
                             addService(newServiceObj);
                             setNewService({
                               name: '',
+                              genderApplicable: undefined,
                               duration: 30,
                               price: 0,
                               category: 'hair',

@@ -34,6 +34,9 @@ create table if not exists public.services (
   created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 
+create unique index if not exists services_shop_name_gender_uidx
+  on public.services (shop_id, service_name, gender_applicable);
+
 create table if not exists public.staff_members (
   id uuid primary key default uuid_generate_v4(),
   shop_id bigint not null references public.shops(id) on delete cascade,
