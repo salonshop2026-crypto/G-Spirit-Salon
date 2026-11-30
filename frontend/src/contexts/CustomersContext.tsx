@@ -4,6 +4,7 @@ import {readAllRows} from '@/services/paginatedRead';
 import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createId, getActiveShopId, getActiveShopIdSync, isManagerShopLocked, subscribeToActiveShop, reportPersistenceError } from '@/services/salonDataService';
+import { useLocation } from 'react-router-dom';
 import { requireSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
@@ -65,6 +66,7 @@ const normalizeCustomerEmail = (email?: string | null) => (email || '').trim().t
 
 export function CustomersProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const [customers, setCustomers] = useState<Customer[]>(() => []);
   const [activeShopId, setActiveShopIdState] = useState<number>(() => getActiveShopIdSync());
 
@@ -106,8 +108,8 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
         const metric = metricsByCustomer.get(row.id);
         return {
           id: row.id,
-          name: row.name,
-          phone: row.phone,
+          name: row.name || 'Customer',
+          phone: row.phone || '',
           email: row.email || '',
           gender: (row.gender === 'male' || row.gender === 'female' ? row.gender : 'female') as Customer['gender'],
           dob: row.dob || null,
@@ -117,7 +119,7 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
           lastVisit: metric ? (metric.last_visit || '') : (row.last_visit || ''),
           completedOrdersCount: Number(metric?.completed_orders_count || 0),
           cancelledOrdersCount: Number(metric?.cancelled_orders_count || 0),
-          preferredServices: row.preferred_services || [],
+          preferredServices: Array.isArray(row.preferred_services) ? row.preferred_services : [],
           notes: row.notes || '',
           photo: row.photo || '',
           createdAt: row.created_at,
@@ -397,8 +399,9 @@ export function CustomersProvider({ children }: { children: ReactNode }) {
 
   const isLocked = isManagerShopLocked();
   // Dashboard metrics always follow the branch selector, including for admins.
-  const branchCustomers = customers.filter(c => Number(c.shopId || 1) === activeShopId);
-  const visibleCustomers = isLocked
+  const branchCustomers = customers.filter(c => Number(c.shopId) === activeShopId);
+  const isDashboard = pathname.startsWith('/admin') || pathname.startsWith('/manager') || pathname.startsWith('/staff');
+  const visibleCustomers = isLocked || isDashboard
     ? branchCustomers
     : customers;
 

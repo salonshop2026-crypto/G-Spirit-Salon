@@ -153,6 +153,7 @@ export const initialTaxFeeConfigs: StoreTaxFeeConfig[] = [
 export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const isPublicStore = !location.pathname.startsWith('/admin') &&
+                        !location.pathname.startsWith('/manager') &&
                         !location.pathname.startsWith('/store') &&
                         !location.pathname.startsWith('/schedule') &&
                         !location.pathname.startsWith('/staff') &&
@@ -237,6 +238,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         const query = supabase.from('store_tax_fee_configs').select('*').order('created_at', { ascending: true });
         if (shopId) query.or(`shop_id.is.null,shop_id.eq.${shopId}`);
         const { data, error } = await query;
+        if (!isPublicStore && shopId !== getActiveShopIdSync()) return;
         if (!error && Array.isArray(data) && data.length > 0) {
           const mapped: StoreTaxFeeConfig[] = data.map((row: TaxFeeRow) => ({
             id: String(row.id),
@@ -270,6 +272,8 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         ? Promise.resolve({ data: [], error: null })
         : readAllRows<StoreOrderRow>(supabase.from('store_orders').select('*, store_order_items(*)',{count:'exact'}).eq('shop_id', shopId).order('created_at', { ascending: false }).order('id'));
       const [{ data: productRows, error: productError }, { data: orderRows, error: orderError }] = await Promise.all([productQuery, orderQuery]);
+
+      if (!isPublicStore && shopId !== getActiveShopIdSync()) return;
 
       if (productError) throw productError;
       if (orderError) throw orderError;
@@ -359,6 +363,8 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
         .eq('shop_id', scopedShopId)
         .order('created_at', { ascending: false }).order('id'));
 
+      if (scopedShopId !== getActiveShopIdSync()) return;
+
       if (orderError) throw orderError;
       if (orderRows) {
         const fetchedOrders: StoreOrder[] = orderRows.map((row: StoreOrderRow) => ({
@@ -412,6 +418,7 @@ export const StoreProvider = ({ children }: { children: ReactNode }) => {
 
     const unsubscribe = isPublicStore ? () => undefined : subscribeToActiveShop((shopId) => {
       setOrders([]);
+      setProducts([]);
       setScopedShopId(shopId);
       void fetchProductsFromSupabase(shopId);
       void fetchTaxFeeConfigs(shopId);

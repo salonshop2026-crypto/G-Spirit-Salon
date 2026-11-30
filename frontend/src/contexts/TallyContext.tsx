@@ -25,7 +25,7 @@ const TallyContext = createContext<TallyContextType | undefined>(undefined);
 const mapRow = (row: TallyRow): TallyItem => ({
   id: row.id, appointmentId: row.appointment_id, date: row.entry_date, time: toDisplayTime(row.entry_time),
   customerName: row.customer_name, customerPhone: row.customer_phone || '', staffName: row.staff_name || '',
-  services: row.services || [], totalCost: Number(row.total_cost || 0), paymentMethod: row.payment_method,
+  services: Array.isArray(row.services) ? row.services : [], totalCost: Number(row.total_cost || 0), paymentMethod: row.payment_method,
   paymentStatus: row.payment_status, paymentDate: row.payment_date || '', upiTransactionId: row.upi_transaction_id,
   shopId: String(row.shop_id),
 });

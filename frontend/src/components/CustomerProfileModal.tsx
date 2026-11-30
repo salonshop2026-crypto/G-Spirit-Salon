@@ -35,6 +35,10 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   if (!providedCustomer) return null;
   const customer = customers.find(item => item.id === providedCustomer.id && item.shopId === providedCustomer.shopId)
     || providedCustomer;
+  const customerAppointments = appointments
+    .filter(appointment => String(appointment.shopId) === String(customer.shopId)
+      && (appointment.customerId === customer.id || (!appointment.customerId && appointment.phone === customer.phone)))
+    .sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`));
 
   // Filter pending tally items for this customer
   const pendingTallyItems = tallyItems.filter(
@@ -66,9 +70,11 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     ? [
         {
           id: 'p-default',
-          date: customer.lastVisit ? new Date(customer.lastVisit).toISOString().split('T')[0] : '2026-09-20',
+          date: customer.lastVisit && Number.isFinite(new Date(customer.lastVisit).getTime())
+            ? new Date(customer.lastVisit).toISOString().split('T')[0]
+            : 'Date unavailable',
           time: 'Today',
-          services: customer.preferredServices.join(', ') || 'Pending Services',
+          services: (Array.isArray(customer.preferredServices) ? customer.preferredServices : []).join(', ') || 'Pending Services',
           staff: 'Assigned Stylist',
           amount: customer.pendingAmount || 0,
         },
@@ -164,8 +170,8 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
           <div className="p-3 bg-muted/40 rounded-xl border text-center">
             <div className="text-lg font-bold text-foreground">
-              {customer.lastVisit 
-                ? `${Math.floor((Date.now() - new Date(customer.lastVisit).getTime()) / (1000 * 60 * 60 * 24))}d` 
+              {customer.lastVisit && Number.isFinite(new Date(customer.lastVisit).getTime())
+                ? `${Math.max(0, Math.floor((Date.now() - new Date(customer.lastVisit).getTime()) / (1000 * 60 * 60 * 24)))}d`
                 : 'N/A'}
             </div>
             <div className="text-[10px] text-muted-foreground uppercase font-semibold">Days Ago</div>
@@ -248,23 +254,20 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
           {/* Visit History */}
           <TabsContent value="history" className="pt-3 space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recent Appointments & Orders</h4>
-            <div className="p-4 border rounded-xl bg-muted/20 text-xs space-y-2">
-              <div className="flex justify-between items-center pb-2 border-b">
-                <div>
-                  <p className="font-bold">Haircut & Styling</p>
-                  <p className="text-muted-foreground text-[11px]">Completed • 15 Sep 2026</p>
-                </div>
-                <span className="font-bold text-emerald-600">₹1,500 Paid</span>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Branch Appointment History</h4>
+            {customerAppointments.length ? (
+              <div className="max-h-56 space-y-2 overflow-y-auto">
+                {customerAppointments.map(appointment => (
+                  <div key={appointment.id} className="flex items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground">{appointment.date} · {appointment.time}</p>
+                      <p className="capitalize text-muted-foreground">{appointment.status.replace(/_/g, ' ')} · {appointment.paymentStatus || 'pending payment'}</p>
+                    </div>
+                    <span className="shrink-0 font-bold text-foreground">₹{Number(appointment.total || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
               </div>
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="font-bold">Facial & Beard Spa</p>
-                  <p className="text-muted-foreground text-[11px]">Completed • 02 Aug 2026</p>
-                </div>
-                <span className="font-bold text-emerald-600">₹3,000 Paid</span>
-              </div>
-            </div>
+            ) : <p className="rounded-xl border bg-muted/20 p-4 text-xs text-muted-foreground">No appointments recorded for this customer at this branch.</p>}
           </TabsContent>
 
           {/* Customer Info & Notes */}

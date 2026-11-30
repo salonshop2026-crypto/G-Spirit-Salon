@@ -16,11 +16,13 @@ try {
     const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
     const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index' || pathname === '/payments-tally' || pathname.startsWith('/payments-tally');
 
-    if (isAdminRoute || parsed.role === 'ADMIN') {
+    if (parsed.role === 'ADMIN' || (!parsed.role && isAdminRoute)) {
       isShopLockedToManager = false;
       isStaffLocked = false;
       trustedStaffIdState = null;
       trustedStaffNameState = null;
+      const restoredShopId = Number(localStorage.getItem('saloniq_active_shop_id') || parsed.shopId);
+      if (Number.isSafeInteger(restoredShopId) && restoredShopId > 0) activeShopIdState = restoredShopId;
     } else if (parsed.role === 'STAFF' || (parsed.userName && (
       parsed.userName.toLowerCase().includes('priyanka') ||
       parsed.userName.toLowerCase().includes('rahul') ||
@@ -89,14 +91,13 @@ export function setTrustedUserShop(user?: { role?: string; shopId?: number; staf
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admiin' || pathname.startsWith('/admiin/') || pathname === '/index';
 
-  if (isAdminRoute || user?.role === 'ADMIN') {
+  if (user?.role === 'ADMIN' || (!user?.role && isAdminRoute)) {
     isShopLockedToManager = false;
     isStaffLocked = false;
     trustedStaffIdState = null;
     trustedStaffNameState = null;
-    if (user?.shopId) {
-      applyActiveShopId(user.shopId);
-    }
+    // A session refresh must not undo an Admin's branch selection. The login
+    // flow sets the Admin's assigned branch once when a new session begins.
     return;
   }
 

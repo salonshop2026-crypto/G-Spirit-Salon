@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -235,7 +235,20 @@ export default function Booking() {
     ? currentStaffShopId
     : isManager
       ? String(user?.shopId || activeShopNum || '2')
-      : String(user?.shopId || '1');
+      : String(activeShopNum || user?.shopId || '1');
+
+  const previousBookingShop = useRef(targetShopId);
+  useEffect(() => {
+    if (previousBookingShop.current === targetShopId) return;
+    previousBookingShop.current = targetShopId;
+    setSelectedCustomerId(null);
+    setSelectedCustomer(null);
+    setSelectedEmployee(isStaff ? currentStaffId : null);
+    setSelectedServices([]);
+    setSelectedTime(null);
+    setCustomerSearch('');
+    setStep(1);
+  }, [targetShopId, isStaff, currentStaffId, setSelectedCustomerId]);
 
   // Update selectedCustomer when selectedCustomerId changes
   useEffect(() => {
@@ -384,12 +397,12 @@ export default function Booking() {
       toast.error('Staff bookings must be assigned to your own account.');
       return;
     }
-    if ((isStaff || isManager) && String(selectedEmployeeData.shopId) !== targetShopId) {
+    if (String(selectedEmployeeData.shopId) !== targetShopId) {
       toast.error('The selected staff member does not belong to your branch.');
       return;
     }
 
-    if ((isStaff || isManager) && selectedCustomer.shopId && String(selectedCustomer.shopId) !== targetShopId) {
+    if (selectedCustomer.shopId && String(selectedCustomer.shopId) !== targetShopId) {
       toast.error('Unauthorized: Customer does not belong to your assigned branch.');
       return;
     }

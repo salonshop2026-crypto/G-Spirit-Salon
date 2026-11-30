@@ -2,7 +2,7 @@ import {normalizeIndianPhone,findMatchingCustomer} from '@/utils/customerMatchin
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
-import { getActiveShopIdSync, isManagerShopLocked } from "@/services/salonDataService";
+import { useActiveBranch } from '@/hooks/useActiveBranch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -74,29 +74,27 @@ export default function Customers() {
   const { tallyItems } = useTally();
 
   const isStaff = user?.role === 'STAFF' || location.pathname.startsWith('/staff');
-  const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager') || isManagerShopLocked());
+  const isManager = !isStaff && (user?.role === 'MANAGER' || location.pathname.startsWith('/manager'));
   const isAdmin = !isStaff && !isManager;
-  const managerShopId = String(user?.shopId || getActiveShopIdSync());
+  const activeShopId = useActiveBranch();
+  const managerShopId = String(user?.shopId || activeShopId);
+  const selectedShop = isManager ? managerShopId : String(activeShopId);
   const routeFilters = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const showPendingOnly = routeFilters.get('payment') === 'pending';
-  const requestedShop = routeFilters.get('shop');
 
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("name");
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('all');
-  const [selectedShop, setSelectedShop] = useState<string>(() => isManager ? managerShopId : (requestedShop || "all"));
   const [selectedStaff, setSelectedStaff] = useState<string>("all");
   const [shops, setShops] = useState<ShopOption[]>(DEFAULT_SHOPS);
   const [zoomedImage, setZoomedImage] = useState<ZoomedImage | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
-    if (isManager) {
-      setSelectedShop(managerShopId);
-    } else if (requestedShop) {
-      setSelectedShop(requestedShop);
-    }
-  }, [isManager, managerShopId, requestedShop]);
+    setSelectedStaff('all');
+    setSelectedProfileCustomer(null);
+    setIsProfileModalOpen(false);
+  }, [selectedShop]);
 
   // Customer Profile Modal state
   const [selectedProfileCustomer, setSelectedProfileCustomer] = useState<Customer | null>(null);
@@ -160,7 +158,6 @@ export default function Customers() {
 
   // Reset all filters and search to default
   const handleResetFilters = () => {
-    setSelectedShop(isManager ? managerShopId : "all");
     setSelectedStaff("all");
     setGenderFilter("all");
     setSearchTerm("");
@@ -169,8 +166,7 @@ export default function Customers() {
 
   // Check if a customer matches the active Shop and Staff filters
   const doesCustomerMatchShopAndStaff=(customer:Customer):boolean=>{
-    const branch=isManager?managerShopId:selectedShop;
-    if(!customer.shopId||(branch!=='all'&&String(customer.shopId)!==String(branch)))return false;
+    if(!customer.shopId||String(customer.shopId)!==selectedShop)return false;
     if(selectedStaff==='all')return true;
     const staff=employees.find(e=>String(e.id)===String(selectedStaff));
     const phone=normalizeIndianPhone(customer.phone);
@@ -251,7 +247,7 @@ export default function Customers() {
     const customer = customers.find(item => item.id === customerId);
     if (!customer) return [];
     return tallyItems
-      .filter(item => item.customerPhone === customer.phone || item.customerName.toLowerCase() === customer.name.toLowerCase())
+      .filter(item => String(item.shopId) === selectedShop && (item.customerPhone === customer.phone || item.customerName?.toLowerCase() === customer.name.toLowerCase()))
       .map(item => ({
         id: item.id,
         customerId,
@@ -275,7 +271,7 @@ export default function Customers() {
         </div>
         
         <div className="w-full sm:w-auto">
-          <AddCustomerButton variant="salon" />
+          <AddCustomerButton key={selectedShop} variant="salon" shopId={selectedShop} />
         </div>
       </div>
 
@@ -297,46 +293,10 @@ export default function Customers() {
             {/* Dropdown Filters & Sort Options */}
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0 xl:justify-end">
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 min-w-0">
-                {/* Filter A: Shop-Wise Dropdown for Admin, or Assigned Shop Badge for Manager */}
-                {isManager ? (
-                  <div className="flex items-center gap-1.5 h-9 px-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-500 shrink-0 col-span-1" title="Assigned Shop (Locked)">
-                    <Store className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate max-w-[120px] sm:max-w-[140px]">
-                      {shops.find(s => s.id === managerShopId)?.name || `Branch #${managerShopId}`}
-                    </span>
-                    <span className="text-[9px] uppercase tracking-wider font-bold px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-0.5">Assigned</span>
-                  </div>
-                ) : (
-                  <div className="col-span-1 sm:w-[135px]">
-                    <Select 
-                      value={selectedShop}
-                      onValueChange={setSelectedShop}
-                    >
-                      <SelectTrigger className="h-9 text-xs font-semibold bg-background border-slate-300 dark:border-slate-700 w-full">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Store className="h-3.5 w-3.5 text-primary shrink-0" />
-                          <SelectValue placeholder="All Shops" />
-                        </div>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" className="text-xs font-bold">
-                          <div className="flex items-center gap-2">
-                            <Store className="h-3.5 w-3.5 text-primary" />
-                            <span>All Shops</span>
-                          </div>
-                        </SelectItem>
-                        {shops.map((shop) => (
-                          <SelectItem key={shop.id} value={shop.id} className="text-xs">
-                            <div className="flex items-center gap-2">
-                              <Store className="h-3.5 w-3.5 text-muted-foreground opacity-70" />
-                              <span className="truncate">{shop.name}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
+                <div className="col-span-1 flex h-9 min-w-0 items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-700 dark:text-amber-300" title="Customers for the selected branch">
+                  <Store className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{shops.find(s => s.id === selectedShop)?.name || `Branch #${selectedShop}`}</span>
+                </div>
 
                 {/* Filter B: Staff-Wise Dropdown */}
                 <div className="col-span-1 sm:w-[135px]">
@@ -357,10 +317,7 @@ export default function Customers() {
                           <span>All Staff</span>
                         </div>
                       </SelectItem>
-                      {(isManager
-                        ? employees.filter(emp => String(emp.shopId || '1') === managerShopId)
-                        : (selectedShop !== 'all' ? employees.filter(emp => String(emp.shopId || '1') === selectedShop) : employees)
-                      ).map((emp) => (
+                      {employees.filter(emp => String(emp.shopId) === selectedShop).map((emp) => (
                         <SelectItem key={emp.id} value={emp.id} className="text-xs">
                           <div className="flex items-center gap-2">
                             <User className="h-3.5 w-3.5 text-muted-foreground opacity-70" />
@@ -405,7 +362,7 @@ export default function Customers() {
                 </div>
 
                 {/* Reset Button (shows when any filter or search is active) */}
-                {(((!isManager && selectedShop !== 'all') || (isManager && selectedShop !== managerShopId)) || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
+                {(selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -450,20 +407,6 @@ export default function Customers() {
           <span>
             Showing <strong className="font-extrabold text-foreground">{filteredCustomers.length}</strong> of <strong className="font-extrabold text-foreground">{customers.length}</strong> customers
           </span>
-          {selectedShop !== 'all' && (
-            <Badge variant="outline" className="text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 gap-1 pl-2 pr-1.5 py-0.5">
-              <Store className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-              <span>{shops.find(s => s.id === selectedShop)?.name || `Shop #${selectedShop}`}</span>
-              <button
-                type="button"
-                onClick={() => setSelectedShop('all')}
-                className="ml-1 hover:text-rose-500 rounded-full p-0.5 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 cursor-pointer"
-                title="Remove shop filter"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          )}
           {selectedStaff !== 'all' && (
             <Badge variant="outline" className="text-[11px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border-purple-300 dark:border-purple-800 gap-1 pl-2 pr-1.5 py-0.5">
               <UserCheck className="h-3 w-3 text-purple-600 dark:text-purple-400" />
@@ -871,12 +814,12 @@ export default function Customers() {
               <Users className="h-12 w-12 mx-auto mb-4 opacity-40 text-muted-foreground" />
               <p className="text-lg font-semibold text-foreground">No customers found</p>
               <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                {selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly
+                {selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly
                   ? 'No customer records match the selected shop, staff, payment, gender, or search criteria.'
                   : 'There are currently no customers recorded in the system.'}
               </p>
             </div>
-            {(selectedShop !== 'all' || selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
+            {(selectedStaff !== 'all' || genderFilter !== 'all' || searchTerm.trim() !== '' || showPendingOnly) && (
               <Button onClick={handleResetFilters} variant="salon" className="gap-2 font-bold cursor-pointer">
                 <RotateCcw className="h-4 w-4" />
                 Reset All Filters

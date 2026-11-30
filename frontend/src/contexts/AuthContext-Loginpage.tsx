@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { normalizeIndianPhone } from '@/utils/phoneLogin';
-import { setTrustedUserShop } from '@/services/salonDataService';
+import { setActiveShopId, setTrustedUserShop } from '@/services/salonDataService';
 import { resolveCrmSession, type CrmUser } from '@/services/crmSession';
 import { portalCompatibilityKey } from '@/lib/portalAuthStorage';
 
@@ -152,6 +152,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (!resolved) {
         await supabase.auth.signOut();
         throw new Error('No active CRM profile with a valid branch assignment is available for this account.');
+      }
+      if (resolved.user.role === 'ADMIN' && resolved.user.shopId) {
+        setActiveShopId(Number(resolved.user.shopId), true);
       }
       updateAuthState(resolved);
       return { success: true, message: 'Login successful', data: resolved.user, statusCode: 200, timestamp: new Date().toISOString() };
