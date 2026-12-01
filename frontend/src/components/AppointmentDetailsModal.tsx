@@ -963,6 +963,11 @@ export function AppointmentDetailsModal({
                         </span>
                       )}
                     </p>
+                    {!isEditingServices && Number(activeAppointment.originalTotal || 0) > Number(activeAppointment.total) && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Service ₹{safePrice(activeAppointment.originalTotal)} · Discount ₹{safePrice(Number(activeAppointment.originalTotal) - Number(activeAppointment.total))}
+                      </p>
+                    )}
                   </div>
                 </div>
 

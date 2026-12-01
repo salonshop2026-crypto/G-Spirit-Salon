@@ -164,8 +164,8 @@ export async function handleApi(request:Request):Promise<Response>{
     const raw=await request.arrayBuffer();if(raw.byteLength>limit)throw new ApiError(413,'Upload must be smaller than 4 MB.');
     const form=await new Response(raw,{headers:{'Content-Type':request.headers.get('content-type')!}}).formData();
     const uploadScope=String(form.get('scope')||'staff');
-    if(!['staff','profile','customer','private-document'].includes(uploadScope))throw new ApiError(400,'Invalid upload scope.');
-    if(uploadScope==='customer' ? user.role!=='CUSTOMER' : uploadScope==='profile' ? !['ADMIN','MANAGER','STAFF'].includes(user.role) : !['ADMIN','MANAGER'].includes(user.role))throw new ApiError(403,'This account cannot upload to the requested area.');
+    if(!['staff','profile','customer','branch-customer','private-document'].includes(uploadScope))throw new ApiError(400,'Invalid upload scope.');
+    if(uploadScope==='customer' ? user.role!=='CUSTOMER' : uploadScope==='branch-customer' ? user.role!=='STAFF' : uploadScope==='profile' ? !['ADMIN','MANAGER','STAFF'].includes(user.role) : !['ADMIN','MANAGER'].includes(user.role))throw new ApiError(403,'This account cannot upload to the requested area.');
     const file=form.get('file');if(!file||typeof file==='string'||file.size===0)throw new ApiError(400,'Choose an image file.');
     if(file.size>4*1024*1024)throw new ApiError(413,'Image must be no larger than 4 MB.');
     const bytes=new Uint8Array(await file.arrayBuffer());
@@ -176,9 +176,11 @@ export async function handleApi(request:Request):Promise<Response>{
     const structuredRequested=Object.values(structuredFields).some(Boolean);
     if(uploadScope==='profile'&&structuredRequested)throw new ApiError(400,'Profile photos cannot target other records.');
     if(structuredRequested&&!Object.values(structuredFields).every(Boolean))throw new ApiError(400,'Structured image uploads require table_name, record_id, and asset_role.');
+    if(uploadScope==='branch-customer'&&structuredRequested)throw new ApiError(403,'Staff customer photos cannot target other records.');
     if(structuredRequested&&process.env.CLOUDINARY_STRUCTURED_UPLOADS_ENABLED!=='true')throw new ApiError(409,'Structured image uploads are not enabled for this deployment yet.');
     if(structuredRequested&&user.role!=='ADMIN')throw new ApiError(403,'Structured media migration uploads are currently limited to administrators.');
     if(!/^saloniq\/[a-zA-Z0-9_/-]+$/.test(requested)||requested.includes('..'))throw new ApiError(400,'Invalid image folder.');
+    if(uploadScope==='branch-customer'&&(requested!=='saloniq/admin/customers'||!Number.isSafeInteger(Number(user.shopId))||Number(user.shopId)<1))throw new ApiError(403,'An assigned branch and customer photo are required.');
     if(user.role==='MANAGER'&&requested.startsWith('saloniq/public/'))throw new ApiError(403,'Only administrators may change public website images.');
     if(user.role==='MANAGER'&&!Number.isSafeInteger(Number(user.shopId)))throw new ApiError(403,'Assigned branch required.');
     let structuredTarget:ReturnType<typeof buildStructuredCloudinaryTarget>|null=null;
@@ -186,7 +188,7 @@ export async function handleApi(request:Request):Promise<Response>{
     if(structuredTarget?.tableName==='private_documents'&&uploadScope!=='private-document')throw new ApiError(400,'Private documents require the private-document upload scope.');
     if(structuredTarget?.tableName!=='private_documents'&&structuredTarget&&uploadScope==='private-document')throw new ApiError(400,'The private-document scope may only target private_documents.');
     if(structuredTarget&&mime==='application/pdf')throw new ApiError(415,'The structured Cloudinary schema accepts document images, not PDF files.');
-    const folder=structuredTarget?.folder||(uploadScope==='profile'?`saloniq/profiles/${user.id}`:uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`);
+    const folder=structuredTarget?.folder||(uploadScope==='profile'?`saloniq/profiles/${user.id}`:uploadScope==='customer'?`saloniq/customers/${user.id}`:uploadScope==='branch-customer'?`saloniq/shops/${user.shopId}/customers`:uploadScope==='private-document'?`saloniq/private-documents/${user.role==='ADMIN'?'admin':`shops/${user.shopId}`}`:user.role==='ADMIN'?requested:`saloniq/shops/${user.shopId}/uploads`);
     const publicId=structuredTarget?.publicId||randomUUID();
     const body=new FormData();body.set('file',new Blob([bytes],{type:mime}),mime==='application/pdf'?'document.pdf':'image');body.set('folder',folder);body.set('public_id',publicId);body.set('overwrite','false');if(uploadScope==='private-document')body.set('type','authenticated');
     if(mime!=='application/pdf')body.set('transformation',uploadScope==='private-document'?'c_limit,w_2400,h_2400,q_90':'c_limit,w_2000,h_2000,q_auto');

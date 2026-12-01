@@ -174,7 +174,7 @@ export default function Booking() {
   const currentStaffId = isStaff ? user?.staffId || null : null;
   const currentStaffName = isStaff ? user?.staffName || null : null;
 
-  const { appointments, addAppointment, updateAppointment, selectedCustomerId, setSelectedCustomerId } = useAppointments();
+  const { appointments, addAppointment, updateAppointment, adjustFinalPrice, selectedCustomerId, setSelectedCustomerId } = useAppointments();
   const { customers, addCustomer, checkDuplicateCustomer, addPendingAmount, refreshCustomers } = useCustomers();
   const { employees } = useStaff();
   const { records: attendanceRecords } = useAttendance();
@@ -204,8 +204,6 @@ export default function Booking() {
     selectedCustomerId ? customers.find(c => c.id === selectedCustomerId) || null : null
   );
   const [customerSearch, setCustomerSearch] = useState("");
-  const [walkInName, setWalkInName] = useState('');
-  const [walkInPhone, setWalkInPhone] = useState('');
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
@@ -311,8 +309,6 @@ export default function Booking() {
   const isSidebarCollapsed = useSidebarCollapsed();
   const [isServicesDialogOpen, setIsServicesDialogOpen] = useState(false);
   const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
-  const [isWalkInDialogOpen, setIsWalkInDialogOpen] = useState(false);
-  const [isSavingWalkIn, setIsSavingWalkIn] = useState(false);
   const [step, setStep] = useState(1);
   const [isBooking, setIsBooking] = useState(false);
 
@@ -336,33 +332,6 @@ export default function Booking() {
         ? prev.filter(id => id !== serviceId)
         : [...prev, serviceId]
     );
-  };
-
-  const selectWalkInCustomer = async () => {
-    const name = walkInName.trim();
-    const phone = walkInPhone.replace(/\D/g, '');
-    if (name.length < 2 || phone.length !== 10) {
-      toast.error('Enter the walk-in customer name and a 10-digit mobile number.');
-      return;
-    }
-    if (isSavingWalkIn) return;
-    setIsSavingWalkIn(true);
-    try {
-      const customer = await checkDuplicateCustomer(phone, null, targetShopId) || await addCustomer({
-        name, phone, email: '', gender: 'male', preferredServices: [], photo: '',
-        shopId: targetShopId, visitCount: 0,
-      });
-      setSelectedCustomer(customer);
-      setSelectedCustomerId(customer.id);
-      setIsWalkInDialogOpen(false);
-      setIsCustomerDialogOpen(false);
-      setWalkInName('');
-      setWalkInPhone('');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Customer could not be saved.');
-    } finally {
-      setIsSavingWalkIn(false);
-    }
   };
 
   const formatPrice = (price: number | undefined | null) => {
@@ -1303,53 +1272,25 @@ export default function Booking() {
                             )}
                           </div>
                         </div>
-                        {(isStaff || isManager) && (
-                          <Button type="button" variant="outline"
-                            className="w-full border-2 border-amber-400 font-bold text-xs"
-                            onClick={() => { setIsCustomerDialogOpen(false); setIsWalkInDialogOpen(true); }}>
-                            <Plus className="h-4 w-4 mr-2" />
-                            Book a Walk-in Customer
-                          </Button>
-                        )}
-                        {!isStaff && <AddCustomerButton
+                        <AddCustomerButton
+                          key={targetShopId}
                           variant="outline"
                           className="w-full border-2 border-slate-300 dark:border-slate-700 font-bold text-xs"
                           shopId={targetShopId}
-                          onCustomerAdded={() => setCustomerSearch('')}
+                          onCustomerAdded={(customer) => {
+                            setSelectedCustomer(customer);
+                            setSelectedCustomerId(customer.id);
+                            setCustomerSearch('');
+                            setIsCustomerDialogOpen(false);
+                          }}
                         >
                           <Plus className="h-4 w-4 mr-2" />
                           Add New Customer
-                        </AddCustomerButton>}
+                        </AddCustomerButton>
                       </div>
                     </DialogContent>
                   </Dialog>
                 </div>
-                {(isStaff || isManager) && (
-                  <Dialog open={isWalkInDialogOpen} onOpenChange={setIsWalkInDialogOpen}>
-                    <DialogContent className="sm:max-w-md">
-                      <DialogHeader>
-                        <DialogTitle>Walk-in Customer</DialogTitle>
-                        <DialogDescription>Enter the customer details for this branch booking.</DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="walk-in-name">Customer name</Label>
-                          <Input id="walk-in-name" value={walkInName} onChange={event => setWalkInName(event.target.value)} />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="walk-in-phone">Mobile number</Label>
-                          <Input id="walk-in-phone" type="tel" inputMode="numeric" maxLength={10}
-                            value={walkInPhone} onChange={event => setWalkInPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button type="button" disabled={isSavingWalkIn} onClick={() => void selectWalkInCustomer()}>
-                          {isSavingWalkIn ? 'Saving customer...' : 'Use for Booking'}
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                )}
               </div>
 
               {/* Services Summary */}
@@ -1832,6 +1773,16 @@ export default function Booking() {
           open={paymentDialogOpen}
           onOpenChange={setPaymentDialogOpen}
           amount={selectedPaymentAppointment.amount}
+          appointmentTotal={appointments.find(a => a.id === selectedPaymentAppointment.id)?.total}
+          originalTotal={appointments.find(a => a.id === selectedPaymentAppointment.id)?.originalTotal}
+          alreadyPaid={Number(appointments.find(a => a.id === selectedPaymentAppointment.id)?.paidAmount || 0)}
+          onAdjustFinalPrice={async (finalTotal, reason) => {
+            const appointment = appointments.find(a => a.id === selectedPaymentAppointment.id);
+            if (!appointment) throw new Error('Refresh this appointment before changing its price.');
+            await adjustFinalPrice(appointment.id, finalTotal, appointment.total, reason);
+            setSelectedPaymentAppointment(current => current?.id === appointment.id
+              ? { ...current, amount: Math.max(0, finalTotal - Number(appointment.paidAmount || 0)) } : current);
+          }}
           customerPhone={selectedPaymentAppointment.customerPhone}
           customerId={appointments.find((a) => a.id === selectedPaymentAppointment.id)?.customerId}
           customerName={selectedPaymentAppointment.customerName}

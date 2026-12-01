@@ -48,7 +48,7 @@ await db.exec(`
 
 await db.exec(`alter table public.shops add column is_available boolean default true;
 create table public.inventory_items(id uuid primary key default gen_random_uuid(),shop_id bigint references shops(id),name text not null,category text,brand text,sku text,unit text default 'pcs',stock integer default 0,in_use_stock integer default 0,min_threshold integer default 0,price numeric(12,2) default 0,cost numeric(12,2) default 0,image text,description text,supplier text,created_at timestamptz default now(),updated_at timestamptz default now());
-create table public.inventory_in_use(id uuid primary key default gen_random_uuid(),item_id uuid references inventory_items(id),quantity integer,assigned_station text,opened_date date,notes text);
+create table public.inventory_in_use(id uuid primary key default gen_random_uuid(),item_id uuid references inventory_items(id),shop_id bigint references shops(id),quantity integer,assigned_station text,opened_date date,notes text);
 create table public.purchases(id uuid primary key default gen_random_uuid(),shop_id bigint references shops(id),invoice_number text,supplier_name text,supplier_phone text,supplier_email text,supplier_address text,purchase_date date,items jsonb,total_amount numeric(12,2),paid_amount numeric(12,2),balance_amount numeric(12,2),payment_status text,payment_mode text,payment_history jsonb,notes text,created_at timestamptz default now(),updated_at timestamptz default now());
 create table public.store_products(id uuid primary key default gen_random_uuid(),shop_id bigint references shops(id),inventory_item_id uuid references inventory_items(id),name text,category text,brand text,price numeric,stock integer,status text default 'active',image text,description text,updated_at timestamptz default now());
 create table public.store_orders(id uuid primary key default gen_random_uuid(),shop_id bigint,order_status text default 'pending',payment_status text default 'pending',created_at timestamptz default now(),updated_at timestamptz default now());
@@ -235,6 +235,11 @@ check((await row('purchases',inv.id)).notes==='Verified metadata correction');
 const unpaidProduct=await create('Unpaid invoice item',0);
 await op('purchase_create',{...invoicePayload,invoiceNumber:'UNPAID',paidAmount:0,items:[{inventoryItemId:unpaidProduct.id,productName:'Unpaid invoice item',quantity:1,rate:10,unit:'ml'}]});
 await reject(()=>op('archive_item',{itemId:unpaidProduct.id}),/empty, unlinked/);
+const beforeCorrection=await row('inventory_items',contested.id);
+const correctionNote=`Stock count corrected from ${beforeCorrection.stock} to 3`;
+await op('edit_item',{itemId:contested.id,stock:3,reason:correctionNote,expectedVersion:beforeCorrection.stock_version});
+check(Number((await row('inventory_items',contested.id)).stock)===3);
+check((await db.query("select note from inventory_stock_ledger where item_id=$1 and action='edit_item' order by created_at desc limit 1",[contested.id])).rows[0].note===correctionNote);
 await db.exec('reset role');await db.exec(sql);
 check((await row('inventory_items',oldItem)).stock_review_required===false);
 check((await row('purchases',oldPurchase)).stock_review_required===false);

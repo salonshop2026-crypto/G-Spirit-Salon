@@ -146,7 +146,12 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
   const updateItem: InventoryContextType['updateItem'] = async (id,updates,options) => {
     if (updates.image !== undefined) requireSalonCloudinaryUrl(updates.image, 'Inventory image');
-    await run('edit_item',{...updates,itemId:id,expectedVersion:options?.expectedVersion ?? item(id).stockVersion},options);
+    const current = item(id);
+    const stockChanged = updates.stock !== undefined && Number.isFinite(updates.stock) && updates.stock !== current.stock;
+    const stockReason = stockChanged
+      ? `Stock count corrected from ${current.stock} to ${updates.stock}${updates.reason?.trim() ? `; ${updates.reason.trim()}` : ''}`
+      : updates.reason?.trim();
+    await run('edit_item',{...updates,reason:stockReason,itemId:id,expectedVersion:options?.expectedVersion ?? current.stockVersion},options);
   };
   const deleteItem: InventoryContextType['deleteItem'] = async (id,options) => { await run('archive_item',{itemId:id},options); };
   const moveToInUse: InventoryContextType['moveToInUse'] = async (id,quantity,station,note,options) => {

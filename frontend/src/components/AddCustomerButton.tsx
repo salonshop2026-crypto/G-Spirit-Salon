@@ -3,18 +3,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DUPLICATE_CUSTOMER_EMAIL_MESSAGE, useCustomers } from "@/contexts/CustomersContext";
+import { DUPLICATE_CUSTOMER_EMAIL_MESSAGE, type Customer, useCustomers } from "@/contexts/CustomersContext";
 import { Plus, UserPlus, Upload, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatIndianPhoneInput, validateIndianPhone, validateName, validateEmail } from "@/utils/validation";
+import { useAuth } from '@/contexts/AuthContext-Loginpage';
 
 interface AddCustomerButtonProps {
   variant?: "default" | "outline" | "secondary" | "ghost" | "link" | "salon" | "destructive" | "elegant";
   className?: string;
-  onCustomerAdded?: () => void;
+  onCustomerAdded?: (customer: Customer) => void;
   shopId?: string;
 }
 
@@ -49,6 +50,7 @@ export function AddCustomerButton({
   });
   
   const { addCustomer, checkDuplicateCustomer } = useCustomers();
+  const { user } = useAuth();
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -62,7 +64,10 @@ export function AddCustomerButton({
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      try { const photo = await uploadImageToCloudinary(file, 'saloniq/admin/customers', 'customer'); setFormData(prev => ({ ...prev, photo })); }
+      try {
+        const photo = await uploadImageToCloudinary(file, 'saloniq/admin/customers', 'customer', user?.role === 'STAFF' ? 'branch-customer' : 'staff');
+        setFormData(prev => ({ ...prev, photo }));
+      }
       catch (error) { toast.error(error instanceof Error ? error.message : 'Photo upload failed.'); }
     }
   };
@@ -114,6 +119,18 @@ export function AddCustomerButton({
     setIsSubmitting(true);
     
     try {
+      const existingCustomer = await checkDuplicateCustomer(formData.phone, null, shopId);
+      if (existingCustomer) {
+        if (onCustomerAdded) {
+          setIsOpen(false);
+          resetForm();
+          onCustomerAdded(existingCustomer);
+          toast.info('Customer already exists in this branch and was selected for the booking.');
+        } else {
+          toast.error('A customer with this mobile number already exists in this branch.');
+        }
+        return;
+      }
       const normalizedEmail = formData.email.trim().toLowerCase();
       if (normalizedEmail) {
         const duplicate = await checkDuplicateCustomer(null, normalizedEmail);
@@ -136,14 +153,14 @@ export function AddCustomerButton({
         shopId,
       };
       
-      await addCustomer(newCustomer);
+      const savedCustomer = await addCustomer(newCustomer);
       
       toast.success("Customer added successfully!");
       setIsOpen(false);
       resetForm();
       
       if (onCustomerAdded) {
-        onCustomerAdded();
+        onCustomerAdded(savedCustomer);
       }
     } catch (error) {
       console.error("Error adding customer:", error);

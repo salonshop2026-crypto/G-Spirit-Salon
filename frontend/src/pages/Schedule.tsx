@@ -92,6 +92,8 @@ const formatPrice = (price: number) => {
 export default function Schedule() {
   const staffSaving = useRef(false);
   const [isStaffSaving, setIsStaffSaving] = useState(false);
+  const availabilitySaving = useRef(false);
+  const [availabilitySavingId, setAvailabilitySavingId] = useState<string | null>(null);
   const { user } = useAuth();
   const isAdminUser = !user || user.role === 'ADMIN';
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -137,6 +139,20 @@ export default function Schedule() {
 
   // Use the staff context
   const { employees, removeEmployee, updateEmployee, addEmployee } = useStaff();
+  const handleAvailabilityToggle = async (employee: Employee) => {
+    if (availabilitySaving.current) return;
+    availabilitySaving.current = true;
+    setAvailabilitySavingId(employee.id);
+    try {
+      await updateEmployee(employee.id, { available: !employee.available });
+      toast.success(`${employee.name} is now ${employee.available ? 'busy' : 'available'}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Staff availability could not be saved.');
+    } finally {
+      availabilitySaving.current = false;
+      setAvailabilitySavingId(null);
+    }
+  };
   // Use appointments context
   const { appointments, updateAppointment } = useAppointments();
 
@@ -1299,17 +1315,15 @@ export default function Schedule() {
                           variant="ghost"
                           size="sm"
                           className="h-8 px-2 text-xs"
-                          onClick={() => {
-                            updateEmployee(employee.id, {
-                              ...employee,
-                              available: !employee.available
-                            });
-                          }}
+                          aria-label={`Mark ${employee.name} as ${employee.available ? 'busy' : 'available'}`}
+                          aria-pressed={employee.available}
+                          disabled={availabilitySavingId !== null}
+                          onClick={() => void handleAvailabilityToggle(employee)}
                         >
                           <div className={`w-10 h-5 rounded-full relative transition-colors ${employee.available ? 'bg-primary' : 'bg-muted-foreground/20'}`}>
                             <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${employee.available ? 'translate-x-5' : ''}`} />
                           </div>
-                          <span className="ml-2">{employee.available ? 'Available' : 'Busy'}</span>
+                          <span className="ml-2">{availabilitySavingId === employee.id ? 'Saving...' : employee.available ? 'Available' : 'Busy'}</span>
                         </Button>
                         <Button
                           variant="ghost"

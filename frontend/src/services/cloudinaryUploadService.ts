@@ -35,7 +35,7 @@ export async function uploadStructuredImageToCloudinary(
   file: File,
   target: StructuredMediaTarget,
   prefix: string,
-  scope: 'staff' | 'profile' | 'customer' | 'private-document' = 'staff',
+  scope: 'staff' | 'profile' | 'customer' | 'branch-customer' | 'private-document' = 'staff',
 ): Promise<UploadedMedia> {
   return upload(file, '', prefix, scope, target);
 }
@@ -44,7 +44,7 @@ export async function uploadImageToCloudinary(
   file: File,
   folder: string,
   prefix: string,
-  scope: 'staff' | 'profile' | 'customer' | 'private-document' = 'staff',
+  scope: 'staff' | 'profile' | 'customer' | 'branch-customer' | 'private-document' = 'staff',
 ): Promise<string> {
   return (await upload(file, folder, prefix, scope)).secureUrl;
 }
@@ -53,7 +53,7 @@ async function upload(
   file: File,
   folder: string,
   prefix: string,
-  scope: 'staff' | 'profile' | 'customer' | 'private-document',
+  scope: 'staff' | 'profile' | 'customer' | 'branch-customer' | 'private-document',
   target?: StructuredMediaTarget,
 ): Promise<UploadedMedia> {
   if (!file) throw new Error('No file provided for upload.');

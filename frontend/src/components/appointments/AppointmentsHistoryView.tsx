@@ -666,6 +666,11 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
                       }`}>
                         ₹{safePrice(apt.total)}
                       </span>
+                      {Number(apt.originalTotal || 0) > Number(apt.total) && (
+                        <div className="text-[10px] text-muted-foreground">
+                          Service ₹{safePrice(apt.originalTotal)} · Discount ₹{safePrice(Number(apt.originalTotal) - Number(apt.total))}
+                        </div>
+                      )}
                       <div className="text-[10px]">
                         {paymentInfo.isPaid ? (
                           <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
@@ -897,6 +902,11 @@ export function AppointmentsHistoryView({ onManage, onPay }: AppointmentsHistory
                         }`}>
                           ₹{safePrice(apt.total)}
                         </p>
+                        {Number(apt.originalTotal || 0) > Number(apt.total) && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Service ₹{safePrice(apt.originalTotal)} · Discount ₹{safePrice(Number(apt.originalTotal) - Number(apt.total))}
+                          </p>
+                        )}
                         <div className="mt-0.5">
                           {paymentInfo.isPaid ? (
                             <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">

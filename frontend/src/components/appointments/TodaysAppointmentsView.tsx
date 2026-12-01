@@ -559,7 +559,7 @@ export function TodaysAppointmentsView({
                           onClick={() => onPay(apt)}
                           className="h-8 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
                         >
-                          <DollarSign className="w-3.5 h-3.5 mr-0.5" /> Pay
+                          <DollarSign className="w-3.5 h-3.5 mr-0.5" /> Pay / Edit Price
                         </Button>
                       )}
                       <Button
@@ -762,7 +762,7 @@ export function TodaysAppointmentsView({
                                 onClick={() => onPay(apt)}
                                 className="h-7 text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 shadow-xs"
                               >
-                                <DollarSign className="w-3 h-3 mr-0.5" /> Pay
+                                <DollarSign className="w-3 h-3 mr-0.5" /> Pay / Edit Price
                               </Button>
                             )}
                             <Button

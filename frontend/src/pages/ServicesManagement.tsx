@@ -213,6 +213,8 @@ export default function ServicesManagement() {
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Allow choosing the same photo again after an interrupted upload.
+    e.target.value = '';
 
     if (file.size > 5 * 1024 * 1024) {
       toast.error('Image file must be smaller than 5 MB.');

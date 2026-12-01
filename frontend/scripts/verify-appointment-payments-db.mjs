@@ -28,7 +28,7 @@ await db.exec(`
   create function public.current_staff_member_id() returns uuid language sql stable security definer as $$select id from public.staff_members where profile_user_id=auth.uid()$$;
   create table public.appointments(id uuid primary key default gen_random_uuid(), shop_id bigint not null, customer_id uuid,
     customer_name text, customer_phone text, employee_name text, staff_member_id uuid,
-    service_names text[], appointment_date date default current_date, appointment_time time default localtime,
+    service_names text[], service_ids integer[], appointment_date date default current_date, appointment_time time default localtime,
     status text default 'scheduled', total numeric(12,2) not null, updated_at timestamptz default now());
   create table public.tally_items(id uuid primary key default gen_random_uuid(), shop_id bigint not null,
     entry_date date default current_date, entry_time time default localtime, customer_name text, customer_phone text,
@@ -47,6 +47,9 @@ await db.exec(`
 const sql = fs.readFileSync(new URL('../../supabase/migrations/20261107_atomic_appointment_payments.sql', import.meta.url), 'utf8');
 await db.exec(sql);
 await db.exec(sql); // Migration must be safe to rerun without resetting review flags.
+const priceSql = fs.readFileSync(new URL('../../supabase/migrations/20261224_appointment_final_price.sql', import.meta.url), 'utf8');
+await db.exec(priceSql);
+await db.exec(priceSql);
 await db.exec(`grant select,insert,update,delete on public.appointments, public.tally_items to authenticated;`);
 async function asUser(id) {
   await db.exec('reset role');
@@ -61,6 +64,10 @@ async function appointment(total = 500, branch = 1, staffId = staff) {
 }
 async function pay(id, amount, expected, method = 'cash', request = randomUUID()) {
   const { rows } = await db.query('select public.record_appointment_payment($1::uuid,$2::numeric,$3::text,$4::uuid,$5::numeric,null::text) as result', [id, amount, method, request, expected]);
+  return rows[0].result;
+}
+async function adjustPrice(id, shop, expected, final, reason = 'Walk-in discount') {
+  const { rows } = await db.query('select public.adjust_appointment_final_price($1::uuid,$2::integer,$3::numeric,$4::numeric,$5::text) as result', [id, shop, expected, final, reason]);
   return rows[0].result;
 }
 let checks = 0;
@@ -155,7 +162,33 @@ try {
   await reject(() => pay(failure, 23.45, 0), /Injected balance failure/);
   await db.exec('reset role');
   check(Number((await db.query('select count(*) as n from public.tally_items where appointment_id=$1', [failure])).rows[0].n) === 0);
+  const discounted = await appointment(600); await asUser(staff);
+  check(Number((await adjustPrice(discounted, 1, 600, 500)).total) === 500);
+  check(Number((await pay(discounted, 500, 0)).paid_amount) === 500);
+  await db.exec('reset role');
+  const discountedRow = (await db.query('select total,original_total,paid_amount,payment_status from public.appointments where id=$1', [discounted])).rows[0];
+  check(Number(discountedRow.original_total) === 600 && Number(discountedRow.total) === 500
+    && Number(discountedRow.paid_amount) === 500 && discountedRow.payment_status === 'completed');
+  check(Number((await db.query("select count(*) as n from public.tally_items where appointment_id=$1 and payment_status='pending'", [discounted])).rows[0].n) === 0);
+  check(Number((await db.query('select count(*) as n from public.appointment_price_adjustments where appointment_id=$1 and original_total=600 and final_total=500', [discounted])).rows[0].n) === 1);
+  const paidBeforeDiscount = await appointment(600); await asUser(manager);
+  await pay(paidBeforeDiscount, 200, 0);
+  check((await adjustPrice(paidBeforeDiscount, 1, 600, 200)).payment_status === 'completed');
+  await db.exec('reset role');
+  check(Number((await db.query("select count(*) as n from public.tally_items where appointment_id=$1 and payment_status='pending'", [paidBeforeDiscount])).rows[0].n) === 0);
+  const changedServices = await appointment(600); await asUser(manager);
+  await adjustPrice(changedServices, 1, 600, 500);
+  await db.query('update public.appointments set service_ids=array[1,2], total=700 where id=$1', [changedServices]);
+  await db.exec('reset role');
+  check((await db.query('select original_total from public.appointments where id=$1', [changedServices])).rows[0].original_total === null);
+  const notAssigned = await appointment(300, 1, randomUUID()); await asUser(staff);
+  await reject(() => adjustPrice(notAssigned, 1, 300, 250), /Not authorized/);
+  const otherBranchPrice = await appointment(300, 2); await asUser(manager);
+  await reject(() => adjustPrice(otherBranchPrice, 2, 300, 250), /Not authorized/);
+  await reject(() => adjustPrice(discounted, 1, 600, 400), /price changed/);
+  await reject(() => adjustPrice(discounted, 1, 500, 400), /lower than money already received/);
   await db.exec("select set_config('request.jwt.claim.sub','',false); set role anon;");
   await reject(() => pay(id, 1, 0), /permission denied/);
+  await reject(() => adjustPrice(discounted, 1, 500, 450), /permission denied/);
   console.log(`Isolated PostgreSQL payment checks passed: ${checks}/${checks}. No live database accessed.`);
 } finally { await db.close(); }

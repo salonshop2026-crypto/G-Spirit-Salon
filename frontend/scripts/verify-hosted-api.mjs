@@ -23,6 +23,11 @@ await status(req('/api/accounts/provision','POST',JSON.stringify({type:'ADMIN'})
 active=false;await status(req('/api/auth/me'),403);active=true;
 function form(folder='saloniq/public/banners',size=4,type='image/jpeg'){const data=new FormData();data.set('folder',folder);data.set('file',new Blob([new Uint8Array([0xff,0xd8,0xff,0,...new Uint8Array(Math.max(0,size-4))])],{type}),'image.jpg');return data;}
 role='STAFF';await status(req('/api/cloudinary/upload','POST',form()),403);
+const branchCustomerPhoto=form('saloniq/admin/customers');branchCustomerPhoto.set('scope','branch-customer');
+await status(req('/api/cloudinary/upload','POST',branchCustomerPhoto),200);
+assert.equal(requests.at(-1)[1].body.get('folder'),'saloniq/shops/1/customers');
+const staffPublicPhoto=form();staffPublicPhoto.set('scope','branch-customer');
+await status(req('/api/cloudinary/upload','POST',staffPublicPhoto),403);
 const ownPhoto=form('saloniq/profiles');ownPhoto.set('scope','profile');
 assert.ok((await status(req('/api/cloudinary/upload','POST',ownPhoto),200)).data.secure_url);
 assert.equal(requests.at(-1)[1].body.get('folder'),`saloniq/profiles/${uid}`);

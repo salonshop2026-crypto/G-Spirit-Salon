@@ -32,24 +32,57 @@ export function imageHint(kind: ImageKind): string {
   return `Recommended ${policy.ratio}, up to ${policy.maxWidth}×${policy.maxHeight}px; max ${policy.maxOriginalMb} MB per image; ${policy.maxCount} image${policy.maxCount === 1 ? '' : 's'} per item. Images are compressed before upload.`;
 }
 
+function loadImageElement(file: File): Promise<{ image: HTMLImageElement; release: () => void }> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => resolve({ image, release: () => URL.revokeObjectURL(objectUrl) });
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('The selected image could not be opened.'));
+    };
+    image.src = objectUrl;
+  });
+}
+
 export async function prepareImage(file: File, kind: ImageKind): Promise<File> {
   const policy = imagePolicies[kind];
   if (file.size > policy.maxOriginalMb * 1024 * 1024) throw new Error(`Image exceeds the ${policy.maxOriginalMb} MB selection limit.`);
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPG, PNG, or WebP image.');
-  const bitmap = await createImageBitmap(file);
+  let source: ImageBitmap | HTMLImageElement;
+  let release: () => void;
   try {
-    const scale = Math.min(1, policy.maxWidth / bitmap.width, policy.maxHeight / bitmap.height);
+    if (typeof createImageBitmap !== 'function') throw new Error('ImageBitmap is unavailable.');
+    const bitmap = await createImageBitmap(file);
+    source = bitmap;
+    release = () => bitmap.close();
+  } catch {
+    try {
+      const fallback = await loadImageElement(file);
+      source = fallback.image;
+      release = fallback.release;
+    } catch {
+      // Cloudinary can still process a valid image when the tablet's local decoder fails.
+      if (file.size <= 4 * 1024 * 1024) return file;
+      throw new Error('This device could not read the image for compression. Choose a smaller JPG, PNG, or WebP image.');
+    }
+  }
+  try {
+    const scale = Math.min(1, policy.maxWidth / source.width, policy.maxHeight / source.height);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Image compression is unavailable in this browser.');
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', kind === 'document' ? 0.9 : 0.78));
     if (!blob) throw new Error('Image compression failed.');
     const smaller = blob.size < file.size || file.size > 4 * 1024 * 1024;
     const output = smaller ? new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp' }) : file;
     if (output.size > 4 * 1024 * 1024) throw new Error('Compressed image still exceeds the 4 MB upload limit.');
     return output;
-  } finally { bitmap.close(); }
+  } catch (error) {
+    if (file.size <= 4 * 1024 * 1024) return file;
+    throw error;
+  } finally { release(); }
 }

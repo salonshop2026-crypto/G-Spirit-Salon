@@ -62,6 +62,8 @@ export interface Appointment {
   time: string;
   status: 'scheduled' | 'completed' | 'cancelled';
   total: number;
+  originalTotal?: number;
+  priceAdjustmentReason?: string;
   notes: string;
   materialsUsed?: AppointmentMaterialUsage[];
   bookedDurationMinutes?: number;
@@ -94,6 +96,7 @@ interface AppointmentRow {
   service_ids?: Array<string | number>; appointment_date: string;
   appointment_time: string; status: Appointment['status'] | 'in_progress'; total?: number | string;
   notes?: string; booking_mode?: BookingMode; shop_id?: string | number;
+  original_total?: number | string | null; price_adjustment_reason?: string | null;
 }
 
 interface ServiceNameRow { id: string | number; service_name: string }
@@ -104,6 +107,7 @@ interface AppointmentsContextType {
   setSelectedCustomerId: (id: string | null) => void;
   addAppointment: (appointment: Appointment) => Promise<Appointment>;
   updateAppointment: (id: string, updates: Partial<Appointment>) => Promise<void>;
+  adjustFinalPrice: (id: string, finalTotal: number, expectedTotal: number, reason?: string) => Promise<void>;
   applyPaymentResult: (id: string, shopId: number, paid: number, paymentStatus: Appointment['paymentStatus'], method: string, status: Appointment['status']) => void;
 }
 
@@ -131,18 +135,17 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         const trustedStaffId = getTrustedStaffId();
         const trustedStaffName = getTrustedStaffName();
 
-        let query = supabase
-          .from('appointments')
-          .select('id, customer_id, customer_name, customer_phone, staff_member_id, employee_id, employee_name, service_ids, appointment_date, appointment_time, status, total, notes, shop_id, payment_status, paid_amount, payment_method, payment_reconciliation_required, materials_used, materials_revision, materials_review_required, booked_duration_minutes',{count:'exact'})
-          .eq('shop_id', activeShopId)
-          .order('appointment_date', { ascending: false })
-          .order('appointment_time', { ascending: true }).order('id');
-
-        if (isStaff && trustedStaffId) {
-          query = query.or(`staff_member_id.eq.${trustedStaffId},employee_id.eq.${trustedStaffId}${trustedStaffName ? `,employee_name.eq.${trustedStaffName}` : ''}`);
-        }
-
-        const { data, error } = await readAllRows<AppointmentRow>(query);
+        const makeQuery = () => {
+          let query = supabase.from('appointments').select('*',{count:'exact'})
+            .eq('shop_id', activeShopId)
+            .order('appointment_date', { ascending: false })
+            .order('appointment_time', { ascending: true }).order('id');
+          if (isStaff && trustedStaffId) {
+            query = query.or(`staff_member_id.eq.${trustedStaffId},employee_id.eq.${trustedStaffId}${trustedStaffName ? `,employee_name.eq.${trustedStaffName}` : ''}`);
+          }
+          return query;
+        };
+        const { data, error } = await readAllRows<AppointmentRow>(makeQuery());
         if (error) throw error;
         if (!active || request !== requestVersion) return;
         const localSaved: Appointment[] = JSON.parse(localStorage.getItem('saloniq_appointments') || '[]');
@@ -159,6 +162,8 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
             time: toDisplayTime(row.appointment_time),
             status: row.status === 'in_progress' ? 'scheduled' : row.status,
             total: Number(row.total || 0),
+            originalTotal: row.original_total == null ? undefined : Number(row.original_total),
+            priceAdjustmentReason: row.price_adjustment_reason || undefined,
             notes: row.notes || '',
             materialsUsed: row.materials_review_required && !row.materials_used?.length ? existing?.materialsUsed || [] : row.materials_used || [],
             bookedDurationMinutes: Number(row.booked_duration_minutes || 30),
@@ -418,6 +423,31 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new CustomEvent('saloniq_appointment_updated'));
   };
 
+  const adjustFinalPrice: AppointmentsContextType['adjustFinalPrice'] = async (id, finalTotal, expectedTotal, reason) => {
+    const appointment = appointments.find(item => item.id === id && Number(item.shopId) === activeShopId);
+    if (!appointment || !Number.isFinite(finalTotal) || !Number.isFinite(expectedTotal)) {
+      throw new Error('Refresh this appointment before changing its price.');
+    }
+    const { data, error } = await supabase.rpc('adjust_appointment_final_price', {
+      p_appointment_id: id, p_shop_id: activeShopId, p_expected_total: expectedTotal,
+      p_final_total: finalTotal, p_reason: reason?.trim() || null,
+    });
+    if (error) throw new Error(error.message || 'Final price could not be saved.');
+    if (!data || data.appointment_id !== id || Number(data.shop_id) !== activeShopId || Number(data.total) !== finalTotal) {
+      throw new Error('Final price confirmation was incomplete. Refresh the appointment.');
+    }
+    if (getActiveShopIdSync() !== activeShopId) return;
+    setAppointments(prev => {
+      const next = prev.map(item => item.id === id && Number(item.shopId) === activeShopId
+        ? { ...item, total: Number(data.total), originalTotal: Number(data.original_total),
+          priceAdjustmentReason: reason?.trim() || 'Checkout discount', paymentStatus: data.payment_status }
+        : item);
+      writeBrowserCache('saloniq_appointments', JSON.stringify(next));
+      return next;
+    });
+    window.dispatchEvent(new CustomEvent('saloniq_appointment_updated'));
+  };
+
   const trustedStaffId = getTrustedStaffId();
   const trustedStaffName = getTrustedStaffName();
   const isStaff = isStaffUser() || (typeof window !== 'undefined' && window.location.pathname.startsWith('/staff'));
@@ -470,6 +500,7 @@ export function AppointmentsProvider({ children }: { children: ReactNode }) {
         setSelectedCustomerId,
         addAppointment, 
         updateAppointment,
+        adjustFinalPrice,
         applyPaymentResult
       }}
     >

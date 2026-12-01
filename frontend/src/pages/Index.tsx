@@ -263,7 +263,7 @@ const Dashboard = () => {
   
   const [transactionSearch, setTransactionSearch] = useState("");
   
-  const { appointments, updateAppointment, addAppointment } = useAppointments();
+  const { appointments, updateAppointment, addAppointment, adjustFinalPrice } = useAppointments();
   const { tallyItems, collectAppointmentPayment } = useTally();
   const { branchCustomers: customers, addPendingAmount } = useCustomers();
   const { employees } = useStaff();
@@ -1029,7 +1029,7 @@ const Dashboard = () => {
                                           setPaymentDialogOpen(true);
                                         }}
                                       >
-                                        Pay ₹{paymentInfo.pendingAmount}
+                                        Pay / Edit Price
                                       </Button>
                                     )
                                   ) : (
@@ -1160,7 +1160,7 @@ const Dashboard = () => {
                                           setPaymentDialogOpen(true);
                                         }}
                                       >
-                                        Pay ₹{paymentInfo.pendingAmount}
+                                        Pay / Edit Price
                                       </Button>
                                     )
                                   ) : (
@@ -1901,7 +1901,7 @@ const Dashboard = () => {
                                             setPaymentDialogOpen(true);
                                           }}
                                         >
-                                          Pay ₹{paymentInfo.pendingAmount}
+                                          Pay / Edit Price
                                         </Button>
                                       )
                                     ) : (
@@ -2523,6 +2523,16 @@ const Dashboard = () => {
           open={paymentDialogOpen}
           onOpenChange={setPaymentDialogOpen}
           amount={selectedAppointment.amount}
+          appointmentTotal={appointments.find(a => a.id === selectedAppointment.id)?.total}
+          originalTotal={appointments.find(a => a.id === selectedAppointment.id)?.originalTotal}
+          alreadyPaid={Number(appointments.find(a => a.id === selectedAppointment.id)?.paidAmount || 0)}
+          onAdjustFinalPrice={async (finalTotal, reason) => {
+            const appointment = appointments.find(a => a.id === selectedAppointment.id);
+            if (!appointment) throw new Error('Refresh this appointment before changing its price.');
+            await adjustFinalPrice(appointment.id, finalTotal, appointment.total, reason);
+            setSelectedAppointment(current => current?.id === appointment.id
+              ? { ...current, amount: Math.max(0, finalTotal - Number(appointment.paidAmount || 0)) } : current);
+          }}
           customerPhone={selectedAppointment.customerPhone}
           customerId={appointments.find(a => a.id === selectedAppointment.id)?.customerId}
           customerName={selectedAppointment.customerName}

@@ -254,6 +254,10 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     e.preventDefault();
     if (formData.image && !isSalonCloudinaryUrl(formData.image)) { toast.error('Upload the inventory image to the salon Cloudinary account first.'); return; }
     if (!selectedItem || !formData.name.trim()) return;
+    if (formData.stock.trim() === '' || !Number.isFinite(Number(formData.stock)) || Number(formData.stock) < 0) {
+      toast.error('Enter a valid available stock quantity.');
+      return;
+    }
 
     void perform(async()=>{
     await updateItem(selectedItem.id, {
@@ -1062,7 +1066,16 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
               />
             </div>
 
-            <div className="space-y-2"><Label>Reason for stock correction (required when quantity changes)</Label><Input value={stockReason} onChange={e=>setStockReason(e.target.value)}/></div>
+            <div className="space-y-2">
+              <Label htmlFor="stock-correction-note">Stock correction note (optional)</Label>
+              <Input id="stock-correction-note" value={stockReason} onChange={e=>setStockReason(e.target.value)}
+                placeholder="e.g. Physical count after delivery" maxLength={250}/>
+              {selectedItem && Number(formData.stock) !== selectedItem.stock && formData.stock.trim() !== '' && (
+                <p className="text-xs text-muted-foreground">
+                  Saving will record the stock change from {selectedItem.stock} to {formData.stock} in the inventory history.
+                </p>
+              )}
+            </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={busy} size="sm" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">Save Changes</Button>

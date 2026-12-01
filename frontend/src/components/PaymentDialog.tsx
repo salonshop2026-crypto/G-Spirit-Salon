@@ -47,6 +47,10 @@ interface PaymentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   amount: number;
+  appointmentTotal?: number;
+  originalTotal?: number;
+  alreadyPaid?: number;
+  onAdjustFinalPrice?: (finalTotal: number, reason: string) => Promise<void>;
   customerPhone: string;
   customerId?: string;
   customerName?: string;
@@ -76,6 +80,10 @@ export function PaymentDialog({
   open, 
   onOpenChange, 
   amount, 
+  appointmentTotal,
+  originalTotal,
+  alreadyPaid = 0,
+  onAdjustFinalPrice,
   customerPhone, 
   customerId = '',
   customerName = '',
@@ -95,6 +103,8 @@ export function PaymentDialog({
   const [upiId, setUpiId] = useState('');
   const [collectedAmount, setCollectedAmount] = useState(amount);
   const [paymentError, setPaymentError] = useState('');
+  const [finalPriceInput, setFinalPriceInput] = useState('');
+  const [priceReason, setPriceReason] = useState('');
   const processingRef = useRef(false);
   const paymentRequests = useRef(new Map<string, string>());
   const [pendingAmount, setPendingAmount] = useState<number>(amount);
@@ -115,6 +125,33 @@ export function PaymentDialog({
     if (currentEmployeeId) setNextEmployeeId(currentEmployeeId);
     if (currentServiceIds && currentServiceIds.length > 0) setNextServiceIds(currentServiceIds);
   }, [amount, currentEmployeeId, currentServiceIds]);
+
+  useEffect(() => {
+    if (open) setFinalPriceInput(String(appointmentTotal ?? amount));
+  }, [open, appointmentTotal, amount]);
+
+  const handleAdjustFinalPrice = async () => {
+    if (!onAdjustFinalPrice || appointmentTotal == null || isProcessing) return;
+    const finalPrice = Number(finalPriceInput);
+    const servicePrice = originalTotal ?? appointmentTotal;
+    if (!finalPriceInput.trim() || !Number.isFinite(finalPrice) || finalPrice <= 0
+      || Math.abs(Math.round(finalPrice * 100) - finalPrice * 100) > 0.000001
+      || finalPrice > servicePrice || finalPrice < alreadyPaid) {
+      toast.error(`Enter a final price from ₹${alreadyPaid} to ₹${servicePrice}, using at most two decimal places.`);
+      return;
+    }
+    if (finalPrice === appointmentTotal) return;
+    setIsProcessing(true);
+    try {
+      await onAdjustFinalPrice(finalPrice, priceReason);
+      toast.success(`Final appointment price saved: ₹${finalPrice.toLocaleString('en-IN')}.`);
+      if (finalPrice === alreadyPaid) onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Final price could not be saved.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const nextServicesData = services.filter(s => nextServiceIds.includes(s.id));
   const nextTotalAmount = nextServicesData.length > 0 
@@ -168,6 +205,12 @@ export function PaymentDialog({
 
     if (selectedMethod === 'book_next') {
       setIsBookingNextStep(true);
+      return;
+    }
+
+    if (onAdjustFinalPrice && appointmentTotal != null && ['cash', 'card', 'upi', 'pending'].includes(selectedMethod)
+      && Number(finalPriceInput) !== appointmentTotal) {
+      toast.error('Save the final appointment price before recording payment.');
       return;
     }
 
@@ -263,6 +306,36 @@ export function PaymentDialog({
 
         {!paymentStatus && (
           <div className="space-y-4">
+            {onAdjustFinalPrice && appointmentTotal != null && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-3 space-y-2 dark:border-amber-800 dark:bg-amber-950/20">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold">Original service price</span>
+                  <span>₹{(originalTotal ?? appointmentTotal).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold">Current final price</span>
+                  <span>₹{appointmentTotal.toLocaleString('en-IN')}</span>
+                </div>
+                <Label htmlFor="appointment-final-price">Final price after discount (₹)</Label>
+                <Input id="appointment-final-price" type="number" min={Math.max(0.01, alreadyPaid)}
+                  max={originalTotal ?? appointmentTotal} step="0.01" inputMode="decimal"
+                  value={finalPriceInput} disabled={isProcessing}
+                  onChange={event => setFinalPriceInput(event.target.value)} />
+                <Input aria-label="Discount reason" placeholder="Discount reason (optional)"
+                  maxLength={500} value={priceReason} disabled={isProcessing}
+                  onChange={event => setPriceReason(event.target.value)} />
+                {Number(finalPriceInput) < (originalTotal ?? appointmentTotal) && Number(finalPriceInput) > 0 && (
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    Discount: ₹{((originalTotal ?? appointmentTotal) - Number(finalPriceInput)).toLocaleString('en-IN')}
+                    {' · '}Already paid: ₹{alreadyPaid.toLocaleString('en-IN')}
+                  </p>
+                )}
+                <Button type="button" variant="outline" className="w-full" disabled={isProcessing || Number(finalPriceInput) === appointmentTotal}
+                  onClick={() => void handleAdjustFinalPrice()}>
+                  {isProcessing ? 'Saving final price…' : 'Save Final Price Before Payment'}
+                </Button>
+              </div>
+            )}
             {/* 6 Options Grid */}
             <div className="grid grid-cols-3 gap-2.5">
               {/* Cash */}
