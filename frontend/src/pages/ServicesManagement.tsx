@@ -237,6 +237,7 @@ export default function ServicesManagement() {
   // Handle Form Save
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isUploadingImage) return;
 
     const name = formName.trim();
     if (!name) {
@@ -766,7 +767,7 @@ export default function ServicesManagement() {
       )}
 
       {/* Add / Edit Service Modal Dialog */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog open={isModalOpen} onOpenChange={open => { if (!isSaving && !isUploadingImage) setIsModalOpen(open); }}>
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6 bg-card">
           <DialogHeader>
             <DialogTitle className="font-serif text-lg sm:text-xl font-bold flex items-center gap-2">
@@ -1019,7 +1020,7 @@ export default function ServicesManagement() {
                     id="srv-image-file"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    disabled={isUploadingImage}
+                    disabled={isUploadingImage || isSaving}
                     onChange={handleImageFileChange}
                     aria-describedby="srv-image-hint"
                     className="text-xs file:text-xs file:font-semibold file:border-0 file:bg-primary/10 file:text-primary file:rounded-md h-9"
@@ -1037,7 +1038,7 @@ export default function ServicesManagement() {
 
               {/* Image Preview */}
               {formImageUrl && (
-                <div className="relative mt-2 rounded-xl overflow-hidden border border-border aspect-16/9 max-w-xs bg-muted">
+                <div className="relative mt-2 rounded-xl overflow-hidden border border-border aspect-video max-w-xs bg-muted">
                   <img
                     src={formImageUrl}
                     alt={`${formGender} service preview`}
@@ -1048,6 +1049,8 @@ export default function ServicesManagement() {
                     variant="destructive"
                     size="icon"
                     className="h-6 w-6 absolute top-1.5 right-1.5 rounded-full shadow-xs"
+                    aria-label="Remove service photo"
+                    disabled={isUploadingImage || isSaving}
                     onClick={() => setFormImageUrl('')}
                   >
                     <XCircle className="h-4 w-4" />
@@ -1078,7 +1081,7 @@ export default function ServicesManagement() {
                   Service Visibility Status
                 </Label>
                 <p className="text-[10px] text-muted-foreground">
-                  Active services are bookable online and visible to customers.
+                  {formIsActive ? 'Visible to customers and available for online booking.' : 'Hidden from customers and unavailable for online booking.'}
                 </p>
               </div>
               <Switch
@@ -1093,6 +1096,7 @@ export default function ServicesManagement() {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isSaving || isUploadingImage}
                 onClick={() => setIsModalOpen(false)}
                 className="text-xs h-9"
               >

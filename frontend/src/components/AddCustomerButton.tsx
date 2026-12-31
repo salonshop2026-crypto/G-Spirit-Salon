@@ -37,6 +37,7 @@ export function AddCustomerButton({
   children 
 }: React.PropsWithChildren<AddCustomerButtonProps>) {
   const [isOpen, setIsOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [formData, setFormData] = useState<FormData>({
@@ -63,12 +64,15 @@ export function AddCustomerButton({
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    e.target.value = "";
+    if (file && !uploadingPhoto && !isSubmitting) {
+      setUploadingPhoto(true);
       try {
         const photo = await uploadImageToCloudinary(file, 'saloniq/admin/customers', 'customer', user?.role === 'STAFF' ? 'branch-customer' : 'staff');
         setFormData(prev => ({ ...prev, photo }));
       }
       catch (error) { toast.error(error instanceof Error ? error.message : 'Photo upload failed.'); }
+      finally { setUploadingPhoto(false); }
     }
   };
 
@@ -94,7 +98,7 @@ export function AddCustomerButton({
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || uploadingPhoto) return;
 
     const nameVal = validateName(formData.name, 'Customer name');
     if (!nameVal.isValid) {
@@ -177,7 +181,7 @@ export function AddCustomerButton({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={open => { if (!uploadingPhoto && !isSubmitting) setIsOpen(open); }}>
       <DialogTrigger asChild>
         <Button variant={variant} className={className} onClick={() => setIsOpen(true)}>
           {children || (
@@ -217,6 +221,7 @@ export function AddCustomerButton({
                     id="customerPhoto"
                     accept="image/*"
                     className="hidden"
+                    disabled={uploadingPhoto || isSubmitting}
                     onChange={handlePhotoUpload}
                   />
                   <ImageUploadHint kind="profile" />
@@ -224,17 +229,19 @@ export function AddCustomerButton({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={uploadingPhoto || isSubmitting}
                     className="mt-1"
                     onClick={() => document.getElementById('customerPhoto')?.click()}
                   >
                     <Upload className="h-4 w-4 mr-2" />
-                    {formData.photo ? 'Change Photo' : 'Upload Photo'}
+                    {uploadingPhoto ? 'Uploading...' : formData.photo ? 'Change Photo' : 'Upload Photo'}
                   </Button>
                   {formData.photo && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
+                      disabled={uploadingPhoto || isSubmitting}
                       className="mt-1 ml-2 text-destructive hover:text-destructive"
                       onClick={() => setFormData(prev => ({ ...prev, photo: '' }))}
                     >
@@ -341,14 +348,14 @@ export function AddCustomerButton({
               type="button" 
               variant="outline" 
               onClick={() => setIsOpen(false)}
-              disabled={isSubmitting}
+              disabled={uploadingPhoto || isSubmitting}
               className="w-full sm:w-auto h-9 min-h-[40px] text-xs font-semibold"
             >
               Cancel
             </Button>
             <Button 
               type="submit"
-              disabled={isSubmitting || !formData.name.trim() || !formData.phone.trim()}
+              disabled={uploadingPhoto || isSubmitting || !formData.name.trim() || !formData.phone.trim()}
               className="w-full sm:w-auto h-9 min-h-[40px] bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
             >
               {isSubmitting ? 'Adding...' : 'Add Customer'}
