@@ -17,7 +17,10 @@ const isOperationalEntry = operationalPrefixes.some(
   (prefix) => initialPath === prefix || initialPath.startsWith(`${prefix}/`),
 );
 
-const App = lazy(() => isOperationalEntry ? import('./App.tsx') : import('./PublicApp.tsx'));
+// Each lazy entry needs its own Vite preload list, including its own CSS.
+const App = isOperationalEntry
+  ? lazy(() => import('./App.tsx'))
+  : lazy(() => import('./PublicApp.tsx'));
 
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

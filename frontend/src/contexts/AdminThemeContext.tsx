@@ -19,7 +19,8 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const defaultPalette: AdminTheme = manager ? 'deep-indigo' : staff ? 'ocean-teal' : 'royal-blue';
   const storedPalette = (): AdminTheme => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(key) || localStorage.getItem('saloniq_admin_theme');
+      // Start each role in ADL 2.0 unless the user chose a palette for that role.
+      const saved = localStorage.getItem(key);
       if (saved === defaultPalette || saved === 'classic-gold' || saved === 'hr-management') {
         return saved;
       }
