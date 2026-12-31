@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
@@ -86,7 +87,7 @@ export default function ManagerDashboard() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
+      <div data-salon-adl="loading" data-salon-manager role="status" aria-label="Loading branch workspace" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
@@ -103,7 +104,7 @@ export default function ManagerDashboard() {
 
   // Dedicated G-Spirit Manager Login Portal
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+    <div data-salon-adl="login" data-salon-manager className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
       <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
       <div className="w-full max-w-md space-y-6">
@@ -138,11 +139,11 @@ export default function ManagerDashboard() {
           <CardContent className="space-y-4">
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="manager-mobile" className="text-xs font-semibold text-foreground">
                   Username (Mobile Number)
                 </Label>
                 <Input
-                  type="tel"
+                  id="manager-mobile" type="tel"
                   inputMode="numeric"
                   autoComplete="username"
                   maxLength={10}
@@ -156,7 +157,7 @@ export default function ManagerDashboard() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="manager-password" className="text-xs font-semibold text-foreground">
                     Password
                   </Label>
                   <button
@@ -177,7 +178,7 @@ export default function ManagerDashboard() {
                 </div>
                 <div className="relative">
                   <Input
-                    type={showPassword ? "text" : "password"}
+                    id="manager-password" type={showPassword ? "text" : "password"}
                     placeholder="Enter manager password set by Admin"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

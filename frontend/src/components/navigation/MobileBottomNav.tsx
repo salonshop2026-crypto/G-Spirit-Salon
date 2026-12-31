@@ -184,6 +184,7 @@ export function MobileBottomNav() {
               to={tab.href}
               title={tab.name}
               aria-label={tab.name}
+              data-selected={active || undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center justify-center py-1 px-0.5 min-h-[48px] rounded-lg transition-all duration-150 select-none",

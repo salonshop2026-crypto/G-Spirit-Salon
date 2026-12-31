@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -174,6 +175,9 @@ export function AccountPage() {
 
   useEffect(() => {
     void fetchCustomerAppointments();
+    const refresh = () => { void fetchCustomerAppointments() }
+    window.addEventListener('saloniq_appointment_updated', refresh)
+    return () => window.removeEventListener('saloniq_appointment_updated', refresh)
   }, [fetchCustomerAppointments]);
 
   const handlePublicBookingConfirmed = (confirmation: PublicBookingConfirmation) => {
@@ -647,7 +651,7 @@ export function AccountPage() {
     return (
       <main className="container-x max-w-2xl py-6 md:py-10 pb-24 md:pb-10">
         {/* Customer Header Banner */}
-        <div className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-xs">
+        <div data-client-profile className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3.5">
               <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 p-0.5 shadow-md flex items-center justify-center font-black text-slate-950 text-lg sm:text-xl">
@@ -683,9 +687,9 @@ export function AccountPage() {
           </div>
 
           {/* Navigation Tab Pills (5 Tabs) */}
-          <div className="mt-6 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 sm:grid sm:grid-cols-5 sm:gap-2 rounded-2xl bg-muted/70 border border-border/60">
+          <div data-client-tabs className="mt-6 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 sm:grid sm:grid-cols-5 sm:gap-2 rounded-2xl bg-muted/70 border border-border/60">
             <button
-              onClick={() => handleTabChange("appointments")}
+              aria-pressed={activeTab === "appointments"} onClick={() => handleTabChange("appointments")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "appointments"
                   ? "bg-background text-foreground shadow-xs"
@@ -702,7 +706,7 @@ export function AccountPage() {
             </button>
 
             <button
-              onClick={() => handleTabChange("orders")}
+              aria-pressed={activeTab === "orders"} onClick={() => handleTabChange("orders")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "orders"
                   ? "bg-background text-foreground shadow-xs"
@@ -719,7 +723,7 @@ export function AccountPage() {
             </button>
 
             <button
-              onClick={() => handleTabChange("favorites")}
+              aria-pressed={activeTab === "favorites"} onClick={() => handleTabChange("favorites")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "favorites"
                   ? "bg-background text-foreground shadow-xs"
@@ -736,7 +740,7 @@ export function AccountPage() {
             </button>
 
             <button
-              onClick={() => handleTabChange("saved")}
+              aria-pressed={activeTab === "saved"} onClick={() => handleTabChange("saved")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "saved"
                   ? "bg-background text-foreground shadow-xs"
@@ -753,7 +757,7 @@ export function AccountPage() {
             </button>
 
             <button
-              onClick={() => handleTabChange("profile")}
+              aria-pressed={activeTab === "profile"} onClick={() => handleTabChange("profile")}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 sm:shrink ${
                 activeTab === "profile"
                   ? "bg-background text-foreground shadow-xs"

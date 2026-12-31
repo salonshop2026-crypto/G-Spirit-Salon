@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import { useState, useEffect, useMemo } from "react";
 import { Sparkles, MapPin, UserCheck, Building2, Navigation, ExternalLink } from "lucide-react";
 import { shopService, ShopRecord } from "@/services/shopService";
@@ -95,7 +96,7 @@ export function StoresPage() {
             {branches.map((branch, idx) => {
               return (
                 <div
-                  key={branch.id || idx}
+                  data-client-branch key={branch.id || idx}
                   className="rounded-2xl border border-[#EAE4D9] bg-white p-6 shadow-xs hover:shadow-md hover:border-[#C9982E] transition-all flex flex-col justify-between"
                 >
                   <div className="space-y-4">

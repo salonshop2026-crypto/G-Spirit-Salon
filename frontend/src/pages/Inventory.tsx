@@ -377,7 +377,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   return (
     <div className="min-w-0 max-w-full space-y-6 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-4 sm:p-5 rounded-xl border border-border/60 shadow-sm">
+      <div data-ui={inUseOnly ? "staff-heading" : undefined} className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-card/60 dark:bg-card/40 p-4 sm:p-5 rounded-xl border border-border/60 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Package className="h-6 w-6 text-amber-500" />
@@ -406,7 +406,7 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
       </div>
 
       {/* Metrics Row */}
-      {!inUseOnly && <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+      {!inUseOnly && <div data-ui="stock-totals" className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
         <Card className="border-2 border-slate-300 dark:border-slate-700 shadow-md bg-card">
           <CardContent className="p-3 sm:p-4 flex items-center justify-between">
             <div className="min-w-0 flex-1 pr-1">

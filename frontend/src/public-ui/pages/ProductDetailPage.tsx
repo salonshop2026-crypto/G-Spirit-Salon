@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "@/contexts/StoreContext";
@@ -355,7 +356,7 @@ export function ProductDetailPage() {
   const activeImage = productImages[selectedImageIndex] || productImages[0];
 
   return (
-    <div className="container-x py-5 sm:py-8 max-w-6xl mx-auto pb-24">
+    <div data-client-detail className="container-x py-5 sm:py-8 max-w-6xl mx-auto pb-24">
       {/* 1. Breadcrumb & Back Navigation */}
       <div className="flex items-center justify-between gap-3 text-xs text-stone-500 mb-5 sm:mb-7">
         <div className="flex items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap">

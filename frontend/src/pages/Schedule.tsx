@@ -830,7 +830,7 @@ export default function Schedule() {
           </Card>
 
           {/* Schedule Grid */}
-          <div className="grid gap-6">
+          <div className="grid grid-cols-1 gap-6">
             {/* Staff Schedule */}
             <Card className="bg-card/50 dark:bg-card border-2 border-slate-300 dark:border-slate-700 shadow-md overflow-hidden">
               <CardHeader className="p-3.5 sm:p-6 pb-3 sm:pb-4">
@@ -858,7 +858,7 @@ export default function Schedule() {
                 {/* Mobile View: Compact Staff Appointment Cards */}
                 <div className="block md:hidden p-3 space-y-4">
                   {/* Staff filter chips */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar scroll-smooth touch-pan-x max-w-full">
+                  <div className="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar motion-safe:scroll-smooth touch-pan-x max-w-full">
                     <button
                       type="button"
                       onClick={() => setMobileStaffFilter('all')}
@@ -916,7 +916,7 @@ export default function Schedule() {
                           className="border border-border/80 rounded-xl bg-card shadow-xs overflow-hidden"
                         >
                           {/* Staff Card Header */}
-                          <div className="p-3 bg-muted/40 border-b border-border/60 flex items-center justify-between gap-2">
+                          <div className="p-3 bg-muted/40 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <Avatar className="h-9 w-9 border border-border shrink-0">
                                 <AvatarImage src={employee.photo} alt={employee.name} />
@@ -993,7 +993,7 @@ export default function Schedule() {
                                     className="p-2.5 rounded-lg border border-border/70 hover:border-primary/50 bg-card hover:bg-muted/30 transition-all cursor-pointer shadow-2xs"
                                   >
                                     {/* Top Row: Time, Duration, Status, Amount */}
-                                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                       <div className="flex items-center gap-1.5 min-w-0">
                                         <Badge variant="outline" className="text-[11px] font-mono font-bold bg-primary/10 text-primary border-primary/20 py-0.5 px-1.5 flex items-center gap-1 shrink-0">
                                           <Clock className="h-3 w-3" />
@@ -1032,7 +1032,7 @@ export default function Schedule() {
                                     </div>
 
                                     {/* Customer info & phone link */}
-                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                         <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                                         <span className="font-medium text-foreground truncate">

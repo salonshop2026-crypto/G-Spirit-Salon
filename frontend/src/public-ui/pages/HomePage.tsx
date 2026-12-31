@@ -1,11 +1,13 @@
+import {brand, withSocialDefaults} from '@/config/brand'
+import { DesignHero } from "../components/DesignHero";
+import { SalonSlides, BestsellerRail } from "../components/SalonSlides";
+import { clientTreatmentImage } from "../treatmentImage";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useHeroBanners, type HeroBanner } from "@/contexts/HeroBannersContext";
 import { useHomepageContent } from "@/contexts/HomepageContentContext";
-import { useServices, serviceImageForGender } from "@/contexts/ServicesContext";
+import { useServices } from "@/contexts/ServicesContext";
 import {
-  ChevronRight,
-  ChevronLeft,
   Crown,
   Gem,
   Leaf,
@@ -84,11 +86,12 @@ export function HomePage() {
 
   // Homepage Content from Admin Context (Director, Promotional Marquee, Salon Spaces)
   const {
-    director,
+    director: savedDirector,
     activePromotionalBanners,
     activeSalonSpaces,
     activeShopsCount,
   } = useHomepageContent();
+  const director = withSocialDefaults(savedDirector);
   const displayPromotionalBanners = activePromotionalBanners.length > 0
     ? activePromotionalBanners
     : PUBLIC_PROMOTION_RECOVERY;
@@ -227,13 +230,13 @@ export function HomePage() {
         duration: `${s.duration} min`,
         tag: s.badge || (s.isFeatured ? 'Featured' : s.category),
         tagType,
-        img: serviceImageForGender(s, g),
+        img: clientTreatmentImage(s, g),
         to: `/services?selected=${encodeURIComponent(s.id)}&serviceName=${encodeURIComponent(s.name)}&gender=${encodeURIComponent(g)}`,
       };
     });
   }, [liveServices, g]);
 
-  const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+
 
   // Modal states
   const [selectedShopImg, setSelectedShopImg] = useState<{ title: string; subtitle: string; img: string } | null>(null);
@@ -258,73 +261,6 @@ export function HomePage() {
     return () => observer.disconnect();
   }, []);
 
-  // Hero Carousel Touch Swiping & Autoplay Management
-  const heroTouchStartX = useRef<number | null>(null);
-  const heroTouchStartY = useRef<number | null>(null);
-  const heroAutoplayTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const resetHeroAutoplay = () => {
-    if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
-    if (displayBanners.length > 1) {
-      heroAutoplayTimerRef.current = setInterval(() => {
-        setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
-      }, 5000);
-    }
-  };
-
-  // Auto-slide Hero Banners (Preserved 5s feature)
-  useEffect(() => {
-    if (displayBanners.length <= 1) return;
-    heroAutoplayTimerRef.current = setInterval(() => {
-      setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
-    }, 5000);
-    return () => {
-      if (heroAutoplayTimerRef.current) clearInterval(heroAutoplayTimerRef.current);
-    };
-  }, [displayBanners.length]);
-
-  const handleNextBanner = () => {
-    setActiveBannerIndex((prev) => (prev + 1) % displayBanners.length);
-    resetHeroAutoplay();
-  };
-
-  const handlePrevBanner = () => {
-    setActiveBannerIndex((prev) => (prev - 1 + displayBanners.length) % displayBanners.length);
-    resetHeroAutoplay();
-  };
-
-  const handleHeroTouchStart = (e: React.TouchEvent) => {
-    heroTouchStartX.current = e.touches[0].clientX;
-    heroTouchStartY.current = e.touches[0].clientY;
-  };
-
-  const handleHeroTouchEnd = (e: React.TouchEvent) => {
-    if (heroTouchStartX.current === null || heroTouchStartY.current === null) return;
-    const endX = e.changedTouches[0].clientX;
-    const endY = e.changedTouches[0].clientY;
-    const diffX = heroTouchStartX.current - endX;
-    const diffY = heroTouchStartY.current - endY;
-
-    // Minimum swipe threshold of 45px, predominantly horizontal
-    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
-      if (diffX > 0) {
-        // Swiped Left -> Next Slide
-        handleNextBanner();
-      } else {
-        // Swiped Right -> Previous Slide
-        handlePrevBanner();
-      }
-    }
-    heroTouchStartX.current = null;
-    heroTouchStartY.current = null;
-  };
-
-  const currentBanner = displayBanners[activeBannerIndex] || displayBanners[0];
-  const headline = currentBanner?.headline || "";
-  const subhead = currentBanner?.subtitle || "";
-  const tag = currentBanner?.tag || "";
-  const ctaText = currentBanner?.ctaText || "Book Experience";
-
   // Services filtering from verified catalog
   const baseFeatured = dynamicGenderCatalog.slice(0, 4);
 
@@ -337,102 +273,17 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
-  const renderHeroBanner = (isDesktop: boolean) => displayBanners.length===0 ? null : (
-    <section
-      className={
-        isDesktop
-          ? "w-full overflow-hidden bg-stone-950 rounded-3xl border border-[#ECE5D8] shadow-md h-[520px] xl:h-[540px] flex flex-col relative group select-none"
-          : "w-full overflow-hidden bg-stone-950 flex flex-col relative group select-none"
-      }
-    >
-      <div
-        onTouchStart={handleHeroTouchStart}
-        onTouchEnd={handleHeroTouchEnd}
-        className={
-          isDesktop
-            ? "relative w-full h-full flex-1 overflow-hidden"
-            : "relative w-full aspect-[9/10] sm:aspect-[21/9] min-h-[350px] max-h-[460px] sm:min-h-[420px] sm:max-h-none overflow-hidden touch-pan-y"
-        }
-      >
-        {/* Full-bleed Promotional Image (Non-navigational per Issue 5) */}
-        <div className="block w-full h-full relative select-none">
-          <picture className="block h-full w-full">
-            {currentBanner?.mobileSrc && (
-              <source
-                media="(max-width: 767px)"
-                srcSet={[480, 640, 960].map(width => `${optimizedSalonImageUrl(currentBanner.mobileSrc || '', width)} ${width}w`).join(', ')}
-                sizes="100vw"
-              />
-            )}
-            <img
-              src={optimizedSalonImageUrl(currentBanner?.src || '', 1440)}
-              srcSet={[640, 960, 1440, 1920].map(width => `${optimizedSalonImageUrl(currentBanner?.src || '', width)} ${width}w`).join(', ')}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              loading={activeBannerIndex === 0 ? 'eager' : 'lazy'}
-              fetchPriority={activeBannerIndex === 0 ? 'high' : 'auto'}
-              decoding="async"
-              alt="G-Spirit Saloon Banner"
-              className="h-full w-full object-cover object-[center_24%] transition-all duration-700 ease-out group-hover:scale-103"
-            />
-          </picture>
-        </div>
-
-        {/* Carousel Slide Indicators */}
-        {displayBanners.length > 1 && (
-          <div className="absolute bottom-3 sm:bottom-4 inset-x-0 z-20 flex items-center justify-center gap-1.5 pointer-events-auto">
-            {displayBanners.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveBannerIndex(idx);
-                  resetHeroAutoplay();
-                }}
-                aria-label={`Go to slide ${idx + 1}`}
-                className={`transition-all rounded-full cursor-pointer shadow-xs ${
-                  activeBannerIndex === idx
-                    ? "w-6 h-2 bg-[#E5B558] shadow-md shadow-amber-500/50"
-                    : "w-2 h-2 bg-white/70 hover:bg-white backdrop-blur-xs"
-                }`}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Navigation Arrows (Desktop Hover) */}
-        {displayBanners.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePrevBanner();
-              }}
-              aria-label="Previous Slide"
-              className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleNextBanner();
-              }}
-              aria-label="Next Slide"
-              className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md border border-white/20 transition-all opacity-0 group-hover:opacity-100 active:scale-95 shadow-md cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
-      </div>
-    </section>
+  const renderHeroBanner = (isDesktop: boolean) => (
+    <DesignHero>
+      {displayBanners.length ? <SalonSlides banners={displayBanners} desktop={isDesktop} /> :
+        <div data-client-hero className="salonSlides salonMonogram" aria-hidden="true">
+          {brand.name.trim().slice(0, 1)}
+        </div>}
+    </DesignHero>
   );
 
   const renderBookAService = (isDesktop: boolean) => (
-    <div
+    <div data-client-services
       className={
         isDesktop
           ? "rounded-3xl bg-white/95 backdrop-blur-xs p-5 xl:p-6 pb-5 shadow-md border border-[#ECE5D8] flex flex-col justify-between h-[520px] xl:h-[540px]"
@@ -462,10 +313,10 @@ export function HomePage() {
             </div>
 
             {/* Segmented Gender Switcher Pill */}
-            <div className="flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner w-full sm:w-auto shrink-0">
+            <div data-client-segment className="flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner w-full sm:w-auto shrink-0">
               <button
                 type="button"
-                onClick={() => setG("Men")}
+                aria-pressed={g === "Men"} onClick={() => setG("Men")}
                 className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-300 cursor-pointer ${
                   g === "Men"
                     ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
@@ -477,7 +328,7 @@ export function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => setG("Women")}
+                aria-pressed={g === "Women"} onClick={() => setG("Women")}
                 className={`flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 sm:py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold transition-all duration-300 cursor-pointer ${
                   g === "Women"
                     ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
@@ -503,7 +354,7 @@ export function HomePage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search services, stylists or treatments..."
+                aria-label="Search services, stylists or treatments" placeholder="Search services or stylists"
                 className="w-full bg-transparent text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 outline-none"
               />
               {searchQuery ? (
@@ -549,7 +400,7 @@ export function HomePage() {
                   <Link
                     key={s.id || s.name}
                     to={targetUrl}
-                    state={{ selectedServiceId: s.id, serviceName: s.name, gender: g }}
+                    data-client-treatment state={{ selectedServiceId: s.id, serviceName: s.name, gender: g }}
                     className="relative h-[142px] sm:h-[155px] lg:h-auto lg:aspect-auto rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-[#D4AF37]/60 transition-all active:scale-[0.98] group cursor-pointer border border-[#EAE4D9]/80 bg-stone-950 flex flex-col justify-end"
                   >
                     {s.img && <img
@@ -615,7 +466,7 @@ export function HomePage() {
 
   const renderBestsellers = (isDesktop: boolean) => (
     <div className={isDesktop ? "flex flex-col" : "container-x"}>
-      <section className="rounded-2xl sm:rounded-3xl border border-[#ECE5D8] bg-white/95 backdrop-blur-xs p-3.5 sm:p-4 lg:p-4.5 shadow-md flex flex-col justify-between lg:h-[450px] xl:h-[470px] overflow-hidden">
+      <section data-client-featured className="rounded-2xl sm:rounded-3xl border border-[#ECE5D8] bg-white/95 backdrop-blur-xs p-3.5 sm:p-4 lg:p-4.5 shadow-md flex flex-col justify-between lg:h-[450px] xl:h-[470px] overflow-hidden">
         <div className="flex items-center justify-between pb-2 border-b border-[#ECE5D8]/80 shrink-0">
           <div>
             <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-stone-900">
@@ -634,8 +485,7 @@ export function HomePage() {
           </Link>
         </div>
 
-        {/* 2x2 Grid of Compact Product Cards (Ranked by Sales) */}
-        <div className="grid grid-cols-2 lg:grid-rows-2 gap-2 sm:gap-2.5 mt-2 flex-1 lg:min-h-0">
+        <BestsellerRail count={bestsellerProducts.length}>
           {isProductsLoading && storeProducts.length === 0 ? (
             [1, 2, 3, 4].map((item) => (
               <div key={item} className="h-44 rounded-2xl bg-stone-200 animate-pulse" />
@@ -647,7 +497,7 @@ export function HomePage() {
               <ProductCard key={p.id} p={p} variant="compact" />
             ))
           )}
-        </div>
+        </BestsellerRail>
       </section>
     </div>
   );
@@ -664,7 +514,7 @@ export function HomePage() {
         </div>
 
         {/* Rollover Rounded Sheet that smoothly glides up over the hero upon scroll */}
-        <div className="relative z-10 -mt-7 sm:-mt-9 rounded-t-[32px] sm:rounded-t-[44px] bg-[#FAF8F5] pt-5 sm:pt-6 pb-2 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] border-t border-[#EAE4D9]/80">
+        <div data-client-sheet className="relative z-10 -mt-7 sm:-mt-9 rounded-t-[32px] sm:rounded-t-[44px] bg-[#FAF8F5] pt-5 sm:pt-6 pb-2 shadow-[0_-16px_40px_rgba(0,0,0,0.16)] border-t border-[#EAE4D9]/80">
           <div className="space-y-6">
             {renderBookAService(false)}
             {renderViewAllCard(false)}
@@ -676,7 +526,7 @@ export function HomePage() {
       {/* ========================================================================= */}
       {/* 2. DESKTOP EXPERIENCE (>= 1024px): Two-Column Studio Layout               */}
       {/* ========================================================================= */}
-      {isLargeScreen && <div className="hidden lg:block lg:container-x lg:pt-6 xl:pt-8">
+      {isLargeScreen && <div data-client-studio className="hidden lg:block lg:container-x lg:pt-6 xl:pt-8">
         <div className="grid grid-cols-2 gap-6 lg:gap-7 xl:gap-8 items-stretch">
           {/* Row 1 Left: Hero */}
           <div className="flex flex-col">

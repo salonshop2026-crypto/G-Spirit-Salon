@@ -81,7 +81,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
+    <div data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2">

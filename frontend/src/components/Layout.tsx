@@ -1,6 +1,7 @@
+import {brand} from '@/config/brand'
 "use client";
 
-import { useState, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, type ChangeEvent } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -258,6 +259,27 @@ export default function Layout({ children }: LayoutProps) {
     return `Branch #${targetShopId}`;
   })();
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
+  const modernPalette = (isStaff && adminTheme === 'ocean-teal') || (isAdmin && adminTheme === 'royal-blue') || (isManager && adminTheme === 'deep-indigo');
+  const workspaceNav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = workspaceNav.current;
+    if (!nav || !modernPalette) return;
+    const position = () => {
+      const link = nav.querySelector<HTMLElement>('a[data-selected]');
+      if (!link?.offsetHeight) {
+        nav.removeAttribute('data-indicator');
+        return;
+      }
+      nav.style.setProperty('--nav-top', link.offsetTop + 'px');
+      nav.style.setProperty('--nav-height', link.offsetHeight + 'px');
+      nav.setAttribute('data-indicator', '');
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(nav);
+    nav.querySelectorAll('a').forEach(link => observer.observe(link));
+    return () => observer.disconnect();
+  }, [modernPalette, location.pathname, location.search]);
   const [mounted, setMounted] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -387,7 +409,7 @@ export default function Layout({ children }: LayoutProps) {
   };
 
   return (
-    <div className={cn("min-h-screen bg-background text-foreground flex flex-col lg:flex-row", adminTheme === 'hr-management' && "admin-theme-hr")}>
+    <div data-salon-adl="workspace" data-owner-palette={isAdmin ? adminTheme : undefined} data-manager-palette={isManager ? adminTheme : undefined} data-adl-modern={modernPalette || undefined} data-staff-palette={isStaff ? adminTheme : undefined} data-salon-staff={isStaff || undefined} data-salon-manager={isManager || undefined} className={cn("min-h-screen bg-background text-foreground flex flex-col lg:flex-row", adminTheme === 'hr-management' && "admin-theme-hr")}>
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -463,7 +485,7 @@ export default function Layout({ children }: LayoutProps) {
             </div>
 
             {/* Navigation Links */}
-            <nav className="p-3 space-y-1 overflow-y-auto max-h-[calc(100dvh-175px)] sm:max-h-[calc(100vh-180px)] pb-6 scrollbar-thin scrollbar-thumb-gray-800">
+            <nav ref={workspaceNav} className="p-3 space-y-1 overflow-y-auto max-h-[calc(100dvh-175px)] sm:max-h-[calc(100vh-180px)] pb-6 scrollbar-thin scrollbar-thumb-gray-800">
               {(isStaff
                 ? allNavigation.filter(item => item.name === 'Appointments' || item.name === 'Add Expenses' || item.name === 'Attendance' || item.name === 'In Use Products')
                 : isManager
@@ -483,7 +505,7 @@ export default function Layout({ children }: LayoutProps) {
                         : isAdmin
                           ? (item.adminHref || (item.href.startsWith('/admin') ? item.href : `/admin${item.href}`))
                           : item.href;
-                const isActive = location.pathname === itemHref ||
+                const isActive = (!isStaff || itemHref !== '/staff') && location.pathname === itemHref ||
                   (itemHref !== '/admin' && itemHref !== '/manager' && itemHref !== '/staff' && location.pathname.startsWith(itemHref + '/')) ||
                   (itemHref === '/admin' && (location.pathname === '/admin' || location.pathname === '/index')) ||
                   (itemHref === '/manager' && location.pathname === '/manager') ||
@@ -504,7 +526,7 @@ export default function Layout({ children }: LayoutProps) {
                   (isStaff && (
                     (item.name === 'Appointments' && (
                       (location.pathname === '/staff' && !location.search.includes('tab=expenses') && !location.search.includes('tab=attendance') && !location.search.includes('tab=profile')) ||
-                      (location.pathname.startsWith('/staff/') && location.pathname !== '/staff/expenses' && location.pathname !== '/staff/attendance' && location.pathname !== '/staff/profile') ||
+                      location.pathname === '/staff/booking' ||
                       location.pathname === '/booking'
                     )) ||
                     (item.name === 'Add Expenses' && (
@@ -537,6 +559,8 @@ export default function Layout({ children }: LayoutProps) {
                     to={itemHref}
                     end={itemHref === '/admin' || itemHref === '/manager' || itemHref === '/staff'}
                     title={item.name}
+                    data-selected={isActive || undefined}
+                    aria-label={item.name}
                     className={cn(
                       "items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group cursor-pointer",
                       shouldHideOnMobileDrawer ? "hidden md:flex" : "flex",
@@ -627,7 +651,7 @@ export default function Layout({ children }: LayoutProps) {
 
               {/* Outlet Dropdown or Manager/Staff Assigned Shop Badge */}
               {isStaff ? (
-                <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
+                <div data-ui="staff-branch" className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] sm:text-xs font-semibold h-8 sm:h-9 shrink-0">
                   <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
                   <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[170px]">
                     <span className="font-extrabold bg-gradient-to-r from-[#ec4899] via-[#8b5cf6] to-[#22c55e] bg-clip-text text-transparent">
@@ -643,6 +667,7 @@ export default function Layout({ children }: LayoutProps) {
                     "bg-[#1f2937]/90 text-white border border-amber-500/40 shadow-xs",
                     "md:bg-amber-500/10 md:border-amber-500/30"
                   )}
+                  data-ui="assigned-branch"
                   title={`Assigned Branch: ${managerAssignedShopName}`}
                 >
                   <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-3.5 md:w-3.5 text-amber-400 md:text-amber-500 shrink-0" />
@@ -678,6 +703,7 @@ export default function Layout({ children }: LayoutProps) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="start"
+                    data-ui="branch-menu"
                     className="w-64 bg-[#111827] text-white border border-gray-800 shadow-2xl p-1.5 rounded-xl z-50 md:bg-popover md:text-popover-foreground md:border-border"
                   >
                     <div className="flex items-center justify-between px-2.5 py-1.5">
@@ -821,7 +847,7 @@ export default function Layout({ children }: LayoutProps) {
                 <span>{currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
               </div>
 
-              {/* Theme Switcher Palette Icon (Classic Gold vs HR Modern) */}
+              {/* Cycle the available workspace palettes */}
               <Button
                 variant="ghost"
                 size="icon"
@@ -832,7 +858,7 @@ export default function Layout({ children }: LayoutProps) {
                     ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
                     : "text-indigo-500 hover:text-indigo-400 hover:bg-indigo-500/10"
                 )}
-                title={adminTheme === 'classic-gold' ? "Switch to HR Modern Theme" : "Switch to Classic Gold Theme"}
+                title={adminTheme === 'classic-gold' ? "Switch to HR Modern Theme" : isStaff && adminTheme === "hr-management" ? "Switch to Ocean Teal Theme" : isManager && adminTheme === "hr-management" ? "Switch to Deep Indigo Theme" : isAdmin && adminTheme === "hr-management" ? "Switch to Royal Blue Theme" : "Switch to Classic Gold Theme"}
               >
                 <Palette className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Button>
@@ -904,7 +930,7 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page View Body */}
-        <main className="admin-content-container p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-clip min-w-0">
+        <main data-manager-page={isManager ? location.pathname.split("/")[2] || "overview" : undefined} className="admin-content-container p-3 sm:p-5 md:p-6 pb-20 md:pb-6 flex-1 overflow-x-clip min-w-0">
           {children || <Outlet />}
         </main>
 

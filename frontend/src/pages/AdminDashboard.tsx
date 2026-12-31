@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
@@ -76,7 +77,7 @@ export default function AdminDashboard() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
+      <div data-salon-adl="loading" role="status" aria-label="Loading admin dashboard" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
@@ -93,7 +94,7 @@ export default function AdminDashboard() {
 
   // Dedicated G-Spirit Admin Login Portal directly at /admin
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+    <div data-salon-adl="login" className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
       <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
       <div className="w-full max-w-md space-y-6">
@@ -128,11 +129,11 @@ export default function AdminDashboard() {
           <CardContent className="space-y-4">
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="owner-email" className="text-xs font-semibold text-foreground">
                   Admin Email ID
                 </Label>
                 <Input
-                  type="email"
+                  id="owner-email" type="email"
                   placeholder="admin@gmail.com"
                   value={emailId}
                   onChange={(e) => setEmailId(e.target.value)}
@@ -143,7 +144,7 @@ export default function AdminDashboard() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="owner-password" className="text-xs font-semibold text-foreground">
                     Password
                   </Label>
                   <button
@@ -164,7 +165,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="relative">
                   <Input
-                    type={showPassword ? "text" : "password"}
+                    id="owner-password" type={showPassword ? "text" : "password"}
                     placeholder="Enter admin password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -220,14 +221,14 @@ export default function AdminDashboard() {
                 onClick={() => navigate("/manager")}
                 className="hover:text-amber-400 transition-colors cursor-pointer"
               >
-                Manager Portal â†’
+                Manager Portal →
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/staff")}
                 className="hover:text-amber-400 transition-colors cursor-pointer"
               >
-                Staff Portal â†’
+                Staff Portal →
               </button>
             </div>
           </CardContent>

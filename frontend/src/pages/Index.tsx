@@ -1,3 +1,4 @@
+import { OwnerBrief } from '@/components/OwnerBrief';
 import {businessCalendarDate,collectionDay,money,sameBranch,storeCollectionDay} from '@/utils/reporting';
 import {useActiveBranch} from '@/hooks/useActiveBranch';
 import { stickyOnScrollUpClassName, useStickyOnScrollUp } from '@/hooks/useStickyOnScrollUp';
@@ -84,7 +85,7 @@ interface RevenueSummaryCardProps {
 }
 
 const RevenueSummaryCard = ({ title, value, description, icon, tone }: RevenueSummaryCardProps) => (
-  <Card className={cn(
+  <Card data-revenue={tone} className={cn(
     "h-[136px] overflow-hidden border shadow-xs transition-colors sm:h-[148px]",
     tone === 'appointment'
       ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/25"
@@ -96,7 +97,7 @@ const RevenueSummaryCard = ({ title, value, description, icon, tone }: RevenueSu
           "line-clamp-2 min-h-8 text-[11px] font-bold leading-snug sm:text-xs",
           tone === 'appointment' ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200",
         )}>{title}</p>
-        <p className="mt-1 text-lg font-extrabold tracking-tight text-foreground sm:text-2xl">₹{value.toLocaleString('en-IN')}</p>
+        <p data-ui="amount" className="mt-1 text-lg font-extrabold tracking-tight text-foreground sm:text-2xl">₹{value.toLocaleString('en-IN')}</p>
         <p className={cn(
           "mt-auto line-clamp-2 min-h-7 text-[10px] font-medium leading-snug sm:text-[11px]",
           tone === 'appointment' ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300",
@@ -246,6 +247,7 @@ class ModalErrorBoundary extends React.Component<ModalErrorBoundaryProps, ModalE
 
 const Dashboard = () => {
   // Real system clock tracker (for automatic midnight rollover)
+  const [hour, setHour] = useState(() => new Date().getHours());
   const [realCurrentDate, setRealCurrentDate] = useState<Date>(() => businessCalendarDate());
   // Active selected date on the dashboard
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
@@ -255,6 +257,8 @@ const Dashboard = () => {
   const [upcomingViewMode, setUpcomingViewMode] = useState<'tomorrow' | 'week'>('tomorrow');
   const [revenueCardsVisible, setRevenueCardsVisible] = useState(true);
 
+  const [summaryTab, setSummaryTab] = useState("schedule");
+  const summaryTabs = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const { sentinelRef: dashboardTabsSentinelRef, isStuck: dashboardTabsStuck, isVisible: dashboardTabsVisible } = useStickyOnScrollUp();
   const scrollToTabs = useCallback(() => {
@@ -313,6 +317,7 @@ const Dashboard = () => {
       const now = new Date();
       const prevKey = format(realCurrentDate, 'yyyy-MM-dd');
       const nowKey = format(now, 'yyyy-MM-dd');
+      setHour(now.getHours());
       if (nowKey !== prevKey) {
         setRealCurrentDate(now);
         if (isAutoTrackingToday) {
@@ -383,6 +388,7 @@ const Dashboard = () => {
 
   const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
   const isTodaySelected = isSameDay(selectedDate, realCurrentDate);
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   // Today's Appointments (Strictly matches selectedDate)
   const allTodaysAppointments = useMemo(() => {
@@ -602,14 +608,14 @@ const Dashboard = () => {
       )}
 
       {/* Greeting Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 sm:gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-3 sm:p-5 rounded-xl sm:rounded-2xl border border-amber-500/30 sm:border-2 sm:border-amber-500/40 shadow-xs sm:shadow-md">
+      <div data-ui="day-banner" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 sm:gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-3 sm:p-5 rounded-xl sm:rounded-2xl border border-amber-500/30 sm:border-2 sm:border-amber-500/40 shadow-xs sm:shadow-md">
         <div className="w-full sm:w-auto flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="text-base sm:text-2xl font-extrabold flex items-center gap-1.5 sm:gap-2">
               <Sun className="h-4 w-4 sm:h-6 sm:w-6 text-amber-500 animate-pulse shrink-0" />
               <span className="truncate">
                 {isTodaySelected 
-                  ? (user?.role === 'MANAGER' ? "Good morning, Manager" : "Good morning, Owner") 
+                  ? greeting + (user?.role === "MANAGER" ? ", Manager" : ", Owner")
                   : `Schedule for ${format(selectedDate, "EEE, dd MMM yyyy")}`}
               </span>
             </h1>
@@ -646,7 +652,7 @@ const Dashboard = () => {
           )}
 
           {/* Stepper with Previous Day, Date Picker, and Next Day */}
-          <div className="flex items-center w-full sm:w-auto justify-between sm:justify-start rounded-lg border border-slate-300 dark:border-slate-700 sm:border-2 bg-card overflow-hidden shadow-2xs sm:shadow-sm h-8 sm:h-9">
+          <div data-ui="day-stepper" className="flex items-center w-full sm:w-auto justify-between sm:justify-start rounded-lg border border-slate-300 dark:border-slate-700 sm:border-2 overflow-hidden shadow-2xs sm:shadow-sm h-8 sm:h-9">
             <Button
               variant="ghost"
               size="sm"
@@ -692,7 +698,23 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {revenueCardsVisible && (
+      {(isAdmin || isManagerView) && revenueCardsVisible && (
+        <OwnerBrief manager={isManagerView}
+          date={selectedDate} branch={String(reportingShopId)}
+          salon={appointmentRevenue} store={storeRevenue}
+          receipts={appointmentRevenueRows} sales={storeRevenueRows}
+          appointments={appointments}
+          onDetails={tab => {
+            const trigger = summaryTabs.current?.querySelector<HTMLButtonElement>('[data-summary-tab="' + tab + '"]');
+            if (!trigger) return;
+            trigger.focus({ preventScroll: true });
+            setSummaryTab(tab);
+            requestAnimationFrame(() => trigger.scrollIntoView({ block: 'center', inline: 'nearest' }));
+          }}
+        />
+      )}
+
+      {!isAdmin && !isManagerView && revenueCardsVisible && (
         <div id="dashboard-revenue-cards" className="space-y-6">
           <section className="space-y-3" aria-labelledby="appointment-revenue-heading">
             <div>
@@ -707,25 +729,12 @@ const Dashboard = () => {
             </div>
           </section>
 
-          {isAdmin && (
-            <section className="space-y-3" aria-labelledby="store-revenue-heading">
-              <div>
-                <h2 id="store-revenue-heading" className="text-sm font-extrabold text-foreground sm:text-base">Store Sales Revenue</h2>
-                <p className="text-[11px] text-muted-foreground sm:text-xs">Completed product orders for the selected branch.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-                <RevenueSummaryCard title="Today's Store Revenue" value={storeRevenue.today} description={format(selectedDate, 'dd MMM yyyy')} icon={<Store className="h-4 w-4" />} tone="store" />
-                <RevenueSummaryCard title="Weekly Store Revenue" value={storeRevenue.week} description="Selected day + previous 6 days" icon={<TrendingUp className="h-4 w-4" />} tone="store" />
-                <RevenueSummaryCard title="Monthly Store Revenue" value={storeRevenue.month} description={format(selectedDate, 'MMMM yyyy')} icon={<CalendarDays className="h-4 w-4" />} tone="store" />
-                <RevenueSummaryCard title="Yearly Store Revenue" value={storeRevenue.year} description={format(selectedDate, 'yyyy')} icon={<BarChart3 className="h-4 w-4" />} tone="store" />
-              </div>
-            </section>
-          )}
+
         </div>
       )}
 
       {/* Compact revenue toggle anchored to the section divider. */}
-      <div className={cn("relative h-4", revenueCardsVisible ? "!mt-3" : "!mt-0")}>
+      <div data-ui="revenue-divider" className={cn("relative h-4", revenueCardsVisible ? "!mt-3" : "!mt-0")}>
         <div className="absolute inset-x-0 top-1/2 border-b-2 border-slate-300 dark:border-slate-700" />
         <Button
           type="button"
@@ -733,7 +742,7 @@ const Dashboard = () => {
           size="icon"
           className="absolute right-0 top-1/2 h-7 w-7 -translate-y-1/2 rounded-lg bg-background text-muted-foreground shadow-none hover:text-foreground"
           aria-expanded={revenueCardsVisible}
-          aria-controls="dashboard-revenue-cards"
+          aria-controls={isAdmin || isManagerView ? "revenue-highlights" : "dashboard-revenue-cards"}
           aria-label={`${revenueCardsVisible ? 'Hide' : 'Show'} ${isAdmin ? 8 : 4} revenue cards`}
           title={`${revenueCardsVisible ? 'Hide' : 'Show'} ${isAdmin ? 8 : 4} revenue cards`}
           onClick={() => setRevenueCardsVisible((visible) => !visible)}
@@ -744,7 +753,7 @@ const Dashboard = () => {
 
       {/* Dashboard report tabs */}
       <div ref={tabsRef} id="tabs-section" className="!mt-0 scroll-mt-[calc(var(--app-header-height,56px)+16px)]">
-        <Tabs defaultValue="schedule" className="space-y-6" onValueChange={scrollToTabs}>
+        <Tabs ref={summaryTabs} value={isAdmin || isManagerView ? summaryTab : undefined} defaultValue="schedule" className="space-y-6" onValueChange={tab => { if (isAdmin || isManagerView) setSummaryTab(tab); scrollToTabs(); }}>
           <div ref={dashboardTabsSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
           <div
             className={cn(
@@ -756,7 +765,7 @@ const Dashboard = () => {
           >
           <TabsList className="flex w-full justify-start border-b-2 border-slate-300 dark:border-slate-700 rounded-none p-0 bg-transparent space-x-2 sm:space-x-4 overflow-x-auto scrollbar-none">
             <TabsTrigger 
-              value="schedule" 
+              data-summary-tab="schedule" value="schedule"
               className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
               <CalendarDays className="h-4 w-4 mr-1.5 sm:mr-2" />
@@ -767,7 +776,7 @@ const Dashboard = () => {
             </TabsTrigger>
             {isAdmin && (
               <TabsTrigger 
-                value="orders" 
+                data-summary-tab="orders" value="orders"
                 className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
               >
                 <Package className="h-4 w-4 mr-1.5 sm:mr-2" />
@@ -778,7 +787,7 @@ const Dashboard = () => {
               </TabsTrigger>
             )}
             <TabsTrigger 
-              value="transactions" 
+              data-summary-tab="transactions" value="transactions"
               className="px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-muted-foreground data-[state=active]:text-amber-500 data-[state=active]:border-b-4 data-[state=active]:border-amber-500 rounded-none bg-transparent whitespace-nowrap shrink-0"
             >
               <CreditCard className="h-4 w-4 mr-1.5 sm:mr-2" />
@@ -925,7 +934,7 @@ const Dashboard = () => {
                           return (
                             <div
                               key={apt.id}
-                              onClick={() => handleOpenDetails(apt)}
+                              data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                               className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
                                 isCancelled
                                   ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
@@ -1076,7 +1085,7 @@ const Dashboard = () => {
                             return (
                               <tr 
                                 key={apt.id} 
-                                onClick={() => handleOpenDetails(apt)}
+                                data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                                 className={`transition-all border-b cursor-pointer ${
                                   isCancelled 
                                     ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-l-4 border-l-rose-500 hover:bg-rose-100/70' 
@@ -1354,7 +1363,7 @@ const Dashboard = () => {
                           return (
                             <div
                               key={apt.id}
-                              onClick={() => handleOpenDetails(apt)}
+                              data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                               className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
                                 isCancelled
                                   ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-300 dark:border-rose-900'
@@ -1485,7 +1494,7 @@ const Dashboard = () => {
                             return (
                               <tr 
                                 key={apt.id} 
-                                onClick={() => handleOpenDetails(apt)}
+                                data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                                 className={`transition-all border-b cursor-pointer ${
                                   isCancelled 
                                     ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-l-4 border-l-rose-500 hover:bg-rose-100/70' 
@@ -1800,7 +1809,7 @@ const Dashboard = () => {
                             return (
                               <div
                                 key={apt.id}
-                                onClick={() => handleOpenDetails(apt)}
+                                data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                                 className={cn(
                                   "p-3 rounded-xl border transition-all cursor-pointer space-y-2.5",
                                   isCancelled
@@ -2022,7 +2031,7 @@ const Dashboard = () => {
                             return (
                               <div
                                 key={apt.id}
-                                onClick={() => handleOpenDetails(apt)}
+                                data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                                 className={cn(
                                   "p-3 rounded-xl border transition-all cursor-pointer space-y-2.5",
                                   isCancelled
@@ -2166,7 +2175,7 @@ const Dashboard = () => {
                             return (
                               <div
                                 key={apt.id}
-                                onClick={() => handleOpenDetails(apt)}
+                                data-visit={apt.status} onClick={() => handleOpenDetails(apt)}
                                 className={cn(
                                   "p-3 rounded-xl border transition-all cursor-pointer space-y-2",
                                   isCancelled

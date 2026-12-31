@@ -1,6 +1,7 @@
+import { useLocation } from 'react-router-dom';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type AdminTheme = 'classic-gold' | 'hr-management';
+export type AdminTheme = 'classic-gold' | 'hr-management' | 'royal-blue' | 'deep-indigo' | 'ocean-teal';
 
 interface AdminThemeContextType {
   adminTheme: AdminTheme;
@@ -11,23 +12,30 @@ interface AdminThemeContextType {
 const AdminThemeContext = createContext<AdminThemeContextType | undefined>(undefined);
 
 export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [adminTheme, setAdminThemeState] = useState<AdminTheme>(() => {
+  const { pathname } = useLocation();
+  const manager = /^\/manager(?:\/|$)/.test(pathname);
+  const staff = /^\/staff(?:-dashboard)?(?:\/|$)/.test(pathname);
+  const key = manager ? 'manager_adl_palette' : staff ? 'staff_adl_palette' : 'owner_adl_palette';
+  const defaultPalette: AdminTheme = manager ? 'deep-indigo' : staff ? 'ocean-teal' : 'royal-blue';
+  const storedPalette = (): AdminTheme => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('saloniq_admin_theme') as AdminTheme;
-      if (saved === 'classic-gold' || saved === 'hr-management') {
+      const saved = localStorage.getItem(key) || localStorage.getItem('saloniq_admin_theme');
+      if (saved === defaultPalette || saved === 'classic-gold' || saved === 'hr-management') {
         return saved;
       }
     }
-    return 'classic-gold';
-  });
+    return defaultPalette;
+  };
+  const [selection, setSelection] = useState(() => ({key, theme: storedPalette()}));
+  const adminTheme = selection.key === key ? selection.theme : storedPalette();
 
   const setAdminTheme = (theme: AdminTheme) => {
-    setAdminThemeState(theme);
-    localStorage.setItem('saloniq_admin_theme', theme);
+    setSelection({key, theme});
+    localStorage.setItem(key, theme);
   };
 
   const toggleAdminTheme = () => {
-    const nextTheme = adminTheme === 'classic-gold' ? 'hr-management' : 'classic-gold';
+    const nextTheme = adminTheme === 'classic-gold' ? 'hr-management' : adminTheme === 'hr-management' ? defaultPalette : 'classic-gold';
     setAdminTheme(nextTheme);
   };
 

@@ -299,14 +299,14 @@ export function StylesPage() {
   return (
     <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
       {/* Desktop Container Framing: Centered 9:16 mobile frame on desktop */}
-      <div className="relative w-full h-full md:max-w-[420px] md:h-[calc(100vh-84px)] md:my-auto md:rounded-[32px] md:overflow-hidden md:shadow-2xl md:border md:border-stone-800/80 bg-black">
+      <div data-client-reels className="relative w-full h-full md:max-w-[420px] md:h-[calc(100vh-84px)] md:my-auto md:rounded-[32px] md:overflow-hidden md:shadow-2xl md:border md:border-stone-800/80 bg-black">
         
         {/* Floating Category Filter Chips */}
         {categories.length > 2 && (
           <div className="absolute top-3 inset-x-3 z-30 flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 px-1 pointer-events-auto">
             {categories.map((cat) => (
               <button
-                key={cat}
+                key={cat} aria-pressed={selectedCategory === cat}
                 type="button"
                 onClick={() => {
                   setSelectedCategory(cat);

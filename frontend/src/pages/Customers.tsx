@@ -493,7 +493,7 @@ export default function Customers() {
       </div>
 
       {/* Customers Grid */}
-      <div className={viewMode === 'grid' ? 'grid grid-cols-2 lg:grid-cols-2 gap-2.5 sm:gap-6 items-stretch' : 'space-y-2'}>
+      <div data-owner-customers={isAdmin || isManager ? viewMode : undefined} className={viewMode === 'grid' ? 'grid grid-cols-2 lg:grid-cols-2 gap-2.5 sm:gap-6 items-stretch' : 'space-y-2'}>
         {filteredCustomers.map((customer) => {
           if (viewMode === 'list') {
             return (

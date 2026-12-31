@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import { useEffect, useState, useRef } from 'react';
 import { Eye, EyeOff, Loader2, LockKeyhole, Mail, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';

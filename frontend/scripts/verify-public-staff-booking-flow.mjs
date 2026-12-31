@@ -60,7 +60,8 @@ assert(
   form.includes('staffId: selectedStaff.id') &&
   account.includes('queueConfirmedBookingCancellation') &&
   account.includes('Cancel Appointment') &&
-  account.includes("apt.status === 'cancelled' || apt.date < todayIso"),
+  account.includes("String(apt.status || '').toLowerCase() === 'cancelled'") &&
+  account.includes('[...completedAppointments, ...cancelledAppointments]'),
   'booking confirmation can cancel the persisted appointment and keeps cancelled visits in customer history',
 );
 assert(

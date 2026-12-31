@@ -232,9 +232,9 @@ export default function StaffExpenses() {
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground">
+    <div data-staff-page="expenses" className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 shadow-xs">
+      <div data-ui="staff-heading" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 font-bold">
@@ -281,12 +281,12 @@ export default function StaffExpenses() {
               <form onSubmit={handleAddExpense} className="space-y-4">
                 {/* Expense Date */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
+                  <Label htmlFor="expense-date" className="text-xs font-semibold">
                     Expense Date
                   </Label>
                   <div className="relative">
                     <Input
-                      type="date"
+                      id="expense-date" type="date"
                       value={expenseDate}
                       onChange={(e) => setExpenseDate(e.target.value)}
                       className="h-10 text-xs bg-background"
@@ -338,14 +338,14 @@ export default function StaffExpenses() {
 
                 {/* Category */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
+                  <Label htmlFor="expense-category" className="text-xs font-semibold">
                     Expense Category
                   </Label>
                   <Select
                     value={category}
                     onValueChange={setCategory}
                   >
-                    <SelectTrigger className="h-10 text-xs bg-background">
+                    <SelectTrigger id="expense-category" className="h-10 text-xs bg-background">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -360,7 +360,7 @@ export default function StaffExpenses() {
 
                 {/* Amount */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
+                  <Label htmlFor="expense-amount" className="text-xs font-semibold">
                     Expense Amount (₹)
                   </Label>
                   <div className="relative">
@@ -368,7 +368,7 @@ export default function StaffExpenses() {
                       ₹
                     </span>
                     <Input
-                      type="number"
+                      id="expense-amount" type="number"
                       step="1"
                       min="1"
                       placeholder="e.g. 250"
@@ -382,11 +382,11 @@ export default function StaffExpenses() {
 
                 {/* Notes */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
+                  <Label htmlFor="expense-note" className="text-xs font-semibold">
                     Description / Notes (Optional)
                   </Label>
                   <Input
-                    type="text"
+                    id="expense-note" type="text"
                     placeholder="e.g. Lunch during bridal rush, Taxi fare, Scissors sharpening"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}

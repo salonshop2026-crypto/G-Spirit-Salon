@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+import {brand} from '@/config/brand'
+import React, { useLayoutEffect, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { MobileTabBar } from "./MobileTabBar";
@@ -10,6 +11,20 @@ interface PublicLayoutProps {
 
 export function PublicLayout({ children }: PublicLayoutProps) {
   const location = useLocation();
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    if (brand.publicDesign !== 'AP0001') root.dataset.design = brand.publicDesign
+    if (brand.accent) {
+      root.style.setProperty('--tone', brand.accent)
+      root.style.setProperty('--bronze', brand.accent)
+      root.style.setProperty('--plum', `linear-gradient(125deg, ${brand.accent}, var(--ink))`)
+    }
+    return () => {
+      delete root.dataset.design
+      if (brand.accent) ['--tone', '--bronze', '--plum'].forEach(key => root.style.removeProperty(key))
+    }
+  }, [])
+
   const isStylesPage = location.pathname === "/styles";
 
   // Instantly reset scroll position to top when navigating between public routes
@@ -30,7 +45,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
       const themeColorMeta = document.getElementById("app-theme-color");
       if (themeColorMeta) {
-        themeColorMeta.setAttribute("content", "#FAF8F5");
+        themeColorMeta.setAttribute("content", brand.apps.public.color);
       }
 
       try {
@@ -67,22 +82,22 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
   if (isStylesPage) {
     return (
-      <div className="public-theme-root h-[100dvh] h-[100vh] w-full flex flex-col overflow-hidden bg-black text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
+      <div data-salon-client={location.pathname.split("/")[1] || "home"} className="public-theme-root h-[100dvh] h-[100vh] w-full flex flex-col overflow-hidden bg-black text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
         <Navbar />
         <div className="flex-1 min-h-0 relative w-full overflow-hidden">
           {children}
         </div>
         {/* Safe spacer for bottom mobile navigation bar */}
-        <div className="h-[calc(62px+env(safe-area-inset-bottom))] md:hidden shrink-0 pointer-events-none" />
+        <div className="h-[calc(82px+env(safe-area-inset-bottom))] md:hidden shrink-0 pointer-events-none" />
         <MobileTabBar />
       </div>
     );
   }
 
   return (
-    <div className="public-theme-root min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
+    <div data-salon-client={location.pathname.split("/")[1] || "home"} className="public-theme-root min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 font-sans antialiased selection:bg-[#E5B558]/30">
       <Navbar />
-      <div className="flex-1 pb-20 md:pb-0">
+      <div data-client-content className="flex-1 pb-20 md:pb-0">
         {children}
       </div>
       <div className="hidden md:block">

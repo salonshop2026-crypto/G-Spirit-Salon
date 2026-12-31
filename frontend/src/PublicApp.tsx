@@ -1,3 +1,6 @@
+import "./adl/client.css";
+import "./adl/atelier.css";
+import "./adl/site-designs.css";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -26,7 +29,7 @@ const StoresPage = lazy(() => import("@/public-ui/pages/StoresPage"));
 const StylesPage = lazy(() => import("@/public-ui/pages/StylesPage"));
 
 const PageLoader = () => (
-  <div role="status" className="min-h-screen flex items-center justify-center">
+  <div role="status" className="salon-client-loader flex items-center justify-center">
     <Loader2 className="h-8 w-8 animate-spin" aria-label="Loading page" />
   </div>
 );

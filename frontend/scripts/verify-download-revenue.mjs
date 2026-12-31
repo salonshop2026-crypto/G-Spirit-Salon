@@ -17,11 +17,13 @@ function report({ branch = 1, monthly = false, yearly = false, transactions = []
   let result;
   let stateIndex = 0;
   const react = {
-    useState: init => {const index=stateIndex++;const month=dates.format(chosenDate,'yyyy-MM');const scope=yearly?branch+':'+dates.format(chosenDate,'yyyy')+'-01-01:'+dates.format(chosenDate,'yyyy')+'-12-01':branch+':'+month+'-01:'+month+'-01';const value=index===0?(yearly?'yearly':monthly?'monthly':typeof init==='function'?init():init):index===1?chosenDate:index===6?expenses:index===7?scope:typeof init==='function'?init():init;return[value,()=>{}];},
+    useState: init => {const index=stateIndex++ - 2; // Skip the backup controls before the report state.
+      const month=dates.format(chosenDate,'yyyy-MM');const scope=yearly?branch+':'+dates.format(chosenDate,'yyyy')+'-01-01:'+dates.format(chosenDate,'yyyy')+'-12-01':branch+':'+month+'-01:'+month+'-01';const value=index===0?(yearly?'yearly':monthly?'monthly':typeof init==='function'?init():init):index===1?chosenDate:index===6?expenses:index===7?scope:typeof init==='function'?init():init;return[value,()=>{}];},
     useEffect: () => {}, useCallback: fn => fn,
     useMemo: fn => { const value = fn(); if (value?.stats && value?.expensesBreakdown) result = value; return value; }, createElement: () => null,
   };
   const modules = {
+    '@/contexts/AuthContext-Loginpage': { useAuth: () => ({user: {role: 'ADMIN'}}) },
     react, 'date-fns': dates, '@/utils/reporting':reportingExports,
     '@/contexts/AppointmentsContext': { useAppointments: () => ({ appointments }) },
     '@/contexts/TallyContext': { useTally: () => ({ tallyItems: transactions }) },

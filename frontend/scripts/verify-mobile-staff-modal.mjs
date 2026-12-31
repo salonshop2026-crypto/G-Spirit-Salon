@@ -157,7 +157,8 @@ assert(
 );
 
 assert(
-  staffSelectorCode.includes('disabled={isBooked}') &&
+  staffSelectorCode.includes('const isAvailable = !isBooked && !absent;') &&
+  staffSelectorCode.includes('disabled={!isAvailable}') &&
   staffSelectorCode.includes('border-red-200 dark:border-red-900/40 bg-red-50/60 dark:bg-red-950/20 opacity-60 cursor-not-allowed'),
   'Booked slots are disabled and styled with error tint, preventing selection of unavailable slots'
 );
@@ -180,7 +181,7 @@ assert(
 
 assert(
   staffSelectorCode.includes('onClick={handleMobileNext}') &&
-  staffSelectorCode.includes('disabled={!selectedStaff || !selectedSlot}'),
+  staffSelectorCode.includes('disabled={!selectedStaff || !selectedSlot || isAbsent(selectedStaff)}'),
   'Next button in modal footer validates both staff and time selection before proceeding'
 );
 

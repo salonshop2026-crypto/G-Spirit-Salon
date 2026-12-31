@@ -4,6 +4,8 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),ts=require('typescript');
 const id='11111111-1111-4111-8111-111111111111';
 const isUuid=value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value);
+const limits={};
+new Function('exports',ts.transpileModule(fs.readFileSync(new URL('../src/lib/homepageContentLimits.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(limits);
 let count=0;
 for(const [file,name,reset,collection,active] of [
  ['HeroBannersContext.tsx','HeroBannersProvider','resetToDefaults','banners','activeBanners'],
@@ -11,7 +13,7 @@ for(const [file,name,reset,collection,active] of [
  ['HomepageContentContext.tsx','HomepageContentProvider','resetSpacesToDefaults','salonSpaces','activeSalonSpaces']]){
  let cursor=0,value,response;const state=[];
  const React={createContext:()=>({Provider:'provider'}),createElement:(_,props)=>{value=props.value;},useState:initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];},useMemo:fn=>fn(),useEffect:()=>{}};
- const mocks={react:React,'@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},'@/lib/supabase':{isSupabaseConfigured:true,supabase:{rpc:async()=>response,from:()=>({select:()=>({eq:()=>({single:async()=>({data:{items:[]},error:null})})})})}},'@/services/salonDataService':{isUuid,createId:()=>id,reportPersistenceError:()=>{}},'@/services/cloudinaryUrl':{requireSalonCloudinaryUrl:()=>{}}};
+ const mocks={react:React,'@/lib/homepageContentLimits':limits,'@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},'@/lib/supabase':{isSupabaseConfigured:true,supabase:{rpc:async()=>response,from:()=>({select:()=>({eq:()=>({single:async()=>({data:{items:[]},error:null})})})})}},'@/services/salonDataService':{isUuid,createId:()=>id,reportPersistenceError:()=>{}},'@/services/cloudinaryUrl':{requireSalonCloudinaryUrl:()=>{}}};
  const exports={};new Function('exports','require','localStorage',ts.transpileModule(fs.readFileSync(new URL('../src/contexts/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true,target:ts.ScriptTarget.ES2020}}).outputText)(exports,key=>{if(!(key in mocks))throw Error('Unexpected import '+key);return mocks[key];},{getItem:()=>null,setItem:()=>{}});
  const render=()=>{cursor=0;exports[name]({children:null});};render();
  assert.equal(value[collection].length,0);count++;

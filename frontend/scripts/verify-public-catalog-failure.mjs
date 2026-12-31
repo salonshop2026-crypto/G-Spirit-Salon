@@ -8,6 +8,10 @@ function load(file){
   const exports={};
   const code=ts.transpileModule(fs.readFileSync(new URL('../src/public-ui/pages/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,target:ts.ScriptTarget.ES2020}}).outputText;
   const mocks={
+    '@/config/brand':{brand:{name:'Test Salon'},withSocialDefaults:row=>row},
+    '../components/DesignHero':{DesignHero:React.Fragment},
+    '../components/SalonSlides':{SalonSlides:()=>null,BestsellerRail:({children})=>children},
+    '../treatmentImage':{clientTreatmentImage:(s,g)=>mocks['@/contexts/ServicesContext'].serviceImageForGender(s,g)},
     '../data':{productImg:id=>'https://example.test/'+id,inr:n=>'₹'+n},
     'react-router-dom':{Link:({to,children,...props})=>React.createElement('a',{...props,href:to},children),useNavigate:()=>()=>{},useParams:()=>({id:'RFG26QYTYM'})},
     '@/contexts/HeroBannersContext':{useHeroBanners:()=>({activeBanners:[{id:'test',src:'test.jpg'}]})},

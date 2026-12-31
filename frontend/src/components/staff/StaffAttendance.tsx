@@ -145,9 +145,9 @@ export default function StaffAttendance() {
   }, [loggedInStaff, activeShopId]);
 
   return (
-    <div className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200">
+    <div data-staff-page="attendance" className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
+      <div data-ui="staff-heading" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold">
             <CalendarCheck className="w-3.5 h-3.5" />
@@ -281,7 +281,7 @@ export default function StaffAttendance() {
                 <Button
                   onClick={handlePunchIn}
                   disabled={isSubmitting || !loggedInStaff}
-                  className="w-full h-12 bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-extrabold text-sm shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                  data-ui="punch" className="w-full h-12 bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-extrabold text-sm shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                 >
                   <Fingerprint className="w-5 h-5 mr-2" />
                   {isSubmitting ? 'Recording Punch-In...' : 'Mark Present (Punch In)'}
@@ -295,7 +295,7 @@ export default function StaffAttendance() {
         </Card>
 
         {/* 30-Day Metrics Cards */}
-        <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div data-ui="shift-summary" className="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           <Card className="min-w-0 sm:col-span-2 xl:col-span-1 bg-card border border-border/80 shadow-md rounded-2xl p-4">
             <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-amber-500" />

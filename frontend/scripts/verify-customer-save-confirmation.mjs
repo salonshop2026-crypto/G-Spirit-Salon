@@ -44,6 +44,9 @@ function setup(saveResult) {
     useRef: value => ({ current: value }),
   };
   const mocks = {
+    '@/services/realtimeRefresh':{subscribeTableRefresh:()=>()=>{}},
+    'react-router-dom':{useLocation:()=>({pathname:'/admin/customers'})},
+    '@/contexts/AuthContext-Loginpage':{useAuth:()=>({user:{role:'ADMIN',authUserId:'test'}})},
     react: React,
     'react/jsx-runtime': { jsx: (_, props) => { context = props.value; return null; } },
     '@/services/browserCache': { writeBrowserCache: () => {} },

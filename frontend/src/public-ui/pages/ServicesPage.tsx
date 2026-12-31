@@ -1,3 +1,5 @@
+import {brand} from '@/config/brand'
+import { clientTreatmentImage } from "../treatmentImage";
 import { useState, useMemo, useEffect, useRef, type MouseEvent } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { 
@@ -15,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useServices, SalonService, serviceImageForGender } from "@/contexts/ServicesContext";
+import { useServices, SalonService } from "@/contexts/ServicesContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { CustomerAuthModal } from "@/public-ui/components/CustomerAuthModal";
 import { optimizedSalonImageUrl } from "@/services/cloudinaryUrl";
@@ -97,7 +99,7 @@ export function ServicesPage() {
     priceType: s.priceType,
     priceNotes: s.priceNotes,
     duration: `${s.duration} min`,
-    img: serviceImageForGender(s, gender),
+    img: clientTreatmentImage(s, gender),
     badge: s.badge as ServiceCardItem["badge"],
     description: s.description,
     category: s.category,
@@ -348,7 +350,7 @@ export function ServicesPage() {
           priceType: s.priceType,
           priceNotes: s.priceNotes,
           duration: `${s.duration} min`,
-          img: serviceImageForGender(s, gender),
+          img: clientTreatmentImage(s, gender),
           badge: s.badge as ServiceCardItem["badge"],
           description: s.description,
           category: s.category,
@@ -543,10 +545,10 @@ export function ServicesPage() {
         </div>
 
         {/* Gender Toggle Pill: Men on left (default), Women on right */}
-        <div className="inline-flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner">
+        <div data-client-segment className="inline-flex rounded-full bg-[#F6F3ED] p-1 border border-[#E7DFD1] shadow-inner">
           <button
             type="button"
-            onClick={() => setGender("Men")}
+            aria-pressed={gender === "Men"} onClick={() => setGender("Men")}
             className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all duration-300 cursor-pointer flex items-center gap-1.5 ${
               gender === "Men"
                 ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
@@ -558,7 +560,7 @@ export function ServicesPage() {
           </button>
           <button
             type="button"
-            onClick={() => setGender("Women")}
+            aria-pressed={gender === "Women"} onClick={() => setGender("Women")}
             className={`rounded-full px-3.5 sm:px-4 py-1 text-xs font-bold transition-all duration-300 cursor-pointer flex items-center gap-1.5 ${
               gender === "Women"
                 ? "bg-[linear-gradient(90deg,#F03853_0%,#E85B88_28%,#9360E4_68%,#4E7EE3_100%)] text-white shadow-sm"
@@ -591,7 +593,7 @@ export function ServicesPage() {
         </div>
       )}
 
-      {/* Services List: 4 in a Row per Section */}
+      {/* Services List: responsive treatment cards */}
       <div id="service-catalog" className="px-2.5 sm:px-6 py-3 space-y-6 max-w-7xl mx-auto scroll-mt-24" aria-busy={isLoading}>
         {isLoading && currentSections.length === 0 && (
           <div role="status" aria-label="Loading salon services" className="space-y-3">
@@ -630,13 +632,13 @@ export function ServicesPage() {
             </div>
 
             {/* Exactly 4 in a Row Grid */}
-            <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-3.5">
               {sec.items.slice(0, 4).map((item) => {
                 const selected = isSelected(item.id);
                 return (
                   <article
                     key={item.id}
-                    id={`service-card-${item.id}`}
+                    aria-pressed={selected} id={`service-card-${item.id}`}
                     onClick={() => toggleSelect(item)}
                     role="button"
                     tabIndex={0}
@@ -731,7 +733,7 @@ export function ServicesPage() {
 
       {/* Floating Selected Summary Bar (When 1+ services selected) */}
       {selectedServices.length > 0 && (
-        <div className="fixed bottom-6 max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] sm:max-w-[calc(100vw-2rem)] z-50 pointer-events-auto">
+        <div data-client-selection className="fixed bottom-6 max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[480px] sm:max-w-[calc(100vw-2rem)] z-50 pointer-events-auto">
           <div className="flex items-center justify-between gap-3 bg-stone-950 text-white rounded-2xl p-3 shadow-2xl border border-stone-800 backdrop-blur-md">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#C9982E] to-[#E5B558] text-stone-950 font-black grid place-items-center text-sm shadow-inner shrink-0">

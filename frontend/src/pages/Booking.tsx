@@ -1,3 +1,4 @@
+import { StaffBrief } from '@/components/StaffBrief';
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -575,7 +576,7 @@ export default function Booking() {
   return (
     <div className="min-w-0 max-w-7xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-ui={isStaff ? "staff-heading" : undefined} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
             <Scissors className="h-7 w-7 text-amber-500" />
@@ -618,6 +619,12 @@ export default function Booking() {
         </div>
       </div>
 
+      {isStaff && activeTab === 'book' && (
+        <StaffBrief today={todayStr} appointments={appointments.filter(isStaffApt)}
+          todayCount={todayCount} upcomingCount={upcomingCount} historyCount={historyCount}
+          onOpen={handleTabChange} />
+      )}
+
       {/* Top-Level Segmented Navigation Tabs */}
       <div ref={appointmentTabsSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
       <div
@@ -628,11 +635,11 @@ export default function Booking() {
         )}
         style={{ top: 'var(--app-header-height, 56px)' }}
       >
-        <div className="grid grid-cols-4 gap-0.5 xs:gap-1 md:gap-1.5 max-w-full overflow-x-auto no-scrollbar">
+        <div data-ui="booking-nav" className="grid grid-cols-4 gap-0.5 xs:gap-1 md:gap-1.5 max-w-full overflow-x-auto no-scrollbar">
           {/* Tab 1: Book Appointment */}
           <button
             type="button"
-            onClick={() => handleTabChange('book')}
+            aria-pressed={activeTab === 'book'} onClick={() => handleTabChange('book')}
             className={cn(
               "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'book'
@@ -651,7 +658,7 @@ export default function Booking() {
           {/* Tab 2: Today's Appointments */}
           <button
             type="button"
-            onClick={() => handleTabChange('today')}
+            aria-pressed={activeTab === 'today'} onClick={() => handleTabChange('today')}
             className={cn(
               "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'today'
@@ -681,7 +688,7 @@ export default function Booking() {
           {/* Tab 3: Upcoming Appointments */}
           <button
             type="button"
-            onClick={() => handleTabChange('upcoming')}
+            aria-pressed={activeTab === 'upcoming'} onClick={() => handleTabChange('upcoming')}
             className={cn(
               "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'upcoming'
@@ -711,7 +718,7 @@ export default function Booking() {
           {/* Tab 4: Appointments History */}
           <button
             type="button"
-            onClick={() => handleTabChange('history')}
+            aria-pressed={activeTab === 'history'} onClick={() => handleTabChange('history')}
             className={cn(
               "flex items-center justify-center gap-0.5 xs:gap-1 md:gap-2 px-1 md:px-3 py-2 md:py-2.5 rounded-xl text-[10px] xs:text-[11px] md:text-sm font-bold transition-all duration-200 cursor-pointer min-w-0 select-none",
               activeTab === 'history'
@@ -848,13 +855,24 @@ export default function Booking() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3.5">
+                <div data-ui="service-grid" className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3.5">
                   {displayServices.map((service) => {
                     const isSelected = selectedServices.includes(service.id);
 
                     return (
                       <div
                         key={service.id}
+                        {...(isStaff && {
+                          role: 'button',
+                          tabIndex: 0,
+                          'aria-pressed': isSelected,
+                          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              if (!event.repeat) handleServiceToggle(service.id);
+                            }
+                          }
+                        })}
                         onClick={() => handleServiceToggle(service.id)}
                         className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between relative group ${
                           isSelected
@@ -1059,7 +1077,7 @@ export default function Booking() {
 
               {/* Mobile Sticky Checkout Bar (< 768px) */}
               {selectedServices.length > 0 && (
-                <div className="md:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] inset-x-2.5 z-50 bg-slate-950/95 dark:bg-slate-950/95 border-2 border-amber-500 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200">
+                <div data-ui="selection-bar" className="md:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] inset-x-2.5 z-50 bg-slate-950/95 dark:bg-slate-950/95 border-2 border-amber-500 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1 pl-1">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400">

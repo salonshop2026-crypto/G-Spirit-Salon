@@ -1,3 +1,4 @@
+import {brand as salonBrand} from '@/config/brand'
 import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useStore } from "@/contexts/StoreContext";
@@ -194,7 +195,7 @@ export function ProductsPage() {
             <Search className="h-4 w-4 absolute left-3 top-2.5 text-stone-400" />
             <input
               type="text"
-              placeholder="Search products or brands..."
+              aria-label="Search products or brands" placeholder="Search store"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-[#E8E2D5] bg-white text-stone-900 placeholder:text-stone-400 shadow-2xs focus:outline-hidden focus:ring-1 focus:ring-[#B38328]"

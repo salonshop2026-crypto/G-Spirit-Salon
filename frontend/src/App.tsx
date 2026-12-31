@@ -1,3 +1,9 @@
+import './adl/admin.css'
+import './adl/manager.css'
+import './adl/staff.css'
+import './adl/royal.css'
+import './adl/indigo.css'
+import './adl/ocean.css'
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";

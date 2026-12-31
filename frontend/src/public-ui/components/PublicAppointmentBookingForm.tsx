@@ -247,7 +247,7 @@ export function PublicAppointmentBookingForm({
   };
 
   return (
-    <form onSubmit={submitBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 sm:p-5 space-y-5">
+    <form data-client-booking onSubmit={submitBooking} className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 sm:p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-black text-foreground">Complete your appointment</h2>
@@ -399,7 +399,7 @@ export function PublicAppointmentBookingForm({
                     disabled={!slot.available}
                     onClick={() => setSelectedTime(slot.time)}
                     className={`min-h-12 rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors ${selected ? "border-amber-500 bg-amber-500 text-amber-950" : slot.available ? "border-stone-200 bg-white text-amber-950 hover:border-amber-400" : "cursor-not-allowed border-stone-200 bg-stone-100 text-muted-foreground line-through"}`}
-                    aria-label={`${slot.label} ${slot.available ? "available" : slot.status}`}
+                    aria-pressed={selected} aria-label={`${slot.label} ${slot.available ? "available" : slot.status}`}
                   >
                     <span className="block">{slot.label}</span>
                     {!slot.available && <span className="block text-[10px] no-underline">{slot.status === "absent" ? "Absent" : slot.status === "booked" ? "Booked" : "Elapsed"}</span>}

@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import { useState } from "react";
 import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export default function StaffDashboard() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div role="status" aria-label="Loading staff workspace" data-salon-adl="loading" data-salon-staff className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
@@ -126,12 +127,12 @@ export default function StaffDashboard() {
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+      <div data-salon-adl="login" data-salon-staff className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
         <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
         <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
         <Card className="w-full max-w-md bg-card border border-border text-card-foreground shadow-card rounded-2xl">
           <CardHeader className="space-y-2 text-center pb-4">
-            <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-500 flex items-center justify-center text-amber-950 font-bold shadow-lg shadow-amber-500/20 mb-2">
+            <div className="mx-auto h-16 w-16 rounded-2xl bg-amber-500 flex items-center justify-center text-amber-950 font-bold shadow-lg shadow-amber-500/20 mb-2">
               <Scissors className="h-7 w-7" />
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold mx-auto">
@@ -149,11 +150,11 @@ export default function StaffDashboard() {
           <CardContent className="space-y-4">
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="staff-phone" className="text-xs font-semibold text-foreground">
                   Username (Mobile Number)
                 </Label>
                 <Input
-                  type="tel"
+                  id="staff-phone" type="tel"
                   inputMode="numeric"
                   autoComplete="username"
                   maxLength={10}
@@ -166,11 +167,11 @@ export default function StaffDashboard() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="staff-password" className="text-xs font-semibold text-foreground">
                   Password
                 </Label>
                 <Input
-                  type="password"
+                  id="staff-password" autoComplete="current-password" type="password"
                   placeholder="Enter staff password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

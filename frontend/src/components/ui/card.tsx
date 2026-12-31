@@ -8,6 +8,7 @@ const Card = React.forwardRef<
 >(({ className, withGlow = false, ...props }, ref) => (
   <div className={cn("relative")}>
     <div
+      data-ui="panel"
       ref={ref}
       className={cn(
         "rounded-lg border bg-card text-card-foreground shadow-sm transition-colors duration-200 hover:bg-accent/10",
@@ -36,6 +37,7 @@ const CardTitle = React.forwardRef<
   React.HTMLAttributes<HTMLHeadingElement>
 >(({ className, ...props }, ref) => (
   <h3
+    data-ui="panel-heading"
     ref={ref}
     className={cn(
       "text-2xl font-semibold leading-none tracking-tight",

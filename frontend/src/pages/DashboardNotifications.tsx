@@ -161,7 +161,7 @@ export default function DashboardNotifications() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
-      <header className="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header data-ui="staff-heading" className="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-amber-500" />
@@ -188,7 +188,7 @@ export default function DashboardNotifications() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setFilter(item.id)}
+            aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}
             className={cn(
               'shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors',
               filter === item.id ? 'border-amber-500 bg-amber-500 text-amber-950' : 'border-border bg-background text-muted-foreground hover:text-foreground',

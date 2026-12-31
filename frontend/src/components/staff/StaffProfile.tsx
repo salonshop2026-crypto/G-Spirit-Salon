@@ -1,3 +1,4 @@
+import {appTitle} from '@/config/brand'
 import React, { useState, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { useStaff } from '@/contexts/StaffContext';
@@ -146,9 +147,9 @@ export default function StaffProfile() {
   };
 
   return (
-    <div className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200 pb-20 md:pb-8">
+    <div data-staff-page="profile" className="min-w-0 space-y-6 max-w-6xl mx-auto p-4 sm:p-6 text-foreground animate-in fade-in duration-200 pb-20 md:pb-8">
       {/* Header Banner - Matches StaffExpenses and StaffAttendance theme */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
+      <div data-ui="staff-heading" className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent p-5 rounded-2xl border-2 border-amber-500/30 dark:border-amber-500/20 shadow-xs">
         <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
           <div className="relative shrink-0">
             <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 p-0.5 shadow-md shadow-amber-500/20">
@@ -202,7 +203,7 @@ export default function StaffProfile() {
       </div>
 
       {/* PWA Installation Card for Stylist & Staff App */}
-      <Card className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500/40 shadow-lg rounded-2xl overflow-hidden p-4 sm:p-5">
+      <Card data-staff-install className="bg-gradient-to-r from-emerald-950 via-slate-900 to-emerald-950 border-2 border-emerald-500/40 shadow-lg rounded-2xl overflow-hidden p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -352,12 +353,12 @@ export default function StaffProfile() {
           <CardContent className="p-4 sm:p-6">
             <form onSubmit={handleChangePassword} className="grid max-w-3xl grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="staff-current" className="text-xs font-semibold text-foreground">
                   Current Password
                 </Label>
                 <div className="relative">
                   <Input
-                    type={showCurrentPassword ? 'text' : 'password'}
+                    id="staff-current" autoComplete="current-password" type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="••••••••"
@@ -365,7 +366,7 @@ export default function StaffProfile() {
                   />
                   <button
                     type="button"
-                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                    aria-label={showCurrentPassword ? "Hide current password" : "Show current password"} onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                     className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -374,12 +375,12 @@ export default function StaffProfile() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="staff-new" className="text-xs font-semibold text-foreground">
                   New Password
                 </Label>
                 <div className="relative">
                   <Input
-                    type={showNewPassword ? 'text' : 'password'}
+                    id="staff-new" autoComplete="new-password" type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="At least 6 characters"
@@ -387,7 +388,7 @@ export default function StaffProfile() {
                   />
                   <button
                     type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? "Hide new password" : "Show new password"} onClick={() => setShowNewPassword(!showNewPassword)}
                     className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -396,12 +397,12 @@ export default function StaffProfile() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">
+                <Label htmlFor="staff-confirm" className="text-xs font-semibold text-foreground">
                   Confirm New Password
                 </Label>
                 <div className="relative">
                   <Input
-                    type={showConfirmPassword ? 'text' : 'password'}
+                    id="staff-confirm" autoComplete="new-password" type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat new password"
@@ -409,7 +410,7 @@ export default function StaffProfile() {
                   />
                   <button
                     type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

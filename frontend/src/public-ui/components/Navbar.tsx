@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { 
@@ -325,7 +326,7 @@ export function Navbar() {
             </Link>
 
             {/* Desktop Navigation Menu (md+) */}
-            <nav className="hidden md:flex items-center gap-6 lg:gap-8">
+            <nav aria-label="Salon navigation" className="hidden md:flex items-center gap-6 lg:gap-8">
               <NavLink
                 to="/"
                 end
@@ -434,7 +435,7 @@ export function Navbar() {
             {/* Book Appointment CTA on Desktop */}
             <Link
               to="/services"
-              onClick={handleBookAppointment}
+              data-client-action="book" onClick={handleBookAppointment}
               className="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#C9982E] via-[#DDB04E] to-[#B38328] hover:from-[#B88722] hover:to-[#9F721E] text-stone-950 font-serif font-bold text-xs tracking-wider shadow-2xs hover:shadow-md transition-all active:scale-95"
             >
               <Calendar className="h-3.5 w-3.5 text-stone-950" />

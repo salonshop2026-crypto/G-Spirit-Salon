@@ -1,3 +1,4 @@
+import {brand} from '@/config/brand'
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
@@ -172,7 +173,7 @@ export function CartDrawer({ onClose, onNavigate }: CartDrawerProps = {}) {
       aria-modal="true"
       aria-label="Shopping Bag"
     >
-      <aside
+      <aside data-client-cart
         className="ml-auto flex h-full w-full sm:w-[460px] max-w-[100vw] sm:max-w-[460px] flex-col bg-white dark:bg-zinc-900 shadow-2xl border-l border-[#EAE4D9] dark:border-zinc-800 animate-in slide-in-from-right duration-200 relative overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >

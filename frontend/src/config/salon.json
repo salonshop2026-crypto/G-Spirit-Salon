@@ -1,0 +1,16 @@
+{
+  "name": "G-Spirit",
+  "publicDesign": "AP0001",
+  "headline": "",
+  "logo": "",
+  "accent": "",
+  "phone": "",
+  "email": "",
+  "social": { "whatsappUrl": "", "instagramUrl": "", "facebookUrl": "", "youtubeUrl": "" },
+  "apps": {
+    "public":  { "label": "Salon",   "color": "#FBF7F6", "origin": "", "icon": "" },
+    "admin":   { "label": "Admin",   "color": "#153DA8", "origin": "", "icon": "" },
+    "manager": { "label": "Manager", "color": "#302B91", "origin": "", "icon": "" },
+    "staff":   { "label": "Staff",   "color": "#005B76", "origin": "", "icon": "" }
+  }
+}
