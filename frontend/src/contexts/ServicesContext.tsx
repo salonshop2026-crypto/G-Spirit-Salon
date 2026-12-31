@@ -312,53 +312,49 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       badge: service.badge,
     };
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const genderDB = newService.genderApplicable === 'Women' ? 'FEMALE' : newService.genderApplicable === 'Men' ? 'MALE' : 'UNISEX';
-        const { data, error } = await supabase.from('services').insert({
-          shop_id: currentShopId,
-          service_name: newService.name,
-          duration_minutes: newService.duration,
-          total_price: newService.price,
-          price_max: newService.priceMax ?? null,
-          price_type: newService.priceType,
-          price_notes: newService.priceNotes ?? null,
-          variants: newService.variants ?? null,
-          category: newService.category,
-          description: newService.description,
-          gender_applicable: genderDB,
-          is_active: newService.isActive ?? true,
-          photo_url: newService.imageUrl || null,
-          photo_url_men: newService.imageUrlMen || null,
-          photo_url_women: newService.imageUrlWomen || null,
-          is_featured: newService.isFeatured ?? false,
-          display_order: newService.displayOrder ?? 0,
-          badge: newService.badge || null,
-        }).select().single();
+    if (!isSupabaseConfigured || !supabase || !currentShopId) throw new Error('Connect to the salon and select a branch before saving.');
+    try {
+      const genderDB = newService.genderApplicable === 'Women' ? 'FEMALE' : newService.genderApplicable === 'Men' ? 'MALE' : 'UNISEX';
+      const { data, error } = await supabase.from('services').insert({
+        shop_id: currentShopId,
+        service_name: newService.name,
+        duration_minutes: newService.duration,
+        total_price: newService.price,
+        price_max: newService.priceMax ?? null,
+        price_type: newService.priceType,
+        price_notes: newService.priceNotes ?? null,
+        variants: newService.variants ?? null,
+        category: newService.category,
+        description: newService.description,
+        gender_applicable: genderDB,
+        is_active: newService.isActive ?? true,
+        photo_url: newService.imageUrl || null,
+        photo_url_men: newService.imageUrlMen || null,
+        photo_url_women: newService.imageUrlWomen || null,
+        is_featured: newService.isFeatured ?? false,
+        display_order: newService.displayOrder ?? 0,
+        badge: newService.badge || null,
+      }).select().single();
 
-        if (error) throw error;
-        if (data) {
-          const createdId = String(data.id);
-          const finalCreated = { ...newService, id: createdId };
-          setServices(prev => {
-            const updated = [...prev, finalCreated];
-            localStorage.setItem(getStorageKey(currentShopId), JSON.stringify(updated));
-            return updated;
-          });
-          return finalCreated;
-        }
-      } catch (error) {
-        reportPersistenceError('services.add', error);
-        throw error;
+      if (error) throw error;
+      if (!data?.id || String(data.shop_id) !== String(currentShopId)) {
+        throw new Error('Service save was not confirmed. Refresh before retrying.');
       }
+      const finalCreated = { ...newService, id: String(data.id) };
+      if (activeShopIdRef.current === currentShopId) {
+        setServices(prev => {
+          if (prev.some(item => item.id === finalCreated.id)) return prev;
+          const updated = [...prev, finalCreated];
+          try { localStorage.setItem(getStorageKey(currentShopId), JSON.stringify(updated)); }
+          catch { /* The confirmed database write is authoritative. */ }
+          return updated;
+        });
+      }
+      return finalCreated;
+    } catch (error) {
+      reportPersistenceError('services.add', error);
+      throw error;
     }
-
-    setServices(prev => {
-      const updated = [...prev, newService];
-      localStorage.setItem(getStorageKey(currentShopId), JSON.stringify(updated));
-      return updated;
-    });
-    return newService;
   };
 
   const updateService = async (id: string, updates: Partial<SalonService>) => {

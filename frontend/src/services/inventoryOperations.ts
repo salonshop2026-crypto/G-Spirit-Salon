@@ -23,8 +23,7 @@ export async function saveInventoryOperation(shopId: number, action: string, pay
   if (!data || typeof data !== 'object' || Array.isArray(data)
     || (action.startsWith('purchase_') || action === 'review_purchase') && (!data.purchase || typeof data.purchase !== 'object')
     || (action === 'usage' || action === 'review_usage') && !Array.isArray(data.materials)
-    || ['create_item','edit_item','archive_item','review_item','open','return','finish','finish_units'].includes(action) && (!data.item || typeof data.item !== 'object')
-    || action === 'transfer' && data.success !== true) throw new Error('Inventory confirmation was incomplete. Reload before trying another change.');
+    || ['create_item','edit_item','archive_item','review_item','open','return','finish','finish_units'].includes(action) && (!data.item || typeof data.item !== 'object')) throw new Error('Inventory confirmation was incomplete. Reload before trying another change.');
   window.dispatchEvent(new CustomEvent('saloniq_inventory_committed', { detail: { shopId } }));
   if (action === 'usage' || action === 'review_usage') window.dispatchEvent(new CustomEvent('saloniq_appointment_updated'));
   return data;

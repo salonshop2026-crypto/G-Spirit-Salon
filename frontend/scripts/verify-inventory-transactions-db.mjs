@@ -245,6 +245,17 @@ check((await row('inventory_items',oldItem)).stock_review_required===false);
 check((await row('purchases',oldPurchase)).stock_review_required===false);
 check((await row('appointments',legacy)).materials_review_required===false);
 await db.exec('reset role');await db.query('update profiles set is_active=false where id=$1',[manager]);await asUser(manager);await reject(()=>create(),/Not authorized/);
+await db.exec('reset role');
+const retire=migration('20261231_retire_branch_supply.sql');
+await db.exec(retire);
+await db.exec(retire);
+await asUser(admin);
+const priorStock=Number((await row('inventory_items',id)).stock);
+await reject(()=>op('transfer',transferPayload),/Branch supply is disabled/);
+check(Number((await row('inventory_items',id)).stock)===priorStock);
+check(Number((await row('inventory_items',target.id)).stock)===1.5);
+const normalItem=await create('Regular inventory',4);
+check(Number((await row('inventory_items',normalItem.id)).stock)===4);
 console.log('Inventory SQL checks passed:',checks);
 
 }finally{await db.close();}

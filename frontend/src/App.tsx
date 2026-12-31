@@ -1,3 +1,4 @@
+import { warmNavigation } from './warmNavigation';
 import './adl/admin.css'
 import './adl/manager.css'
 import './adl/staff.css'
@@ -60,16 +61,26 @@ import { PublicNotificationsProvider } from "./contexts/PublicNotificationsConte
 import { CartProvider } from "./contexts/CartContext";
 import { configurePwaIdentity, getPwaAppKind } from "./lib/pwa";
 
+const routeModules = {
+  'booking': () => import("@/pages/Booking"),
+  'customers': () => import("@/pages/Customers"),
+  'inventory': () => import("@/pages/Inventory"),
+  'services': () => import("./pages/ServicesManagement"),
+  'schedule': () => import("@/pages/Schedule"),
+  'store': () => import("@/pages/Store"),
+};
+warmNavigation(routeModules);
+
 const AttendanceManagement = lazy(() => import("./pages/AttendanceManagement"));
 const Dashboard = lazy(() => import("@/pages/Index"));
-const Booking = lazy(() => import("@/pages/Booking"));
-const Store = lazy(() => import("@/pages/Store"));
-const Customers = lazy(() => import("@/pages/Customers"));
+const Booking = lazy(routeModules['booking']);
+const Store = lazy(routeModules['store']);
+const Customers = lazy(routeModules['customers']);
 const Shops = lazy(() => import("@/pages/Shops"));
-const Schedule = lazy(() => import("@/pages/Schedule"));
+const Schedule = lazy(routeModules['schedule']);
 const Tally = lazy(() => import("@/pages/Tally"));
 const PaymentsTally = lazy(() => import("@/pages/PaymentsTally"));
-const Inventory = lazy(() => import("@/pages/Inventory"));
+const Inventory = lazy(routeModules['inventory']);
 const Profile = lazy(() => import("@/pages/profile"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const StaffDashboard = lazy(() => import("./pages/StaffDashboard"));
@@ -91,7 +102,7 @@ const HeroManagement = lazy(() => import("./pages/HeroManagement"));
 const HomepageContentManagement = lazy(() => import("./pages/HomepageContentManagement"));
 const PushNotificationsManagement = lazy(() => import("./pages/PushNotificationsManagement"));
 const DashboardNotifications = lazy(() => import("./pages/DashboardNotifications"));
-const ServicesManagement = lazy(() => import("./pages/ServicesManagement"));
+const ServicesManagement = lazy(routeModules['services']);
 const AccountDataProviders = lazy(() => import("./app/AccountDataProviders"));
 const OperationalDataProviders = lazy(() => import("./app/OperationalDataProviders"));
 

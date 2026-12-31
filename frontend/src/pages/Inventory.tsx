@@ -20,7 +20,6 @@ import {
   List, 
   X,
   Sparkles,
-  Send
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,13 +32,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useInventory, InventoryItem, InUseRecord } from '@/contexts/InventoryContext';
 import { toast } from 'sonner';
-import { useAuth } from '@/contexts/AuthContext-Loginpage';
 import { cn } from '@/lib/utils';
 import { uploadImageToCloudinary } from '@/services/cloudinaryUploadService';
 import { ImageUploadHint } from '@/components/ImageUploadHint';
 import { isSalonCloudinaryUrl } from '@/services/cloudinaryUrl';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { getActiveShopIdSync, createId, subscribeToActiveShop } from '@/services/salonDataService';
+import { createId, subscribeToActiveShop } from '@/services/salonDataService';
 
 export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }) {
   const { 
@@ -51,83 +48,8 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
     moveToInUse, 
     returnToStock, 
     markFinishedInUse,
-    sendSupply
   } = useInventory();
 
-  const [isSupplyModalOpen, setIsSupplyModalOpen] = useState(false);
-  const [supplyTargetShop, setSupplyTargetShop] = useState('');
-  const [supplyQuantities, setSupplyQuantities] = useState<Record<string, number>>({});
-  const [supplyShops, setSupplyShops] = useState<Array<{ id: number; name: string }>>([]);
-  const [isLoadingSupplyShops, setIsLoadingSupplyShops] = useState(false);
-  const [supplyShopsError, setSupplyShopsError] = useState('');
-  const [supplyShopsLoadKey, setSupplyShopsLoadKey] = useState(0);
-  const [isSendingSupply, setIsSendingSupply] = useState(false);
-  const activeShopId = getActiveShopIdSync();
-  const {user}=useAuth();
-  const isAdmin=user?.role==='ADMIN';
-
-  useEffect(() => {
-    if (!isSupplyModalOpen) return;
-    if (!isSupabaseConfigured || !supabase) {
-      toast.error('Branch supplies require a connected inventory database.');
-      setIsSupplyModalOpen(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsLoadingSupplyShops(true);
-    setSupplyShopsError('');
-
-    void supabase
-      .from('shops')
-      .select('id, shop_name')
-      .eq('is_available', true)
-      .order('shop_name')
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          setSupplyShops([]);
-          setSupplyShopsError('Branches could not be loaded. Check your connection and try again.');
-          toast.error(`Could not load branches: ${error.message}`);
-          return;
-        }
-
-        const availableBranches = (data || [])
-          .filter(shop => Number(shop.id) !== activeShopId)
-          .map(shop => ({ id: Number(shop.id), name: String(shop.shop_name || `Branch ${shop.id}`) }));
-
-        setSupplyShops(availableBranches);
-        setSupplyTargetShop(current =>
-          current && availableBranches.some(branch => String(branch.id) === current) ? current : ''
-        );
-      })
-      .then(() => {
-        if (!cancelled) setIsLoadingSupplyShops(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSupplyModalOpen, activeShopId, supplyShopsLoadKey]);
-
-  const handleSendSupply = async () => {
-    if (isSendingSupply) return;
-    if (!supplyTargetShop) { toast.error('Choose a receiving branch.'); return; }
-    const lines = items
-      .map(item => ({ itemId: item.id, quantity: Number(supplyQuantities[item.id] || 0) }))
-      .filter(line => line.quantity > 0);
-    if (!lines.length) { toast.error('Enter a quantity for at least one item.'); return; }
-    setIsSendingSupply(true);
-    try {
-      await sendSupply(Number(supplyTargetShop), lines,{requestId:operationId.current});
-      toast.success('Supply sent. Both branch inventories have been updated.');
-      setIsSupplyModalOpen(false);
-      setSupplyTargetShop('');
-      setSupplyQuantities({});
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not send supply.');
-    } finally { setIsSendingSupply(false); }
-  };
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState('');
@@ -148,13 +70,13 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
   const pending=useRef(false);
   const [busy,setBusy]=useState(false);
   const [stockReason,setStockReason]=useState('');
-  useEffect(()=>{operationId.current=createId();setStockReason('');},[isAddModalOpen,isEditModalOpen,isInUseModalOpen,isFinishModalOpen,isDeleteModalOpen,isSupplyModalOpen]);
+  useEffect(()=>{operationId.current=createId();setStockReason('');},[isAddModalOpen,isEditModalOpen,isInUseModalOpen,isFinishModalOpen,isDeleteModalOpen]);
   const perform = async (operation:()=>Promise<void>) => {
     if(pending.current)return;pending.current=true;setBusy(true);
     try{await operation();}catch(error){toast.error(error instanceof Error?error.message:'Inventory could not be saved.');}
     finally{pending.current=false;setBusy(false);}
   };
-  useEffect(()=>subscribeToActiveShop(()=>{setIsAddModalOpen(false);setIsEditModalOpen(false);setIsInUseModalOpen(false);setIsFinishModalOpen(false);setFinishRecordId(null);setIsDeleteModalOpen(false);setIsSupplyModalOpen(false);}),[]);
+  useEffect(()=>subscribeToActiveShop(()=>{setIsAddModalOpen(false);setIsEditModalOpen(false);setIsInUseModalOpen(false);setIsFinishModalOpen(false);setFinishRecordId(null);setIsDeleteModalOpen(false);}),[]);
   // Selected item for edit, delete, or move-to-in-use
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
 
@@ -389,9 +311,6 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
         </div>
 
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:shrink-0">
-          {!inUseOnly && isAdmin && <Button variant="outline" onClick={() => setIsSupplyModalOpen(true)} className="text-xs sm:text-sm font-bold border-sky-500/50 text-sky-700 dark:text-sky-300 whitespace-nowrap">
-            <Send className="h-4 w-4 mr-1.5" /> New Supply
-          </Button>}
           {!inUseOnly && <Button
             onClick={() => {
               resetForm();
@@ -1211,55 +1130,6 @@ export default function Inventory({ inUseOnly = false }: { inUseOnly?: boolean }
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isSupplyModalOpen} onOpenChange={setIsSupplyModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5 text-sky-600" /> Send Branch Supply</DialogTitle>
-            <DialogDescription>Choose a receiving branch and enter the number of product units to send. Stock will be deducted here and added to that branch together.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Receiving Branch</Label>
-              <Select value={supplyTargetShop} onValueChange={setSupplyTargetShop}>
-                <SelectTrigger disabled={isLoadingSupplyShops || Boolean(supplyShopsError)}>
-                  <SelectValue placeholder={isLoadingSupplyShops ? 'Loading branches…' : 'Select branch'} />
-                </SelectTrigger>
-                <SelectContent>{supplyShops.map(shop => <SelectItem key={shop.id} value={String(shop.id)}>{shop.name}</SelectItem>)}</SelectContent>
-              </Select>
-              {supplyShopsError ? (
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 px-3 py-2">
-                  <p className="text-xs text-rose-700 dark:text-rose-300">{supplyShopsError}</p>
-                  <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => setSupplyShopsLoadKey(key => key + 1)}>
-                    Retry
-                  </Button>
-                </div>
-              ) : !isLoadingSupplyShops && supplyShops.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No other active branches are available for supply.</p>
-              ) : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Supply Quantity (Product Units)</Label>
-              <p className="text-[11px] text-muted-foreground">Enter pack or item counts only—not product weight or volume.</p>
-            </div>
-            <div className="max-h-[45vh] overflow-y-auto rounded-lg border divide-y">
-              {items.map(item => (
-                <div key={item.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_110px] items-center gap-2 sm:gap-3 p-3">
-                  <div className="min-w-0"><p className="font-semibold text-sm truncate">{item.name}</p><p className="text-xs text-muted-foreground">{item.brand}</p></div>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">Available: <strong className="text-foreground">{item.stock} units</strong></span>
-                  <Input type="number" min="0" max={item.stock} step="0.001" inputMode="decimal" aria-label={`Supply units for ${item.name}`} placeholder="Units" value={supplyQuantities[item.id] ?? ''}
-                    onChange={event => setSupplyQuantities(prev => ({ ...prev, [item.id]: Math.min(item.stock, Math.max(0, Math.floor(Number(event.target.value) || 0))) }))} />
-                </div>
-              ))}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsSupplyModalOpen(false)}>Cancel</Button>
-            <Button type="button" onClick={handleSendSupply} disabled={isSendingSupply || isLoadingSupplyShops || supplyShops.length === 0} className="bg-sky-600 hover:bg-sky-700 text-white">
-              <Send className="h-4 w-4 mr-2" /> {isSendingSupply ? 'Sending…' : 'Send Supply'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Modal 4: Delete Confirmation */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>

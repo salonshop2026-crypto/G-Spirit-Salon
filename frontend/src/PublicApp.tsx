@@ -1,3 +1,4 @@
+import { warmNavigation } from './warmNavigation';
 import "./adl/client.css";
 import "./adl/atelier.css";
 import "./adl/site-designs.css";
@@ -17,16 +18,25 @@ import { StoreProvider } from "@/contexts/StoreContext";
 import { StylesProvider } from "@/contexts/StylesContext";
 import { PublicLayout } from "@/public-ui/components/PublicLayout";
 
+const routeModules = {
+  'services': () => import("@/public-ui/pages/ServicesPage"),
+  'styles': () => import("@/public-ui/pages/StylesPage"),
+  'products': () => import("@/public-ui/pages/ProductsPage"),
+  'account': () => import("@/public-ui/pages/AccountPage"),
+  '': () => import("@/public-ui/pages/HomePage"),
+};
+warmNavigation(routeModules);
+
 const AccountDataProviders = lazy(() => import("@/app/AccountDataProviders"));
-const AccountPage = lazy(() => import("@/public-ui/pages/AccountPage"));
+const AccountPage = lazy(routeModules['account']);
 const CustomerResetPasswordPage = lazy(() => import("@/public-ui/pages/CustomerResetPasswordPage"));
-const HomePage = lazy(() => import("@/public-ui/pages/HomePage"));
+const HomePage = lazy(routeModules['']);
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const ProductDetailPage = lazy(() => import("@/public-ui/pages/ProductDetailPage"));
-const ProductsPage = lazy(() => import("@/public-ui/pages/ProductsPage"));
-const ServicesPage = lazy(() => import("@/public-ui/pages/ServicesPage"));
+const ProductsPage = lazy(routeModules['products']);
+const ServicesPage = lazy(routeModules['services']);
 const StoresPage = lazy(() => import("@/public-ui/pages/StoresPage"));
-const StylesPage = lazy(() => import("@/public-ui/pages/StylesPage"));
+const StylesPage = lazy(routeModules['styles']);
 
 const PageLoader = () => (
   <div role="status" className="salon-client-loader flex items-center justify-center">

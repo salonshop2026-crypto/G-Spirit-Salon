@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { 
@@ -72,7 +73,7 @@ function BeforeAfterSlider({
         src={afterImg}
         alt={`${title} - After`}
         className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-        loading="eager"
+        loading="lazy" decoding="async"
       />
 
       {/* BEFORE Image (Clipped layer) */}
@@ -84,7 +85,7 @@ function BeforeAfterSlider({
           src={beforeImg}
           alt={`${title} - Before`}
           className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-          loading="eager"
+          loading="lazy" decoding="async"
         />
       </div>
 
@@ -148,7 +149,7 @@ function SingleImagePost({
         src={img}
         alt={title}
         className="w-full h-full object-cover pointer-events-none"
-        loading="eager"
+        loading="lazy" decoding="async"
       />
     </div>
   );
@@ -163,15 +164,15 @@ export function StylesPage() {
   const deepLinkStyleId = searchParams.get("styleId");
 
   // Strictly bound to Admin-designated public shop
-  const publishedStyles = styles.filter(s => s.is_published !== false && (s.shop_id === undefined || s.shop_id === publicShopId));
+  const publishedStyles = React.useMemo(() => styles.filter(s => s.is_published !== false && (s.shop_id === undefined || s.shop_id === publicShopId)), [styles, publicShopId]);
 
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedVideoPost, setSelectedVideoPost] = useState<StyleItem | null>(null);
 
   const categories = ["All", ...Array.from(new Set(publishedStyles.map(s => s.category).filter(Boolean)))];
-  const displayedStyles = selectedCategory === "All"
+  const displayedStyles = React.useMemo(() => selectedCategory === "All"
     ? publishedStyles
-    : publishedStyles.filter(s => s.category === selectedCategory);
+    : publishedStyles.filter(s => s.category === selectedCategory), [publishedStyles, selectedCategory]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -185,10 +186,9 @@ export function StylesPage() {
     if (deepLinkStyleId && displayedStyles.length > 0) {
       const targetIdx = displayedStyles.findIndex(s => s.id === deepLinkStyleId);
       if (targetIdx !== -1) {
-        // Small delay to allow container layout rendering
-        setTimeout(() => {
-          scrollToIndex(targetIdx);
-        }, 150);
+        // Wait for layout once per change in the filtered list.
+        const frame = requestAnimationFrame(() => scrollToIndex(targetIdx));
+        return () => cancelAnimationFrame(frame);
       }
     }
   }, [deepLinkStyleId, displayedStyles]);
@@ -502,15 +502,15 @@ export function StylesPage() {
         </div>
 
         {/* In-App YouTube Shorts Player Modal */}
-        {selectedVideoPost && (
+        {selectedVideoPost && createPortal(
           <div
-            className="absolute inset-0 z-50 bg-black/95 flex flex-col justify-between p-4 overflow-hidden backdrop-blur-md animate-in fade-in duration-200"
+            className="fixed inset-0 z-[9999] bg-black text-white flex flex-col overflow-hidden" style={{height:"100dvh", paddingTop:"env(safe-area-inset-top)", paddingBottom:"env(safe-area-inset-bottom)"}}
             role="dialog"
             aria-modal="true"
             aria-label={`In-App YouTube Player for ${selectedVideoPost.title}`}
           >
             {/* Top Bar: Close Action and External Fallback */}
-            <div className="flex items-center justify-between z-10 pt-1 pb-2">
+            <div className="flex items-center justify-between z-10 shrink-0 px-2 py-1">
               <button
                 type="button"
                 onClick={() => setSelectedVideoPost(null)}
@@ -538,14 +538,13 @@ export function StylesPage() {
 
             {/* Responsive In-App Video Embed Frame (Supports both 9:16 Shorts & 16:9 standard YouTube videos) */}
             {(() => {
-              const isShort = isYouTubeShorts(selectedVideoPost.videoUrl);
               return (
-                <div className={`relative w-full ${isShort ? 'max-w-[340px] aspect-[9/16]' : 'max-w-2xl aspect-video'} max-h-[72vh] mx-auto my-auto rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 shadow-2xl flex items-center justify-center`}>
+                <div className="relative flex-1 min-h-0 w-full bg-black flex items-center justify-center">
                   {extractYouTubeVideoId(selectedVideoPost.videoUrl) ? (
                     <iframe
                       src={getYouTubeEmbedUrl(selectedVideoPost.videoUrl, true, false) || ''}
                       title={selectedVideoPost.title}
-                      className="w-full h-full border-0 rounded-2xl"
+                      className="absolute inset-0 w-full h-full border-0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen
                     />
@@ -568,7 +567,7 @@ export function StylesPage() {
             })()}
 
             {/* Bottom Info Bar: Title, Price, Book This Look CTA */}
-            <div className="flex items-center justify-between pt-2 pb-1 border-t border-white/10 z-10">
+            <div className="flex items-center justify-between px-3 py-1 shrink-0 border-t border-white/10 z-10">
               <div className="min-w-0 flex-1 mr-3">
                 <h3 className="text-sm font-bold text-white truncate">{selectedVideoPost.title}</h3>
                 <p className="text-xs text-[#F5D580] font-semibold">From ₹{selectedVideoPost.price}</p>
@@ -583,7 +582,7 @@ export function StylesPage() {
                 <span>Book Look</span>
               </Link>
             </div>
-          </div>
+          </div>, document.body
         )}
 
         {/* Desktop Next/Previous Chevrons (only on md+ screen) */}

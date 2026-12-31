@@ -73,7 +73,6 @@ interface InventoryContextType {
   moveToInUse: (id: string, qty: number, station?: string, notes?: string, options?: InventoryOperationOptions) => Promise<void>;
   returnToStock: (id: string, qty?: number, options?: InventoryOperationOptions) => Promise<void>;
   markFinishedInUse: (id: string, qty: number, options?: InventoryOperationOptions) => Promise<void>;
-  sendSupply: (target: number, lines: Array<{ itemId: string; quantity: number }>, options?: InventoryOperationOptions) => Promise<void>;
   recordAppointmentMaterialUsage: (id: string, lines: Array<{ materialId: string; quantity: number; source?: 'available'|'in_use' }>, previous?: AppointmentMaterialUsage[], by?: string, options?: InventoryOperationOptions) => Promise<{ success: boolean; materialsUsed: AppointmentMaterialUsage[]; error?: string }>;
   reverseAppointmentMaterialUsage: (id: string, previous: AppointmentMaterialUsage[], by?: string, options?: InventoryOperationOptions) => Promise<{ success: boolean }>;
   reviewItemStock: (id: string, stock: number, inUse: number, note: string, options?: InventoryOperationOptions) => Promise<void>;
@@ -163,7 +162,6 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
   const returnToStock: InventoryContextType['returnToStock'] = (id,quantity,options) => changeBatch('return',id,quantity,options);
   const markFinishedInUse: InventoryContextType['markFinishedInUse'] = (id,quantity,options) => changeBatch('finish_units',id,quantity,options);
-  const sendSupply: InventoryContextType['sendSupply'] = async (targetShopId,lines,options) => { await run('transfer',{targetShopId,lines},options); };
   const recordAppointmentMaterialUsage: InventoryContextType['recordAppointmentMaterialUsage'] = async (id,lines,_previous,_by,options) => {
     const appointment=appointments.find(row=>row.id===id); if(!appointment) throw new Error('Reload this appointment before editing usage.');
     const result=await run('usage',{appointmentId:id,items:lines,expectedVersion:options?.expectedVersion ?? appointment.materialsRevision,reason:'Corrected appointment material entry'},options);
@@ -180,6 +178,6 @@ export const InventoryProvider: React.FC<{ children: ReactNode }> = ({ children 
     await run('review_usage',{appointmentId:id,items:lines,note,expectedVersion:options?.expectedVersion ?? appointment.materialsRevision},options);
   };
   return <InventoryContext.Provider value={{items,inUseRecords,stockMovements,addItem,updateItem,deleteItem,moveToInUse,returnToStock,
-    markFinishedInUse,sendSupply,recordAppointmentMaterialUsage,reverseAppointmentMaterialUsage,reviewItemStock,reviewMaterialUsage}}>{children}</InventoryContext.Provider>;
+    markFinishedInUse,recordAppointmentMaterialUsage,reverseAppointmentMaterialUsage,reviewItemStock,reviewMaterialUsage}}>{children}</InventoryContext.Provider>;
 };
 export const useInventory = () => { const context=useContext(InventoryContext); if(!context) throw new Error('useInventory must be used within InventoryProvider'); return context; };
