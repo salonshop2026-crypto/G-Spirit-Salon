@@ -41,6 +41,7 @@ const links = [
 
 export function Navbar() {
   const { logo } = useSalonLogo();
+  const signature = brand.publicDesign === "RB1003" ? "/spirit-signature.png" : logo;
   const [open, setOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<PublicNotificationItem | null>(null);
@@ -306,9 +307,9 @@ export function Navbar() {
 
             {/* Desktop Brand Logo (md+) */}
             <Link to="/" className="hidden md:inline-flex items-center group">
-              {logo ? <img
-                src={logo}
-                alt="G-Spirit Saloon"
+              {signature ? <img
+                src={signature}
+                alt="G-Spirit Salon"
                 className="h-10 sm:h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-102"
               /> : <span className="font-bold">G-SPIRIT</span>}
             </Link>
@@ -318,9 +319,9 @@ export function Navbar() {
           <div className="flex-1 min-w-0 px-2 flex justify-center">
             {/* Mobile Branding (< md) */}
             <Link to="/" className="inline-flex md:hidden items-center justify-center group">
-              {logo ? <img
-                src={logo}
-                alt="G-Spirit Saloon"
+              {signature ? <img
+                src={signature}
+                alt="G-Spirit Salon"
                 className="h-9 sm:h-10 max-w-[170px] sm:max-w-[200px] w-auto object-contain transition-transform duration-200 group-hover:scale-102"
               /> : <span className="font-bold">G-SPIRIT</span>}
             </Link>
@@ -861,9 +862,9 @@ export function Navbar() {
           >
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                {logo ? <img
-                  src={logo}
-                  alt="G-Spirit Saloon"
+                {signature ? <img
+                  src={signature}
+                  alt="G-Spirit Salon"
                   className="h-9 w-auto object-contain"
                 /> : <span className="font-bold">G-SPIRIT</span>}
               </div>

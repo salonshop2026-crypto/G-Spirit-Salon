@@ -1,12 +1,12 @@
 import { useLocation } from 'react-router-dom';
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useLayoutEffect } from 'react';
 
-export type AdminTheme = 'classic-gold' | 'hr-management' | 'royal-blue' | 'deep-indigo' | 'ocean-teal';
+export type AdminTheme = 'royal-burgundy' | 'classic-gold' | 'hr-management' | 'royal-blue' | 'deep-indigo' | 'ocean-teal';
 
 interface AdminThemeContextType {
   adminTheme: AdminTheme;
   setAdminTheme: (theme: AdminTheme) => void;
-  toggleAdminTheme: () => void;
+  rolePalette: AdminTheme;
 }
 
 const AdminThemeContext = createContext<AdminThemeContextType | undefined>(undefined);
@@ -16,31 +16,26 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const manager = /^\/manager(?:\/|$)/.test(pathname);
   const staff = /^\/staff(?:-dashboard)?(?:\/|$)/.test(pathname);
   const key = manager ? 'manager_adl_palette' : staff ? 'staff_adl_palette' : 'owner_adl_palette';
-  const defaultPalette: AdminTheme = manager ? 'deep-indigo' : staff ? 'ocean-teal' : 'royal-blue';
+  const rolePalette: AdminTheme = manager ? 'deep-indigo' : staff ? 'ocean-teal' : 'royal-blue';
   const storedPalette = (): AdminTheme => {
-    if (typeof window !== 'undefined') {
+    try {
       // Start each role in ADL 2.0 unless the user chose a palette for that role.
       const saved = localStorage.getItem(key);
-      if (saved === defaultPalette || saved === 'classic-gold' || saved === 'hr-management') {
+      if (saved === 'royal-burgundy' || saved === rolePalette || saved === 'classic-gold' || saved === 'hr-management') {
         return saved;
       }
-    }
-    return defaultPalette;
+    } catch { /* Storage may be disabled. */ }
+    return 'royal-burgundy';
   };
   const [selection, setSelection] = useState(() => ({key, theme: storedPalette()}));
   const adminTheme = selection.key === key ? selection.theme : storedPalette();
 
   const setAdminTheme = (theme: AdminTheme) => {
     setSelection({key, theme});
-    localStorage.setItem(key, theme);
+    try { localStorage.setItem(key, theme); } catch { /* Keep the in-memory choice. */ }
   };
 
-  const toggleAdminTheme = () => {
-    const nextTheme = adminTheme === 'classic-gold' ? 'hr-management' : adminTheme === 'hr-management' ? defaultPalette : 'classic-gold';
-    setAdminTheme(nextTheme);
-  };
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const body = document.body;
     if (adminTheme === 'hr-management') {
@@ -57,7 +52,7 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [adminTheme]);
 
   return (
-    <AdminThemeContext.Provider value={{ adminTheme, setAdminTheme, toggleAdminTheme }}>
+    <AdminThemeContext.Provider value={{ adminTheme, setAdminTheme, rolePalette }}>
       {children}
     </AdminThemeContext.Provider>
   );

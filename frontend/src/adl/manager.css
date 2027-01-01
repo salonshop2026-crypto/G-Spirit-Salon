@@ -1,6 +1,6 @@
 /* Branch Manager · Classic Gold pairs champagne controls with deep green.
    HR Modern inherits the shared indigo palette, including its dark materials. */
-html:not(.admin-theme-hr):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+html:not(.admin-theme-hr):has([data-salon-manager]:not([data-adl-modern])) {
   --night: #102c29;
   --gleam: #29685b;
   --foil: #ffe4ab;
@@ -11,7 +11,7 @@ html:not(.admin-theme-hr):has([data-salon-manager]:not([data-manager-palette="de
   --accent-foreground: 166 52% 21%;
   --ring: 168 52% 32%;
 }
-html:not(.admin-theme-hr,.dark):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+html:not(.admin-theme-hr,.dark):has([data-salon-manager]:not([data-adl-modern])) {
   --background: 150 11% 96%;
   --border: 155 11% 86%;
   --muted: 158 13% 93%;
@@ -19,7 +19,7 @@ html:not(.admin-theme-hr,.dark):has([data-salon-manager]:not([data-manager-palet
   --muted-foreground: 162 8% 36%;
   --input: 157 11% 78%;
 }
-html.dark:not(.admin-theme-hr):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+html.dark:not(.admin-theme-hr):has([data-salon-manager]:not([data-adl-modern])) {
   --background: 166 15% 7%;
   --card: 164 14% 12%;
   --border: 165 10% 23%;

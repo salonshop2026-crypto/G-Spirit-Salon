@@ -38,6 +38,10 @@
       })();
     </script>
 
+    <style>
+      html[data-wine-boot="dark"]:has(#root:empty),html[data-wine-boot="dark"] body:has(#root:empty) { background:#171011 !important }
+      html[data-wine-boot="light"]:has(#root:empty),html[data-wine-boot="light"] body:has(#root:empty) { background:#faf5ef !important }
+    </style>
     <!-- PWA identity is selected immediately so the browser sees the correct manifest on initial parse -->
     <script>
       (function() {
@@ -69,6 +73,16 @@
         }
 
         document.documentElement.dataset.pwaKind = pwaKind;
+        if (pwaKind !== 'public') {
+          try {
+            var palette = localStorage.getItem((pwaKind === 'admin' ? 'owner' : pwaKind) + '_adl_palette');
+            if (!palette || palette === 'royal-burgundy') {
+              var darkMode = localStorage.getItem('saloniq_admin_theme_mode') === 'dark';
+              document.documentElement.classList.toggle('dark', darkMode);
+              document.documentElement.dataset.wineBoot = darkMode ? 'dark' : 'light';
+            }
+          } catch (e) { /* Storage may be disabled. */ }
+        }
 
         // In standalone mode the statically selected document identifies the
         // installed role without requiring tracking parameters in start_url.

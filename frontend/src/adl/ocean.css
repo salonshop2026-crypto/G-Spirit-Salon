@@ -37,7 +37,7 @@ html.dark:not(.admin-theme-hr):has([data-staff-palette="ocean-teal"]) {
   --ring:174 79% 66%;
   --shade:205 72% 3%;
 }
-html body [data-staff-palette="ocean-teal"] {
+html body :is([data-staff-palette="ocean-teal"],[data-salon-staff][data-burgundy]) {
   & > aside {
     background:radial-gradient(ellipse 145% 64% at 0 0,#10576c,transparent),linear-gradient(158deg,#0a304a,#051729 87%) !important;
     box-shadow:inset -1px 0 #ffffff15,8px 0 30px #042b4314;
@@ -131,8 +131,8 @@ html body [data-staff-palette="ocean-teal"] {
 @media(prefers-reduced-motion:reduce) {
   [data-salon-staff] .branchRatio circle {transition:none}
 }
-html body [data-staff-palette="ocean-teal"] aside nav button[title$="Sidebar"],
-html body [data-staff-palette="ocean-teal"] aside nav button[title$="Sidebar"] :is(span,svg) {
+html body :is([data-staff-palette="ocean-teal"],[data-salon-staff][data-burgundy]) aside nav button[title$="Sidebar"],
+html body :is([data-staff-palette="ocean-teal"],[data-salon-staff][data-burgundy]) aside nav button[title$="Sidebar"] :is(span,svg) {
   color:#d0f6f6 !important;
 }
 [data-salon-staff] main .no-scrollbar {scrollbar-width:none}

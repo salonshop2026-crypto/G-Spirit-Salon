@@ -35,7 +35,7 @@ html.dark:has([data-manager-palette="deep-indigo"]) {
   --ring: 230 100% 78%;
   --shade: 241 68% 3%;
 }
-html body [data-manager-palette="deep-indigo"] {
+html body :is([data-manager-palette="deep-indigo"],[data-salon-manager][data-burgundy]) {
   & > aside {
     background:radial-gradient(ellipse 135% 65% at 0 0,#34368a,transparent),linear-gradient(155deg,#1a1b54,#0e1033 84%) !important;
     box-shadow:inset -1px 0 #fff1,8px 0 32px #18165614;

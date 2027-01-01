@@ -318,6 +318,18 @@ export function ServicesPage() {
     }
   };
 
+  // A category link opens the existing list without selecting or charging a service.
+  const categoryParam = searchParams.get("category");
+  const openedCategory = useRef("");
+  useEffect(() => {
+    if (!categoryParam || selectedParam || nameParam || gender !== genderParam) return;
+    const section = currentSections.find(item => item.name === categoryParam);
+    if (!section || openedCategory.current === location.key) return;
+    openedCategory.current = location.key;
+    setSearchQuery("");
+    setViewAllSection(section);
+  }, [categoryParam, currentSections, gender, genderParam, location.key, nameParam, selectedParam]);
+
   // Auto-selection when routed from Home tab 4 small service cards
   useEffect(() => {
     if (!selectedParam && !nameParam) {

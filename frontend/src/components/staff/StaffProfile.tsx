@@ -153,7 +153,7 @@ export default function StaffProfile() {
         <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
           <div className="relative shrink-0">
             <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 p-0.5 shadow-md shadow-amber-500/20">
-              <div className="h-full w-full rounded-[14px] bg-background flex items-center justify-center overflow-hidden text-amber-600 dark:text-amber-400 font-bold text-xl sm:text-2xl">
+              <div data-ui="profile-monogram" className="h-full w-full rounded-[14px] bg-background flex items-center justify-center overflow-hidden text-amber-600 dark:text-amber-400 font-bold text-xl sm:text-2xl">
                 {isSalonCloudinaryUrl(profilePhoto) ? <img src={optimizedSalonImageUrl(profilePhoto, 160)} alt={`${staffName} profile`} className="h-full w-full object-cover" /> : staffName.charAt(0).toUpperCase()}
               </div>
             </div>
@@ -211,7 +211,7 @@ export default function StaffProfile() {
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-white flex flex-wrap items-center gap-1.5">
-                SALONIQ Staff App
+                G-Spirit Staff App
                 <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">
                   PWA
                 </span>

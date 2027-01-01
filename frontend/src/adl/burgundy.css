@@ -1,0 +1,278 @@
+/* Scope tokens to the active CRM, including controls rendered in portals. */
+html:has([data-salon-adl][data-burgundy]):not(.admin-theme-hr) {
+  --background: 33 52% 96%;
+  --foreground: 355 20% 11%;
+  --card: 36 100% 99%;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: 348 72% 27%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 30 38% 92%;
+  --muted-foreground: 350 12% 36%;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: 31 72% 89%;
+  --accent-foreground: 348 72% 24%;
+  --border: 24 28% 83%;
+  --input: 18 18% 63%;
+  --ring: 348 72% 32%;
+  --night: #380d17;
+  --gleam: #751327;
+  --foil: #f2d2a7;
+  --shade: 350 46% 18%;
+  --metal: linear-gradient(120deg,#91223b,#640f23);
+  --metal-ink: white;
+  --glass: hsl(var(--card)/.94);
+  --wine-panel: radial-gradient(ellipse at top right,#a03b46,transparent 54%),linear-gradient(120deg,#380d17,#751327);
+}
+html.dark:has([data-salon-adl][data-burgundy]):not(.admin-theme-hr) {
+  --background: 351 18% 8%;
+  --foreground: 33 52% 96%;
+  --card: 355 20% 13%;
+  --muted: 351 17% 19%;
+  --muted-foreground: 25 23% 76%;
+  --primary: 38 75% 66%;
+  --primary-foreground: 355 20% 11%;
+  --accent: 348 48% 24%;
+  --accent-foreground: 34 75% 85%;
+  --border: 350 18% 27%;
+  --input: 14 15% 48%;
+  --ring: var(--primary);
+  --shade: 350 46% 3%;
+  --night: #211617;
+  --gleam: #e9b967;
+  --wine-panel: linear-gradient(115deg,#280f17,#65152a);
+}
+html body [data-adl-modern][data-burgundy] {
+  & > aside {
+    background: linear-gradient(155deg,var(--night),#210e13 85%) !important;
+    box-shadow: inset -1px 0 #e9b96738, 5px 0 22px #21161712;
+  }
+  & aside nav a { color: #fff1de !important }
+  & aside nav a svg { color: #e9b967 !important }
+  & aside nav a[data-selected] {
+    background: linear-gradient(115deg,#f2d2a7,#e9b967) !important;
+    color: #211617 !important;
+    box-shadow: 0 3px 14px #16060c45 !important;
+    & :is(span,svg) {color:#211617 !important}
+  }
+  & .ownerBrief, & [data-staff-install], & main [data-ui="staff-heading"]:not(:has(+ .ownerBrief)) {
+    background: var(--wine-panel) !important;
+    box-shadow: inset 0 1px #f2d2a745,0 12px 28px -14px #380d1780 !important;
+  }
+  & .briefRevenue dl div {background:#21161752}
+  & .ownerBrief figure div:last-child i {background:#e9b967}
+}
+html.dark:has([data-salon-adl][data-burgundy]) body :is([data-ui="control"].bg-primary,button.bg-amber-500,button.bg-amber-600):enabled {
+  background: linear-gradient(120deg,#f2d2a7,#e9b967) !important;
+  color: #211617 !important;
+}
+
+/* G-Spirit's woven gold corner. Keep all decoration behind content. */
+html:has([data-salon-adl][data-burgundy]) {
+  --weave: url('./spirit-weave.svg');
+  --champagne: linear-gradient(118deg,#f8dba4,#e9b967 70%,#e4ad52);
+  --warm-shadow: 0 5px 18px -10px hsl(var(--shade)/.30);
+  --action-surface: var(--metal);
+  --action-text: #fff;
+  &.dark { --action-surface:var(--champagne); --action-text:#211617 }
+}
+
+html body [data-burgundy][data-salon-adl] {
+  & > aside {
+    background:radial-gradient(ellipse 125% 52% at 5% 0%,#751327,transparent),
+      linear-gradient(165deg,#380d17,#1b1012 85%) !important;
+    border-color:#e9b96740 !important;
+    & > div > div:first-child > div:first-child {
+      background:linear-gradient(90deg,#380d17 38%,#380d17bf), var(--weave) right top/28px 28px;
+      border-color:#e9b96747;
+    }
+    & > div > div:last-child {background:#180e10;border-color:#e9b96736}
+    & :is(.text-gray-500,.text-gray-400) {color:#e7cfc1 !important}
+    & nav[data-indicator]::before {background:var(--champagne);box-shadow:0 3px 12px #16060c40}
+    & nav a:not([data-selected]):hover {background:#ffffff12 !important}
+    & nav a[data-selected] {color:#211617 !important}
+    & nav a[data-selected] :is(span,svg) {color:#211617 !important}
+    & nav :focus-visible {outline:2px solid #f2d2a7;outline-offset:2px}
+  }
+
+  & header {
+    background:hsl(var(--card)) !important;
+    box-shadow:0 1px 0 hsl(var(--border)),var(--warm-shadow);
+    & :is([data-ui="staff-branch"],[data-ui="assigned-branch"],button:has(.lucide-map-pin)) {
+      color:hsl(var(--accent-foreground)) !important;
+      background:hsl(var(--accent)) !important;
+      border-color:hsl(var(--primary)/.22) !important;
+    }
+    & :is(.bg-clip-text,.lucide-map-pin,.lucide-palette) {
+      color:hsl(var(--primary)) !important;
+      -webkit-text-fill-color:currentColor;
+      background:none !important;
+    }
+  }
+
+  & nav[data-testid="mobile-bottom-navbar"] {
+    background:hsl(var(--card)) !important;
+    border-color:hsl(var(--primary)/.23) !important;
+    box-shadow:0 6px 24px hsl(var(--shade)/.19);
+    & a[data-selected] {
+      background:var(--action-surface) !important;
+      & :is(div,span,svg) {color:var(--action-text) !important}
+    }
+  }
+
+  & .ownerBrief {
+    background:radial-gradient(ellipse 52% 140% at 95% 0%,#a4364747,transparent),var(--wine-panel) !important;
+    color:#fffaf2;
+    border:1px solid #e9b9676b;
+    &::before {
+      background:var(--weave) right top/32px 32px;
+      mask-image:linear-gradient(225deg,black,transparent 145px);
+      opacity:.42;
+      pointer-events:none;
+    }
+    & .ownerMetric :is(h2,span), & .ownerCount, & .ownerMix, & time, & dt {color:#ffecd5 !important}
+    & .ownerMetric strong, & dd, & .ownerLink {color:#fff !important}
+    & .briefRevenue dl div {
+      background:linear-gradient(115deg,#210e1399,#360d19a6);
+      border-color:#f2d2a74a;
+      box-shadow:inset 0 1px #ffffff0c;
+    }
+    & :is(.ownerMetric h2,.briefRevenueTitle,.ownerLink) svg {color:#ffda94}
+    & .ownerMix svg, & .branchRatio circle:last-child {stroke:#ffda94}
+    & .ownerArrows button {color:white;background:#21161780;border-color:#f2d2a766}
+    & .ownerDots button[aria-current=true]::before {background:#ffda94}
+  }
+
+  & main [data-ui="panel"]:is(.bg-card,.bg-gradient-card):not([class*="bg-gradient-to"]) {
+    background:radial-gradient(ellipse 265px 135px at 100% 0,hsl(var(--primary)/.055),transparent),
+      hsl(var(--card)) !important;
+    border-color:hsl(var(--border));
+    box-shadow:var(--warm-shadow);
+  }
+  & main [data-ui="panel-heading"] {letter-spacing:-.025em}
+  & main [data-ui="panel-heading"] svg:not([class*="text-"]) {color:hsl(var(--primary))}
+  & main [role="tablist"] [role="tab"][data-state="active"],
+  & main [data-ui="booking-nav"] button[aria-pressed="true"] {
+    background:var(--action-surface) !important;
+    color:var(--action-text) !important;
+    box-shadow:var(--warm-shadow) !important;
+    & :is(span,svg):not([class*="bg-"]) {color:inherit !important}
+  }
+  & main table thead tr {background:hsl(var(--muted))}
+  & main th {color:hsl(var(--foreground))}
+  & main :is(.text-muted-foreground,.text-gray-400,.text-slate-400,.text-gray-500,.text-slate-500):not(.ownerBrief *,button *,[class*="bg-gradient"] *,[class*="bg-gray-9"] *,[class*="bg-slate-9"] *) {
+    color:hsl(var(--muted-foreground));
+  }
+  & main :is(.text-amber-500,.text-amber-600,.text-amber-400):not([class*="bg-"],[role="status"],.ownerBrief *,[data-ui="tally-person"] *,button.bg-primary *) {
+    color:hsl(var(--primary)) !important;
+  }
+}
+
+/* Form controls, sheet content and menus may be portalled outside the shell. */
+html:has([data-salon-adl][data-burgundy]) body {
+  & :is([data-ui="window"],[role="menu"],[role="listbox"],[data-sonner-toast][data-type="default"]) {
+    background:hsl(var(--popover)) !important;
+    color:hsl(var(--popover-foreground)) !important;
+    border-color:hsl(var(--border)) !important;
+  }
+  & :is([role="menuitemradio"],[role="menuitem"],[role="option"])[data-highlighted] {
+    color:hsl(var(--accent-foreground)) !important;
+    background:hsl(var(--accent)) !important;
+  }
+  & :is(input:not([type="radio"],[type="checkbox"],[type="range"],[type="file"],[type="color"],[type="hidden"]),textarea,select,button[role="combobox"]) {
+    background-color:hsl(var(--card)) !important;
+    color:hsl(var(--foreground)) !important;
+    border-color:hsl(var(--input));
+    caret-color:hsl(var(--primary));
+    &::placeholder {color:hsl(var(--muted-foreground));opacity:1}
+    &:focus-visible {border-color:hsl(var(--ring));outline:2px solid hsl(var(--ring));outline-offset:2px}
+  }
+  & :is([data-ui="control"].bg-primary,button.bg-amber-500,button.bg-amber-600,[data-salon-adl="login"] button[type="submit"]):enabled {
+    background:var(--action-surface) !important;
+    color:var(--action-text) !important;
+    box-shadow:var(--warm-shadow);
+  }
+}
+html body [data-burgundy][data-salon-adl="login"] {
+  background:radial-gradient(ellipse 75% 68% at 50% -15%,hsl(var(--primary)/.14),transparent),hsl(var(--background)) !important;
+  &::before {
+    background:var(--weave) left top/48px 48px;
+    mask-image:linear-gradient(135deg,black,transparent 230px);
+    opacity:.54;
+  }
+  & [data-ui="panel"] {
+    background:hsl(var(--card)) !important;
+    border-top:3px solid #e9b967;
+  }
+  & .h-16.w-16 {background:var(--metal) !important;color:#ffda94 !important}
+  & a:hover {color:hsl(var(--primary))}
+}
+html body [data-burgundy][data-salon-adl="loading"],
+html body [data-burgundy][data-salon-adl="recovery"] {
+  background:linear-gradient(120deg,#380d17,#211617) !important;
+  color:#fffaf2;
+  & [data-ui="panel"] {background:#211617 !important;border-color:#e9b96766 !important}
+  & :is(.text-gray-400,.text-gray-500) {color:#f2d2a7}
+  & .animate-spin {color:#e9b967}
+}
+
+/* Small counters and payment labels need stronger contrast than large chart marks. */
+html body [data-burgundy] {
+  & .bg-rose-500.text-white, & header .bg-rose-500, & [role="tab"] .bg-rose-500 {
+    background:#b9143e !important;
+    color:white !important;
+  }
+  & aside [data-ui="control"].bg-gray-900, & aside button:has(.lucide-download) {
+    background:#491624 !important;
+    color:#fff5df !important;
+    border-color:#e9b96766 !important;
+  }
+}
+html:not(.dark) body [data-burgundy] main .text-emerald-600 {color:#066348}
+
+html body [data-adl-modern][data-burgundy] main {
+  & button[data-ui="tally-person"][aria-pressed="true"] {
+    background:var(--champagne) !important;
+    color:#211617 !important;
+    border-color:#ae7831;
+    & span.text-slate-800 {background:#fff2d1aa}
+  }
+  & :is(.bg-emerald-600,[class~="bg-emerald-600/95"]).text-white {
+    background-color:#05664e !important;
+  }
+  & :is(.bg-amber-600,.bg-amber-500,.bg-yellow-500).text-white:not(button) {
+    background-color:#85400e !important;
+  }
+  & .bg-rose-600.text-white {background-color:#b9143e}
+  & [class~="bg-black/70"].text-white {background-color:#211617ed}
+}
+html:not(.dark) body [data-burgundy] main {
+  & .text-rose-600 {color:#a60d37}
+  & :is(td,th,span).text-amber-600 {color:#783608}
+}
+
+/* Compact schedule actions need explicit surfaces even over dark cards. */
+html body [data-burgundy][data-adl-modern] main {
+  & button.bg-amber-500 > span.text-slate-950 {
+    background:#fff1d6 !important;
+    color:#380d17 !important;
+  }
+  & button.text-amber-800:not(.bg-amber-500) {background:#ffefd2;color:#733311}
+  & button.text-emerald-700 {background:#ddf6e9;color:#06543e}
+  & [data-staff-install] {
+    border-color:#e9b96766;
+    & .text-slate-300 {color:#fff1dc}
+    & span.text-emerald-300 {background:#211617;color:#ffdda2}
+  }
+  & [data-ui="staff-heading"]:not(:has(+ .ownerBrief)) {
+    & :is(.text-amber-600,.text-amber-700,.text-muted-foreground) {color:#fff1dc !important}
+    & [data-ui="profile-monogram"] {background:#211617 !important;color:#ffdda2 !important}
+  }
+}
+
+html.dark body [data-burgundy][data-adl-modern] main {
+  & button.text-amber-800:not(.bg-amber-500) {background:#412415 !important;color:#ffe0a8 !important}
+  & button.text-emerald-700 {background:#10392d !important;color:#a8f5d7 !important}
+}

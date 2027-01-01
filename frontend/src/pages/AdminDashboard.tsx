@@ -1,3 +1,4 @@
+import { useAdminTheme } from '@/contexts/AdminThemeContext';
 import {brand} from '@/config/brand'
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -23,6 +24,7 @@ import { toast } from "sonner";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 
 export default function AdminDashboard() {
+  const burgundy = useAdminTheme().adminTheme === 'royal-burgundy';
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -77,7 +79,7 @@ export default function AdminDashboard() {
 
   if (authLoading) {
     return (
-      <div data-salon-adl="loading" role="status" aria-label="Loading admin dashboard" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
+      <div data-burgundy={burgundy || undefined} data-salon-adl="loading" role="status" aria-label="Loading admin dashboard" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
@@ -94,7 +96,7 @@ export default function AdminDashboard() {
 
   // Dedicated G-Spirit Admin Login Portal directly at /admin
   return (
-    <div data-salon-adl="login" className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+    <div data-burgundy={burgundy || undefined} data-salon-adl="login" className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
       <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
       <div className="w-full max-w-md space-y-6">

@@ -1,3 +1,4 @@
+import { useAdminTheme } from '@/contexts/AdminThemeContext';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -43,6 +44,7 @@ type RecoveryFormValues = z.infer<typeof recoverySchema>;
 type InSessionFormValues = z.infer<typeof inSessionSchema>;
 
 export const ChangePassword = () => {
+  const burgundy = useAdminTheme().adminTheme === 'royal-burgundy';
   const { user, changePassword, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -227,7 +229,7 @@ export const ChangePassword = () => {
   // Loading state while verifying token/session
   if (isLoadingSession) {
     return (
-      <div data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
+      <div data-burgundy={burgundy || undefined} data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
           <p className="text-xs text-gray-400">Verifying secure recovery session...</p>
@@ -239,7 +241,7 @@ export const ChangePassword = () => {
   // Error state: Expired or Invalid Recovery Link
   if (tokenError || (!user && !isRecoveryMode)) {
     return (
-      <div data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
+      <div data-burgundy={burgundy || undefined} data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
         <Card className="w-full max-w-md bg-gray-900/80 border-gray-800 shadow-2xl backdrop-blur-xl">
           <CardHeader className="text-center pb-4">
             <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mx-auto mb-2">
@@ -277,7 +279,7 @@ export const ChangePassword = () => {
   // View 1: Recovery Mode (New Password & Confirm Password Only)
   if (isRecoveryMode) {
     return (
-      <div data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
+      <div data-burgundy={burgundy || undefined} data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
         <div className="w-full max-w-md space-y-6">
           {/* Header */}
           <div className="flex flex-col items-center text-center space-y-2">
@@ -415,7 +417,7 @@ export const ChangePassword = () => {
 
   // View 2: Authenticated In-Session Password Change (Requires Current Password)
   return (
-    <div data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
+    <div data-burgundy={burgundy || undefined} data-salon-adl="recovery" className="min-h-screen flex items-center justify-center bg-[#0b0f19] text-white p-4">
       <Card className="w-full max-w-md bg-gray-900/80 border-gray-800 shadow-2xl backdrop-blur-xl">
         <CardHeader className="text-center pb-4">
           <CardTitle className="text-lg font-bold text-white">

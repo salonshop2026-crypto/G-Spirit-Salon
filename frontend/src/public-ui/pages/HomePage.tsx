@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   Scissors,
   Droplets,
+  Brush,
   ShoppingBag,
   MapPin,
   Sparkles,
@@ -273,6 +274,15 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
+  const signatureDesign = brand.publicDesign === "RB1003";
+  const treatments = [
+    ["Haircut & Styling", "Hair Cut", Scissors],
+    ["Beard Grooming", "Beard & Shave", Brush],
+    ["Hair Spa", "Hair Spa", Flower2],
+    ["Hair Colour", "Colour", Droplets],
+    ["Facial & Skincare", "Skin & Facial", Sparkles],
+  ] as const;
+
   const renderHeroBanner = (isDesktop: boolean) => (
     <DesignHero>
       {displayBanners.length ? <SalonSlides banners={displayBanners} desktop={isDesktop} /> :
@@ -504,12 +514,43 @@ export function HomePage() {
 
   return (
     <main className="overflow-x-clip">
+      {signatureDesign && <>
+        <section className="spirit-cover" aria-labelledby="spirit-title">
+          <img src="/spirit-grooming.jpg" width="1104" height="818" fetchPriority="high" alt="" />
+          <div className="spirit-copy">
+            <h1 id="spirit-title">Premium<br />Men’s Grooming<br />&amp; Hair Care</h1>
+            <p>Haircut <i/> Beard Grooming <i/> Hair Spa <i/> Hair Colour <i/> Facial</p>
+            <Link to="/services">Book Appointment <ArrowRight size={19} /></Link>
+          </div>
+        </section>
+        <section className="spirit-treatments" aria-labelledby="spirit-services">
+          <h2 id="spirit-services">Our Services</h2>
+          <div>
+            {treatments.map(([label, category, Icon]) => {
+              const pattern = {
+                "Hair Cut": /hair ?cut|styling/i, "Beard & Shave": /beard|shav/i,
+                "Hair Spa": /hair spa/i, "Colour": /colou?r|highlight/i,
+                "Skin & Facial": /skin|facial|clean ?up/i,
+              }[category];
+              const active = liveServices.filter(item => item.isActive !== false);
+              const exact = active.filter(item => item.category === category);
+              const available = exact.length ? exact : active.filter(item => pattern.test(item.category) || pattern.test(item.name));
+              const gender = available.some(item => item.genderApplicable === "Men") ? "Men" : available[0]?.genderApplicable;
+              const matching = available.find(item => item.genderApplicable === gender);
+              const query = new URLSearchParams({ category: matching?.category || category, gender: gender || "Men" });
+              return <Link key={category} to={'/services?' + query}>
+                <Icon aria-hidden="true" strokeWidth={1.35} />{label}
+              </Link>;
+            })}
+          </div>
+        </section>
+      </>}
       {/* ========================================================================= */}
       {/* 1. MOBILE EXPERIENCE (< 1024px): Sticky Hero & Rollover Content Sheet     */}
       {/* ========================================================================= */}
       {!isLargeScreen && <div className="block lg:hidden">
         {/* Sticky Full-Bleed Hero Carousel: Remains pinned beneath the header as page scrolls */}
-        <div className="sticky top-[68px] z-0 w-full">
+        <div className={signatureDesign ? "spirit-promotions" : "sticky top-[68px] z-0 w-full"}>
           {renderHeroBanner(false)}
         </div>
 

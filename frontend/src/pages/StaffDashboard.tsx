@@ -1,3 +1,4 @@
+import { useAdminTheme } from '@/contexts/AdminThemeContext';
 import {brand} from '@/config/brand'
 import { useState } from "react";
 import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
@@ -26,6 +27,7 @@ import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { isStandaloneDisplayMode } from "@/hooks/usePwaInstall";
 
 export default function StaffDashboard() {
+  const burgundy = useAdminTheme().adminTheme === 'royal-burgundy';
   const { user, isAuthenticated, login, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -116,7 +118,7 @@ export default function StaffDashboard() {
 
   if (authLoading) {
     return (
-      <div role="status" aria-label="Loading staff workspace" data-salon-adl="loading" data-salon-staff className="min-h-screen flex items-center justify-center bg-background">
+      <div role="status" aria-label="Loading staff workspace" data-burgundy={burgundy || undefined} data-salon-adl="loading" data-salon-staff className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
@@ -127,7 +129,7 @@ export default function StaffDashboard() {
 
   if (!isAuthorized) {
     return (
-      <div data-salon-adl="login" data-salon-staff className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
+      <div data-burgundy={burgundy || undefined} data-salon-adl="login" data-salon-staff className="min-h-screen flex items-center justify-center bg-background p-4 text-foreground relative overflow-hidden">
         <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" aria-hidden="true" />
         <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl" aria-hidden="true" />
         <Card className="w-full max-w-md bg-card border border-border text-card-foreground shadow-card rounded-2xl">

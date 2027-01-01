@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 console.log('--- Verifying Mobile Admin & Manager Header & Footer Implementation ---\n');
 
+const pickerCode = readFileSync(new URL('../src/components/PalettePicker.tsx', import.meta.url), 'utf8');
 const layoutPath = fileURLToPath(new URL('../src/components/Layout.tsx', import.meta.url));
 const mobileNavPath = fileURLToPath(new URL('../src/components/navigation/MobileBottomNav.tsx', import.meta.url));
 const notifPopoverPath = fileURLToPath(new URL('../src/components/NotificationPopover.tsx', import.meta.url));
@@ -148,8 +149,11 @@ assert(
   'Notification bell is visible and styled with shrink-0'
 );
 assert(
-  layoutCode.includes('toggleAdminTheme') &&
-  layoutCode.includes('Palette className="h-3.5 w-3.5 sm:h-4 sm:w-4"'),
+  layoutCode.includes('<PalettePicker />') &&
+  pickerCode.includes('<Palette className=') &&
+  pickerCode.includes('DropdownMenuRadioGroup value={adminTheme}') &&
+  pickerCode.includes('setAdminTheme(value') &&
+  pickerCode.includes("['royal-burgundy', rolePalette, 'classic-gold', 'hr-management']"),
   'Colour/theme palette button is visible and functional'
 );
 assert(

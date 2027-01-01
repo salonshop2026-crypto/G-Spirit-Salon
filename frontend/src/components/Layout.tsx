@@ -34,7 +34,6 @@ import {
   Building2,
   Pencil,
   Calculator,
-  Palette,
   Coins,
   Image as ImageIcon,
   Scissors,
@@ -45,6 +44,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
+import { PalettePicker } from "./PalettePicker";
 import { NotificationPopover } from "./NotificationPopover";
 import { useAuth } from "@/contexts/AuthContext-Loginpage";
 import { useAdminTheme } from "@/contexts/AdminThemeContext";
@@ -258,8 +258,8 @@ export default function Layout({ children }: LayoutProps) {
     if (matched) return matched.name;
     return `Branch #${targetShopId}`;
   })();
-  const { adminTheme, toggleAdminTheme } = useAdminTheme();
-  const modernPalette = (isStaff && adminTheme === 'ocean-teal') || (isAdmin && adminTheme === 'royal-blue') || (isManager && adminTheme === 'deep-indigo');
+  const { adminTheme } = useAdminTheme();
+  const modernPalette = adminTheme === 'royal-burgundy' || (isStaff && adminTheme === 'ocean-teal') || (isAdmin && adminTheme === 'royal-blue') || (isManager && adminTheme === 'deep-indigo');
   const workspaceNav = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const nav = workspaceNav.current;
@@ -409,7 +409,7 @@ export default function Layout({ children }: LayoutProps) {
   };
 
   return (
-    <div data-salon-adl="workspace" data-owner-palette={isAdmin ? adminTheme : undefined} data-manager-palette={isManager ? adminTheme : undefined} data-adl-modern={modernPalette || undefined} data-staff-palette={isStaff ? adminTheme : undefined} data-salon-staff={isStaff || undefined} data-salon-manager={isManager || undefined} className={cn("min-h-screen bg-background text-foreground flex flex-col lg:flex-row", adminTheme === 'hr-management' && "admin-theme-hr")}>
+    <div data-salon-adl="workspace" data-owner-palette={isAdmin ? adminTheme : undefined} data-manager-palette={isManager ? adminTheme : undefined} data-adl-modern={modernPalette || undefined} data-burgundy={adminTheme === 'royal-burgundy' || undefined} data-staff-palette={isStaff ? adminTheme : undefined} data-salon-staff={isStaff || undefined} data-salon-manager={isManager || undefined} className={cn("min-h-screen bg-background text-foreground flex flex-col lg:flex-row", adminTheme === 'hr-management' && "admin-theme-hr")}>
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -847,21 +847,7 @@ export default function Layout({ children }: LayoutProps) {
                 <span>{currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
               </div>
 
-              {/* Cycle the available workspace palettes */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleAdminTheme}
-                className={cn(
-                  "h-8 w-8 sm:h-9 sm:w-9 rounded-full transition-colors cursor-pointer shrink-0",
-                  adminTheme === 'classic-gold'
-                    ? "text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
-                    : "text-indigo-500 hover:text-indigo-400 hover:bg-indigo-500/10"
-                )}
-                title={adminTheme === 'classic-gold' ? "Switch to HR Modern Theme" : isStaff && adminTheme === "hr-management" ? "Switch to Ocean Teal Theme" : isManager && adminTheme === "hr-management" ? "Switch to Deep Indigo Theme" : isAdmin && adminTheme === "hr-management" ? "Switch to Royal Blue Theme" : "Switch to Classic Gold Theme"}
-              >
-                <Palette className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              </Button>
+              <PalettePicker />
 
               {/* Theme Toggle */}
               <ThemeToggle className={cn(

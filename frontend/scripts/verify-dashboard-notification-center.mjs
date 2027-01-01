@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +15,9 @@ for (const [name, path] of Object.entries(files)) {
 }
 
 const source = Object.fromEntries(Object.entries(files).map(([name, path]) => [name, readFileSync(path, 'utf8')]));
+const navigation = readFileSync(new URL('../src/lib/notificationNavigation.ts', import.meta.url), 'utf8');
+const { outputText } = ts.transpileModule(navigation, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } });
+const { getNotificationCenterPath } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
 let passed = 0;
 const assert = (condition, message) => {
   if (!condition) throw new Error(`FAILED: ${message}`);
@@ -26,7 +30,8 @@ assert(
   'Notification popover keeps unread items above read items',
 );
 assert(
-  source.popover.includes("'/manager/notifications'") && source.popover.includes("'/staff/notifications'") && source.popover.includes("'/admin/notifications'"),
+  source.popover.includes('navigate(getNotificationCenterPath(user?.role))') &&
+  ['MANAGER', 'STAFF', 'ADMIN'].every(role => getNotificationCenterPath(role) === '/' + role.toLowerCase() + '/notifications'),
   'View-all action resolves to the correct role-scoped notification center',
 );
 assert(

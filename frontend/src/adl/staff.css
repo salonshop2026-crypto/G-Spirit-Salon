@@ -1,5 +1,5 @@
 /* ADL 1.0 | Stylist workspace. Keep the alternate HR palette intact. */
-html:not(.admin-theme-hr):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+html:not(.admin-theme-hr):has([data-salon-staff]:not([data-adl-modern])) {
   --night: #302031;
   --gleam: #895574;
   --foil: #ffe0ad;
@@ -10,7 +10,7 @@ html:not(.admin-theme-hr):has([data-salon-staff]:not([data-staff-palette="ocean-
   --accent: 326 38% 93%;
   --accent-foreground: 321 37% 29%;
 }
-html:not(.admin-theme-hr,.dark):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+html:not(.admin-theme-hr,.dark):has([data-salon-staff]:not([data-adl-modern])) {
   --background: 333 17% 97%;
   --foreground: 306 16% 14%;
   --muted: 325 16% 94%;
@@ -18,7 +18,7 @@ html:not(.admin-theme-hr,.dark):has([data-salon-staff]:not([data-staff-palette="
   --border: 323 14% 87%;
   --input: 317 11% 77%;
 }
-html.dark:not(.admin-theme-hr):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+html.dark:not(.admin-theme-hr):has([data-salon-staff]:not([data-adl-modern])) {
   --background: 311 12% 8%;
   --card: 310 10% 13%;
   --border: 312 9% 25%;

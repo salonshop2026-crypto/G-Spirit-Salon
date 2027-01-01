@@ -239,7 +239,7 @@ assert(appContent.includes('RoleRouteRedirect'), 'App.tsx defines RoleRouteRedir
 // 7. Audit StaffProfile.tsx PWA Card
 const staffProfilePath = path.join(frontendDir, 'src', 'components', 'staff', 'StaffProfile.tsx');
 const staffProfileContent = fs.readFileSync(staffProfilePath, 'utf-8');
-assert(staffProfileContent.includes('SALONIQ Staff App'), 'StaffProfile.tsx contains SALONIQ Staff App card title');
+assert(staffProfileContent.includes('G-Spirit Staff App'), 'StaffProfile.tsx contains G-Spirit Staff App card title');
 assert(staffProfileContent.includes('Install the Staff App for quick access to appointments, attendance, expenses, and your profile.'), 'StaffProfile.tsx contains exact prompt description');
 assert(staffProfileContent.includes('PwaInstallButton'), 'StaffProfile.tsx contains PwaInstallButton');
 

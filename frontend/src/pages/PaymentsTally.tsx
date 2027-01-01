@@ -750,6 +750,8 @@ export default function PaymentsTally() {
                 <button
                   key={emp.id}
                   type="button"
+                  aria-pressed={isSelected}
+                  data-ui="tally-person"
                   onClick={() => setSelectedStaffId(emp.id)}
                   title={`${emp.name} — ${emp.role}`}
                   className={`relative min-w-0 p-2 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 cursor-pointer group ${

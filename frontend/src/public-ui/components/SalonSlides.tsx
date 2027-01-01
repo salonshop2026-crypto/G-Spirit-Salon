@@ -54,7 +54,7 @@ export function SalonSlides({ banners, desktop }: { banners: HeroBanner[]; deskt
             srcSet={[640,960,1440,1920].map(w => optimizedSalonImageUrl(b.src,w) + ' ' + w + 'w').join(', ')}
             sizes="(min-width:1024px) 50vw, 100vw" draggable={false}
             alt={b.headline || b.title || brand.name + ' salon banner ' + (i + 1)}
-            loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" />
+            loading={i === 0 && brand.publicDesign !== 'RB1003' ? 'eager' : 'lazy'} fetchPriority={i === 0 && brand.publicDesign !== 'RB1003' ? 'high' : 'auto'} decoding="async" />
         </picture>)}
       </div>
     </div>
